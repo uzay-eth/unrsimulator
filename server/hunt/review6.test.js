@@ -316,28 +316,31 @@ test('N5-1 honest: the real controller on the stands and the campus, at the clie
   console.log(`honest: ${n} traces (${scen.length} routes x 4 samplings), no foul`);
 });
 
-// ================================================================= N5-2 / Codex B1 (HIGH): handoffs and sign-ins conserve credit
-test('N5-2 (2A) / Codex B1: a zero-hop lease handoff renews no burst: sprints chained through sibling tabs stay within one connection\'s legal travel', async (t) => {
+// ================================================================= N5-2 / Codex B1 (HIGH): session replacements conserve credit
+test('N5-2 (2A) / Codex B1: replacing tabs renews no burst: sprints chained through replacing tabs stay within one connection\'s legal travel', async (t) => {
   const srv = await huntServer(t, { season: active() });
   const ok = await account(srv, 'n52a@unr.edu');
   const s = lonely.find((x) => approach(x, 80));
   const ap = approach(s, 80);
   const along = (k) => ({ x: s.x + ap.dx * k, z: s.z + ap.dz * k });
   const Q = [along(80), along(61), along(42), along(23)];
-  // two sibling tabs first (older), then the scoring tab; the siblings stand where the scoring tab's sprint ends
-  const T1 = await player(srv, { auth: ok.token }), T2 = await player(srv, { auth: ok.token });
   const T0 = await player(srv, { auth: ok.token });
   T0.state(Q[0].x, terr(Q[0].x, Q[0].z), Q[0].z); await sleep(60);
-  T1.state(Q[1].x, terr(Q[1].x, Q[1].z), Q[1].z); T2.state(Q[1].x, terr(Q[1].x, Q[1].z), Q[1].z);
-  await sleep(1300); // every mover's burst full again
+  await sleep(1300); // burst full
   const sprint = async (c, a, b) => { for (let i = 1; i <= 8; i++) { const x = a.x + (b.x - a.x) * (i / 8), z = a.z + (b.z - a.z) * (i / 8); c.state(x, terr(x, z), z); await sleep(2); } await sleep(25); };
   const t0 = Date.now();
   await sprint(T0, Q[0], Q[1]);
-  await T0.close(); await sleep(40); // the lease passes to T2, standing where T0 ended (no hop)
-  await sprint(T2, Q[1], Q[2]);
+  const p1 = accepted(srv, T0);
+  const T2 = await player(srv, { auth: ok.token }); // replaces T0 where T0 ended (no hop)
+  assert.deepEqual(await T0.next((m) => m.t === 'session_replaced', 2000), { t: 'session_replaced' });
+  assert.equal(await T0.closedP, 4001);
+  T2.state(p1.x, terr(p1.x, p1.z), p1.z); await sleep(20);
+  await sprint(T2, p1, Q[2]);
   const p2 = accepted(srv, T2);
-  T1.state(p2.x, terr(p2.x, p2.z), p2.z); await sleep(30); // T1 follows to where T2 is (its own tab)
-  await T2.close(); await sleep(40); // the lease passes to T1, standing where T2 ended
+  const T1 = await player(srv, { auth: ok.token }); // replaces T2 where T2 ended
+  assert.deepEqual(await T2.next((m) => m.t === 'session_replaced', 2000), { t: 'session_replaced' });
+  assert.equal(await T2.closedP, 4001);
+  T1.state(p2.x, terr(p2.x, p2.z), p2.z); await sleep(20);
   await sprint(T1, p2, Q[3]);
   const el = (Date.now() - t0) / 1000;
   const end = accepted(srv, T1);
@@ -347,28 +350,32 @@ test('N5-2 (2A) / Codex B1: a zero-hop lease handoff renews no burst: sprints ch
   await T1.close();
 });
 
-test('N5-2 (2B): closing tabs staged across campus inside the holder\'s cooldown warps nobody: each successor is moved back to the holder\'s place', async (t) => {
+test('N5-2 (2B): rapid replacing tabs across campus inside the holder\'s cooldown warp nobody: each successor is moved back to the holder\'s place', async (t) => {
   const srv = await huntServer(t, { season: active() });
   const ok = await account(srv, 'n52b@unr.edu');
   const P = [lonely[0]];
   for (const s of lonely) if (P.length < 7 && P.every((q) => far(q, s) > 200)) P.push(s);
   assert.equal(P.length, 7);
-  const staged = [];
-  for (let i = 1; i < 7; i++) staged.push(await player(srv, { auth: ok.token })); // hello only, no state yet
-  const L = await player(srv, { auth: ok.token });
-  L.state(P[0].x, P[0].y, P[0].z); await sleep(60); // the newest tab scores
-  for (let i = 0; i < 6; i++) { staged[i].state(P[i + 1].x, P[i + 1].y, P[i + 1].z); }
-  await sleep(150);
+  let cur = await player(srv, { auth: ok.token });
+  cur.state(P[0].x, P[0].y, P[0].z); await sleep(60);
   const t0 = Date.now();
-  await L.close(); await sleep(40); // -> the newest staged tab (at P6): the holder's teleport, the cooldown starts
-  const first = accepted(srv, staged[5]);
-  for (let i = 5; i >= 1; i--) { await staged[i].close(); await sleep(40); }
+  let first = null;
+  for (let i = 1; i < 7; i++) {
+    const next = await player(srv, { auth: ok.token });
+    assert.deepEqual(await cur.next((m) => m.t === 'session_replaced', 2000), { t: 'session_replaced' });
+    assert.equal(await cur.closedP, 4001);
+    next.state(P[i].x, P[i].y, P[i].z); await sleep(40);
+    if (i === 1) first = accepted(srv, next); // first jump starts the holder's cooldown
+    cur = next;
+  }
   const el = Date.now() - t0;
   assert.ok(el < TELEPORT_COOLDOWN_MS, `all inside one cooldown (${el} ms)`);
-  const end = accepted(srv, staged[0]);
-  assert.ok(far(end, first) < 1, `the last tab starts where the holder was after the first handoff, ${far(end, first).toFixed(0)} m away (c29d579: 6 warps)`);
-  assert.ok(youCount(staged[0]) >= 1, 'moved back (a correction)');
-  await staged[0].close();
+  const end = accepted(srv, cur);
+  const maxLegal = H_BUDGET_MAX + MAX_SPEED * (el / 1000) + 1;
+  assert.ok(far(end, first) <= maxLegal, `no warps across 6 replacements: moved ${far(end, first).toFixed(1)} m (legal <= ${maxLegal.toFixed(1)} m)`);
+  assert.ok(far(end, P[6]) > 150, `not warped to P[6] (${far(end, P[6]).toFixed(0)} m away)`);
+  assert.ok(youCount(cur) >= 1, 'moved back (a correction)');
+  await cur.close();
 });
 
 // ================================================================= N5-4 (MEDIUM): no stale time, no surviving tp
@@ -412,36 +419,36 @@ test('N5-4 (b): a guest\'s tp reserved before any state is void after it signs i
   a.send({ t: 'tp', to: [Q.x, Q.z] }); await sleep(20);
   a.state(Q.x, Q.y, Q.z); await sleep(30); // the account's teleport: its cooldown runs
   const t0 = Date.now();
-  await authCode(g, 'n54b@unr.edu', code);
-  const a2 = await player(srv, { auth: ok.token }); // a newer tab takes the lease
-  a2.state(Q.x + 1, Q.y, Q.z); await sleep(40);
-  g.state(Sx.x, Sx.y, Sx.z); await sleep(40); // g's first state (an older tab): anywhere
-  g.state(R.x, R.y, R.z); await sleep(40); // ... and the reserved landing
+  await authCode(g, 'n54b@unr.edu', code); // replaces a (single-session newest-wins)
+  assert.deepEqual(await a.next((m) => m.t === 'session_replaced', 2000), { t: 'session_replaced' });
+  assert.equal(await a.closedP, 4001);
+  g.state(Sx.x, Sx.y, Sx.z); await sleep(40); // g's first state after sign-in: held back at Q
+  g.state(R.x, R.y, R.z); await sleep(40); // ... and the reserved landing is void
   assert.ok(Date.now() - t0 < TELEPORT_COOLDOWN_MS, 'inside the account\'s cooldown');
   assert.ok(far(accepted(srv, g), R) > 25, `the reservation did not land: ${far(accepted(srv, g), R).toFixed(0)} m from it (c29d579: landed)`);
-  await a.close(); await a2.close(); await g.close();
+  await g.close();
 });
 
 // ================================================================= N5-3 (MEDIUM) and Codex (low): respawns and tab teleports
-test('N5-3: a reload at the Quad held back inside the cooldown is no respawn; another tab\'s landing is the holder\'s teleport; the gap is flagged', async (t) => {
+test('N5-3: a reload at the Quad held back inside the cooldown is no respawn; a landing starts the holder\'s teleport cooldown; the gap is flagged', async (t) => {
   const srv = await huntServer(t, { season: active() });
   const ok = await account(srv, 'n53@unr.edu');
   const quad = srv.hub.hunt._internals.spawnPoint;
   const s1 = lonely.find((s) => far(s, quad) > 300 && approach(s));
   const F = lonely.find((s) => far(s, s1) > 300 && far(s, quad) > 200);
-  const B = await player(srv, { auth: ok.token }); // an older tab
   const A = await player(srv, { auth: ok.token });
   await walkTo(A, s1);
   const fd = await waitFind(A, s1);
   assert.equal((await pickAnswer(A, fd.k)).t, 'got');
-  B.state(s1.x + 2, s1.y, s1.z); await sleep(60);
-  B.send({ t: 'tp', to: [F.x, F.z] }); await sleep(20);
-  B.state(F.x, F.y, F.z); await sleep(40); // the other tab's landing: the holder's cooldown
-  const Cn = await player(srv, { auth: ok.token });
+  A.send({ t: 'tp', to: [F.x, F.z] }); await sleep(20);
+  A.state(F.x, F.y, F.z); await sleep(40); // the holder's teleport landing: cooldown starts
+  const Cn = await player(srv, { auth: ok.token }); // replaces A
+  assert.deepEqual(await A.next((m) => m.t === 'session_replaced', 2000), { t: 'session_replaced' });
+  assert.equal(await A.closedP, 4001);
   Cn.state(quad.x, geo.groundFloor(quad.x, quad.z), quad.z); await sleep(60); // a reload inside the cooldown
   assert.ok(far(accepted(srv, Cn), quad) > 100, 'held back where the account is');
   const L = holderPathOf(srv, ok.account.pid);
-  assert.deepEqual({ respawns: L.respawns, far: L.farRespawns, tps: L.tps }, { respawns: 0, far: 0, tps: 1 }, 'no respawn; the tab\'s landing counted (c29d579: one far respawn, no teleport)');
+  assert.deepEqual({ respawns: L.respawns, far: L.farRespawns, tps: L.tps }, { respawns: 0, far: 0, tps: 1 }, 'no respawn; the teleport landing counted');
   // the row a pickup now would store, after a gap from the previous pickup no legal travel covers: flagged
   const p = (L.snap || L.cut).call(L, Date.now(), accepted(srv, Cn));
   const fake = { db: { prepare: () => ({ all: () => [
@@ -450,7 +457,7 @@ test('N5-3: a reload at the Quad held back inside the cooldown is no respawn; an
   ] }) }, q: { score: { get: () => null } } };
   const row = rows(accountReport(fake, { id: 1, pid: 'p', name: 'n', created: 0, last_seen: 0, points: 2 })).at(-1);
   assert.ok(/TELEPORT-GAP|IMPOSSIBLE-GAP/.test(row), row);
-  await A.close(); await B.close(); await Cn.close();
+  await Cn.close();
 });
 
 test('Codex 7 (low): a first-ever spawn at the Quad is a spawn, not a reload', async (t) => {

@@ -636,3 +636,113 @@ test('createRemotes setHidden hides remote avatars, markers, and overlay names d
 
   remotes.dispose();
 });
+
+test('single-session link: keeps constant tabId across reconnect, stops hard on session_replaced with zero reconnect loop', async () => {
+  const mkStore = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
+  const store = mkStore();
+  store.setItem('unr-sim.auth.v1', JSON.stringify({ token: 'tok-keep' }));
+  const sockets = [];
+  class MultiFakeWS {
+    constructor(u) { this.url = u; this.readyState = 0; this.sent = []; sockets.push(this); queueMicrotask(() => { this.readyState = 1; this.onopen?.(); }); }
+    send(d) { this.sent.push(JSON.parse(d)); }
+    close(code = 1000) { if (this.readyState === 3) return; this.readyState = 3; queueMicrotask(() => this.onclose?.({ code })); }
+    srv(o) { this.onmessage?.({ data: JSON.stringify(o) }); }
+  }
+  const l = createLink({ url: 'ws://fake/ws', getLook: () => LOOK, tabId: 'tab-fixed-42', WS: MultiFakeWS, storage: store });
+  const stopped = [];
+  l.on('stopped', (e) => stopped.push(e));
+  l.connect();
+  await until(() => sockets.length === 1 && sockets[0].sent.some((m) => m.t === 'hello'), WAIT_MS, 'first hello');
+  const h1 = sockets[0].sent.find((m) => m.t === 'hello');
+  assert.equal(h1.tabId, 'tab-fixed-42');
+  sockets[0].srv({ t: 'welcome', id: 1, name: 'Alex', resume: 'res-1', features: { chat: true, pm: true }, tick: 10, serverTime: Date.now(), count: 1 });
+  assert.equal(l.state, 'online');
+
+  // Network drop (1006) -> auto-reconnects with the exact same tabId and resume
+  sockets[0].close(1006);
+  await until(() => sockets.length === 2 && sockets[1].sent.some((m) => m.t === 'hello'), WAIT_MS, 'reconnect hello');
+  const h2 = sockets[1].sent.find((m) => m.t === 'hello');
+  assert.equal(h2.tabId, 'tab-fixed-42', 'same tabId sent across reconnect');
+  assert.equal(h2.resume, 'res-1');
+  sockets[1].srv({ t: 'welcome', id: 2, name: 'Alex', resume: 'res-2', features: { chat: true, pm: true }, tick: 10, serverTime: Date.now(), count: 1 });
+
+  // Server sends session_replaced -> link halts completely, never reconnects, keeps auth token in storage
+  sockets[1].srv({ t: 'session_replaced' });
+  assert.equal(l.state, 'off');
+  assert.equal(l.stopped, 'session_replaced');
+  assert.equal(sockets[1].readyState, 3, 'socket closed immediately');
+  assert.deepEqual(stopped, [{ code: 'session_replaced', close: 4001 }]);
+  assert.equal(JSON.parse(store.getItem('unr-sim.auth.v1')).token, 'tok-keep', 'auth token preserved for Play here');
+
+  // Even calling connect() again or waiting past retry timers never opens another socket
+  l.connect();
+  await sleep(120);
+  assert.equal(sockets.length, 2, 'zero reconnect attempts after session_replaced');
+  assert.equal(stopped.length, 1, 'stopped emitted once');
+});
+
+test('single-tab guard: newest wins over BroadcastChannel and localStorage fallback with zero ping-pong on Play here', async () => {
+  const { createSingleTabGuard, makeTabId, SINGLE_TAB_STORAGE_KEY } = await import('./single-tab.js');
+  const idA = makeTabId(), idB = makeTabId();
+  assert.ok(idA.length >= 16 && idA.length <= 64);
+  assert.notEqual(idA, idB);
+
+  // 1) BroadcastChannel path + Play here reload take-back -> zero ping-pong
+  const peers = new Set();
+  let posts = 0;
+  class FakeBC {
+    constructor(name) { this.name = name; this.onmessage = null; this.closed = false; peers.add(this); }
+    postMessage(data) {
+      posts++;
+      for (const p of [...peers]) {
+        if (p !== this && !p.closed && p.name === this.name) p.onmessage?.({ data });
+      }
+    }
+    close() { this.closed = true; peers.delete(this); }
+  }
+  const st = (() => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; })();
+  let t = 1000;
+  const events = [];
+  const g1 = createSingleTabGuard({ tabId: 'tab-1', BroadcastChannelImpl: FakeBC, storage: st, win: null, now: () => t, onReplaced: (e) => events.push(['g1', e]) });
+  t = 1050;
+  const g2 = createSingleTabGuard({ tabId: 'tab-2', BroadcastChannelImpl: FakeBC, storage: st, win: null, now: () => t, onReplaced: (e) => events.push(['g2', e]) });
+  assert.equal(g1.replaced, true, 'older tab replaced');
+  assert.equal(g2.replaced, false, 'newer tab wins');
+  assert.equal(events.length, 1);
+  assert.equal(events[0][0], 'g1');
+  assert.equal(posts, 2, 'only startup claims sent, zero ping-pong replies');
+
+  // Tab 1 clicks "Play here" -> reloads with fresh tabId and newer ts -> replaces Tab 2, zero ping-pong
+  t = 2000;
+  const g1Reloaded = createSingleTabGuard({ tabId: 'tab-3', BroadcastChannelImpl: FakeBC, storage: st, win: null, now: () => t, onReplaced: (e) => events.push(['g3', e]) });
+  assert.equal(g2.replaced, true, 'tab 2 replaced when tab 1 reloads');
+  assert.equal(g1Reloaded.replaced, false, 'reloaded tab owns session');
+  assert.equal(events.length, 2);
+  assert.equal(events[1][0], 'g2');
+  assert.equal(posts, 3, 'still zero ping-pong');
+  g1Reloaded.dispose();
+
+  // 2) localStorage storage-event fallback when BroadcastChannel is absent + deterministic same-ms tie-break
+  const winListeners = [];
+  const fakeWin = {
+    addEventListener(type, fn) { if (type === 'storage') winListeners.push(fn); },
+    removeEventListener(type, fn) { const i = winListeners.indexOf(fn); if (i >= 0) winListeners.splice(i, 1); },
+  };
+  const sharedStore = {
+    data: new Map(),
+    setItem(k, v) {
+      this.data.set(k, String(v));
+      // Browser fires storage event on other tabs
+      for (const fn of [...winListeners]) fn({ key: k, newValue: String(v) });
+    },
+  };
+  const fbEvents = [];
+  const a = createSingleTabGuard({ tabId: 'a-tab', BroadcastChannelImpl: null, storage: sharedStore, win: fakeWin, now: () => 5000, onReplaced: () => fbEvents.push('a') });
+  // Same timestamp, lexicographically greater tabId ('b-tab' > 'a-tab') deterministically wins
+  const b = createSingleTabGuard({ tabId: 'b-tab', BroadcastChannelImpl: null, storage: sharedStore, win: fakeWin, now: () => 5000, onReplaced: () => fbEvents.push('b') });
+  assert.equal(a.replaced, true);
+  assert.equal(b.replaced, false);
+  assert.deepEqual(fbEvents, ['a']);
+  assert.ok(sharedStore.data.has(SINGLE_TAB_STORAGE_KEY));
+  b.dispose();
+});

@@ -46,9 +46,12 @@ export function uiOpen() {
 }
 
 export class Engine {
-  constructor(container, params) {
+  constructor(container, params, opts = {}) {
     this.params = params;
     this.container = container;
+    this._tabId = opts?.tabId || null;
+    this.halted = false;
+    this._rafId = 0;
     const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const small = Math.min(innerWidth, innerHeight) < 700;
     const qp = params.get('quality');
@@ -241,7 +244,7 @@ export class Engine {
     // a ?server= override that differs from the built-in URL is honoured only in dev builds or for private addresses
     const url = pickPresenceUrl(this.params.get('server'), import.meta.env?.VITE_PRESENCE_URL || null, !!import.meta.env?.DEV);
     this._netUrl = url;
-    this.net = createPresence(ctx, { url, look: DEFAULT_LOOK });
+    this.net = createPresence(ctx, { url, look: DEFAULT_LOOK, tabId: this._tabId });
     ctx.net = this.net;
     this.net.on?.('weather', (w) => { try { this.atmosphere?.setLiveWeather?.(w); } catch (e) { console.error('weather', e); } });
     // hunt (docs/HUNT.md): finds the server sends near the player; offline it draws nothing
@@ -619,13 +622,26 @@ export class Engine {
   }
   setLook(look, opts) { this.look = look; this.avatar?.setLook(look); if (opts?.syncNet !== false) this.net?.setLook(look); this.applyControls(); }
   connectPresence() {
+    if (this.halted) return;
     if (this.net && this._netUrl && !this._netStarted) {
       this._netStarted = true;
       this.net.setLook?.(this.look || DEFAULT_LOOK);
       this.net.connect();
     }
   }
+  haltForReplaced() {
+    if (this.halted) return;
+    this.halted = true;
+    this.playing = false;
+    if (this._rafId) { cancelAnimationFrame(this._rafId); this._rafId = 0; }
+    try { this.autopilot?.cancel?.(); } catch { /* ignore */ }
+    try { this.input?.keys?.clear?.(); } catch { /* ignore */ }
+    try { this.net?.replaceLocally?.(); } catch { /* ignore */ }
+    try { if (this.renderer?.domElement) this.renderer.domElement.style.display = 'none'; } catch { /* ignore */ }
+    try { const lb = document.getElementById('labels'); if (lb) lb.hidden = true; } catch { /* ignore */ }
+  }
   start() {
+    if (this.halted) return;
     // drop anything typed or dragged on the title screen so Play does not start with a jump or a camera whip
     const i = this.input; i.consumeLook(); i.consumeZoom(); i.consumeJump(); i.consumeBike(); i.consumeHorse(); i.consumeTalk(); i.consumeClick(); i.keys.clear();
     this.playing = true; this.ctx.real?.loader.start(); this.renderer.domElement.focus?.();
@@ -651,8 +667,9 @@ export class Engine {
     const intervals = [];
     let slowFor = 0;
     const loop = () => {
+      if (this.halted) return;
       if (this.params.has('shot') && frames > shotFrames) { window.__shotReady = true; return; } // freeze for capture
-      requestAnimationFrame(loop);
+      this._rafId = requestAnimationFrame(loop);
       const now = performance.now();
       const rawDt = (now - last) / 1000;
       const dt = Math.min(0.05, rawDt);
@@ -690,6 +707,7 @@ export class Engine {
   }
 
   step(dt) {
+    if (this.halted) return;
     const p = this.player;
     if (this.playing && !this.follow.fixed) {
       const click = this.input.consumeClick();

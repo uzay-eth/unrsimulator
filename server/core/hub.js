@@ -72,6 +72,7 @@ export function createHub(cfg, opts = {}) {
   const tickHooks = [];        // fn(tMs) before every snapshot tick (the ambient simulation)
   const exprHooks = [];        // fn(conn, msg) after a real player's accepted em/ph
   const joinHooks = [];        // fn(conn) after a real player's welcome
+  const leaveHooks = [];       // fn(conn) synchronously when a live real player retires
   const renameHooks = [];      // fn(conn, requestedName) after an account rename
   const sockets = new Set();   // every counted socket's conn, including before hello (closing ones are not counted)
   const perIp = new Map();     // capKey(ip) (IPv4, or the IPv6 /64) -> counted socket count
@@ -280,6 +281,26 @@ export function createHub(cfg, opts = {}) {
       closeConn(conn, CLOSE.kicked, code, code);
     },
 
+    // Single-session enforcement (newest-wins): retire an older live socket of the same account.
+    // Different tab/device: send `{t:'session_replaced'}` and close with CLOSE.replaced (4001) so it stops completely.
+    // Same-tab reconnect: quietly retire the stale half-open socket (1000/'reconnect') without triggering session_replaced.
+    replaceSession(conn, { sameTab = false } = {}) {
+      if (!conn || gone(conn)) return false;
+      conn.replaced = true;
+      conn.sameTabReconnect = !!sameTab;
+      if (sameTab) {
+        closeConn(conn, 1000, null, 'reconnect');
+      } else {
+        if (conn.ws && conn.ws.readyState === WS_OPEN) {
+          const frame = JSON.stringify({ t: 'session_replaced' });
+          conn.ws.send(frame);
+          stats.msgsOut++; stats.bytesOut += frame.length;
+        }
+        closeConn(conn, CLOSE.replaced, null, 'session_replaced');
+      }
+      return true;
+    },
+
     // ---------- ambient players (server/ambient/sim) ----------
     // a real conn or an ambient entry by id
     entity(id) { return conns.get(id) || bots.get(id) || null; },
@@ -288,6 +309,7 @@ export function createHub(cfg, opts = {}) {
     isAmbient(x) { const id = typeof x === 'object' && x ? x.id : x; return bots.has(id); },
     onTick(fn) { tickHooks.push(fn); return () => { const i = tickHooks.indexOf(fn); if (i >= 0) tickHooks.splice(i, 1); }; },
     onJoin(fn) { joinHooks.push(fn); return () => { const i = joinHooks.indexOf(fn); if (i >= 0) joinHooks.splice(i, 1); }; },
+    onLeave(fn) { leaveHooks.push(fn); return () => { const i = leaveHooks.indexOf(fn); if (i >= 0) leaveHooks.splice(i, 1); }; },
     onRename(fn) { renameHooks.push(fn); return () => { const i = renameHooks.indexOf(fn); if (i >= 0) renameHooks.splice(i, 1); }; },
     onExpression(fn) { exprHooks.push(fn); return () => { const i = exprHooks.indexOf(fn); if (i >= 0) exprHooks.splice(i, 1); }; },
     // A bot comes online: id from the shared allocator, a list name unique among everyone online and among the
@@ -549,14 +571,15 @@ export function createHub(cfg, opts = {}) {
       if (n <= 0) perIp.delete(conn.capKey); else perIp.set(conn.capKey, n);
     }
     if (conn.phase !== 'live' || conns.get(conn.id) !== conn) {
-      // closed during hello after the hunt attached it to a holder (e.g. no_name): let it go there too
+      // closed during hello after chat/hunt attached it (e.g. no_name or concurrent replace): let it go there too
+      if (conn.account) { try { chat?.onLeave?.(conn); } catch (e) { hub.log('chat_error', { where: 'onLeave', err: e.stack }); } }
       if (conn.meta?.hunt?.holder) { try { hunt?.onLeave?.(conn); } catch (e) { hub.log('hunt_error', { where: 'onLeave', err: e.stack }); } }
       return;
     }
     conns.delete(conn.id);
     freeId(conn.id);
     if (tokenOwner.get(conn.resume) === conn) tokenOwner.delete(conn.resume);
-    if (conn.replaced || conn.visitor) names.release(conn.name, conn.nameOwner); // moved to new socket, or transient visitor nameplate
+    if ((conn.replaced && !conn.sameTabReconnect) || conn.visitor) names.release(conn.name, conn.nameOwner); // moved to new socket, or transient visitor nameplate
     else names.hold(conn.name, conn.resume, now(), conn.nameOwner, !!conn.customName);
     const leave = JSON.stringify({ t: 'leave', id: conn.id });
     for (const c of conns.values()) {
@@ -567,6 +590,9 @@ export function createHub(cfg, opts = {}) {
     try { chat?.onLeave?.(conn); } catch (e) { hub.log('chat_error', { where: 'onLeave', err: e.stack }); }
     try { fly?.onLeave?.(conn); } catch (e) { hub.log('fly_error', { where: 'onLeave', err: e.stack }); }
     try { hunt?.onLeave?.(conn); } catch (e) { hub.log('hunt_error', { where: 'onLeave', err: e.stack }); }
+    for (const fn of [...leaveHooks]) {
+      try { fn(conn); } catch (e) { hub.log('leave_hook_error', { where: 'onLeave', err: e.stack }); }
+    }
     hub.log('leave', { id: conn.id, name: conn.name, reason: conn.closeReason || 'peer' });
   }
 
@@ -715,7 +741,9 @@ export function createHub(cfg, opts = {}) {
     if (!look) return closeConn(conn, CLOSE.violation, 'invalid', 'bad_look');
     if (msg.resume !== undefined && (typeof msg.resume !== 'string' || msg.resume.length > 64)) return closeConn(conn, CLOSE.violation, 'invalid', 'bad_resume');
     if (msg.auth !== undefined && (typeof msg.auth !== 'string' || msg.auth.length > 128)) return closeConn(conn, CLOSE.violation, 'invalid', 'bad_auth');
+    if (msg.tabId !== undefined && (typeof msg.tabId !== 'string' || msg.tabId.length > 64)) return closeConn(conn, CLOSE.violation, 'invalid', 'bad_tab');
     if (msg.name !== undefined && (typeof msg.name !== 'string' || msg.name.length > NAME_RAW_MAX)) return closeConn(conn, CLOSE.violation, 'invalid', 'bad_name');
+    conn.tabId = typeof msg.tabId === 'string' && msg.tabId.length > 0 ? msg.tabId : null;
     const lookEdited = msg.lookEdited === true;
     conn.look = look;
     // level: any integer is clamped to 1..MAX_LEVEL; anything else is level 1 (Part E)
@@ -757,7 +785,9 @@ export function createHub(cfg, opts = {}) {
           conn.customName = !!owner.customName;
           owner.replaced = true;
           tokenOwner.delete(msg.resume);
-          closeConn(owner, CLOSE.replaced, 'replaced', 'replaced');
+          const sameTab = !!(owner.tabId && conn.tabId && owner.tabId === conn.tabId);
+          if (sameTab) closeConn(owner, 1000, null, 'reconnect');
+          else closeConn(owner, CLOSE.replaced, 'replaced', 'replaced');
         }
       } else {
         const heldCustom = names.isHeldCustom(msg.resume);

@@ -366,7 +366,29 @@ export function createChat(hub, env = process.env, opts = {}) {
     refreshPersonalView(conn);
   }
 
+  // Single-session enforcement (newest-wins): when an account attaches to a connection, retire any older live
+  // socket for that pid first so presence, chat, PM, hunt, year, and future modules see at most one live session.
+  function replaceOlderSessions(pid, conn) {
+    const existing = byPid.get(pid);
+    if (!existing || !existing.size) return;
+    for (const old of [...existing]) {
+      if (old === conn) continue;
+      const sameTab = !!(old.tabId && conn.tabId && old.tabId === conn.tabId);
+      log(sameTab ? 'session_reconnect_replace' : 'session_replaced', { pid, oldId: old.id, newId: conn.id });
+      if (typeof hub.replaceSession === 'function') {
+        hub.replaceSession(old, { sameTab });
+        if (byPid.get(pid)?.has(old)) detach(old);
+      } else {
+        old.replaced = true;
+        if (!sameTab) hub.send(old, { t: 'session_replaced' });
+        hub.kick(old, sameTab ? 'reconnect' : 'session_replaced');
+        detach(old);
+      }
+    }
+  }
+
   function attach(conn, row) {
+    replaceOlderSessions(row.pid, conn);
     const s = meta(conn);
     // lines seen under another account (or as a guest) never travel into this account's reports
     if (s.ringPid !== row.pid) { s.ring = []; s.histIds = new Set(); s.ringPid = row.pid; }
@@ -952,6 +974,9 @@ export function createChat(hub, env = process.env, opts = {}) {
 
     onHello(conn, msg) {
       if (hub.year && reconciledYearRef !== hub.year) reconcileYear('start');
+      if (msg && typeof msg.tabId === 'string' && msg.tabId.length > 0 && msg.tabId.length <= 64 && !conn.tabId) {
+        conn.tabId = msg.tabId;
+      }
       const s = meta(conn);
       if (isIpBanned(s.ipHash)) { log('refuse_banned_ip', { id: conn.id }); return { code: 'banned' }; }
       if (msg && typeof msg.auth === 'string' && msg.auth.length <= 128) {

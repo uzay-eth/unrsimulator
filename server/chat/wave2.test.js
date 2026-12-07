@@ -99,12 +99,13 @@ test('#176-2: own sign-out, a second tab of the same session, the admin tool and
   await k.signIn(a, 'blocker@unr.edu');
   await k.send(a, { t: 'auth_logout' });
   assert.deepEqual(after(a), { t: 'blocked', ids: [bot.pid] }, 'own sign-out');
-  // the same token on a second socket is signed out with it: each gets its own guest list
+  // a second tab with the same token replaces the older tab, then signing out returns it to its guest list
   const b1 = k.connect(); const rb = await k.signIn(b1, 'two@unr.edu');
   const b2 = k.connect({ auth: rb.token }); await tick();
-  await k.send(b2, { t: 'auth_logout' }); // b2 was never a guest before: its list is empty, b1's too
+  assert.deepEqual(k.lastOf(b1, 'session_replaced'), { t: 'session_replaced' });
+  assert.equal(b1.closed, 'session_replaced');
+  await k.send(b2, { t: 'auth_logout' }); // b2 was never a guest before: its list is empty
   assert.deepEqual(after(b2), { t: 'blocked', ids: [] });
-  assert.deepEqual(after(b1), { t: 'blocked', ids: [] });
   // the admin tool deletes the account; the poll returns the socket to guest state
   const c = k.connect();
   await k.send(c, { t: 'block', id: bot.pid });

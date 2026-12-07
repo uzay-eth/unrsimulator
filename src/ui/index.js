@@ -6,6 +6,7 @@ import './social.css';
 import './adventurer.css';
 import './hunt.css';
 import { TITLE } from '../config.js';
+import { renderSessionReplaced } from './replaced.js';
 import { h } from './util.js';
 import { ICONS } from './icons.js';
 import { createLoading } from './loading.js';
@@ -50,7 +51,7 @@ export function createUI(root, api) {
     showError(html) {
       failed = true;
       loading.hideAll(); if (title) title.el.hidden = true; if (hud) hud.el.hidden = true;
-      error.hidden = false; error.textContent = '';
+      error.hidden = false; error.className = 'ui-error'; error.textContent = '';
       const card = h('div', 'err-card');
       const icon = h('div', 'err-icon'); icon.innerHTML = ICONS.warn;
       const head = h('h1', 'err-title', api.title + " can't start");
@@ -58,13 +59,25 @@ export function createUI(root, api) {
       card.append(icon, head, msg);
       error.append(card);
     },
+    showSessionReplaced({ onReload } = {}) {
+      failed = true;
+      renderSessionReplaced(root, error, {
+        title: api.title,
+        onReload,
+        onHideSiblings: () => {
+          loading.hideAll();
+          if (title) { try { title.forceHide?.(); } catch { /* ignore */ } title.el.hidden = true; }
+          if (hud) { try { hud.closeAll?.(); } catch { /* ignore */ } hud.el.hidden = true; }
+        },
+      });
+    },
     showHUD() {
       if (failed) return;
       loading.hideAll(); // also covers ?play, where the engine skips the title screen
       if (title) title.forceHide();
       getHUD().show();
     },
-    update(dt) { if (hud) hud.update(dt); api.updateSocial?.(); },
+    update(dt) { if (failed) return; if (hud) hud.update(dt); api.updateSocial?.(); },
     openMap(opts) { if (!failed) getHUD().openMap(opts); },
     closeMap() { if (hud) hud.closeAll(); },
     get hud() { return hud; }, // test hook for the sandbox

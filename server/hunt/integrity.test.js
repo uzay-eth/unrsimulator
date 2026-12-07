@@ -117,7 +117,7 @@ test('first rule: only accounts that completed everything are ranked; nobody is 
 });
 
 // ---------------------------------------------------------------- H2 / F1 one scoring connection per account
-test('H2/F1: two tabs of one account at distant spots: only the newest scores, also after a reconnect; a handoff must travel', async (t) => {
+test('H2/F1: two tabs of one account at distant spots: newest replaces older and scores; each reconnect hop must travel', async (t) => {
   const srv = await huntServer(t, { season: active() });
   const s1 = lonely[0];
   // p, q: two common finds 22-34 m apart on a clear line, far from s1
@@ -133,53 +133,44 @@ test('H2/F1: two tabs of one account at distant spots: only the newest scores, a
   await c0.close();
   const A = await player(srv, { auth: token });
   await walkTo(A, s1);
-  const kA = (await waitFind(A, s1)).k;
-  // the newest tab takes the scoring lease at its first state (HF5, review N4-3: not at hello)
+  assert.ok((await waitFind(A, s1)).k);
+  // the newest tab immediately replaces the older tab (single-session newest-wins)
   const B = await player(srv, { auth: token });
-  const gBp = walkPick(B, p);
-  await A.next((m) => m.t === 'finds' && m.del.includes(kA), 2000); // A's finds are withdrawn at once
-  const gB = await gBp;
+  assert.deepEqual(await A.next((m) => m.t === 'session_replaced', 2000), { t: 'session_replaced' });
+  assert.equal(await A.closedP, 4001, 'the older tab is closed and cannot score');
+  assert.equal(srv.hub.hunt._internals.holders.get(`a:${account.pid}`).conns.size, 1, 'holder has one live connection');
+  const gB = await walkPick(B, p);
   assert.equal(gB.t, 'got'); assert.equal(gB.bag.seasonPoints, 1);
-  A.state(s1.x, s1.y, s1.z);
-  A.send({ t: 'pick', k: kA });
-  assert.equal((await pickErr(A, kA)).why, 'tab', 'the older tab cannot score');
-  assert.equal(A.findAt(s1), null, 'and gets no finds');
-  // A reconnects (a reload): the new connection takes the lease; B, still open, can no longer score
-  const kBq = B.findAt(q)?.k || 'B'.repeat(12);
-  await A.close();
   // B's first state was a reconnect 300 m from where the account was: a teleport for the account. A2 hops back 300 m:
   // held where the account is unless the teleport cooldown has passed (review N4, server/hunt/index.js firstState)
   await sleep(TELEPORT_COOLDOWN_MS);
   const A2 = await player(srv, { auth: token });
-  const gAp = walkPick(A2, s1); // its first state takes the lease (HF5)
-  await sleep(100);
-  B.send({ t: 'pick', k: kBq });
-  assert.equal((await pickErr(B, kBq)).why, 'tab');
-  assert.equal(B.finds().size, 0, 'the tab without the lease holds no finds');
-  const gA = await gAp;
+  assert.deepEqual(await B.next((m) => m.t === 'session_replaced', 2000), { t: 'session_replaced' });
+  assert.equal(await B.closedP, 4001, 'B is closed when A2 takes over');
+  const gA = await walkPick(A2, s1);
   assert.equal(gA.t, 'got'); assert.equal(gA.bag.seasonPoints, 2);
-  // A2 leaves: the lease goes back to B, as a jump at B's position (p): no finds, no pick until 20 m net. A2's first
-  // state was the holder's teleport (300 m from B's place); a handoff inside its cooldown would move B back to where
-  // A2 was (HF6, review N5-2), so this one waits for the cooldown to end
+  // B2 takes over at p after cooldown: a 300 m jump at p gets no finds until walking 20 m net to q
   await sleep(TELEPORT_COOLDOWN_MS);
-  await A2.close();
+  const B2 = await player(srv, { auth: token });
+  assert.deepEqual(await A2.next((m) => m.t === 'session_replaced', 2000), { t: 'session_replaced' });
+  assert.equal(await A2.closedP, 4001);
+  B2.state(p.x, p.y, p.z);
   await sleep(150);
-  B.state(p.x, p.y, p.z);
-  await sleep(150);
-  assert.equal(B.findAt(q), null, 'no finds right after the handoff');
-  B.send({ t: 'pick', k: 'Q'.repeat(12) });
-  assert.equal((await pickErr(B, 'Q'.repeat(12))).why, 'gone');
-  await walkLine(B, p, q, q.y);
-  const fq = await waitFind(B, q);
-  const n = B.frames.length;
-  B.send({ t: 'pick', k: fq.k });
-  const gq = await B.nextAfter(n, (m) => m.t === 'got' || m.t === 'err');
+  assert.equal(B2.findAt(q), null, 'no finds right after the reconnect hop');
+  B2.send({ t: 'pick', k: 'Q'.repeat(12) });
+  assert.equal((await pickErr(B2, 'Q'.repeat(12))).why, 'gone');
+  await walkLine(B2, p, q, q.y);
+  const fq = await waitFind(B2, q);
+  const n = B2.frames.length;
+  B2.send({ t: 'pick', k: fq.k });
+  const gq = await B2.nextAfter(n, (m) => m.t === 'got' || m.t === 'err');
   assert.equal(gq.t, 'got', JSON.stringify(gq)); assert.equal(gq.bag.seasonPoints, 3);
   const db = srv.hub.hunt.store.db;
   const rows = db.prepare('SELECT * FROM pickups WHERE holder = (SELECT id FROM holders WHERE pid = ?) ORDER BY id').all(account.pid);
   assert.equal(rows.length, 3); assert.ok(rows.every((r) => r.scored === 1));
-  assert.equal(new Set(rows.map((r) => r.conn)).size, 2);
-  assert.equal(JSON.parse(rows[2].path).handoffs, 1, 'the handoff is on the path');
+  assert.equal(new Set(rows.map((r) => r.conn)).size, 3);
+  assert.ok(JSON.parse(rows[2].path).hops >= 1, 'the reconnect hop is on the path');
+  await B2.close();
 });
 
 test('F1a/F3: a guest swarm never scores; at most HUNT_GUESTS_PER_IP guests per address get finds', async (t) => {

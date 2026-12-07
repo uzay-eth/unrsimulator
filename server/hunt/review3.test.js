@@ -88,58 +88,52 @@ test('High: an honest reconnect where the player was keeps going without a corre
   await sleep(150);
   assert.equal(b.count((m) => m.t === 'you'), 0, 'no correction for an honest reconnect');
   await b.close();
-  // two new tabs at once, 15 m and 19 m from where the holder was, in opposite directions: they share one reach (one
-  // burst plus MAX_SPEED x the time since). The first takes it; the second is past what refilled since, so it is the
-  // holder's teleport (on 6b2f54f each got a fresh reach of its own: no teleport, tp allowed)
+  // two sequential sessions, 15 m and 19 m from where the holder was, in opposite directions: they share one reach (one
+  // burst plus MAX_SPEED x the time since). The first takes it; the replacing second is past what refilled since, so it
+  // is the holder's teleport (on 6b2f54f each got a fresh reach of its own: no teleport, tp allowed)
   await sleep(50);
   const c1 = await player(srv, { auth: ok.token });
-  const c2 = await player(srv, { auth: ok.token });
   c1.state(P0.x + 4 + 15, P0.y, P0.z);
   await sleep(30);
+  assert.ok(far(accepted(srv, c1), { x: P0.x + 19, z: P0.z }) < 0.5, 'the first tab starts where it says');
+  const c2 = await player(srv, { auth: ok.token });
+  assert.deepEqual(await c1.next((m) => m.t === 'session_replaced', 2000), { t: 'session_replaced' });
+  assert.equal(await c1.closedP, 4001);
   c2.state(P0.x + 4 - 19, P0.y, P0.z);
   await sleep(60);
-  assert.ok(far(accepted(srv, c1), { x: P0.x + 19, z: P0.z }) < 0.5, 'the first tab starts where it says');
   c2.send({ t: 'tp', to: [P0.x, P0.z] });
   assert.equal((await c2.next((m) => m.t === 'err' && m.m === 'tp', 2000)).code, 'rate', 'the second start used the holder\'s teleport');
-  await c1.close(); await c2.close();
+  await c2.close();
 });
 
-// ---------------------------------------------------------------- Medium: secondary tab overwrites the holder position
-test('Medium: a map teleport in a secondary tab does not move the scoring place: the scoring tab reconnects where it was, uncorrected', async (t) => {
+// ---------------------------------------------------------------- Medium: replaced tab cannot overwrite the holder position
+test('Medium: an older tab is closed on replacement and cannot overwrite the scoring place: reconnect where it was stays uncorrected', async (t) => {
   const srv = await huntServer(t, { season: active() });
   const ok = await account(srv, 'twotabs@unr.edu');
   const P = lonely[4];
   const R = lonely.find((s) => far(s, P) > 500);
   const a = await player(srv, { auth: ok.token });
   for (let i = 0; i < 3; i++) { a.state(P.x, P.y, P.z + i * 0.5); await sleep(80); }
-  const b = await player(srv, { auth: ok.token }); // the most recent tab: it holds the scoring lease
+  const b = await player(srv, { auth: ok.token }); // replaces a (single-session newest-wins)
+  assert.deepEqual(await a.next((m) => m.t === 'session_replaced', 2000), { t: 'session_replaced' });
+  assert.equal(await a.closedP, 4001);
   const Q = { x: P.x + 10, y: P.y, z: P.z };
   for (let i = 0; i <= 5; i++) { b.state(P.x + i * 2, P.y, P.z); await sleep(100); }
   assert.ok(far(accepted(srv, b), Q) < 0.5);
-  // the secondary tab searches the map and lands 500+ m away (an ordinary teleport)
-  a.send({ t: 'tp', to: [R.x, R.z] });
-  await sleep(50);
-  a.state(R.x, R.y, R.z);
-  await sleep(80);
-  assert.ok(far(accepted(srv, a), R) < 0.5, 'the secondary tab landed');
-  // the scoring tab reloads: it leaves first (the lease passes to the secondary tab, which moves once), then comes
-  // back where it was. HF5 (review N4-2): the holder has one place and its teleport cooldown is checked first, so a
-  // reload inside the cooldown of the secondary tab's landing starts at the holder's place (the secondary tab's, once
-  // the lease passed to it); a page load takes longer than the 2 s cooldown, and then the scoring tab is not pulled
+  // replaced tab cannot teleport or move the holder
+  assert.equal(srv.hub.conns.has(a.w.id), false);
   await b.close();
   await sleep(50);
-  a.state(R.x + 0.5, R.y, R.z);
-  await sleep(2100);
   const b2 = await player(srv, { auth: ok.token });
   b2.state(Q.x, Q.y, Q.z);
   await sleep(150);
-  assert.equal(b2.count((m) => m.t === 'you'), 0, `the scoring tab is not pulled to the secondary tab's landing: ${JSON.stringify(b2.frames.filter((m) => m.t === 'you'))}`);
+  assert.equal(b2.count((m) => m.t === 'you'), 0, `reconnect stays uncorrected: ${JSON.stringify(b2.frames.filter((m) => m.t === 'you'))}`);
   assert.ok(far(accepted(srv, b2), Q) < 0.5);
-  await a.close(); await b2.close();
+  await b2.close();
 });
 
-// ---------------------------------------------------------------- Medium: sibling teleport reservations
-test('Medium: teleport reservations are per holder: overlapping ones in two tabs land once, a request after a landing is refused, a new tab\'s early request is void', async (t) => {
+// ---------------------------------------------------------------- Medium: holder teleport cooldown across replacing tabs
+test('Medium: teleport reservations are per holder: a request after a landing is refused, and a replacing tab\'s early request is void inside the cooldown', async (t) => {
   const srv = await huntServer(t, { season: active() });
   const ok = await account(srv, 'tptabs@unr.edu');
   const P = lonely[5];
@@ -150,24 +144,22 @@ test('Medium: teleport reservations are per holder: overlapping ones in two tabs
   const a = await player(srv, { auth: ok.token });
   for (let i = 0; i < 2; i++) { a.state(P.x + i, P.y, P.z); await sleep(80); }
   const b = await player(srv, { auth: ok.token });
+  assert.deepEqual(await a.next((m) => m.t === 'session_replaced', 2000), { t: 'session_replaced' });
+  assert.equal(await a.closedP, 4001);
   for (let i = 0; i < 2; i++) { b.state(P.x + i, P.y, P.z + 2); await sleep(80); }
-  // overlapping map searches in both tabs, both accepted as requests
-  a.send({ t: 'tp', to: [R1.x, R1.z] });
-  b.send({ t: 'tp', to: [R2.x, R2.z] });
+  b.send({ t: 'tp', to: [R1.x, R1.z] });
   await sleep(60);
-  assert.equal(a.count((m) => m.t === 'err' && m.m === 'tp') + b.count((m) => m.t === 'err' && m.m === 'tp'), 0);
-  a.state(R1.x, R1.y, R1.z);
+  assert.equal(b.count((m) => m.t === 'err' && m.m === 'tp'), 0);
+  b.state(R1.x, R1.y, R1.z);
   await sleep(80);
-  assert.ok(far(accepted(srv, a), R1) < 0.5, 'the first landing is the holder\'s teleport');
-  b.state(R2.x, R2.y, R2.z);
-  await sleep(120);
-  assert.ok(far(accepted(srv, b), R2) > 300, `the sibling's reservation is void after the first landing: at ${JSON.stringify(accepted(srv, b))}`);
-  assert.ok(b.count((m) => m.t === 'you') >= 1, 'the sibling is corrected');
-  // a request after the landing, in the other tab: the holder's cooldown
+  assert.ok(far(accepted(srv, b), R1) < 0.5, 'the first landing is the holder\'s teleport');
+  // a request after the landing: the holder's cooldown
   b.send({ t: 'tp', to: [R3.x, R3.z] });
   assert.equal((await b.next((m) => m.t === 'err' && m.m === 'tp', 2000)).code, 'rate');
-  // a new tab asks for a teleport before its first state (its own mover has no cooldown yet): void inside the holder's
+  // a new tab replaces b and asks for a teleport before its first state (its own mover has no cooldown yet): void inside the holder's
   const c = await player(srv, { auth: ok.token });
+  assert.deepEqual(await b.next((m) => m.t === 'session_replaced', 2000), { t: 'session_replaced' });
+  assert.equal(await b.closedP, 4001);
   c.send({ t: 'tp', to: [R3.x, R3.z] });
   await sleep(40);
   c.state(R1.x + 1, R1.y, R1.z);
@@ -175,7 +167,7 @@ test('Medium: teleport reservations are per holder: overlapping ones in two tabs
   c.state(R3.x, R3.y, R3.z);
   await sleep(120);
   assert.ok(far(accepted(srv, c), R3) > 200, `the early reservation is void inside the holder's cooldown: at ${JSON.stringify(accepted(srv, c))}`);
-  await a.close(); await b.close(); await c.close();
+  await c.close();
 });
 
 // ---------------------------------------------------------------- Medium: false LEAP from congestion

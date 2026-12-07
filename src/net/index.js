@@ -50,6 +50,7 @@ export function createNet(ctx, opts = {}) {
   let visitorMode = false;
   const link = createLink({
     url,
+    tabId: opts.tabId,
     getLook: () => look,
     getLevel: () => ctx.progress?.level ?? 1,
     getName: () => localName,
@@ -89,6 +90,8 @@ export function createNet(ctx, opts = {}) {
 
   const net = {
     get state() { return link.state; },
+    get tabId() { return link.tabId; },
+    get stopped() { return link.stopped; },
     get selfId() { return link.selfId; },
     get name() { return link.state === 'online' ? (link.name || localName) : (localName || link.name); },
     get count() { return link.state === 'online' ? link.count : 1; },
@@ -109,6 +112,7 @@ export function createNet(ctx, opts = {}) {
     on: link.on,
     connect() { link.connect(); },
     close() { link.close(); },
+    replaceLocally() { link.replaceLocally(); },
     sendState(player) { link.sendState(player); },
     teleport(x, z) { link.teleport(x, z); },
     emote(name) { return link.emote(name); },

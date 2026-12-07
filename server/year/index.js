@@ -1336,6 +1336,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
 
   bindAuth();
   const unJoin = hub.onJoin(onJoin);
+  const unLeave = hub.onLeave?.(cleanupConn) || (() => {});
   const unTick = hub.onTick(onTick);
   for (const c of hub.conns.values()) onJoin(c);
   const loadedLog = {
@@ -1393,6 +1394,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
       authBound = null;
       for (const rt of holders.values()) flushPendingMetres(rt);
       unJoin();
+      unLeave();
       unTick();
       states.clear();
       holders.clear();

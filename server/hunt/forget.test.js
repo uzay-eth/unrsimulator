@@ -186,11 +186,13 @@ test('I3/I4: the admin tool deletes a signed-in player while the server runs (ch
   assert.equal(hunt._internals.trails.has(`a:${pid}`), false);
 });
 
-test('I4: own deletion over real sockets: both tabs continue as guests with fresh bags, the record and the live holder go, the other player\'s standing no longer lists it', async (t) => {
+test('I4: own deletion over real sockets: newer tab replaces older, active tab continues as guest with fresh bag, record and live holder go, other player\'s standing no longer lists it', async (t) => {
   const srv = await huntServer(t, { season: activeSeason() });
   const a1 = await player(srv), b = await player(srv);
   const ra = await signIn(a1, 'selfgone@unr.edu'); const rb = await signIn(b, 'other@unr.edu');
-  const a2 = await player(srv, { auth: ra.token }); // a second tab of the same account
+  const a2 = await player(srv, { auth: ra.token }); // a second tab replaces a1 (single-session newest-wins)
+  assert.deepEqual(await a1.next((f) => f.t === 'session_replaced', 3000), { t: 'session_replaced' });
+  assert.equal(await a1.closedP, 4001);
   await sleep(50);
   const hunt = srv.hub.hunt;
   const ha = hunt.store.q.byPid.get(ra.account.pid), hb = hunt.store.q.byPid.get(rb.account.pid);
@@ -201,15 +203,13 @@ test('I4: own deletion over real sockets: both tabs continue as guests with fres
   b.send({ t: 'standing' });
   const st1 = await b.next((f) => f.t === 'standing');
   assert.equal(st1.top.length, 2, 'both listed before');
-  const n1 = a1.frames.length, n2 = a2.frames.length;
-  a1.send({ t: 'account_delete', confirm: 'delete' });
-  for (const [c, n] of [[a1, n1], [a2, n2]]) {
-    const so = await c.nextAfter(n, (f) => f.t === 'auth' && f.state === 'signed_out');
-    assert.equal(so.reason, 'deleted');
-    const g = await c.nextAfter(n, (f) => f.t === 'hunt' && f.bagToken);
-    assert.ok(g.bagToken, 'a fresh guest bag');
-    assert.equal(g.bag.points, 0);
-  }
+  const n2 = a2.frames.length;
+  a2.send({ t: 'account_delete', confirm: 'delete' });
+  const so = await a2.nextAfter(n2, (f) => f.t === 'auth' && f.state === 'signed_out');
+  assert.equal(so.reason, 'deleted');
+  const g = await a2.nextAfter(n2, (f) => f.t === 'hunt' && f.bagToken);
+  assert.ok(g.bagToken, 'a fresh guest bag');
+  assert.equal(g.bag.points, 0);
   await sleep(50);
   assert.equal(hunt.store.q.byPid.get(ra.account.pid), undefined);
   assert.equal(rowsOf(hunt.store, ha.id), 0);

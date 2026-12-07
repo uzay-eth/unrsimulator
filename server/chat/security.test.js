@@ -165,24 +165,29 @@ test('#9 smtp: bytes sent after the STARTTLS 220 (before the handshake) abort th
   } finally { f.server.close(); }
 });
 
-// ---- 6 MEDIUM: logout revokes the token on every socket that uses it ----
-test('#6 auth_logout signs out every live connection using the revoked token, not other sessions', async () => {
+// ---- 6 MEDIUM: single-session replaces older tab; auth_logout revokes only the active token, not other stored sessions ----
+test('#6 auth_logout revokes the active session token without revoking other sessions; newer tab replaces older', async () => {
   const k = setup();
   try {
     const a = k.connect();
     const res = await k.signIn(a);
-    const b = k.connect({ auth: res.token }); await tick();
-    const other = k.connect(); await k.signIn(other, `user${a.id}@unr.edu`); // same account, its own session
+    const other = k.connect();
+    const resOther = await k.signIn(other, `user${a.id}@unr.edu`); // same account, second stored session (replaces a)
+    assert.deepEqual(k.lastOf(a, 'session_replaced'), { t: 'session_replaced' });
+    assert.equal(a.closed, 'session_replaced');
+    const b = k.connect({ auth: res.token }); await tick(); // takes session back with res.token (replaces other)
+    assert.deepEqual(k.lastOf(other, 'session_replaced'), { t: 'session_replaced' });
+    assert.equal(other.closed, 'session_replaced');
     assert.equal(b.account.pid, res.account.pid);
     k.take(b);
-    await k.send(a, { t: 'auth_logout' });
+    await k.send(b, { t: 'auth_logout' });
     assert.equal(k.lastOf(b, 'auth')?.state, 'signed_out');
     assert.equal(b.account, null);
     k.now.advance(5000);
     await k.send(b, { t: 'chat', ch: 'campus', text: 'still here?' });
     assert.equal(k.lastOf(b, 'err').code, 'auth_required');
-    assert.equal(other.account?.pid, res.account.pid, 'a different session of the account stays');
-    assert.equal(k.chat._internals.auth.resolve(res.token), null);
+    assert.equal(k.chat._internals.auth.resolve(res.token), null, 'logged-out token is revoked');
+    assert.equal(k.chat._internals.auth.resolve(resOther.token)?.pid, res.account.pid, 'a different stored session token stays valid');
   } finally { k.close(); }
 });
 

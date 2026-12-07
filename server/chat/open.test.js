@@ -79,30 +79,32 @@ test('terms: an account without the current terms cannot write until it accepts 
   } finally { k.close(); }
 });
 
-test('delete my account: account, sessions, blocks, lines and messages go; every tab is signed out; a new sign-in is a new account', async () => {
+test('delete my account: account, sessions, blocks, lines and messages go; active session is signed out; a new sign-in is a new account', async () => {
   const k = setup();
   try {
     const a = k.connect(), a2 = k.connect(), b = k.connect();
     const ra = await k.signIn(a, 'del@unr.edu'); const rb = await k.signIn(b, 'other@unr.edu');
     const token = ra.token;
     const pid = ra.account.pid, other = rb.account.pid;
-    // a second tab with the same session
+    // a second tab with the same session replaces the older tab (single-session newest-wins)
     const t2 = k.connect({ auth: token }); await k.send(t2, { t: 'history', ch: 'campus' });
-    await k.send(a, { t: 'chat', ch: 'campus', text: 'my line' });
+    assert.deepEqual(k.lastOf(a, 'session_replaced'), { t: 'session_replaced' });
+    assert.equal(a.closed, 'session_replaced');
+    await k.send(t2, { t: 'chat', ch: 'campus', text: 'my line' });
     k.now.advance(3000);
-    await k.send(a, { t: 'pm', to: other, text: 'a private hello' });
+    await k.send(t2, { t: 'pm', to: other, text: 'a private hello' });
     k.now.advance(3000);
     await k.send(b, { t: 'pm', to: pid, text: 'a reply' });
-    await k.send(a, { t: 'block', id: other });
+    await k.send(t2, { t: 'block', id: other });
     await k.send(b, { t: 'report', pid, reason: 'spam' });
-    await k.send(a, { t: 'report', pid: other, reason: 'other' });
+    await k.send(t2, { t: 'report', pid: other, reason: 'other' });
     const count = (sql, ...p) => Number(k.store.db.prepare(sql).get(...p).n);
     assert.ok(count('SELECT COUNT(*) n FROM messages WHERE from_pid = ? OR to_pid = ?', pid, pid) >= 3);
-    k.take(a); k.take(t2);
-    await k.send(a, { t: 'account_delete' });
-    assert.equal(k.lastOf(a, 'err').code, 'invalid', 'a confirm field is needed');
-    await k.send(a, { t: 'account_delete', confirm: 'delete' });
-    for (const c of [a, t2]) { const m = k.lastOf(c, 'auth'); assert.equal(m.state, 'signed_out'); assert.equal(m.reason, 'deleted'); assert.equal(c.meta.s2.account, null); }
+    k.take(t2);
+    await k.send(t2, { t: 'account_delete' });
+    assert.equal(k.lastOf(t2, 'err').code, 'invalid', 'a confirm field is needed');
+    await k.send(t2, { t: 'account_delete', confirm: 'delete' });
+    const m = k.lastOf(t2, 'auth'); assert.equal(m.state, 'signed_out'); assert.equal(m.reason, 'deleted'); assert.equal(t2.meta.s2.account, null);
     assert.equal(k.store.q.accByPid.get(pid), undefined);
     assert.equal(count('SELECT COUNT(*) n FROM sessions WHERE pid = ?', pid), 0);
     assert.equal(count('SELECT COUNT(*) n FROM blocks WHERE owner = ? OR target = ?', pid, pid), 0);

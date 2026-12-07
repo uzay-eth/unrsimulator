@@ -2,7 +2,7 @@
 // With no server URL the net object stays in state 'off' and the game is the offline single-player game.
 import { createNet } from '../net/index.js';
 
-export function createPresence(ctx, { url, look } = {}) {
-  const net = createNet(ctx, { url: url || null, look });
+export function createPresence(ctx, { url, look, tabId } = {}) {
+  const net = createNet(ctx, { url: url || null, look, tabId });
   return net;
 }

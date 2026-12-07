@@ -67,9 +67,11 @@ test('e2e: sign-in, campus chat between two sockets, HTML stays text, admin CLI 
     assert.equal((await b.next((f) => f.t === 'pm')).text, 'psst');
     assert.equal(statSync(join(dir, 'secret.key')).mode & 0o777, 0o600);
 
-    // reconnect with the token: signed in again without a new code
+    // reconnect with the token on a new tab: signed in again without a new code; older tab is replaced (4001)
     const a2 = await connect({ auth: ra.token });
     assert.equal((await a2.next((f) => f.t === 'auth')).state, 'signed_in');
+    assert.deepEqual(await a.next((f) => f.t === 'session_replaced'), { t: 'session_replaced' });
+    assert.equal(await a.closedP, 4001);
 
     // report, then the moderator sees it
     b.send({ t: 'report', msgId: got.id, reason: 'spam', note: 'test' });
@@ -86,11 +88,10 @@ test('e2e: sign-in, campus chat between two sockets, HTML stays text, admin CLI 
     cli('chat', 'on');
     await b.next((x) => x.t === 'features' && x.chat === true, 3000);
 
-    // account ban: live sockets of that account are closed within the poll interval, token refused afterwards
+    // account ban: live socket of that account is closed within the poll interval, token refused afterwards
     assert.match(cli('ban', ra.account.pid, '1h', 'test'), /ban .* until/);
-    const code = await a.closedP;
+    const code = await a2.closedP;
     assert.equal(code, 4002);
-    await a2.closedP;
     assert.match(cli('bans'), /ban\s+\S+ until/);
     assert.match(cli('unban', ra.account.pid), /unban/);
     await sleep(300);

@@ -6,6 +6,7 @@ import {
 } from '../../shared/protocol.js';
 import { SOCIAL_MENU } from '../config.js';
 import { Clock, pushSample } from './interp.js';
+import { makeTabId } from './single-tab.js';
 
 const BACKOFF_MIN = 1000, BACKOFF_MAX = 30000;
 // codes after which we wait much longer before knocking again (ms)
@@ -24,7 +25,7 @@ const LEVEL_GAP_MS = LEVEL_UP_MIN_MS + 250;    // the server accepts one lv (old
 const OUT_DROP = new Set(['chat', 'pm', 'history', 'blocked', 'sys', 'pref', 'name']);
 const OUT_WAIT_MS = 4000;
 const STOP_CLOSE = new Map([[4001, 'replaced'], [4002, 'kicked'], [4003, 'version']]);
-const STOP_ERR = new Set(['banned', 'version']);
+const STOP_ERR = new Set(['banned', 'version', 'session_replaced']);
 const EMOTE_LABEL = { wave: 'waves', cheer: 'cheers!', sit: 'sits down', dance: 'dances', point: 'points', shrug: 'shrugs', clap: 'claps', laugh: 'laughs' };
 
 export function originOf(url) {
@@ -60,11 +61,13 @@ export function newRemote(id) {
   };
 }
 
-export function createLink({ url, getLook, getLevel, getName, getLookEdited, getVisitor, WS, now = () => performance.now(), rand = Math.random, storage, levelGapMs = LEVEL_GAP_MS } = {}) {
+export function createLink({ url, getLook, getLevel, getName, getLookEdited, getVisitor, tabId, WS, now = () => performance.now(), rand = Math.random, storage, levelGapMs = LEVEL_GAP_MS } = {}) {
   const WSImpl = WS || (typeof WebSocket !== 'undefined' ? WebSocket : null);
+  const clientTabId = typeof tabId === 'string' && tabId.length > 0 && tabId.length <= 64 ? tabId : makeTabId();
   const handlers = new Map();
   const link = {
     state: url && WSImpl ? 'connecting' : 'off', // 'off' only without a url; nothing happens until connect()
+    tabId: clientTabId,
     selfId: null, name: null, count: 1, features: { chat: false, pm: false, stream: false, auth: false }, weather: null,
     players: new Map(), clock: new Clock(), onCorrection: null,
     self: { x: 0, y: 0, z: 0, heading: 0, bubble: null },
@@ -120,9 +123,31 @@ export function createLink({ url, getLook, getLevel, getName, getLookEdited, get
 
   function connect() {
     if (!url || !WSImpl) return;
+    if (link.stopped === 'session_replaced') return; // replaced session stays halted until page reload ('Play here')
     wantOpen = true; link.stopped = null;
     if (ws || retryTimer) return;
     open();
+  }
+
+  function stopReplaced(closeCode = null) {
+    if (link.stopped === 'session_replaced') return;
+    wantOpen = false;
+    link.stopped = 'session_replaced';
+    link.lastErr = 'session_replaced';
+    clearTimeout(retryTimer); retryTimer = null;
+    clearInterval(keepTimer); keepTimer = null;
+    clearTimeout(lookTimer); lookTimer = null; pendingLook = null;
+    clearTimeout(lvTimer); lvTimer = null;
+    outDone();
+    const s = ws;
+    ws = null;
+    if (s) { try { s.close(1000); } catch { /* ignore */ } }
+    profilePid = null; clearedGuestName = null; link.name = null;
+    dropPlayers(); clearFinds();
+    link.count = 1; link.selfId = null; link.banners = null;
+    emit('count', link.count, null);
+    setState('off');
+    emit('stopped', { code: 'session_replaced', close: closeCode });
   }
 
   function open() {
@@ -138,7 +163,7 @@ export function createLink({ url, getLook, getLevel, getName, getLookEdited, get
       const look = currentLook();
       link.level = validLevel(getLevel?.()) || link.level || 1;
       link.serverLevel = link.level; // the server takes the hello level as is (clamped); lv steps go from here
-      const m = { t: 'hello', v: PROTOCOL_VERSION, look, level: link.level };
+      const m = { t: 'hello', v: PROTOCOL_VERSION, look, level: link.level, tabId: clientTabId };
       if (SOCIAL_MENU) m.showWhisperTargets = true;
       if (resume) m.resume = resume;
       if (authToken) m.auth = authToken;
@@ -153,7 +178,7 @@ export function createLink({ url, getLook, getLevel, getName, getLookEdited, get
       if (typeof getLookEdited === 'function' && getLookEdited()) m.lookEdited = true;
       send(m);
     };
-    ws.onmessage = (ev) => { try { onMessage(ev.data); } catch (e) { console.error('[net] message', e); } };
+    ws.onmessage = (ev) => { if (ws === sock) { try { onMessage(ev.data); } catch (e) { console.error('[net] message', e); } } };
     ws.onerror = () => { /* the close event follows; stay quiet */ };
     ws.onclose = (ev) => { if (ws === sock) onClose(ev && ev.code); };
   }
@@ -355,6 +380,10 @@ export function createLink({ url, getLook, getLevel, getName, getLookEdited, get
       case 'weather': {
         const w = validWeather(m);
         if (w) { link.weather = w; emit('weather', w); }
+        return;
+      }
+      case 'session_replaced': {
+        stopReplaced(4001);
         return;
       }
       case 'features': {
@@ -675,7 +704,8 @@ export function createLink({ url, getLook, getLevel, getName, getLookEdited, get
     requestStanding() { return send({ t: 'standing' }); },
   };
   Object.assign(link.hunt, huntApi);
-  Object.assign(link, { on, emit, connect, close, sendState, teleport, emote, phrase, setLook, setName, setLevel, chat, auth, send, newRemote, startEmote });
+  const replaceLocally = () => stopReplaced(null);
+  Object.assign(link, { on, emit, connect, close, replaceLocally, sendState, teleport, emote, phrase, setLook, setName, setLevel, chat, auth, send, newRemote, startEmote });
   link.account = null;
   return link;
 }

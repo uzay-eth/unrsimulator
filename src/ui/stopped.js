@@ -35,6 +35,7 @@ export function createStopNote(api, { onChange, onStopped }) {
   let shown = null;
   function show(d) {
     const code = d && (d.code || d.reason) ? String(d.code || d.reason) : 'kicked';
+    if (code === 'session_replaced' || code === 'replaced') return; // handled by full-screen hard stop (src/ui/index.js)
     const c = stoppedCopy(code, d && d.until);
     shown = code;
     modal.titleEl.textContent = c.title;

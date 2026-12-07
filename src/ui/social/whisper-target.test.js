@@ -129,37 +129,36 @@ test('opting out immediately removes every live mark and permanently revokes old
   const observer = await player(), first = await player(), legacy = await player({});
   await signIn(observer);
   const { token } = await signIn(first);
+  hub.tickOnce();
+  assert.ok(validWhisperTarget(observer.joined(first.id)?.whisperTarget), 'observer saw first before replace');
   const second = await player({ auth: token }); hub.tickOnce();
-  assert.deepEqual(Object.keys(second.joined(first.id)).sort(), bareJoin);
-  const ids = [first.id, second.id];
-  const old = ids.map(id => observer.joined(id).whisperTarget);
-  assert.ok(old.every(validWhisperTarget)); assert.notEqual(old[0], old[1]);
+  assert.ok(first.ws.json().some(m => m.t === 'session_replaced'), 'older tab replaced on second connect');
+  assert.equal(first.ws.closeCode, 4001, 'older tab closed with 4001');
+  assert.equal(observer.ws.json().some(m => m.t === 'leave' && m.id === first.id), true, 'observer saw older tab leave');
+  const old = observer.joined(second.id).whisperTarget;
+  assert.ok(validWhisperTarget(old));
   observer.ws.sent.length = legacy.ws.sent.length = 0;
-  first.send({ t: 'pm_pref', from: 'nobody' });
-  for (const id of ids) {
-    assert.deepEqual(Object.keys(observer.joined(id)).sort(), bareJoin);
-    assert.equal(legacy.joined(id), undefined);
-  }
+  second.send({ t: 'pm_pref', from: 'nobody' });
+  assert.deepEqual(Object.keys(observer.joined(second.id)).sort(), bareJoin);
+  assert.equal(legacy.joined(second.id), undefined);
   const late = await player(); hub.tickOnce();
-  assert.ok(ids.every(id => !Object.hasOwn(late.joined(id), 'whisperTarget')));
+  assert.ok(!Object.hasOwn(late.joined(second.id), 'whisperTarget'));
   observer.ws.sent.length = 0;
-  const pid = first.last('auth').account.pid;
+  const pid = second.last('auth').account.pid;
   observer.send({ t: 'block', id: pid }); observer.send({ t: 'unblock', id: pid });
   assert.equal(observer.ws.json().filter(m => m.t === 'join').length, 0, 'hidden identities emit no addressing updates');
-  for (const address of old) {
-    // A stale opaque address takes precedence even if a caller supplies a legacy fallback.
-    refused(observer, { t: 'pm', whisperTarget: address, to: pid, text: 'Withdrawn' }, 'pm_refused');
-    now.advance(5000);
-  }
-  second.send({ t: 'pm_pref', from: 'everyone' });
-  const renewed = ids.map(id => observer.joined(id).whisperTarget);
-  assert.ok(renewed.every(address => validWhisperTarget(address) && !old.includes(address)));
-  refusedPm(observer, old[0], 'Still revoked', 'pm_refused');
+  // A stale opaque address takes precedence even if a caller supplies a legacy fallback.
+  refused(observer, { t: 'pm', whisperTarget: old, to: pid, text: 'Withdrawn' }, 'pm_refused');
   now.advance(5000);
-  pm(observer, renewed[1], 'Opted back in'); assert.equal(first.last('pm')?.text, 'Opted back in');
-  first.send({ t: 'auth_logout' });
-  assert.ok(ids.every(id => !Object.hasOwn(observer.joined(id), 'whisperTarget')));
-  now.advance(5000); refusedPm(observer, renewed[0], 'After logout', 'pm_refused');
+  second.send({ t: 'pm_pref', from: 'everyone' });
+  const renewed = observer.joined(second.id).whisperTarget;
+  assert.ok(validWhisperTarget(renewed) && renewed !== old);
+  refusedPm(observer, old, 'Still revoked', 'pm_refused');
+  now.advance(5000);
+  pm(observer, renewed, 'Opted back in'); assert.equal(second.last('pm')?.text, 'Opted back in');
+  second.send({ t: 'auth_logout' });
+  assert.ok(!Object.hasOwn(observer.joined(second.id), 'whisperTarget'));
+  now.advance(5000); refusedPm(observer, renewed, 'After logout', 'pm_refused');
 });
 
 test('PM switch and disconnect revoke addresses without changing the default presence contract', async t => {
@@ -182,11 +181,9 @@ test('PM switch and disconnect revoke addresses without changing the default pre
 test('nearby observers get byte-identical withdrawal, refusal and restoration for block and preference changes', async t => {
   const { hub, player, signIn, now, chat } = campus(t);
   const viewer = await player(), receiver = await player(), outsider = await player();
-  const viewerLogin = await signIn(viewer), receiverLogin = await signIn(receiver);
-  const secondViewer = await player({ auth: viewerLogin.token, showWhisperTargets: true });
-  const secondReceiver = await player({ auth: receiverLogin.token, showWhisperTargets: true });
+  await signIn(viewer); await signIn(receiver);
   await signIn(outsider); hub.tickOnce();
-  const viewers = [viewer, secondViewer], targets = [receiver, secondReceiver];
+  const viewers = [viewer], targets = [receiver];
   const outsiderMarks = targets.map(p => outsider.joined(p.id).whisperTarget);
   const transcript = (action) => {
     for (const p of viewers) p.ws.sent.length = 0;
@@ -217,37 +214,37 @@ test('nearby observers get byte-identical withdrawal, refusal and restoration fo
   };
   const previous = viewers.map(p => p.joined(receiver.id).whisperTarget);
   const hidden = transcript(() => receiver.send({t:'block', playerId:viewer.id}));
-  assert.ok(hidden.every(frames => frames.length === 2 && frames.every(f => !Object.hasOwn(JSON.parse(f),'whisperTarget'))));
+  assert.ok(hidden.every(frames => frames.length === 1 && frames.every(f => !Object.hasOwn(JSON.parse(f),'whisperTarget'))));
   assert.deepEqual(targets.map(p => outsider.joined(p.id).whisperTarget), outsiderMarks);
   const denied = transcript(() => viewers.forEach((p,i) => pm(p, previous[i], 'Checking')));
   assert.ok(denied.every(frames => frames.length === 1 && JSON.parse(frames[0]).code === 'pm_refused'));
   const visible = restore(() => receiver.send({t:'unblock', playerId:viewer.id}));
-  assert.ok(visible.every(frames => frames.length === 2 && frames.every(f => validWhisperTarget(JSON.parse(f).whisperTarget))));
+  assert.ok(visible.every(frames => frames.length === 1 && frames.every(f => validWhisperTarget(JSON.parse(f).whisperTarget))));
   now.advance(5000);
   assert.deepEqual(transcript(() => receiver.send({t:'pm_pref', from:'nobody'})), hidden);
   assert.deepEqual(transcript(() => viewers.forEach((p,i) => pm(p, previous[i], 'Checking'))), denied);
   assert.deepEqual(restore(() => receiver.send({t:'pm_pref', from:'everyone'})), visible);
 });
 
-test('guests and shared-token sign-outs never receive a grant, even transiently', async t => {
+test('guests and signed-out sockets never receive a grant, even transiently', async t => {
   const { hub, player, signIn } = campus(t);
   const a = await player(), b = await player();
   await signIn(b); hub.tickOnce();
   assert.ok(a.ws.json().every(frame => !frame.whisperTarget));
   const { token } = await signIn(a);
   const sibling = await player({auth: token, showWhisperTargets: true}); hub.tickOnce();
-  const previous = a.joined(b.id).whisperTarget;
+  assert.ok(a.ws.json().some(frame => frame.t === 'session_replaced'), 'older tab replaced');
+  assert.equal(a.ws.closeCode, 4001, 'older tab closed with 4001');
+  const previous = sibling.joined(b.id).whisperTarget;
   assert.ok(validWhisperTarget(previous));
-  for (const p of [a,sibling]) p.ws.sent.length = 0;
-  a.send({t:'auth_logout'});
-  for (const p of [a,sibling]) {
-    assert.equal(p.last('auth')?.state, 'signed_out');
-    assert.deepEqual(Object.keys(p.joined(b.id)).sort(), bareJoin);
-    assert.ok(p.ws.json().every(frame => !frame.whisperTarget));
-    refusedPm(p, previous, 'Signed out', 'auth_required');
-  }
+  sibling.ws.sent.length = 0;
+  sibling.send({t:'auth_logout'});
+  assert.equal(sibling.last('auth')?.state, 'signed_out');
+  assert.deepEqual(Object.keys(sibling.joined(b.id)).sort(), bareJoin);
+  assert.ok(sibling.ws.json().every(frame => !frame.whisperTarget));
+  refusedPm(sibling, previous, 'Signed out', 'auth_required');
   b.send({t:'pm_pref',from:'nobody'}); b.send({t:'pm_pref',from:'everyone'});
-  for (const p of [a,sibling]) assert.ok(p.ws.json().every(frame => !frame.whisperTarget));
+  assert.ok(sibling.ws.json().every(frame => !frame.whisperTarget));
 });
 
 test('a restored address is fresh, viewer-bound, and unavailable to a muted viewer', async t => {

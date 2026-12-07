@@ -33,7 +33,7 @@ function tool(srv, args) {
   try { return { code: run(args, { store, huntStore, out: (l) => out.push(l), env: { USER: 'tester' } }), text: out.join('\n') }; } finally { store.close(); huntStore.close(); }
 }
 
-test('sign-out right after a burst of chat messages passes the hub\'s rate gate: the session is revoked, the other tab signed out', async (t) => {
+test('sign-out right after a burst of chat messages passes the hub\'s rate gate: the session is revoked after single-session takeover', async (t) => {
   const srv = await huntServer(t, { env: { CHAT_ENABLED: '1', PM_ENABLED: '1' } });
   const cs = srv.hub.chat._internals.store;
   const a1 = await player(srv);
@@ -41,20 +41,21 @@ test('sign-out right after a burst of chat messages passes the hub\'s rate gate:
   const pid = ra.account.pid;
   const a2 = await player(srv, { auth: ra.token });
   await a2.next((f) => f.t === 'auth' && f.state === 'signed_in', 3000);
+  assert.deepEqual(await a1.next((f) => f.t === 'session_replaced', 3000), { t: 'session_replaced' });
+  assert.equal(await a1.closedP, 4001);
   assert.equal(count(cs, 'SELECT COUNT(*) n FROM sessions WHERE pid = ?', pid), 1);
-  const n = a1.frames.length;
-  for (let i = 0; i < 14; i++) a1.send({ t: 'history', ch: 'campus' }); // the hub's bucket for chat messages holds 10
-  a1.send({ t: 'auth_logout' });
-  const out = await a1.nextAfter(n, (f) => f.t === 'auth' && f.state === 'signed_out', 3000);
+  const n = a2.frames.length;
+  for (let i = 0; i < 14; i++) a2.send({ t: 'history', ch: 'campus' }); // the hub's bucket for chat messages holds 10
+  a2.send({ t: 'auth_logout' });
+  const out = await a2.nextAfter(n, (f) => f.t === 'auth' && f.state === 'signed_out', 3000);
   assert.ok(out, 'signed out');
-  assert.ok(a1.frames.slice(n).some((f) => f.t === 'err' && f.code === 'rate'), 'the burst itself was refused (the gate was full)');
+  assert.ok(a2.frames.slice(n).some((f) => f.t === 'err' && f.code === 'rate'), 'the burst itself was refused (the gate was full)');
   assert.equal(count(cs, 'SELECT COUNT(*) n FROM sessions WHERE pid = ?', pid), 0, 'the session is revoked');
-  await a2.next((f) => f.t === 'auth' && f.state === 'signed_out', 3000);
   // a guest's sign-out is gated like any other message
-  const m = a1.frames.length;
-  for (let i = 0; i < 14; i++) a1.send({ t: 'auth_logout' });
+  const m = a2.frames.length;
+  for (let i = 0; i < 14; i++) a2.send({ t: 'auth_logout' });
   await sleep(150);
-  assert.ok(a1.frames.slice(m).some((f) => f.t === 'err' && f.code === 'rate'));
+  assert.ok(a2.frames.slice(m).some((f) => f.t === 'err' && f.code === 'rate'));
 });
 
 test('everything switched off at run time: a connection still signed in can sign out through the hub\'s gate', async (t) => {

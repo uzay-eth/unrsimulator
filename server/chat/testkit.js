@@ -45,9 +45,9 @@ export function setup(env = { CHAT_ENABLED: '1', PM_ENABLED: '1' }, cfg = {}) {
   const kit = {
     now, hub, store, mailer, chat,
     /** connect a client: runs onHello like core would; returns conn or {refused} */
-    connect({ ip = '10.0.0.1', x = 0, z = 0, auth } = {}) {
-      const conn = { id: nextId++, name: `Guest ${nextId}`, ip, origin: 'http://127.0.0.1:5173', look: {}, pos: { x, y: 0, z }, account: null, meta: {}, inbox: [] };
-      const res = chat.onHello(conn, { t: 'hello', v: 1, look: {}, ...(auth ? { auth } : {}) });
+    connect({ ip = '10.0.0.1', x = 0, z = 0, auth, tabId } = {}) {
+      const conn = { id: nextId++, name: `Guest ${nextId}`, ip, origin: 'http://127.0.0.1:5173', look: {}, pos: { x, y: 0, z }, account: null, meta: {}, inbox: [], ...(tabId ? { tabId } : {}) };
+      const res = chat.onHello(conn, { t: 'hello', v: 1, look: {}, ...(auth ? { auth } : {}), ...(tabId ? { tabId } : {}) });
       if (res && res.code) return { refused: res.code, conn };
       hub.conns.set(conn.id, conn);
       return conn;

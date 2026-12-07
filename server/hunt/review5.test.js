@@ -275,37 +275,34 @@ test('N4-2: an honest reconnect still resumes, also up on the top row (no foul, 
   await a.close();
 });
 
-// ================================================================= N4-3 (MEDIUM): tabs before any state, handoffs
-test('N4-3: tabs opened before any state, walking in parallel: the lease goes to the newest tab with a position, a handoff is a hop from the holder\'s place, and a non-lease tab\'s walking is not the path', async (t) => {
+// ================================================================= N4-3 (MEDIUM): single-session takeover and reconnect hop path
+test('N4-3: a newer tab replaces the older before any state; a distant reconnect records only its own walking and flags RECONNECT-HOP', async (t) => {
   const srv = await huntServer(t, { season: active() });
   const ok = await account(srv, 'n43@unr.edu');
   const A = lonely.find((s) => approach(s)), B = lonely.find((s) => far(s, A) > 250 && far(s, A) < 600);
   const ap = approach(A);
-  const t1 = await player(srv, { auth: ok.token }), t2 = await player(srv, { auth: ok.token });
-  // the older tab moves first, then the newer one 250+ m away: the newer takes the lease, judged against t1's place
-  t1.state(ap.x, C.heightAt(ap.x, ap.z), ap.z); await sleep(60);
+  const t1 = await player(srv, { auth: ok.token });
+  const t2 = await player(srv, { auth: ok.token });
+  assert.deepEqual(await t1.next((m) => m.t === 'session_replaced', 2000), { t: 'session_replaced' });
+  assert.equal(await t1.closedP, 4001, 'older tab is closed immediately on takeover');
   t2.state(B.x, B.y, B.z); await sleep(60);
   const h = srv.hub.hunt._internals.holders.get(`a:${ok.account.pid}`);
-  assert.equal(h.lease, srv.hub.conns.get(t2.w.id), 'the newest tab with a position scores');
-  // t1 walks back and forth on its line, 100 m, while t2 stands
-  for (let k = 0; k < 5; k++) {
-    await line(t1, { x: ap.x, z: ap.z }, { x: A.x + ap.dx * 14, z: A.z + ap.dz * 14 }, terr, { step: 1.6 });
-    await line(t1, { x: A.x + ap.dx * 14, z: A.z + ap.dz * 14 }, { x: ap.x, z: ap.z }, terr, { step: 1.6 });
-  }
+  assert.equal(h.conns.size, 1, 'holder keeps exactly one live connection');
+  assert.equal(h.lease, srv.hub.conns.get(t2.w.id), 'the sole live tab scores');
   await sleep(2100);
-  await t2.close(); // the lease passes to t1, 250+ m from the holder's place
-  await sleep(100);
-  await line(t1, { x: ap.x, z: ap.z }, A, (x, z, last) => terr(x, z, last, A), { step: 1.6 });
-  const fd = await waitFind(t1, A);
+  const t3 = await player(srv, { auth: ok.token }); // replaces t2, 250+ m away at ap
+  assert.deepEqual(await t2.next((m) => m.t === 'session_replaced', 2000), { t: 'session_replaced' });
+  assert.equal(await t2.closedP, 4001);
+  await line(t3, { x: ap.x, z: ap.z }, A, (x, z, last) => terr(x, z, last, A), { step: 1.6 });
+  const fd = await waitFind(t3, A);
   assert.ok(fd);
-  assert.equal((await pickAnswer(t1, fd.k)).t, 'got');
+  assert.equal((await pickAnswer(t3, fd.k)).t, 'got');
   const r = storedRows(srv, ok.account.pid).at(-1);
-  assert.ok(r.p.distM < 40, `only the walking after the handoff is the path: ${r.p.distM} m (824b1f6: the tab's 100 m)`);
-  assert.equal(r.p.handoffs, 1);
-  assert.ok(r.p.hops >= 1 && r.p.hopMaxM > 200, `the handoff is a hop from the holder's place: ${r.p.hops}, ${r.p.hopMaxM} m`);
+  assert.ok(r.p.distM < 40, `only the walking after the reconnect is the path: ${r.p.distM} m`);
+  assert.ok(r.p.hops >= 1 && r.p.hopMaxM > 200, `the reconnect is a hop from the holder's place: ${r.p.hops}, ${r.p.hopMaxM} m`);
   const row = rows(reportOf(srv, ok.account.pid)).at(-1);
   assert.ok(/RECONNECT-HOP/.test(row), row);
-  await t1.close();
+  await t3.close();
 });
 
 // ================================================================= N4-4 (MEDIUM): sign-in on a live tab

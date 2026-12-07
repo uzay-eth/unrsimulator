@@ -364,7 +364,7 @@ test('block: blocked user disappears from your chat and history and cannot PM yo
   } finally { k.close(); }
 });
 
-test('PMs: delivered to every tab of the receiver; "nobody" preference refuses with the same neutral code', async () => {
+test('PMs: newest session replaces older tab and receives PMs; "nobody" preference refuses with the same neutral code', async () => {
   const k = setup();
   try {
     const a = k.connect(); const b = k.connect({ ip: '10.0.0.2' });
@@ -372,29 +372,32 @@ test('PMs: delivered to every tab of the receiver; "nobody" preference refuses w
     await k.signIn(a);
     const b2 = k.connect({ ip: '10.0.0.2', auth: r.token });
     await new Promise((x) => setImmediate(x));
+    assert.deepEqual(k.lastOf(b, 'session_replaced'), { t: 'session_replaced' }, 'older tab is notified of replacement');
+    assert.equal(b.closed, 'session_replaced', 'older tab is closed');
+    assert.equal(b.account, null, 'older tab is detached');
     k.take(b); k.take(b2);
-    await k.send(a, { t: 'pm', to: b.account.pid, text: 'hi there <b>bold</b>' });
-    const got = k.lastOf(b, 'pm');
-    assert.deepEqual({ ...got, id: 0, ts: 0 }, { t: 'pm', id: 0, ts: 0, from: { pid: a.account.pid, name: a.account.displayName }, to: { pid: b.account.pid, name: b.account.displayName }, text: 'hi there <b>bold</b>' });
-    assert.equal(k.lastOf(b2, 'pm').text, 'hi there <b>bold</b>', 'second tab');
+    await k.send(a, { t: 'pm', to: b2.account.pid, text: 'hi there <b>bold</b>' });
+    const got = k.lastOf(b2, 'pm');
+    assert.deepEqual({ ...got, id: 0, ts: 0 }, { t: 'pm', id: 0, ts: 0, from: { pid: a.account.pid, name: a.account.displayName }, to: { pid: b2.account.pid, name: b2.account.displayName }, text: 'hi there <b>bold</b>' });
+    assert.equal(k.lastOf(b, 'pm'), undefined, 'replaced tab gets no PM');
     assert.equal(k.lastOf(a, 'pm').text, 'hi there <b>bold</b>', 'sender echo');
-    await k.send(b, { t: 'pm_pref', from: 'nobody' });
+    await k.send(b2, { t: 'pm_pref', from: 'nobody' });
     assert.deepEqual(k.lastOf(b2, 'pref'), { t: 'pref', pmPref: 'nobody', selfMuted: false });
     k.now.advance(5000);
-    await k.send(a, { t: 'pm', to: b.account.pid, text: 'still there?' });
+    await k.send(a, { t: 'pm', to: b2.account.pid, text: 'still there?' });
     assert.equal(k.lastOf(a, 'err').code, 'pm_refused');
     await k.send(a, { t: 'pm', to: 'ZZZZZZZZZZZZ', text: 'unknown' });
     assert.equal(k.lastOf(a, 'err').code, 'pm_refused', 'unknown account: same code');
-    await k.send(a, { t: 'pm', playerId: b.id, text: 'by player id' });
+    await k.send(a, { t: 'pm', playerId: b2.id, text: 'by player id' });
     assert.equal(k.lastOf(a, 'err').code, 'pm_refused');
-    await k.send(b, { t: 'pm_pref', from: 'everyone' });
+    await k.send(b2, { t: 'pm_pref', from: 'everyone' });
     k.now.advance(5000); k.take(a);
-    await k.send(a, { t: 'pm', playerId: b.id, text: 'by player id' });
-    assert.equal(k.lastOf(b, 'pm').text, 'by player id');
-    await k.send(b, { t: 'history', ch: 'pm' });
-    assert.deepEqual(k.lastOf(b, 'history').items.map((i) => i.text), ['hi there <b>bold</b>', 'by player id']);
-    await k.send(b, { t: 'pm_pref', from: 'maybe' });
-    assert.equal(k.lastOf(b, 'err').code, 'invalid');
+    await k.send(a, { t: 'pm', playerId: b2.id, text: 'by player id' });
+    assert.equal(k.lastOf(b2, 'pm').text, 'by player id');
+    await k.send(b2, { t: 'history', ch: 'pm' });
+    assert.deepEqual(k.lastOf(b2, 'history').items.map((i) => i.text), ['hi there <b>bold</b>', 'by player id']);
+    await k.send(b2, { t: 'pm_pref', from: 'maybe' });
+    assert.equal(k.lastOf(b2, 'err').code, 'invalid');
   } finally { k.close(); }
 });
 

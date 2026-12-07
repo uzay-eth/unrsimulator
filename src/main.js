@@ -7,6 +7,7 @@ import { colorwayColors } from './costume/index.js';
 import { EMOTES, EMOTE_LABELS, PHRASES, CLASSES, BANNERS, STYLES, COLORWAYS } from '../shared/protocol.js';
 import { installPhoto } from './photo/boot.js';
 import { lifeOn } from './life/switch.js';
+import { createSingleTabGuard, makeTabId } from './net/single-tab.js';
 
 document.title = TITLE;
 const params = new URLSearchParams(location.search);
@@ -33,7 +34,7 @@ const api = {
   world: null,
   places: [],
   onPlay(look) {
-    if (!engine) return;
+    if (!engine || sessionReplaced) return;
     if (look) engine.setLook(look);
     engine.start();
     ui.showHUD();
@@ -50,6 +51,16 @@ const api = {
 };
 
 const ui = createUI(uiRoot, api);
+const tabId = makeTabId();
+let sessionReplaced = false;
+let tabGuard = null;
+function handleSessionReplaced() {
+  if (sessionReplaced) return;
+  sessionReplaced = true;
+  tabGuard?.dispose?.();
+  engine?.haltForReplaced?.();
+  ui.showSessionReplaced();
+}
 const pwa = webgl2 && PWA.app ? import('./pwa/index.js').then((m) => m.initPwa(uiRoot)).catch(() => null) : null; // src/pwa: lazy, off the first frame; not even fetched while the app is off (VITE_PWA)
 
 async function boot() {
@@ -58,6 +69,7 @@ async function boot() {
       <p>Try a current version of Chrome, Edge, Firefox or Safari (iOS 15+), and make sure hardware acceleration is turned on.</p>`);
     return;
   }
+  tabGuard = createSingleTabGuard({ tabId, onReplaced: handleSessionReplaced });
   try {
     const snowOn = params.has('snow') ? params.get('snow') !== '0' : SNOWBALL;
     const snowMod = snowOn ? await import('./snow/index.js') : null;
@@ -70,7 +82,8 @@ async function boot() {
     let preOnboardBody = null;
     if (onboardOn) { try { preOnboardBody = localStorage.getItem('unr-real-body-v1'); } catch { /* private mode */ } }
     const onboardUI = onboardOn ? import('./onboard/index.js') : null; // src/onboard: lazy, fetched only while VITE_ONBOARD=1 or ?onboard=1
-    engine = new Engine(document.getElementById('app'), params);
+    if (sessionReplaced) return;
+    engine = new Engine(document.getElementById('app'), params, { tabId });
     api.input = engine.input.api();
     api.emotes = EMOTES; api.phrases = PHRASES; api.emoteLabels = EMOTE_LABELS;
     api.emote = (name) => engine.doEmote(name);
@@ -79,6 +92,11 @@ async function boot() {
     engine.events.addEventListener('modechange', (e) => api.onModeChange?.(e.detail.mode));
     ui.setProgress(0.01, 'Starting up');
     await engine.load((f, label) => ui.setProgress(f, label));
+    if (sessionReplaced) { engine.haltForReplaced(); return; }
+    engine.net?.on?.('stopped', (ev) => {
+      if (ev && (ev.code === 'session_replaced' || ev.code === 'replaced')) handleSessionReplaced();
+    });
+    if (engine.net?.stopped === 'session_replaced' || engine.net?.stopped === 'replaced') { handleSessionReplaced(); return; }
     api.world = engine.world;
     api.net = engine.net;
     api.progress = engine.progress;
@@ -117,6 +135,7 @@ async function boot() {
       const baseStep = engine.step.bind(engine);
       engine.step = (dt) => { baseStep(dt); fly.update(dt); };
     }
+    if (sessionReplaced) { engine.haltForReplaced(); return; }
     engine.run(ui);
     if (FIRST_YEAR) (await import('./year/index.js')).installYear(engine, api); // @first-year
     if (paintNOn(PAINT_N, params)) bootPaintN(engine, ui, api); // night/paint-n: lazy chunk; must stay before the HUD is built
@@ -126,11 +145,13 @@ async function boot() {
     if (lifeOn(params)) import('./life/index.js').then((m) => m.startLife(engine, params)).catch((e) => console.error('life', e)); // campus wildlife, lazy
     if (MMO) await import('./mmo/index.js').then((m) => m.installMmo(engine, api, ui)).catch((e) => console.error('mmo', e)); // src/mmo: lazy, fetched only while VITE_MMO=1
     if (import.meta.env.VITE_YEAR_LABELS === '1') await import('./year/academics/index.js').then((m) => m.installAcademics(engine, api, ui)).catch((e) => console.error('academics', e)); // wave 3 YEAR: lazy, compiled & fetched only while VITE_YEAR_LABELS=1
+    if (sessionReplaced) { engine.haltForReplaced(); return; }
     if (calmUI) await calmUI.then((m) => m.installCalm(engine, api, ui, uiRoot)).catch((e) => console.error('calm', e));
     if (onboardUI) await onboardUI.then((m) => m.installOnboard(engine, api, ui, uiRoot, params, { preBody: preOnboardBody })).catch((e) => console.error('onboard', e));
     if (import.meta.env.VITE_XMAS === '1') await import('./xmas/index.js').then((m) => m.installXmas(engine, api, ui, uiRoot, params)).catch((e) => console.error('xmas', e)); // @xmas
     // real look: Play becomes usable when the player's realistic body is ready, or after 2.5 s (then it fades in)
     await playerBodyReady(engine, 2500);
+    if (sessionReplaced) { engine.haltForReplaced(); return; }
     if (params.has('play') || params.has('cam')) {
       // ?look=adventurer:<class>:<colourway>:<banner>  or  ?look=student  (screenshots and testing)
       if (params.has('look')) {
