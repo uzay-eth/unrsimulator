@@ -1,0 +1,638 @@
+/* Wave 3 YEAR academic UI: hover detail card, MENU Character slot, department directory, and building proximity bar. */
+
+/* ---- Desktop hover inspector card ---- */
+.yr-hover {
+  position: fixed;
+  z-index: 46;
+  pointer-events: none;
+  min-width: 224px;
+  max-width: 310px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(11, 22, 38, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-left: 3px solid var(--yr-accent, #8fb8ee);
+  color: #f1f5f9;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(10px);
+  font: 500 12.5px/1.35 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+.yr-hover.is-staff {
+  background: rgba(34, 25, 11, 0.94);
+  border-color: rgba(241, 223, 164, 0.34);
+  border-left-color: #f1dfa4;
+}
+.yr-hover-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 5px;
+}
+.yr-hover-dot, .yr-bldg-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--yr-accent, #8fb8ee);
+  flex: none;
+}
+.yr-hover-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #fff;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yr-hover-lv {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+}
+.yr-hover-kind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+.yr-hover-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(143, 184, 238, 0.18);
+  color: #cfe3fc;
+}
+.yr-hover-badge.is-staff {
+  background: rgba(241, 223, 164, 0.22);
+  color: #f7e6ad;
+}
+.yr-hover-standing {
+  font-size: 11px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+.yr-hover-meta {
+  display: grid;
+  gap: 3px;
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+  padding-top: 6px;
+}
+.yr-hover-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+}
+.yr-hover-kv span { color: #94a3b8; flex: none; }
+.yr-hover-kv strong { color: #f8fafc; text-align: right; font-weight: 600; }
+
+/* Person menu subtitle */
+.yr-pmenu-sub {
+  font-size: 11px;
+  line-height: 1.3;
+  color: rgba(226, 232, 240, 0.82);
+  padding: 3px 10px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* ---- Character page Academic Record slot (Theme A Ornate & Theme B Calm Glass) ---- */
+.yr-acad-host { margin: 10px 0 12px; }
+.yr-acad-slot {
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 3px solid var(--yr-accent, #8fb8ee);
+}
+.mmo-theme-a .yr-acad-slot {
+  background: rgba(22, 16, 10, 0.55);
+  border-color: rgba(212, 175, 110, 0.30);
+}
+.yr-acad-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.yr-acad-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+.yr-standing-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(241, 223, 164, 0.18);
+  color: #f6e4aa;
+  border: 1px solid rgba(241, 223, 164, 0.32);
+}
+.yr-acad-rows {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.yr-acad-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.yr-acad-k { opacity: 0.72; flex: none; }
+.yr-acad-v { text-align: right; font-weight: 600; }
+.yr-acad-v.is-muted { opacity: 0.78; font-style: italic; }
+
+.yr-credits-box { margin-bottom: 8px; }
+.yr-credits-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  margin-bottom: 4px;
+}
+.yr-credits-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.yr-credits-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--yr-accent, #58a6ff), #f1dfa4);
+  transition: width 0.25s ease;
+}
+.yr-standing-steps {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 10px;
+  opacity: 0.6;
+}
+.yr-standing-steps .is-cur { opacity: 1; font-weight: 700; color: #f6e4aa; }
+.yr-standing-steps .is-done { opacity: 0.85; }
+.yr-inprog {
+  margin: 8px 0;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  display: grid;
+  gap: 5px;
+}
+.yr-inprog-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f6e4aa;
+  letter-spacing: 0.02em;
+}
+.yr-inprog-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+.yr-inprog-name { font-weight: 600; }
+.yr-inprog-meta { opacity: 0.82; font-variant-numeric: tabular-nums; }
+.yr-acad-note {
+  margin: 6px 0 8px;
+  font-size: 11.5px;
+  line-height: 1.38;
+  opacity: 0.82;
+}
+.yr-acad-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.yr-acad-btn {
+  padding: 7px 12px;
+  min-height: 36px;
+  border-radius: 8px;
+  border: 1px solid rgba(241, 223, 164, 0.38);
+  background: rgba(241, 223, 164, 0.14);
+  color: inherit;
+  font: 600 12px/1.2 system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+}
+.yr-acad-btn:hover { background: rgba(241, 223, 164, 0.24); }
+
+/* ---- Building proximity banner (appears ONLY near a real UNR department building) ---- */
+.yr-bldg-bar {
+  position: fixed;
+  left: 50%;
+  top: calc(var(--sat, 0px) + 56px);
+  transform: translateX(-50%);
+  z-index: 34;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: min(660px, calc(100vw - 24px));
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: rgba(11, 22, 38, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-left: 4px solid var(--yr-accent, #8fb8ee);
+  color: #f8fafc;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(10px);
+  font: 500 12.5px/1.35 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+.yr-bldg-top { display: flex; align-items: flex-start; gap: 10px; }
+.yr-bldg-info { min-width: 0; flex: 1; }
+.yr-bldg-title { display: flex; align-items: center; gap: 7px; font-size: 13.5px; line-height: 1.25; }
+.yr-bldg-title strong { white-space: normal; overflow-wrap: break-word; }
+.yr-bldg-sub { font-size: 11.5px; color: #cbd5e1; margin-top: 2px; white-space: normal; overflow-wrap: break-word; line-height: 1.3; }
+.yr-bldg-course {
+  font-size: 11.5px;
+  color: #f6e4aa;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.yr-bldg-acts { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 2px; }
+.yr-class-prog { display: grid; gap: 4px; min-width: 210px; font-size: 11.5px; color: #f6e4aa; }
+
+.yr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.10);
+  color: #f8fafc;
+  font: 600 12px/1.2 system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.yr-btn:disabled { opacity: 0.52; cursor: not-allowed; }
+.yr-btn-pri {
+  background: linear-gradient(180deg, #d8aa4a, #b48228);
+  border-color: #f0cf80;
+  color: #161108;
+}
+.yr-btn-sec {
+  background: rgba(45, 114, 184, 0.34);
+  border-color: rgba(143, 184, 238, 0.48);
+}
+.yr-btn-lock,
+.yr-btn-lock.is-locked {
+  background: rgba(148, 163, 184, 0.08);
+  color: #a6b7cc;
+  border: 1px dashed rgba(148, 163, 184, 0.38);
+  opacity: 0.86;
+  cursor: not-allowed;
+}
+.yr-lock-ic { flex: none; opacity: 0.85; }
+.yr-btn-ghost {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #cbd5e1;
+}
+.yr-declared-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(74, 222, 128, 0.18);
+  color: #bbf7d0;
+  border: 1px solid rgba(74, 222, 128, 0.36);
+  white-space: nowrap;
+}
+
+/* ---- Department Directory modal ---- */
+.yr-dir-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  pointer-events: auto;
+  background: rgba(5, 10, 18, 0.58);
+  display: grid;
+  place-items: center;
+  padding: 14px;
+}
+.yr-dir {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 63;
+  pointer-events: auto;
+  width: min(560px, calc(100vw - 24px));
+  max-height: min(82vh, 660px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: rgba(14, 23, 38, 0.96);
+  border: 1px solid rgba(241, 223, 164, 0.32);
+  color: #f8fafc;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.56);
+  font: 500 13px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+.yr-dir-backdrop .yr-dir { position: relative; left: auto; top: auto; transform: none; }
+.yr-dir-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+}
+.yr-dir-head h2 { margin: 0; font-size: 16px; color: #f7e6ad; }
+.yr-dir-x {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+}
+.yr-dir-body {
+  padding: 12px 16px 16px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.yr-dir-intro { margin: 0 0 12px; font-size: 12.5px; color: #cbd5e1; }
+.yr-dir-list { display: grid; gap: 8px; }
+.yr-dir-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-left: 3px solid var(--yr-accent, #8fb8ee);
+}
+.yr-dir-row.is-current {
+  background: rgba(74, 222, 128, 0.08);
+  border-color: rgba(74, 222, 128, 0.34);
+}
+.yr-dir-info { min-width: 0; flex: 1; }
+.yr-dir-name { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 13px; }
+.yr-dir-college { font-size: 11.5px; color: #cbd5e1; margin-top: 2px; }
+.yr-dir-bldg { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+.yr-dir-course { font-size: 11.5px; color: #f6e4aa; margin-top: 4px; line-height: 1.3; }
+.yr-dir-btns { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.yr-dir-go { flex: none; min-height: 36px; }
+
+@media (max-width: 640px) {
+  .yr-bldg-bar {
+    top: calc(var(--sat, 0px) + 244px);
+    bottom: auto;
+    width: calc(100vw - 20px);
+    padding: 8px 10px;
+    gap: 5px;
+  }
+  .yr-bldg-acts { justify-content: flex-start; gap: 6px; }
+  .yr-bldg-bar .yr-btn { min-height: 40px; padding: 6px 10px; font-size: 11.5px; white-space: normal; text-align: center; }
+  .yr-acad-btn, .yr-dir-go { min-height: 44px; padding: 8px 11px; white-space: normal; text-align: center; }
+  .yr-dir-row { flex-direction: column; align-items: stretch; }
+  .yr-dir-btns { flex-direction: row; flex-wrap: wrap; }
+  .yr-dir-go { flex: 1; min-width: 120px; }
+}
+
+/* Gold primary buttons keep their dark text: .unr-ui button { color: inherit } (0,1,1) would otherwise win. */
+.unr-ui .yr-btn.yr-btn-pri { color: #161108; }
+
+/* ---- Visitor prompt (STUDENT_GATE: classes, quests and credits are for UNR students) ---- */
+.yr-visitor-tag {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  white-space: nowrap;
+}
+.yr-visitor-note { color: #e2e8f0; }
+.yr-dir-visitor { display: flex; margin: 0 0 12px; }
+
+/* ---- Mandatory Level-5 "Declare Your Major" window (declare-gate.js) ----
+   Rules are written as .unr-ui .yr-gate … AND .yr-gate … so .unr-ui button / svg defaults never win. No backdrop blur
+   over the live WebGL canvas (costly on phones): a dark scrim instead. */
+.yr-gate-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 72;
+  pointer-events: auto;
+  background: rgba(5, 11, 20, 0.84);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, var(--sat, 0px)) 16px max(16px, var(--sab, 0px));
+}
+.yr-gate-backdrop[hidden] { display: none; }
+.yr-gate {
+  position: relative;
+  width: min(680px, 100%);
+  max-height: min(860px, 100%);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 16px;
+  background: #0e1726;
+  border: 1px solid rgba(241, 223, 164, 0.38);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+  color: #f8fafc;
+  font: 500 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.yr-gate-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 18px 20px 6px;
+}
+.yr-gate-title {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.25;
+  font-weight: 750;
+  color: #f7e6ad;
+}
+.yr-gate-pill {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f1c75b;
+  color: #161108;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.yr-gate-intro {
+  margin: 0;
+  padding: 2px 20px 14px;
+  font-size: 13.5px;
+  color: #cbd5e1;
+}
+.yr-gate-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 10px;
+  padding: 4px 20px 16px;
+}
+.unr-ui .yr-gate .yr-gate-card,
+.yr-gate .yr-gate-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex: 0 0 auto;
+  gap: 3px;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 11px 12px 11px 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-left: 4px solid var(--yr-accent, #8fb8ee);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f1f5f9;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.unr-ui .yr-gate .yr-gate-card:hover,
+.yr-gate .yr-gate-card:hover { background: rgba(255, 255, 255, 0.09); }
+.unr-ui .yr-gate .yr-gate-card.is-selected,
+.yr-gate .yr-gate-card.is-selected {
+  background: rgba(241, 199, 91, 0.13);
+  border-color: #f1c75b;
+  border-left-color: var(--yr-accent, #8fb8ee);
+  box-shadow: inset 0 0 0 1px #f1c75b;
+}
+.unr-ui .yr-gate .yr-gate-card:disabled,
+.yr-gate .yr-gate-card:disabled { cursor: progress; opacity: 0.72; }
+.yr-gate-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.yr-gate-name strong { flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.25; color: #fff; }
+.yr-gate-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--yr-accent, #8fb8ee);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.14);
+}
+.yr-gate-check {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #f1c75b;
+  color: #161108;
+  font-size: 13px;
+  font-weight: 900;
+  visibility: hidden;
+}
+.yr-gate-card.is-selected .yr-gate-check { visibility: visible; }
+.yr-gate-college { font-size: 12px; color: #cbd5e1; }
+.yr-gate-meta { font-size: 12px; color: #94a3b8; }
+.yr-gate-course { font-size: 12px; color: #f6e4aa; margin-top: 2px; }
+.yr-gate-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 20px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+  background: #0b1320;
+}
+.yr-gate-status {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 12.5px;
+  color: #cbd5e1;
+  overflow-wrap: anywhere;
+}
+.yr-gate-status.is-warn { color: #fcd34d; }
+.unr-ui .yr-gate .yr-gate-cta,
+.yr-gate .yr-gate-cta {
+  flex: none;
+  min-height: 46px;
+  min-width: 180px;
+  margin: 0;
+  padding: 0 22px;
+  border: none;
+  border-radius: 999px;
+  background: #f1c75b;
+  color: #161108;
+  font: 750 15px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.unr-ui .yr-gate .yr-gate-cta:hover:not(:disabled),
+.yr-gate .yr-gate-cta:hover:not(:disabled) { background: #f6d47a; }
+.unr-ui .yr-gate .yr-gate-cta:disabled,
+.yr-gate .yr-gate-cta:disabled {
+  background: rgba(255, 255, 255, 0.10);
+  color: #a3b1c4;
+  cursor: not-allowed;
+}
+.unr-ui .yr-gate .yr-gate-cta.is-pending:disabled,
+.yr-gate .yr-gate-cta.is-pending:disabled { background: #b8963f; color: #161108; cursor: progress; }
+.unr-ui .yr-gate button:focus-visible,
+.yr-gate button:focus-visible { outline: 2px solid #8cc0ff; outline-offset: 2px; }
+.yr-gate:focus, .yr-gate:focus-visible { outline: none; }
+
+@media (max-width: 640px) {
+  .yr-gate-backdrop { padding: 0; align-items: stretch; }
+  .yr-gate {
+    width: 100%;
+    max-height: none;
+    height: 100%;
+    border-radius: 0;
+    border: none;
+  }
+  .yr-gate-head { padding: calc(var(--sat, 0px) + 16px) 16px 4px; }
+  .yr-gate-title { font-size: 18px; }
+  .yr-gate-intro { padding: 2px 16px 12px; font-size: 13px; }
+  .yr-gate-list { display: flex; flex-direction: column; gap: 10px; padding: 4px 16px 16px; }
+  .yr-gate-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 16px calc(var(--sab, 0px) + 12px);
+  }
+  .yr-gate-status { text-align: center; }
+  .unr-ui .yr-gate .yr-gate-cta,
+  .yr-gate .yr-gate-cta { width: 100%; min-width: 0; min-height: 48px; }
+}

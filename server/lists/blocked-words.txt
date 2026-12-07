@@ -1,0 +1,101 @@
+# Word filter for free-text chat (server/chat/filter.js). Maintained by hand; changes go through review.
+#
+# Scope (docs/BRIEF-M2.md part B): slurs, sexual content, encouragement of self-harm. General profanity is NOT
+# listed on purpose (owner's decision, see docs/SAFETY.md). Keep the list factual and minimal: every entry here
+# masks a word in a real student's message, so false positives cost as much as misses.
+#
+# Syntax, one entry per line, '#' starts a comment:
+#   word          whole word: the word itself, plus 's'; words of 5+ letters also with one of s, z, ed, er, ers, ing, ings
+#   word*         the word anywhere inside a token (only for strings that never occur inside harmless words)
+#   two words     a phrase: consecutive words, each matched as a whole word
+# Matching is done on a "skeleton": lower case, accents removed, look-alike letters folded (Cyrillic/Greek
+# homoglyphs, full-width and mathematical letters), leetspeak digits/symbols folded (0->o 1->i/l 3->e 4->a 5->s
+# 7->t @->a $->s), punctuation inside a word dropped, repeated letters allowed (each letter of an entry may repeat, so "puuussy" matches "pussy";
+# "bobs" does not match "boobs").
+# Write entries in plain lower-case ASCII; the loader skeletonises them the same way.
+# Matched words are replaced by '*' of the same length.
+
+# ---- slurs: race, ethnicity, religion ----
+nigger*
+nigga*
+niggah
+chink
+gook
+spic
+spick
+wetback
+beaner
+kike
+raghead
+towelhead
+sandnigger*
+coon
+jigaboo*
+porchmonkey*
+zipperhead*
+gypsy scum
+
+# ---- slurs: sexuality and gender ----
+faggot*
+fag
+dyke
+tranny
+shemale*
+trannie
+
+# ---- slurs: disability ----
+retard
+retarded
+spaz
+
+# ---- sexual content ----
+blowjob*
+handjob*
+rimjob*
+cumshot*
+creampie*
+gangbang*
+deepthroat*
+bukkake*
+pussy
+cock
+dick pic
+dickpic*
+send nudes
+nudes
+porn*
+pornhub*
+xvideos*
+onlyfans*
+hentai*
+pedo
+pedophile
+paedophile
+jerk off
+jack off
+masturbat*
+horny
+dildo*
+anal
+boobs
+tits
+titties
+milf
+nsfw
+sext
+sexting
+
+# ---- encouragement of self-harm ----
+kys
+kill yourself
+kill urself
+kill your self
+go kill yourself
+go die
+neck yourself
+hang yourself
+slit your wrists
+drink bleach
+you should die
+nobody would miss you
+end your life

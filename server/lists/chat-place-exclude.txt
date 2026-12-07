@@ -1,0 +1,21 @@
+# Place names never spoken in an ambient chat line (server/ambient/talk/voice.js placeSafe). The simulation may still
+# walk there (sim.places()); only the chat slots {here}, {dest}, {place}, {discovery} leave them out.
+# One exact name per line (as sim.places() gives it). Lead's decision 2026-12-01.
+
+# buildings named after politicians
+Harry Reid Engineering Laboratory
+William J. Raggio Building
+Paul Laxalt Mineral Engineering
+Paul Laxalt Mineral Research
+Robert Cashell Fieldhouse
+
+# memorials and artworks that read oddly or solemnly in small talk
+Rememberance #3
+Offset Forms 08
+Punjab VIII
+Ginnetoy 2nd
+Physics Planter
+Abstract Concrete Wall
+Steel Through Concrete
+Steel and Fabrication Sculpture
+Wind Art

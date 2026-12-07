@@ -1,0 +1,379 @@
+#!/usr/bin/env node
+// Moderation tool. Works on the same SQLite file as the running server (DATA_DIR, default server/data).
+// The server polls the settings table every CHAT_SETTINGS_POLL_MS (default 2 s): switches and bans take effect
+// without a restart. Usage: node server/admin/cli.js help
+import { openStore, loadSecret, makeHasher, dataDir, PERMANENT, PID_RE } from '../chat/store.js';
+import { safeForTerminal as clean } from '../chat/text.js';
+import { chatConfig } from '../chat/config.js';
+import { canonIp } from '../core/ip.js';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { openHuntStore, HOLDER_TABLES } from '../hunt/store.js';
+import { seasonConfig } from '../hunt/index.js';
+import { accountReport, pickupPath } from '../hunt/report.js';
+import { huntEligibility, chatBanCheck } from '../hunt/eligibility.js';
+import { renoStamp } from '../hunt/time.js';
+
+const HELP = `UNR Simulator chat admin (DATA_DIR=${dataDir()})
+
+  status                              switches (env default / override / effective), counts
+  chat on|off|default                 turn free-text chat on/off for everyone now ("default" = back to CHAT_ENABLED)
+  pm on|off|default                   same for private messages (PM_ENABLED)
+  stream on|off|default               ambient players' chat lines (AMBIENT_CHAT, default on)
+  reports [--all] [--limit N]         open reports (--all: also resolved)
+  show <reportId>                     one report with its context lines
+  resolve <reportId> [note]           mark a report handled
+  log [--ch campus|near|pm] [--pid P] [--ambient|--real] [--limit N]    recent chat log ([ambient] = simulated player)
+  account <pid>                       account record (no e-mail is stored: only its hash)
+  mute <pid> <10m|2h|7d|perm> [reason]    no free text from this account until then
+  unmute <pid>
+  ban <pid> <10m|2h|7d|perm> [reason]     account ban: kicked within 2 s, sign-in refused, sessions deleted
+  unban <pid>
+  ban-ip <ip | --pid P | --report R> <10m|2h|7d|perm> [reason]   ban the hash of an IP (IPv6: its /64)
+  unban-ip <ip | --hash H | --pid P>
+  bans                                active mutes and bans
+  delete-account <pid> --yes          delete an account (sessions, blocks, its chat lines and messages, the row; signed out
+                                      within 2 s) and its hunt record (hunt.sqlite). A mute, ban or hunt exclusion
+                                      survives: the row stays as a mark (docs/SAFETY.md §12)
+  purge [days]                        delete chat log and reports older than days (default CHAT_RETENTION_DAYS); the hunt
+                                      records of deleted accounts go too
+
+hunt (DATA_DIR/hunt.sqlite; the season from this shell's SEASON_* variables, so load the server's env files, or
+--season ID for a season the server has stored; bans from DATA_DIR/chat.sqlite):
+  hunt-spots [--season ID]            every find's spot (HUNT_SEED, else the season's stored seed): id, kind, position, place
+  hunt-report --pid <pid>             one account's pickups with their paths and review flags (any account; INELIGIBLE marked)
+  hunt-report --all-top N             the same for the top N eligible ranked accounts of the season standing (season required)
+  hunt-report --pickup <id>           one pickup with its stored path polyline
+  hunt-standing [--limit N]           the season standing exactly as the server computes it (season required)
+  hunt-exclude <pid> [reason]         take an account out of the standing (its pickups stay logged)
+  hunt-include <pid>                  undo hunt-exclude
+`;
+
+function parseDuration(s) {
+  if (s === 'perm' || s === 'permanent') return PERMANENT;
+  const m = /^(\d{1,6})(m|h|d)$/.exec(s || '');
+  if (!m) return null;
+  return Date.now() + Number(m[1]) * { m: 60000, h: 3600000, d: 86400000 }[m[2]];
+}
+const fmtTime = (t) => (t == null ? '-' : Number(t) >= PERMANENT ? 'permanent' : new Date(Number(t)).toISOString().replace('.000', ''));
+function flag(args, name) { const i = args.indexOf(name); if (i < 0) return null; const v = args[i + 1]; args.splice(i, 2); return v ?? ''; }
+/** --limit N: a whole number 1..1000; absent -> 50; anything else -> null (usage error). */
+function limitArg(args) {
+  const v = flag(args, '--limit');
+  if (v === null) return 50;
+  if (!/^\d{1,4}$/.test(v)) return null;
+  const n = Number(v);
+  return n >= 1 && n <= 1000 ? n : null;
+}
+function bool(args, name) { const i = args.indexOf(name); if (i < 0) return false; args.splice(i, 1); return true; }
+
+/**
+ * The season a hunt command works on: `--season ID` (the row the server stored on its first start with that season)
+ * or the SEASON_* variables of this shell (load the server's env files: deploy/README.md). -> {season} | {error}
+ */
+// The STORED season definition (written by the server on start) is the only one a finalist query uses: a shell whose
+// SEASON_* disagree with it cannot change who ranks (launch re-review, Codex H1). Unknown ids and contradictions are refused.
+function huntSeason(H, env, args) {
+  const id = flag(args, '--season');
+  if (id === '') return { error: '--season needs an id' };
+  const envId = String(env.SEASON_ID || '').trim();
+  if (id && envId && envId !== id) return { error: `--season ${clean(id)} differs from SEASON_ID=${clean(envId)} in the environment` };
+  const want = id || envId;
+  if (!want) return { season: null };
+  const row = H().seasonGet(want);
+  if (!row) return { error: `no stored season ${clean(want)} (the server stores a season on its first start with it)` };
+  // every SEASON_* this shell sets, each on its own, must match the stored season (Codex confirm: a lone SEASON_START)
+  const bad = [];
+  const set = (k) => env[k] !== undefined && String(env[k]).trim() !== '';
+  if (set('SEASON_RULE') && (env.SEASON_RULE === 'first' ? 'first' : 'points') !== row.rule) bad.push(`SEASON_RULE=${clean(env.SEASON_RULE)} (stored: ${row.rule})`);
+  if (set('SEASON_START') && Date.parse(env.SEASON_START) !== row.start) bad.push('SEASON_START');
+  if (set('SEASON_END') && Date.parse(env.SEASON_END) !== row.end) bad.push('SEASON_END');
+  if (bad.length) return { error: `this shell's ${bad.join(', ')} contradict the stored season ${clean(row.id)}; unset them or load the server's env files` };
+  return { season: row };
+}
+const NEED_SEASON = 'finalist selection needs an explicit season: run with the server\'s env files (SEASON_ID, SEASON_START, SEASON_END) or pass --season ID';
+
+export async function runHunt(cmd, args, { env = process.env, out = console.log, huntStore, chatStore } = {}) {
+  const fail = (m) => { out(`error: ${m}`); return 2; };
+  // opened only when a command needs it (hunt-spots without a season never touches DATA_DIR)
+  let hs = huntStore || null;
+  const H = () => (hs ||= openHuntStore({ env }));
+  let cs = chatStore || null;
+  // bans live in the chat store of the same DATA_DIR; ranks are produced only through store.standing() with this check
+  const isBanned = () => { if (!cs) cs = openStore({ env }); return chatBanCheck(cs); };
+  // for hunt-include: the chat store if there is one (injected, or chat.sqlite exists; never created here, and never
+  // the default DATA_DIR's when only a hunt store was injected)
+  const chatOf = () => cs || (huntStore ? null : existsSync(join(dataDir(env), 'chat.sqlite')) ? (cs = openStore({ env })) : null);
+  try {
+    const sz = huntSeason(H, env, args);
+    if (sz.error) return fail(sz.error);
+    const season = sz.season;
+    switch (cmd) {
+      case 'hunt-spots': {
+        const { buildSpots, DEFAULT_SEED } = await import('../hunt/spots.js');
+        // the same seed the server uses: HUNT_SEED, else the season's stored private seed, else the free-hunt default
+        const seed = env.HUNT_SEED || (season ? (H().seasonGet(season.id)?.seed || H().seasonPut(season).seed) : DEFAULT_SEED);
+        const T = buildSpots({ seed });
+        out(`seed: ${env.HUNT_SEED ? 'HUNT_SEED' : season ? `season ${season.id} (stored in hunt.sqlite)` : 'default (no season)'}  ${T.spots.length} spots: ${Object.entries(T.counts).map(([k, n]) => `${k}=${n}`).join(' ')}`);
+        out('id             kind         tier    set     piece        x        y        z  nearest named place (m)');
+        for (const s of T.spots) out(`${s.id.padEnd(14)} ${s.kind.padEnd(12)} ${s.tier.padEnd(7)} ${(s.set || '-').padEnd(7)} ${String(s.piece ?? '-').padStart(5)} ${s.x.toFixed(1).padStart(8)} ${s.y.toFixed(1).padStart(8)} ${s.z.toFixed(1).padStart(8)}  ${clean(s.place)} (${Math.round(s.placeDist)})`);
+        return 0;
+      }
+      case 'hunt-report': {
+        const pid = flag(args, '--pid'), top = flag(args, '--all-top'), pick = flag(args, '--pickup');
+        if (pick) {
+          const r = pickupPath(H(), Number(pick));
+          if (!r) return fail('no such pickup');
+          out(JSON.stringify(r, null, 1));
+          return 0;
+        }
+        let list = [];
+        if (pid) {
+          // any account's history, eligible or not (investigation); the rank only from the shared standing
+          if (!PID_RE.test(pid)) return fail('hunt-report --pid <pid>');
+          const h = H().q.byPid.get(pid);
+          if (!h) return fail('no hunt record for that account');
+          const ban = isBanned();
+          const rank = season ? H().standing(season.id, season.rule, { limit: 1e6, isBanned: ban }).all.find((r) => r.pid === pid)?.rank ?? null : null;
+          list = [[h, rank, huntEligibility(h, ban)]];
+        } else if (top) {
+          const n = Number(top);
+          if (!Number.isInteger(n) || n < 1 || n > 1000) return fail('--all-top N (1..1000)');
+          if (!season) return fail(NEED_SEASON);
+          const ban = isBanned();
+          // finalists are ranked accounts only (an unfinished account under the first rule has no rank; Codex re-review)
+          list = H().standing(season.id, season.rule, { limit: 1e6, isBanned: ban }).all.filter((r) => r.rank != null).slice(0, n).map((r) => { const h = H().q.byPid.get(r.pid); return [h, r.rank, huntEligibility(h, ban)]; });
+          out(`season ${season.id} (${season.rule}): top ${n} eligible ranked accounts${season.rule === 'first' ? ' (only accounts that completed everything are ranked and listed here; see hunt-standing for the rest)' : ''}`);
+        } else return fail('hunt-report --pid <pid> | --all-top N | --pickup <id>  [--season ID]');
+        if (!list.length) out('no accounts');
+        for (const [h, rank, elig] of list) { const { lines } = accountReport(H(), h, { season, rank, elig }); lines.forEach((l) => out(clean(l))); out(''); }
+        return 0;
+      }
+      case 'hunt-standing': {
+        if (!season) return fail(NEED_SEASON);
+        const limit = limitArg(args); if (limit === null) return fail('--limit must be a whole number from 1 to 1000');
+        out(`season ${season.id} (${season.rule}) ${renoStamp(season.start)} .. ${renoStamp(season.end)} Reno`);
+        const rows = H().standing(season.id, season.rule, { limit, isBanned: isBanned() }).top;
+        if (!rows.length) out('nobody yet');
+        for (const r of rows) out(`${r.rank == null ? '  -' : String(r.rank).padStart(3)}. ${clean(r.name).padEnd(24)} ${r.pid} ${String(r.points).padStart(5)} pts  ${r.sets} sets  at ${renoStamp(r.at)}${r.complete ? `  complete ${renoStamp(r.complete)}` : season.rule === 'first' ? '  (not complete: unranked)' : ''}`);
+        return 0;
+      }
+      case 'hunt-exclude': case 'hunt-include': {
+        const pid = args.shift();
+        if (!PID_RE.test(pid || '')) return fail(`${cmd} <pid>`);
+        const reason = cmd === 'hunt-exclude' ? (args.join(' ') || 'excluded') : null;
+        const r = H().db.prepare("UPDATE holders SET excluded = ? WHERE kind = 'account' AND pid = ?").run(reason, pid);
+        if (!Number(r.changes)) return fail('no hunt record for that account');
+        // a deleted account kept as a mark for this exclusion: the mark retires on the next purge (docs/SAFETY.md §12)
+        if (cmd === 'hunt-include') { const c = chatOf(); if (c && c.releaseMark(pid)) out(`${pid} is a deleted account: its mark and this record go on the next purge`); }
+        out(`${pid} ${cmd === 'hunt-exclude' ? 'excluded from' : 'back in'} the standing (the running server sees it within 2 s)`);
+        return 0;
+      }
+      default: return fail(`unknown command ${clean(cmd)}`);
+    }
+  } finally {
+    if (hs && !huntStore) hs.close();
+    if (cs && !chatStore) cs.close?.();
+  }
+}
+
+export function run(argv, { env = process.env, out = console.log, store: injected, huntStore } = {}) {
+  const args = [...argv];
+  const cmd = args.shift();
+  if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') { out(HELP); return 0; }
+  if (cmd.startsWith('hunt-')) return runHunt(cmd, args, { env, out, huntStore, chatStore: injected });
+  const store = injected || openStore({ env });
+  const actor = env.USER || 'admin';
+  // the hunt record of the same DATA_DIR (delete-account, purge): the injected one; none when only a chat store was
+  // injected; else hunt.sqlite if it exists (never created here)
+  let hs = huntStore || null, ownHunt = false;
+  const hunt = () => {
+    if (!hs && !injected && existsSync(join(dataDir(env), 'hunt.sqlite'))) { hs = openHuntStore({ env }); ownHunt = true; }
+    return hs;
+  };
+  const fail = (m) => { out(`error: ${m}`); return 2; };
+  const needPid = (p) => (PID_RE.test(p || '') ? p : null);
+  try {
+    switch (cmd) {
+      case 'status': {
+        const cfg = chatConfig(env);
+        const ov = (k) => store.getSetting(k);
+        const eff = (o, d) => (o === '1' ? true : o === '0' ? false : d);
+        out(`chat: env=${cfg.chatEnabled ? 'on' : 'off'} override=${ov('chat_override') ?? '-'} effective=${eff(ov('chat_override'), cfg.chatEnabled) ? 'ON' : 'off'}`);
+        out(`pm:   env=${cfg.pmEnabled ? 'on' : 'off'} override=${ov('pm_override') ?? '-'} effective=${eff(ov('pm_override'), cfg.pmEnabled) ? 'ON' : 'off'}`);
+        out(`stream: env=${cfg.streamEnabled ? 'on' : 'off'} override=${ov('stream_override') ?? '-'} effective=${eff(ov('stream_override'), cfg.streamEnabled) ? 'ON' : 'off'} (only while ambient players run)`);
+        out('(env values above are this shell\'s; the server uses its own environment for the default)');
+        const c = (sql) => Number(store.db.prepare(sql).get().n);
+        out(`accounts=${c('SELECT COUNT(*) n FROM accounts')} messages=${c('SELECT COUNT(*) n FROM messages WHERE ambient = 0')} ambient_lines=${c('SELECT COUNT(*) n FROM messages WHERE ambient = 1')} open_reports=${c("SELECT COUNT(*) n FROM reports WHERE status='open'")} active_sanctions=${Number(store.db.prepare('SELECT COUNT(*) n FROM sanctions WHERE lifted IS NULL AND until > ?').get(Date.now()).n)}`);
+        return 0;
+      }
+      case 'chat': case 'pm': case 'stream': {
+        const v = args[0];
+        const key = `${cmd}_override`;
+        if (v === 'on') store.setSetting(key, '1');
+        else if (v === 'off') store.setSetting(key, '0');
+        else if (v === 'default') store.setSetting(key, null);
+        else return fail(`${cmd} on|off|default`);
+        store.audit(actor, `${cmd}_${v}`);
+        out(`${cmd} ${v}: the running server applies it within ${chatConfig(env).pollMs / 1000} s`);
+        return 0;
+      }
+      case 'reports': {
+        const all = bool(args, '--all');
+        const limit = limitArg(args); if (limit === null) return fail('--limit must be a whole number from 1 to 1000');
+        const rows = store.db.prepare(`SELECT id, ts, reason, status, reporter_pid, target_pid, target_name, msg_id, note, ambient FROM reports ${all ? '' : "WHERE status = 'open'"} ORDER BY id DESC LIMIT ?`).all(limit);
+        if (!rows.length) out('no reports');
+        for (const r of rows) out(`#${r.id} ${fmtTime(r.ts)} [${r.status}]${r.ambient ? ' [ambient]' : ''} ${r.reason} target=${r.target_pid ?? '-'} (${clean(r.target_name ?? '?')}) by=${r.reporter_pid ?? 'guest'}${r.msg_id ? ` msg=${r.msg_id}` : ''}${r.note ? ` note="${clean(r.note)}"` : ''}`);
+        return 0;
+      }
+      case 'show': {
+        const r = store.db.prepare('SELECT * FROM reports WHERE id = ?').get(Number(args[0]));
+        if (!r) return fail('no such report');
+        out(`report #${r.id} ${fmtTime(r.ts)} [${r.status}] reason=${r.reason}${r.note ? ` note="${clean(r.note)}"` : ''}`);
+        if (r.ambient) out('target is an ambient (server-simulated) player: nothing to sanction; check the line against the corpus (server/ambient/corpus)');
+        out(`target pid=${r.target_pid ?? '-'} name=${clean(r.target_name ?? '?')} ipHash=${r.target_ip_hash ?? '-'} msg=${r.msg_id ?? '-'}`);
+        out(`reporter pid=${r.reporter_pid ?? 'guest'} ipHash=${r.reporter_ip_hash ?? '-'}`);
+        const ctx = JSON.parse(r.context || '{}');
+        const line = (l) => `  ${l.id === r.msg_id ? '>>' : '  '} #${l.id} ${fmtTime(l.ts)} ${l.ch}${l.to ? `->${l.to}` : ''} ${clean(l.name)} (${l.from}): ${clean(l.text)}`;
+        if (ctx.around?.length) { out('conversation up to the reported message:'); ctx.around.forEach((l) => out(line(l))); }
+        out(`last ${ctx.seen?.length || 0} lines the reporter saw:`);
+        (ctx.seen || []).forEach((l) => out(line(l)));
+        if (r.resolution) out(`resolution: ${clean(r.resolution)} (${fmtTime(r.resolved_ts)})`);
+        return 0;
+      }
+      case 'resolve': {
+        const id = Number(args.shift());
+        const res = store.db.prepare("UPDATE reports SET status = 'resolved', resolved_ts = ?, resolution = ? WHERE id = ?").run(Date.now(), args.join(' ') || 'resolved', id);
+        if (!Number(res.changes)) return fail('no such report');
+        store.audit(actor, 'resolve', { id });
+        out(`report #${id} resolved`);
+        return 0;
+      }
+      case 'log': {
+        const ch = flag(args, '--ch'); const pid = flag(args, '--pid');
+        const onlyAmb = bool(args, '--ambient'); const onlyReal = bool(args, '--real');
+        const limit = limitArg(args); if (limit === null) return fail('--limit must be a whole number from 1 to 1000');
+        const where = []; const p = [];
+        if (ch) { where.push('ch = ?'); p.push(ch); }
+        if (pid) { where.push('(from_pid = ? OR to_pid = ?)'); p.push(pid, pid); }
+        if (onlyAmb) where.push('ambient = 1'); else if (onlyReal) where.push('ambient = 0');
+        const rows = store.db.prepare(`SELECT * FROM messages ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC LIMIT ?`).all(...p, limit).reverse();
+        for (const l of rows) out(`#${l.id} ${fmtTime(l.ts)} ${l.ch}${l.to_pid ? `->${l.to_pid}` : ''} ${clean(l.from_name)} (${l.from_pid}): ${clean(l.text)}${l.flags ? ` [${l.flags}]` : ''}`);
+        if (!rows.length) out('no messages');
+        return 0;
+      }
+      case 'account': {
+        const pid = needPid(args[0]); if (!pid) return fail('account <pid>');
+        const a = store.q.accByPid.get(pid);
+        if (!a) return fail('no such account');
+        out(`pid=${a.pid} name=${clean(a.name)} created=${fmtTime(a.created)} last_seen=${fmtTime(a.last_seen)} pm=${a.pm_pref} self_muted=${!!a.self_muted} last_ip_hash=${a.last_ip_hash ?? '-'} terms=${clean(a.terms_version ?? '-')}${a.deleted ? ` deleted=${fmtTime(a.deleted)} (kept as a mark: sanction active)` : ''}`);
+        for (const k of ['mute', 'ban']) { const s = store.activeSanction(k, pid); if (s) out(`${k} until ${fmtTime(s.until)} (${clean(s.reason ?? '')})`); }
+        out(`messages=${Number(store.db.prepare('SELECT COUNT(*) n FROM messages WHERE from_pid = ?').get(pid).n)} reports_against=${Number(store.db.prepare('SELECT COUNT(*) n FROM reports WHERE target_pid = ?').get(pid).n)}`);
+        return 0;
+      }
+      case 'mute': case 'ban': {
+        const pid = needPid(args.shift()); if (!pid) return fail(`${cmd} <pid> <duration> [reason]`);
+        const until = parseDuration(args.shift()); if (!until) return fail('duration: 10m, 2h, 7d or perm');
+        if (!store.q.accByPid.get(pid)) out(`warning: no account ${pid} (sanction stored anyway)`);
+        store.addSanction(cmd, pid, until, args.join(' ') || null);
+        if (cmd === 'ban') store.q.sessDelPid.run(pid);
+        store.audit(actor, cmd, { pid, until });
+        out(`${cmd} ${pid} until ${fmtTime(until)}`);
+        return 0;
+      }
+      case 'unmute': case 'unban': {
+        const kind = cmd === 'unmute' ? 'mute' : 'ban';
+        const pid = needPid(args[0]); if (!pid) return fail(`${cmd} <pid>`);
+        const n = store.liftSanction(kind, pid);
+        store.audit(actor, cmd, { pid });
+        out(n ? `${cmd} ${pid}` : `nothing to lift for ${pid}`);
+        return 0;
+      }
+      case 'ban-ip': case 'unban-ip': {
+        const byPid = flag(args, '--pid'); const byReport = flag(args, '--report'); const byHash = flag(args, '--hash');
+        let hash = null;
+        if (byPid) hash = store.q.accByPid.get(byPid)?.last_ip_hash;
+        else if (byReport) hash = store.db.prepare('SELECT target_ip_hash h FROM reports WHERE id = ?').get(Number(byReport))?.h;
+        else if (byHash) hash = /^[0-9a-f]{32}$/.test(byHash) ? byHash : null;
+        else {
+          const ip = args.shift();
+          if (!ip || canonIp(ip) === 'unknown') return fail(`${cmd} <ip | --pid P | --report R${cmd === 'unban-ip' ? ' | --hash H' : ''}>`);
+          hash = makeHasher(loadSecret(env)).ip(ip);
+        }
+        if (!hash) return fail('no IP hash known for that account/report');
+        if (cmd === 'unban-ip') { const n = store.liftSanction('ipban', hash); store.audit(actor, cmd, { hash }); out(n ? `unbanned ${hash}` : `nothing to lift for ${hash}`); return 0; }
+        const until = parseDuration(args.shift()); if (!until) return fail('duration: 10m, 2h, 7d or perm');
+        store.addSanction('ipban', hash, until, args.join(' ') || null);
+        store.audit(actor, cmd, { hash, until });
+        out(`ip ban ${hash} until ${fmtTime(until)}`);
+        return 0;
+      }
+      case 'bans': {
+        const rows = store.db.prepare('SELECT * FROM sanctions WHERE lifted IS NULL AND until > ? ORDER BY id').all(Date.now());
+        if (!rows.length) out('no active mutes or bans');
+        for (const r of rows) out(`${r.kind.padEnd(5)} ${r.key} until ${fmtTime(r.until)}${r.reason ? ` (${clean(r.reason)})` : ''}`);
+        return 0;
+      }
+      case 'delete-account': {
+        const yes = bool(args, '--yes');
+        const pid = needPid(args[0]); if (!pid || !yes) return fail('delete-account <pid> --yes');
+        const H = hunt();
+        // chat first (the authority; a hunt exclusion keeps the row as a mark like a mute), then the hunt record.
+        // Snapshot the pre-deletion hunt row under chat.sqlite's write lock (before any concurrent sign-in can revive
+        // a mark), so a deletion already acted on and revived by the live server (new AUTOINCREMENT holder id) is
+        // never wiped a second time, while a pre-deletion record not yet forgotten is still removed (#267).
+        let beforeHunt = null, holdRead = false;
+        const res = store.deleteAccount(pid, actor, {
+          hold: H ? (p) => { beforeHunt = H.q.byPid.get(p) || null; holdRead = true; return beforeHunt?.excluded != null; } : null,
+        });
+        let hr = null;
+        let wasStrippedHeld = false;
+        if (H) {
+          if (res && holdRead) {
+            wasStrippedHeld = !!beforeHunt && !!res.held && beforeHunt.name == null && Number(beforeHunt.points) === 0 &&
+              Number(beforeHunt.last_seen) === Number(beforeHunt.created) && beforeHunt.merged_into == null && beforeHunt.merged_at == null;
+            // if there was no pre-deletion hunt row (or only an already-stripped held mark), nothing from before
+            // this deletion needs forgetting; avoid any post-commit status read that could race with a revival (#267)
+            if (beforeHunt && !wasStrippedHeld) {
+              hr = H.forgetAccount(pid, { keepExcluded: !!res.held, maxId: Number(beforeHunt.id) });
+            }
+          } else {
+            const st = store.accountStatus(pid);
+            if (st !== 'live') hr = H.forgetAccount(pid, { keepExcluded: st === 'held' });
+          }
+        }
+        const hadHunt = !!hr && (hr.holders > 0 || hr.stripped > 1 || HOLDER_TABLES.some((tb) => hr[tb] > 0));
+        if (!res && !hadHunt) return fail('no such account');
+        if (!res) store.audit(actor, 'hunt_forget', { pid }); // a hunt record left by an earlier deletion
+        const huntText = hr ? `hunt: holders=${hr.holders} ${HOLDER_TABLES.map((tb) => `${tb}=${hr[tb]}`).join(' ')}${hr.stripped ? ' (the hunt exclusion holds: only the stripped hunt row with it stays)' : ''}`
+          : wasStrippedHeld ? 'hunt: already stripped (the hunt exclusion holds: only the stripped hunt row with it stays)'
+          : H ? 'hunt: no record' : 'hunt: no hunt.sqlite here';
+        if (!res) { out(`no chat account ${pid}; its leftover hunt record is deleted: ${huntText}`); return 0; }
+        out(`deleted ${pid}: sessions=${res.sessions} blocks=${res.blocks} messages=${res.messages} reports_filed_unlinked=${res.reportsFiled}${res.kept ? ` (${res.held ? 'a hunt exclusion' : 'a mute or ban'} is active: the row stays as a mark so it holds)` : ''}; ${huntText}; the running server signs it out within ${chatConfig(env).pollMs / 1000} s`);
+        return 0;
+      }
+      case 'purge': {
+        const days = Number(args[0] || chatConfig(env).retentionDays);
+        if (!(days >= 0)) return fail('purge [days]');
+        const H = hunt();
+        if (H) for (const p of store.heldMarks()) { const h = H.q.byPid.get(p); if (!h || h.excluded == null) store.releaseMark(p); }
+        const res = store.purge(days);
+        // the hunt records of deleted accounts (also after a crash between the two files): docs/SAFETY.md §12
+        if (H) { const r = H.reconcileWithChat(store); res.hunt_accounts = r.forgotten.length; res.hunt_orphans = r.orphans; }
+        store.audit(actor, 'purge', { days, ...res });
+        out(`purged (older than ${days} d): ${Object.entries(res).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+        return 0;
+      }
+      default:
+        out(HELP);
+        return fail(`unknown command ${clean(cmd)}`);
+    }
+  } finally {
+    if (!injected) store.close();
+    if (ownHunt) hs.close();
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('server/admin/cli.js')) {
+  Promise.resolve(run(process.argv.slice(2))).then((code) => { process.exitCode = code; });
+}

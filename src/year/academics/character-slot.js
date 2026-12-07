@@ -1,0 +1,252 @@
+// Character page academic record slot (agreed MENU <-> YEAR seam: board/MENU.md & board/YEAR.md).
+// Registers BOTH:
+//   1. api.characterSheetSlot ({ getData(), render(container, ctx) })
+//   2. api.mmo.character.registerSection({ id: 'year-academics', order: 10, render }) when MENU's API is present
+// Plus a non-invasive fallback observer for [data-win="character"] .mmo-win-body when running standalone on origin/main
+// (skipped automatically whenever MENU's [data-slot="year-character"] exists).
+import { h } from '../../ui/util.js';
+import { createNetWatch } from '../../ui/netutil.js';
+import { enrollLabel, visitorTitle, isVisitor } from '../../ui/social/student.js';
+import {
+  COURSE_CREDITS, QUEST_REWARDS, SERVER_XP_RULES, SESSIONS_PER_COURSE,
+  STANDINGS, courseById, departmentById, hexColor,
+} from '../../../shared/academics.js';
+import { canEnroll, enrollFor } from './declare-gate.js';
+
+export function mountCharacterSlot({ api, client, openDepartments, guideToAdvisor }) {
+  const mountedContainers = new Set();
+  let guideAdvisorFn = typeof guideToAdvisor === 'function' ? guideToAdvisor : null;
+
+  function renderInto(container) {
+    if (!container) return;
+    mountedContainers.add(container);
+    const data = client.getSlotData();
+    const rawState = client.getState?.() || {};
+    const completedSet = new Set(Array.isArray(rawState.coursesCompleted) ? rawState.coursesCompleted : []);
+    const questsSet = new Set(Array.isArray(rawState.questsDone) ? rawState.questsDone : []);
+    const inProgress = [];
+    for (const [cid, entry] of Object.entries(rawState.courseSessions || {})) {
+      if (completedSet.has(cid)) continue;
+      const count = Math.max(0, Number(entry?.count ?? entry ?? 0) | 0);
+      if (count <= 0) continue;
+      const c = courseById(cid);
+      if (!c) continue;
+      const req = c.sessionsRequired || SESSIONS_PER_COURSE;
+      const left = Math.max(0, req - count);
+      const questDone = questsSet.has(c.questId);
+      const questTitle = Object.hasOwn(QUEST_REWARDS, c.questId) ? QUEST_REWARDS[c.questId].title : c.questId;
+      inProgress.push({ course: c, count, req, left, questDone, questTitle });
+    }
+    const dept = departmentById(data.departmentId);
+    const accent = dept ? hexColor(dept.color) : '#8fb8ee';
+
+    container.replaceChildren();
+    const wrap = h('div', 'yr-acad-slot');
+    wrap.style.setProperty('--yr-accent', accent);
+
+    // Header: Academic Record + Class Standing badge
+    const head = h('div', 'yr-acad-head');
+    head.append(
+      h('span', 'yr-acad-title', 'Academic record'),
+      h('span', 'yr-standing-pill', data.standing),
+    );
+    wrap.append(head);
+
+    // College + Department rows
+    const rows = h('div', 'yr-acad-rows');
+    const mkRow = (label, val, muted = false) => {
+      const r = h('div', 'yr-acad-row');
+      r.append(h('span', 'yr-acad-k', label), h('strong', 'yr-acad-v' + (muted ? ' is-muted' : ''), val));
+      return r;
+    };
+    const inProgTag = inProgress.length > 0 ? ` · ${inProgress.length} in progress` : '';
+    const coursesVal = data.noDailyCap
+      ? `${data.coursesCompleted} / ${data.coursesTotal}${inProgTag}${data.todaySessions > 0 ? ` · ${data.todaySessions} today` : ''}`
+      : `${data.coursesCompleted} / ${data.coursesTotal}${inProgTag} · ${data.todaySessions}/${data.maxDailySessions} today`;
+    rows.append(
+      mkRow('College', data.college, !dept),
+      mkRow('Department', data.department, !dept),
+      mkRow('Class year', data.standing, false),
+      mkRow('Courses', coursesVal, false),
+    );
+    wrap.append(rows);
+
+    // Credits bar (Freshman 0-29 -> Sophomore 30-59 -> Junior 60-89 -> Senior 90+)
+    const crBox = h('div', 'yr-credits-box');
+    const crHead = h('div', 'yr-credits-head');
+    const crLabel = data.nextStanding
+      ? `${data.credits} / ${data.creditsNextThreshold} credits to ${data.nextStanding}`
+      : `${data.credits} credits earned (Senior)`;
+    crHead.append(h('span', '', 'Academic credits'), h('strong', '', crLabel));
+
+    const span = Math.max(1, data.creditsNextThreshold - data.creditsMin);
+    const inTier = Math.max(0, Math.min(span, data.credits - data.creditsMin));
+    const pct = data.nextStanding ? (inTier / span) * 100 : Math.min(100, (data.credits / 120) * 100);
+    const track = h('div', 'yr-credits-bar');
+    track.setAttribute('role', 'progressbar');
+    track.setAttribute('aria-label', 'Academic credits');
+    track.setAttribute('aria-valuenow', String(data.credits));
+    track.setAttribute('aria-valuemax', String(data.creditsNextThreshold));
+    const fill = h('i');
+    fill.style.width = pct.toFixed(1) + '%';
+    track.append(fill);
+
+    const steps = h('div', 'yr-standing-steps');
+    for (const s of STANDINGS) {
+      const sp = h('span', s.id === data.standingId ? 'is-cur' : (data.credits >= s.minCredits ? 'is-done' : ''), `${s.label} ${s.minCredits}`);
+      steps.append(sp);
+    }
+    crBox.append(crHead, track, steps);
+    wrap.append(crBox);
+
+    const commonReq = inProgress.length > 0 && inProgress.every((x) => x.req === inProgress[0].req)
+      ? inProgress[0].req
+      : null;
+    if (inProgress.length > 0) {
+      const progBox = h('div', 'yr-inprog');
+      const reqTag = commonReq ? `${commonReq}/${commonReq} + quest done` : 'sessions + quest done';
+      progBox.append(h('div', 'yr-inprog-title', `In-progress courses (+${COURSE_CREDITS} credits when ${reqTag})`));
+      for (const item of inProgress) {
+        const row = h('div', 'yr-inprog-row');
+        const status = item.left > 0
+          ? `${item.count}/${item.req} sessions · ${item.left} more${item.questDone ? '' : ' + quest'} for +${item.course.credits} cr`
+          : (item.questDone
+            ? `${item.count}/${item.req} sessions`
+            : `${item.count}/${item.req} sessions · finish "${item.questTitle}" for +${item.course.credits} cr`);
+        row.append(
+          h('span', 'yr-inprog-name', item.course.title),
+          h('span', 'yr-inprog-meta', status),
+        );
+        progBox.append(row);
+      }
+      wrap.append(progBox);
+    }
+
+    const visitor = isVisitor(api?.net);
+    const vTitle = visitorTitle(api?.net);
+    let noteText = visitor ? vTitle : data.note;
+    if (!visitor && data.credits === 0 && inProgress.length > 0 && dept) {
+      const reqLabel = commonReq ? `${commonReq}/${commonReq} sessions` : 'all required sessions';
+      noteText = `Each class session grants +${SERVER_XP_RULES.sessionXp} XP. Credits (+${COURSE_CREDITS} cr per course) are awarded once a course reaches ${reqLabel} plus its linked campus quest.`;
+    } else if (!visitor && client.advisorActive) {
+      if (!dept && data.canDeclare) {
+        noteText = 'Level 5 reached — visit your Academic Advisor at the Pennington Student Achievement Center to declare your major.';
+      } else if (!dept) {
+        noteText = `Reach Level ${data.declareMinLevel} to declare your major with your Academic Advisor at the Pennington Student Achievement Center.`;
+      } else if (!data.nextStanding) {
+        noteText = 'Senior standing reached (90+ credits). Visit your Academic Advisor at the Pennington Student Achievement Center to switch majors anytime.';
+      }
+    }
+    wrap.append(h('p', 'yr-acad-note', noteText));
+
+    const acts = h('div', 'yr-acad-acts');
+    if (visitor) {
+      // Visitors (STUDENT_GATE): enroll instead of Declare / course actions
+      if (canEnroll(api?.net)) {
+        const enrollBtn = h('button', 'yr-acad-btn yr-enroll-btn', enrollLabel(api?.net));
+        enrollBtn.type = 'button';
+        enrollBtn.title = vTitle;
+        enrollBtn.addEventListener('click', () => { enrollFor(api); });
+        acts.append(enrollBtn);
+      } else {
+        const chip = h('span', 'yr-visitor-tag', 'Visitor');
+        chip.title = vTitle;
+        acts.append(chip);
+      }
+      wrap.append(acts);
+      container.append(wrap);
+      return;
+    }
+    if (client.advisorActive && guideAdvisorFn && data.canDeclare) {
+      const advBtn = h('button', 'yr-acad-btn', !dept ? 'Guide to Academic Advisor' : 'Switch major at Advisor');
+      advBtn.type = 'button';
+      advBtn.addEventListener('click', () => { guideAdvisorFn({ openMap: false }); });
+      acts.append(advBtn);
+    }
+    const btnLabel = !dept
+      ? (client.advisorActive ? 'Browse UNR courses & majors' : (data.canDeclare ? 'Choose a department building' : 'Browse UNR courses & departments'))
+      : (client.advisorActive ? 'Browse courses & departments' : 'Browse courses / switch department');
+    const dirBtn = h('button', 'yr-acad-btn', btnLabel);
+    dirBtn.type = 'button';
+    dirBtn.addEventListener('click', () => openDepartments?.());
+    acts.append(dirBtn);
+    wrap.append(acts);
+
+    container.append(wrap);
+  }
+
+  function refreshAll() {
+    for (const el of [...mountedContainers]) {
+      if (!el.isConnected) { mountedContainers.delete(el); continue; }
+      renderInto(el);
+    }
+    try { api.mmo?.character?.refresh?.(); } catch {}
+  }
+
+  // 1. Pre/post-install slot contract agreed with MENU
+  api.characterSheetSlot = {
+    getData: () => client.getSlotData(),
+    render(container) {
+      renderInto(container);
+      return () => mountedContainers.delete(container);
+    },
+  };
+
+  // 2. Post-install section registration if MENU's API is already loaded
+  let unregSection = null;
+  if (typeof api.mmo?.character?.registerSection === 'function') {
+    unregSection = api.mmo.character.registerSection({
+      id: 'year-academics',
+      order: 10,
+      render(container) {
+        renderInto(container);
+        return () => mountedContainers.delete(container);
+      },
+    });
+  }
+
+  // 3. Standalone fallback for origin/main (before MENU merges its dedicated [data-slot="year-character"] container)
+  function injectStandaloneIfNeeded() {
+    const win = document.querySelector('[data-win="character"]');
+    if (!win) return;
+    if (win.querySelector('[data-slot="year-character"], .yr-acad-slot, .yr-acad-host')) return; // MENU or already mounted
+    const body = win.querySelector('.mmo-win-body');
+    if (!body) return;
+    const host = h('section', 'yr-acad-host');
+    host.setAttribute('aria-label', 'Academic record');
+    const grid = body.querySelector('.mmo-grid');
+    if (grid) body.insertBefore(host, grid);
+    else body.append(host);
+    renderInto(host);
+  }
+
+  let obs = null;
+  if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+    obs = new MutationObserver(() => injectStandaloneIfNeeded());
+    const target = document.getElementById('ui') || document.body;
+    if (target) obs.observe(target, { childList: true, subtree: true });
+    injectStandaloneIfNeeded();
+  }
+
+  const unSub = client.on('change', () => { watch.check(); refreshAll(); });
+  const unCfg = client.on('cfg', () => { refreshAll(); });
+  // Student/visitor status changes re-render the record at once (src/ui/social/student.js)
+  let watchOff = false;
+  const watch = createNetWatch({ get net() { return watchOff ? null : api?.net || null; } });
+  for (const ev of ['student', 'auth', 'features']) watch.on(ev, () => refreshAll());
+  watch.check();
+
+  return {
+    refresh: refreshAll,
+    setGuideAdvisor(fn) { guideAdvisorFn = typeof fn === 'function' ? fn : null; refreshAll(); },
+    dispose() {
+      unSub?.();
+      unCfg?.();
+      watchOff = true;
+      watch.check(); // unbinds the net listeners
+      unregSection?.();
+      obs?.disconnect();
+      mountedContainers.clear();
+    },
+  };
+}

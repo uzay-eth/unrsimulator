@@ -1,0 +1,73 @@
+/* Wave 3C Holiday Gift interaction prompt — unobtrusive, crisp, zero overlap with HUD/dialogue. */
+.xmas-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--sab, 0px) + 92px);
+  transform: translateX(-50%);
+  z-index: 38;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 224, 150, 0.55);
+  background: rgba(20, 26, 36, 0.86);
+  color: #fff6e5;
+  font: 600 13.5px/1.15 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: 0.01em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 236, 190, 0.18);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.xmas-prompt:hover {
+  background: rgba(34, 42, 56, 0.92);
+  transform: translateX(-50%) translateY(-1px);
+}
+
+.xmas-prompt:active {
+  transform: translateX(-50%) scale(0.97);
+}
+
+.xmas-prompt[hidden] {
+  display: none !important;
+}
+
+.xmas-prompt-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 224, 150, 0.5);
+  background: rgba(168, 29, 42, 0.85);
+  color: #fff8ea;
+  font: 700 12px/1 system-ui, sans-serif;
+}
+
+.unr-ui.is-mobile .xmas-prompt,
+.unr-ui.compact .xmas-prompt {
+  bottom: calc(var(--sab, 0px) + 224px);
+  padding: 10px 18px;
+  font-size: 14px;
+}
+
+.unr-ui.is-mobile .xmas-prompt-kbd {
+  display: none;
+}
+
+/* Never overlap open dialogues, modals, chat typing, or MMO windows */
+.unr-ui:has(.ui-hud.has-modal) .xmas-prompt,
+.unr-ui:has(.ui-hud.has-dlg) .xmas-prompt,
+.unr-ui:has(.ui-hud.chat-typing) .xmas-prompt,
+.unr-ui:has(.ui-hud.mmo-has-win) .xmas-prompt,
+.unr-ui:has(.ui-hud.yr-has-modal) .xmas-prompt {
+  display: none !important;
+}

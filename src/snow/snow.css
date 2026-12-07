@@ -1,0 +1,840 @@
+/* Snowball gather, carry, aim & throw UI (lazy-loaded ONLY when SNOWBALL switch is enabled). */
+
+/* ---------- throw + scoop + carry cluster (mobile one-thumb & desktop) ---------- */
+.unr-ui .snow-throw-wrap {
+  position: absolute;
+  z-index: 4;
+  right: calc(var(--sar) + 20px);
+  bottom: calc(var(--sab) + 24px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.unr-ui .snow-btn-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+/* ---------- 5 carried snowball icons ---------- */
+.unr-ui .snow-carry-row {
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(8, 22, 42, .80);
+  border: 1px solid rgba(176, 224, 255, .44);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .32);
+  backdrop-filter: blur(8px);
+}
+.unr-ui .snow-carry-ball {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(190, 226, 255, .52);
+  background: rgba(255, 255, 255, .10);
+  transition: transform .16s ease, background .16s ease, box-shadow .16s ease;
+}
+.unr-ui .snow-carry-ball.is-filled {
+  background: radial-gradient(circle at 34% 30%, #ffffff, #d9efff 68%, #9cccf0);
+  border-color: #f4fbff;
+  box-shadow: 0 0 8px rgba(155, 225, 255, .75);
+  transform: scale(1.08);
+}
+.unr-ui .snow-carry-num {
+  margin-left: 2px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #dff4ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.unr-ui .snow-pile-hint {
+  pointer-events: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(10, 32, 58, .86);
+  border: 1px solid rgba(145, 225, 255, .52);
+  color: #e6f8ff;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .3);
+}
+
+/* ---------- contextual Scoop button ---------- */
+.unr-ui .snow-scoop-btn {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  pointer-events: auto;
+  touch-action: none;
+  background: radial-gradient(circle at 35% 28%, rgba(220, 245, 255, .94), rgba(66, 152, 206, .88) 62%, rgba(20, 68, 108, .94));
+  border: 2px solid rgba(235, 250, 255, .9);
+  color: #fff;
+  box-shadow: 0 6px 20px rgba(8, 36, 76, .48), inset 0 1px 0 rgba(255, 255, 255, .55);
+  transition: transform .08s, box-shadow .12s, opacity .15s;
+}
+.unr-ui .snow-scoop-btn.is-scooping {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 4px rgba(120, 232, 255, .5), 0 8px 24px rgba(24, 140, 210, .65);
+}
+.unr-ui .snow-scoop-ic {
+  display: flex;
+  font-size: 21px;
+  line-height: 1;
+}
+.unr-ui .snow-scoop-ic svg {
+  width: 1em;
+  height: 1em;
+}
+.unr-ui .snow-scoop-lb {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 3px rgba(0, 20, 50, .55);
+}
+.unr-ui .snow-scoop-key {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: rgba(8, 18, 32, .92);
+  border: 1.5px solid rgba(205, 232, 255, .8);
+  color: #eaf5ff;
+  font: 800 10px/16px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-align: center;
+}
+.unr-ui .snow-scoop-ring {
+  position: absolute;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+.unr-ui .snow-scoop-ring circle {
+  fill: none;
+  stroke: #8cf8ff;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+/* ---------- Throw button ---------- */
+.unr-ui .snow-throw-btn {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  pointer-events: auto;
+  touch-action: none;
+  background: radial-gradient(circle at 35% 28%, rgba(168, 224, 255, .92), rgba(32, 114, 198, .86) 62%, rgba(12, 46, 92, .92));
+  border: 2px solid rgba(235, 248, 255, .85);
+  color: #fff;
+  box-shadow: 0 6px 22px rgba(8, 36, 76, .5), inset 0 1px 0 rgba(255, 255, 255, .5);
+  transition: transform .08s, box-shadow .12s, opacity .15s, filter .15s;
+}
+.unr-ui .snow-throw-btn.is-empty {
+  opacity: .56;
+  filter: saturate(.38);
+}
+.unr-ui .snow-throw-btn:hover {
+  box-shadow: 0 8px 26px rgba(45, 155, 255, .6), inset 0 1px 0 rgba(255, 255, 255, .65);
+}
+.unr-ui .snow-throw-btn.is-charging {
+  transform: scale(1.06);
+  opacity: 1;
+  filter: none;
+  box-shadow: 0 0 0 4px rgba(112, 218, 255, .45), 0 8px 28px rgba(18, 120, 220, .65);
+}
+.unr-ui .snow-throw-btn.is-locked {
+  border-color: #8bf0ff;
+  box-shadow: 0 0 0 5px rgba(107, 229, 255, .58), 0 8px 28px rgba(18, 160, 230, .7);
+}
+.unr-ui .snow-throw-ic {
+  display: flex;
+  font-size: 26px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 3px rgba(0, 20, 50, .45));
+}
+.unr-ui .snow-throw-ic svg {
+  width: 1em;
+  height: 1em;
+}
+.unr-ui .snow-throw-lb {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 3px rgba(0, 20, 50, .55);
+}
+.unr-ui .snow-throw-key {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: rgba(8, 18, 32, .9);
+  border: 1.5px solid rgba(205, 232, 255, .75);
+  color: #eaf5ff;
+  font: 800 10.5px/17px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-align: center;
+}
+.unr-ui .snow-charge-ring {
+  position: absolute;
+  inset: -5px;
+  width: calc(100% + 10px);
+  height: calc(100% + 10px);
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+.unr-ui .snow-charge-ring circle {
+  fill: none;
+  stroke: #8cf0ff;
+  stroke-width: 4;
+  stroke-linecap: round;
+  transition: stroke-dashoffset .04s linear;
+}
+
+/* ---------- active duel banner ---------- */
+.unr-ui .snow-duel-bar {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: calc(var(--sat) + 56px);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(8, 26, 48, .92);
+  border: 1px solid rgba(145, 224, 255, .65);
+  color: #eef9ff;
+  font-size: 12.5px;
+  font-weight: 700;
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .38);
+}
+.unr-ui .snow-duel-score {
+  color: #8cf0ff;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.unr-ui .snow-duel-time {
+  color: #c7e6ff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- session tally pill & detail popover (no leaderboard) ---------- */
+.unr-ui .snow-tally-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px 6px 10px;
+  border-radius: 999px;
+  background: var(--c-bg);
+  border: 1px solid rgba(168, 218, 255, .42);
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .3);
+  white-space: nowrap;
+}
+.unr-ui .snow-tally-pill svg {
+  width: 15px;
+  height: 15px;
+  color: #9be0ff;
+}
+.unr-ui .snow-tally-title {
+  color: #b7e8ff;
+  font-weight: 800;
+}
+.unr-ui .snow-tally-streak {
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(74, 184, 255, .28);
+  border: 1px solid rgba(145, 224, 255, .55);
+  color: #e4f8ff;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.unr-ui .snow-tally-card {
+  pointer-events: auto;
+  width: 244px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(9, 20, 36, .95);
+  border: 1px solid rgba(168, 218, 255, .42);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .5);
+  color: var(--c-text);
+  font-size: 13px;
+}
+.unr-ui .snow-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.unr-ui .snow-card-title {
+  font-weight: 800;
+  font-size: 14.5px;
+  color: #b7e8ff;
+}
+.unr-ui .snow-card-x {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--c-line);
+  background: rgba(255, 255, 255, .08);
+  color: var(--c-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 13px;
+}
+.unr-ui .snow-card-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 0;
+  color: var(--c-silver);
+  font-variant-numeric: tabular-nums;
+}
+.unr-ui .snow-card-row strong {
+  color: #fff;
+}
+.unr-ui .snow-card-note {
+  margin: 7px 0 0;
+  padding-top: 7px;
+  border-top: 1px solid var(--c-line);
+  font-size: 11.5px;
+  color: var(--c-dim);
+  line-height: 1.35;
+}
+
+/* ---------- hit / milestone / empty pop ---------- */
+.unr-ui .snow-pop {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: calc(var(--sat) + 92px);
+  transform: translateX(-50%);
+  padding: 6px 15px;
+  border-radius: 999px;
+  background: rgba(10, 28, 52, .9);
+  border: 1px solid rgba(155, 224, 255, .65);
+  color: #eef9ff;
+  font-size: 13.5px;
+  font-weight: 800;
+  pointer-events: none;
+  white-space: nowrap;
+  opacity: 0;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+}
+.unr-ui .snow-pop.go {
+  animation: snowPop 2.2s ease both;
+}
+/* a hint to read (where the snow is): bigger, wraps on a narrow screen, stays 4.5 s */
+.unr-ui .snow-pop.is-long {
+  font-size: 15px;
+  padding: 8px 18px;
+  white-space: normal;
+  text-align: center;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 32px));
+  border-radius: 18px;
+}
+.unr-ui .snow-pop.is-long.go {
+  animation: snowPopLong 4.5s ease both;
+}
+@keyframes snowPopLong {
+  0%   { opacity: 0; transform: translate(-50%, 8px) scale(.94); }
+  6%, 90% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -8px) scale(.98); }
+}
+.unr-ui .hud-hint .snow-key-hint[hidden] { display: none; }
+@keyframes snowPop {
+  0%   { opacity: 0; transform: translate(-50%, 8px) scale(.94); }
+  12%, 76% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -8px) scale(.98); }
+}
+
+/* ---------- mobile / compact positioning (390x844 phone-first!) ---------- */
+.unr-ui.is-mobile .snow-throw-wrap,
+.unr-ui.compact .snow-throw-wrap {
+  right: calc(var(--sar) + 18px);
+  bottom: calc(var(--sab) + 190px);
+  gap: 6px;
+}
+/* Place Scoop beside Throw on phones (well above Emote at 150 px) so the snow cluster stays clear of the duel row (#165) */
+.unr-ui.is-mobile .snow-btn-row,
+.unr-ui.compact .snow-btn-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.unr-ui.is-mobile .snow-throw-btn,
+.unr-ui.compact .snow-throw-btn {
+  width: 66px;
+  height: 66px;
+}
+.unr-ui.is-mobile .snow-scoop-btn,
+.unr-ui.compact .snow-scoop-btn {
+  width: 58px;
+  height: 58px;
+}
+.unr-ui.is-mobile .snow-throw-key,
+.unr-ui.compact .snow-throw-key,
+.unr-ui.is-mobile .snow-scoop-key,
+.unr-ui.compact .snow-scoop-key {
+  display: none;
+}
+.unr-ui.is-mobile .snow-tally-pill,
+.unr-ui.compact .snow-tally-pill {
+  padding: 4px 10px 4px 8px;
+  font-size: 12px;
+  gap: 5px;
+}
+.unr-ui.is-mobile .snow-tally-pill.is-zero,
+.unr-ui.compact .snow-tally-pill.is-zero {
+  display: none;
+}
+.unr-ui.is-mobile .snow-carry-row,
+.unr-ui.compact .snow-carry-row {
+  padding: 4px 8px;
+  gap: 5px;
+}
+.unr-ui.is-mobile .snow-carry-ball,
+.unr-ui.compact .snow-carry-ball {
+  width: 10px;
+  height: 10px;
+}
+.unr-ui.is-mobile .snow-pile-hint,
+.unr-ui.compact .snow-pile-hint {
+  font-size: 11px;
+  padding: 3px 8px;
+}
+.unr-ui.is-mobile .snow-pop,
+.unr-ui.compact .snow-pop {
+  top: calc(var(--sat) + 278px);
+  font-size: 12.5px;
+}
+.unr-ui.is-mobile .snow-duel-bar,
+.unr-ui.compact .snow-duel-bar {
+  top: calc(var(--sat) + 114px);
+  font-size: 12px;
+}
+/* Hide throw cluster whenever modal, dialogue, or chat typing is active */
+.unr-ui .ui-hud.has-modal .snow-throw-wrap,
+.unr-ui .ui-hud.has-dlg .snow-throw-wrap,
+.unr-ui .ui-hud.chat-typing .snow-throw-wrap {
+  display: none;
+}
+
+/* Narrow portrait phones (<=340 px): touch-btns shrink (--tj: 72, --tr: 52 -> Run top 162 px), so sit 12 px above Run */
+@media (max-width: 340px) and (orientation: portrait) {
+  .unr-ui.is-mobile .snow-throw-wrap,
+  .unr-ui.compact .snow-throw-wrap {
+    bottom: calc(var(--sab) + 174px);
+  }
+}
+/* Short portrait phones (<=660 px tall, e.g. 320x568, 360x640): the Scoop button itself appears at a drift; hide the wide
+   text hint so it never overlaps the duel row or the Chat pill (#165). */
+@media (max-height: 660px) and (orientation: portrait) {
+  .unr-ui.is-mobile .snow-pile-hint,
+  .unr-ui.compact .snow-pile-hint {
+    display: none;
+  }
+}
+/* Very short portrait phones (<=600 px tall, e.g. 320x568): compact buttons (>=48 px) so Throw + carry row fit cleanly
+   in the band below the Adventurer quick bar (above Run). */
+@media (max-height: 600px) and (orientation: portrait) {
+  .unr-ui.is-mobile .snow-throw-wrap,
+  .unr-ui.compact .snow-throw-wrap {
+    gap: 4px;
+  }
+  .unr-ui.is-mobile .snow-throw-btn,
+  .unr-ui.compact .snow-throw-btn {
+    width: 54px;
+    height: 54px;
+  }
+  .unr-ui.is-mobile .snow-scoop-btn,
+  .unr-ui.compact .snow-scoop-btn {
+    width: 48px;
+    height: 48px;
+  }
+  .unr-ui.is-mobile .snow-carry-row,
+  .unr-ui.compact .snow-carry-row {
+    padding: 3px 7px;
+  }
+}
+
+/* Landscape phones */
+@media (max-height: 460px) and (orientation: landscape) {
+  .unr-ui.is-mobile .snow-throw-wrap,
+  .unr-ui.compact .snow-throw-wrap {
+    bottom: calc(var(--sab) + 162px);
+  }
+  .unr-ui.is-mobile .snow-btn-row,
+  .unr-ui.compact .snow-btn-row {
+    flex-direction: row;
+  }
+  .unr-ui.is-mobile .snow-throw-btn,
+  .unr-ui.compact .snow-throw-btn {
+    width: 58px;
+    height: 58px;
+  }
+  .unr-ui.is-mobile .snow-scoop-btn,
+  .unr-ui.compact .snow-scoop-btn {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+/* Desktop hint when Adventurer quickbar is shown */
+.unr-ui:not(.is-mobile):not(.compact) .ui-hud.has-bar .snow-throw-wrap {
+  bottom: calc(var(--sab) + 24px);
+}
+
+/* Settings toggle divider */
+.unr-ui .snow-set-sec {
+  margin-top: 18px;
+  padding-top: 8px;
+  border-top: 1px solid var(--c-line);
+}
+
+/* ---------- Wave 3 Throw2 overlay (mounted ONLY when VITE_THROW2=1) ---------- */
+/* On phones under Throw2, place title/milestone toast cleanly below the single-row duel bar (b ~214) and above Opponent tag (~274) */
+.unr-ui.is-mobile .ui-hud.is-throw2 .snow-pop,
+.unr-ui.compact .ui-hud.is-throw2 .snow-pop {
+  top: calc(var(--sat) + 222px);
+}
+.unr-ui .snow-throw-btn.is-armed {
+  border-color: #79f2ff;
+  box-shadow: 0 0 0 4px rgba(104, 232, 255, .52), 0 8px 26px rgba(24, 152, 236, .72);
+}
+
+.unr-ui .snow-throw2-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  overflow: hidden;
+}
+.unr-ui .ui-hud.has-modal .snow-throw2-layer,
+.unr-ui .ui-hud.has-dlg .snow-throw2-layer,
+.unr-ui .ui-hud.chat-typing .snow-throw2-layer {
+  display: none;
+}
+.unr-ui .snow-t2-reticle[hidden],
+.unr-ui .snow-t2-ret-tag[hidden],
+.unr-ui .snow-t2-hitmark[hidden],
+.unr-ui .snow-t2-mode[hidden],
+.unr-ui .snow-t2-cancel[hidden] {
+  display: none;
+}
+
+/* Direct-point aim reticle: compact crosshair on ground; wide open-center halo ring when locked so target stays clearly visible */
+.unr-ui .snow-t2-reticle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 68px;
+  height: 68px;
+  margin: -34px 0 0 -34px;
+  pointer-events: none;
+  will-change: transform;
+  --t2-col: #f4fbff;
+}
+.unr-ui .snow-t2-reticle.is-ready {
+  opacity: .76;
+}
+.unr-ui .snow-t2-reticle.is-target {
+  --t2-col: #63f0ff;
+}
+.unr-ui .snow-t2-reticle.is-duel {
+  --t2-col: #ffd166;
+}
+.unr-ui .snow-t2-reticle.is-blocked {
+  --t2-col: #a2b8cf;
+}
+
+.unr-ui .snow-t2-ret-svg {
+  width: 68px;
+  height: 68px;
+  display: block;
+  transform: scale(.68);
+  filter: drop-shadow(0 1px 2px rgba(4, 12, 24, .78));
+  transition: transform .12s ease;
+}
+.unr-ui .snow-t2-reticle.is-ready .snow-t2-ret-svg {
+  transform: scale(.64);
+}
+.unr-ui .snow-t2-reticle.is-target .snow-t2-ret-svg,
+.unr-ui .snow-t2-reticle.is-duel .snow-t2-ret-svg {
+  transform: scale(1);
+}
+.unr-ui .snow-t2-reticle.is-fastball .snow-t2-ret-svg {
+  filter: drop-shadow(0 0 6px rgba(99, 236, 255, .88)) drop-shadow(0 1px 2px rgba(4, 12, 24, .78));
+}
+.unr-ui .snow-t2-reticle.is-duel.is-fastball .snow-t2-ret-svg {
+  filter: drop-shadow(0 0 7px rgba(255, 209, 102, .9)) drop-shadow(0 1px 2px rgba(4, 12, 24, .78));
+}
+.unr-ui .snow-t2-ret-track {
+  fill: none;
+  stroke: rgba(8, 22, 40, .42);
+  stroke-width: 1.8;
+}
+.unr-ui .snow-t2-ret-fill {
+  fill: none;
+  stroke: var(--t2-col);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 34px 34px;
+}
+.unr-ui .snow-t2-ret-ticks {
+  fill: none;
+  stroke: var(--t2-col);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.unr-ui .snow-t2-ret-dot {
+  fill: var(--t2-col);
+  transition: opacity .1s ease;
+}
+.unr-ui .snow-t2-reticle.is-target .snow-t2-ret-dot,
+.unr-ui .snow-t2-reticle.is-duel .snow-t2-ret-dot {
+  opacity: 0;
+}
+
+.unr-ui .snow-t2-ret-tag {
+  position: absolute;
+  right: calc(100% + 10px);
+  left: auto;
+  top: 50%;
+  transform: translateY(-50%);
+  max-width: min(210px, 42vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(7, 20, 38, .88);
+  border: 1px solid rgba(155, 226, 255, .58);
+  color: #eef9ff;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  letter-spacing: .02em;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .42);
+}
+.unr-ui .snow-t2-reticle.is-tag-right .snow-t2-ret-tag {
+  left: calc(100% + 10px);
+  right: auto;
+}
+.unr-ui .snow-t2-reticle.is-duel .snow-t2-ret-tag {
+  border-color: rgba(255, 209, 102, .85);
+  color: #ffe8a3;
+}
+.unr-ui .snow-t2-reticle.is-blocked .snow-t2-ret-tag {
+  border-color: rgba(162, 184, 207, .5);
+  color: #c2d4e6;
+}
+
+/* Crisp expanding sound-free hitmarker X */
+.unr-ui .snow-t2-hitmark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  pointer-events: none;
+  --hm-col: #63f0ff;
+}
+.unr-ui .snow-t2-hitmark.is-duel {
+  --hm-col: #ffd166;
+}
+.unr-ui .snow-t2-hitmark svg {
+  width: 44px;
+  height: 44px;
+  display: block;
+  filter: drop-shadow(0 0 5px rgba(6, 18, 34, .95));
+}
+.unr-ui .snow-t2-hitmark path {
+  fill: none;
+  stroke: var(--hm-col);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+.unr-ui .snow-t2-hitmark.go svg {
+  animation: snowT2Hitmark .28s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+@keyframes snowT2Hitmark {
+  0%   { transform: scale(.62); opacity: 1; }
+  35%  { transform: scale(1.22); opacity: 1; }
+  100% { transform: scale(1.42); opacity: 0; }
+}
+
+/* Floating world-space score / hit pops */
+.unr-ui .snow-t2-pops {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.unr-ui .snow-t2-pop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 88px;
+  text-align: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(7, 22, 42, .9);
+  border: 1.5px solid rgba(118, 232, 255, .82);
+  color: #dff8ff;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, .44);
+  will-change: transform, opacity;
+}
+.unr-ui .snow-t2-pop.is-duel {
+  border-color: #ffd166;
+  color: #ffe8a3;
+  font-size: 14px;
+  box-shadow: 0 0 14px rgba(255, 209, 102, .45), 0 5px 16px rgba(0, 0, 0, .48);
+}
+.unr-ui .snow-t2-pop.is-got {
+  border-color: rgba(255, 134, 150, .86);
+  color: #ffd9df;
+}
+
+/* Sound-free hit-taken edge frost flash */
+.unr-ui .snow-t2-frost {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: inset 0 0 74px 16px rgba(135, 224, 255, .56), inset 0 0 16px 3px rgba(235, 250, 255, .42);
+}
+.unr-ui .snow-t2-frost.go {
+  animation: snowT2Frost .38s ease-out forwards;
+}
+@keyframes snowT2Frost {
+  0%   { opacity: .95; }
+  100% { opacity: 0; }
+}
+
+/* Desktop duel/armed control hint pill (floats above .hud-hint when visible, or sits above bottom bar) */
+.unr-ui .snow-t2-mode {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sab) + 108px);
+  transform: translateX(-50%);
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: rgba(8, 22, 42, .84);
+  border: 1px solid rgba(135, 224, 255, .55);
+  color: #e4f7ff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .36);
+}
+
+/* Phone touch Cancel pill (shown only while finger holds Throw) */
+.unr-ui .snow-t2-cancel {
+  position: absolute;
+  right: calc(var(--sar) + 158px);
+  bottom: calc(var(--sab) + 198px);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  background: rgba(14, 24, 40, .88);
+  border: 1.5px solid rgba(255, 194, 194, .65);
+  color: #ffdede;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .42);
+  transition: transform .1s ease, background .1s ease, border-color .1s ease;
+}
+.unr-ui .snow-t2-cancel-x {
+  font-size: 15px;
+  line-height: 1;
+}
+.unr-ui .snow-t2-cancel.is-hot {
+  transform: scale(1.08);
+  background: rgba(186, 36, 52, .94);
+  border-color: #ffe2e5;
+  color: #fff;
+}
+.unr-ui .ui-hud.has-bar .snow-t2-cancel {
+  bottom: calc(var(--sab) + 324px);
+}
+@media (max-height: 600px) and (orientation: portrait) {
+  .unr-ui .ui-hud.has-bar .snow-t2-cancel {
+    bottom: calc(var(--sab) + 194px);
+  }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .unr-ui .snow-t2-cancel,
+  .unr-ui .ui-hud.has-bar .snow-t2-cancel {
+    right: calc(var(--sar) + 252px);
+    bottom: calc(var(--sab) + 34px);
+  }
+  .unr-ui .ui-hud.has-bar .snow-t2-cancel {
+    bottom: calc(var(--sab) + 130px);
+  }
+}
+
+/* Portrait phones: keep Talk clear of the 0/5 snowball carry row (right 18..132 px) and Scoop (#307). */
+@media (orientation: portrait) {
+  .unr-ui.is-mobile .ui-hud:has(.snow-throw-wrap:not([hidden])) .talk-hint {
+    right: calc(var(--sar) + 144px);
+  }
+  .unr-ui.is-mobile .ui-hud:has(.snow-throw-wrap:not([hidden])) .talk-hint-text {
+    max-width: min(220px, calc(100vw - var(--sal) - var(--sar) - 156px));
+  }
+  .unr-ui.is-mobile .ui-hud:has(.snow-scoop-btn:not([hidden])) .talk-hint {
+    right: calc(var(--sar) + 158px);
+  }
+  .unr-ui.is-mobile .ui-hud:has(.snow-scoop-btn:not([hidden])) .talk-hint-text {
+    max-width: min(220px, calc(100vw - var(--sal) - var(--sar) - 170px));
+  }
+  .unr-ui.is-mobile .ui-hud:has(.talk-hint:not([hidden])) .snow-pile-hint {
+    display: none;
+  }
+}

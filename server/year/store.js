@@ -1,0 +1,642 @@
+// Server-authoritative academic progress & credits store (DATA_DIR/year.sqlite; node:sqlite).
+// Stores per-holder XP, credits, declared department, unique deeds (buildings, landmarks, NPCs, quests), and attended
+// classes in WAL-mode SQLite (0600) with atomic BEGIN IMMEDIATE transactions so two simultaneous tabs can never
+// double-count a deed, quest, or class. Ambient bots never touch this file.
+import { DatabaseSync } from 'node:sqlite';
+import { chmodSync, closeSync, existsSync, openSync } from 'node:fs';
+import { join } from 'node:path';
+import { dataDir, ensureDataDir } from '../chat/store.js';
+import { bool } from '../core/config.js';
+import {
+  COURSES, DECLARE_MIN_LEVEL, MAX_CREDITS, MAX_DAILY_SESSIONS, SESSIONS_PER_COURSE,
+  courseById, coursesForDepartment, levelOfXp, renoDayKey, standingForCredits, totalXpForLevel, validDepartmentId,
+} from '../../shared/academics.js';
+
+export function isNoDailyCapEnabled(env = process.env) {
+  return bool(env?.NO_DAILY_CAP, false);
+}
+
+export const GUEST_TTL_MS = 60 * 86400000;
+export const MAX_TOTAL_XP = 10_000_000;
+const MAX_DEED_KEY = 80;
+/** Undeclared holders stop earning XP at exactly Level DECLARE_MIN_LEVEL (0 overflow) until they declare a major. */
+export const MAX_UNDECLARED_XP = totalXpForLevel(DECLARE_MIN_LEVEL, 0);
+
+/**
+ * XP actually payable to `row` for a requested gain of `dxp`. Declared holders get everything. Undeclared holders may
+ * climb to MAX_UNDECLARED_XP and no further; a legacy undeclared holder already above it keeps every point it has and
+ * earns 0 more (XP is never lowered here).
+ */
+export function payableXp(row, dxp, cap = MAX_UNDECLARED_XP) {
+  const gain = Math.max(0, Math.floor(Number(dxp) || 0));
+  if (!gain || validDepartmentId(row?.department)) return gain;
+  const total = Math.max(0, Number(row?.total_xp || 0));
+  return Math.max(0, Math.min(gain, cap - total));
+}
+
+const MIGRATIONS = [
+  `
+  CREATE TABLE holders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL CHECK (kind IN ('account', 'guest')),
+    pid TEXT UNIQUE,
+    token_hash TEXT UNIQUE,
+    department TEXT,
+    total_xp INTEGER NOT NULL DEFAULT 0,
+    credits INTEGER NOT NULL DEFAULT 0,
+    metres REAL NOT NULL DEFAULT 0,
+    minutes INTEGER NOT NULL DEFAULT 0,
+    created INTEGER NOT NULL,
+    last_seen INTEGER NOT NULL,
+    merged_into INTEGER,
+    merged_at INTEGER,
+    CHECK (
+      (kind = 'account' AND pid IS NOT NULL AND token_hash IS NULL) OR
+      (kind = 'guest' AND pid IS NULL AND token_hash IS NOT NULL)
+    )
+  );
+  CREATE TABLE deeds (
+    holder INTEGER NOT NULL,
+    deed_key TEXT NOT NULL,
+    xp INTEGER NOT NULL DEFAULT 0,
+    credits INTEGER NOT NULL DEFAULT 0,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (holder, deed_key)
+  );
+  CREATE TABLE classes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    holder INTEGER NOT NULL,
+    dept_id TEXT NOT NULL,
+    xp INTEGER NOT NULL DEFAULT 0,
+    credits INTEGER NOT NULL DEFAULT 0,
+    at INTEGER NOT NULL
+  );
+  CREATE INDEX classes_holder_dept ON classes(holder, dept_id, at);
+  `,
+  `
+  CREATE TABLE course_sessions (
+    holder INTEGER NOT NULL,
+    course_id TEXT NOT NULL,
+    dept_id TEXT NOT NULL,
+    day_key TEXT NOT NULL,
+    xp INTEGER NOT NULL DEFAULT 0,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (holder, course_id, day_key)
+  );
+  CREATE INDEX course_sessions_day ON course_sessions(holder, day_key);
+  CREATE INDEX course_sessions_at ON course_sessions(holder, at);
+  CREATE TABLE course_completions (
+    holder INTEGER NOT NULL,
+    course_id TEXT NOT NULL,
+    dept_id TEXT NOT NULL,
+    xp INTEGER NOT NULL DEFAULT 0,
+    credits INTEGER NOT NULL DEFAULT 0,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (holder, course_id)
+  );
+  `,
+  `
+  CREATE TABLE course_sessions_v3 (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    holder INTEGER NOT NULL,
+    course_id TEXT NOT NULL,
+    dept_id TEXT NOT NULL,
+    day_key TEXT NOT NULL,
+    xp INTEGER NOT NULL DEFAULT 0,
+    at INTEGER NOT NULL
+  );
+  INSERT INTO course_sessions_v3 (holder, course_id, dept_id, day_key, xp, at)
+    SELECT holder, course_id, dept_id, day_key, xp, at
+    FROM course_sessions
+    ORDER BY at ASC, holder ASC, course_id ASC, day_key ASC;
+  DROP TABLE course_sessions;
+  ALTER TABLE course_sessions_v3 RENAME TO course_sessions;
+  CREATE INDEX course_sessions_holder_course ON course_sessions(holder, course_id, at);
+  CREATE INDEX course_sessions_day ON course_sessions(holder, day_key);
+  CREATE INDEX course_sessions_at ON course_sessions(holder, at);
+  `,
+];
+
+const clampInt = (n, max) => (Number.isFinite(Number(n)) && Number(n) > 0 ? Math.min(max, Math.floor(Number(n))) : 0);
+
+export function openYearStore({ env = process.env, file, now = Date.now, noDailyCap } = {}) {
+  const noDailyCapOn = noDailyCap != null ? !!noDailyCap : isNoDailyCapEnabled(env);
+  const dir = dataDir(env);
+  const dbPath = file ?? join(dir, 'year.sqlite');
+  if (dbPath !== ':memory:') {
+    if (!file) ensureDataDir(dir);
+    try { closeSync(openSync(dbPath, 'a', 0o600)); chmodSync(dbPath, 0o600); } catch {}
+  }
+  const db = new DatabaseSync(dbPath);
+  db.exec('PRAGMA busy_timeout = 3000');
+  if (dbPath !== ':memory:') {
+    db.exec('PRAGMA journal_mode = WAL');
+    db.exec('PRAGMA synchronous = NORMAL');
+  }
+  const ver = Number(db.prepare('PRAGMA user_version').get().user_version);
+  for (let v = ver; v < MIGRATIONS.length; v++) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.exec(MIGRATIONS[v]);
+      db.exec(`PRAGMA user_version = ${v + 1}`);
+      db.exec('COMMIT');
+    } catch (e) {
+      try { db.exec('ROLLBACK'); } catch {}
+      throw e;
+    }
+  }
+  if (dbPath !== ':memory:') {
+    for (const f of [dbPath, `${dbPath}-wal`, `${dbPath}-shm`]) {
+      try { if (existsSync(f)) chmodSync(f, 0o600); } catch {}
+    }
+  }
+
+  const q = {};
+  const P = (k, sql) => { q[k] = db.prepare(sql); };
+  P('holder', 'SELECT * FROM holders WHERE id = ?');
+  P('byPid', "SELECT * FROM holders WHERE kind = 'account' AND pid = ?");
+  P('byToken', "SELECT * FROM holders WHERE kind = 'guest' AND token_hash = ?");
+  P('insAccount', "INSERT INTO holders (kind, pid, created, last_seen) VALUES ('account', ?, ?, ?)");
+  P('insGuest', "INSERT INTO holders (kind, token_hash, created, last_seen) VALUES ('guest', ?, ?, ?)");
+  P('touch', 'UPDATE holders SET last_seen = ? WHERE id = ?');
+  P('deedAdd', 'INSERT OR IGNORE INTO deeds (holder, deed_key, xp, credits, at) VALUES (?, ?, ?, ?, ?)');
+  P('deedsAll', 'SELECT deed_key, xp, credits, at FROM deeds WHERE holder = ?');
+  P('deedHas', 'SELECT 1 AS ok FROM deeds WHERE holder = ? AND deed_key = ?');
+  P('deedXpSum', 'SELECT COALESCE(SUM(xp), 0) AS s FROM deeds WHERE holder = ?');
+  P('classXpSum', 'SELECT COALESCE(SUM(xp), 0) AS s FROM classes WHERE holder = ?');
+  P('classLast', 'SELECT MAX(at) AS last_at FROM classes WHERE holder = ? AND dept_id = ?');
+  P('classAdd', 'INSERT INTO classes (holder, dept_id, xp, credits, at) VALUES (?, ?, ?, ?, ?)');
+  P('classAll', 'SELECT dept_id, xp, credits, at FROM classes WHERE holder = ?');
+  P('classCount', 'SELECT COUNT(*) AS n FROM classes WHERE holder = ?');
+  P('sessAdd', 'INSERT INTO course_sessions (holder, course_id, dept_id, day_key, xp, at) VALUES (?, ?, ?, ?, ?, ?)');
+  P('sessAll', 'SELECT id, course_id, dept_id, day_key, xp, at FROM course_sessions WHERE holder = ? ORDER BY at ASC, id ASC');
+  P('sessCount', 'SELECT COUNT(*) AS n FROM course_sessions WHERE holder = ?');
+  P('sessForCourse', 'SELECT COUNT(*) AS n FROM course_sessions WHERE holder = ? AND course_id = ?');
+  P('sessOnDay', 'SELECT COUNT(*) AS n FROM course_sessions WHERE holder = ? AND day_key = ?');
+  P('sessHasDay', 'SELECT 1 AS ok FROM course_sessions WHERE holder = ? AND course_id = ? AND day_key = ?');
+  P('sessLastAt', 'SELECT MAX(at) AS last_at FROM course_sessions WHERE holder = ?');
+  P('sessXpSum', 'SELECT COALESCE(SUM(xp), 0) AS s FROM course_sessions WHERE holder = ?');
+  P('compAdd', 'INSERT OR IGNORE INTO course_completions (holder, course_id, dept_id, xp, credits, at) VALUES (?, ?, ?, ?, ?, ?)');
+  P('compAll', 'SELECT course_id, dept_id, xp, credits, at FROM course_completions WHERE holder = ? ORDER BY at ASC');
+  P('compHas', 'SELECT 1 AS ok FROM course_completions WHERE holder = ? AND course_id = ?');
+  P('compXpSum', 'SELECT COALESCE(SUM(xp), 0) AS s FROM course_completions WHERE holder = ?');
+  P('addProgress', `UPDATE holders SET
+    total_xp = MIN(${MAX_TOTAL_XP}, total_xp + ?),
+    credits = MIN(${MAX_CREDITS}, credits + ?),
+    metres = metres + ?,
+    minutes = minutes + ?,
+    last_seen = ?
+    WHERE id = ? AND merged_into IS NULL`);
+  P('setDept', 'UPDATE holders SET department = ?, last_seen = ? WHERE id = ? AND merged_into IS NULL');
+
+  function tx(fn) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const r = fn();
+      db.exec('COMMIT');
+      return r;
+    } catch (e) {
+      try { db.exec('ROLLBACK'); } catch {}
+      throw e;
+    }
+  }
+
+  /**
+   * Complete any courses whose prerequisites, session count, and linked campus quest are now satisfied. Must run inside
+   * tx(). Completion XP is clamped by payableXp(..., xpCap) unless `capXp` is false (used when a merge has a declared side).
+   */
+  function checkCourseCompletionsInTx(holderId, at, { capXp = true, xpCap = MAX_UNDECLARED_XP } = {}) {
+    const completed = [];
+    const doneSet = new Set(q.compAll.all(holderId).map((r) => r.course_id));
+    for (const c of COURSES) {
+      if (doneSet.has(c.id)) continue;
+      if (c.prereq && !doneSet.has(c.prereq)) continue;
+      const n = Number(q.sessForCourse.get(holderId, c.id)?.n || 0);
+      if (n < c.sessionsRequired) continue;
+      if (!q.deedHas.get(holderId, 'q:' + c.questId)) continue;
+      const xp = capXp ? payableXp(q.holder.get(holderId), c.completionXp, xpCap) : c.completionXp;
+      const ins = q.compAdd.run(holderId, c.id, c.deptId, xp, c.credits, at);
+      if (Number(ins.changes) === 1) {
+        q.addProgress.run(xp, c.credits, 0, 0, at, holderId);
+        doneSet.add(c.id);
+        completed.push({
+          courseId: c.id,
+          deptId: c.deptId,
+          title: c.title,
+          xp,
+          credits: c.credits,
+        });
+      }
+    }
+    return completed;
+  }
+
+  function buildState(row) {
+    if (!row) return null;
+    const totalXp = Number(row.total_xp || 0);
+    const credits = Number(row.credits || 0);
+    const lv = levelOfXp(totalXp);
+    const standing = standingForCredits(credits);
+    const department = validDepartmentId(row.department);
+    const deeds = q.deedsAll.all(row.id);
+    const buildings = [];
+    const landmarks = [];
+    const npcs = [];
+    const quests = [];
+    for (const d of deeds) {
+      const k = d.deed_key;
+      if (k.startsWith('b:')) buildings.push(k.slice(2));
+      else if (k.startsWith('l:')) landmarks.push(k.slice(2));
+      else if (k.startsWith('n:')) npcs.push(k.slice(2));
+      else if (k.startsWith('q:')) quests.push(k.slice(2));
+    }
+    const todayKey = renoDayKey(now());
+    const comps = q.compAll.all(row.id);
+    const coursesCompleted = comps.map((r) => r.course_id);
+    const compSet = new Set(coursesCompleted);
+    const allSess = q.sessAll.all(row.id);
+    const courseSessions = {};
+    let todaySessions = 0;
+    for (const s of allSess) {
+      if (s.day_key === todayKey) todaySessions++;
+      if (compSet.has(s.course_id)) continue;
+      const entry = courseSessions[s.course_id] || { count: 0, lastDay: null };
+      entry.count++;
+      if (!entry.lastDay || s.day_key > entry.lastDay) entry.lastDay = s.day_key;
+      courseSessions[s.course_id] = entry;
+    }
+    const classesCount = Number(q.classCount.get(row.id)?.n || 0) + allSess.length;
+    const lastSessionAt = allSess.length ? Number(allSess[allSess.length - 1].at || 0) : 0;
+    return {
+      holderId: row.id,
+      kind: row.kind,
+      level: lv.level,
+      xp: lv.xp,
+      xpToNext: lv.xpToNext,
+      totalXp,
+      credits,
+      standing: standing.id,
+      department,
+      needsDeclaration: lv.level >= DECLARE_MIN_LEVEL && !department,
+      discovered: { buildings: buildings.length, landmarks: landmarks.length, npcs: npcs.length },
+      questsDone: quests,
+      coursesCompleted,
+      courseSessions,
+      todayKey,
+      todaySessions,
+      maxDailySessions: noDailyCapOn ? null : MAX_DAILY_SESSIONS,
+      noDailyCap: noDailyCapOn,
+      lastSessionAt,
+      classesCount,
+      metres: Math.round(Number(row.metres || 0)),
+      minutes: Number(row.minutes || 0),
+    };
+  }
+
+  const store = {
+    db,
+    path: dbPath,
+    noDailyCap: noDailyCapOn,
+    tx,
+
+    account(pid) {
+      return tx(() => {
+        const t = now();
+        let row = q.byPid.get(pid);
+        if (!row) {
+          q.insAccount.run(pid, t, t);
+          row = q.byPid.get(pid);
+        } else {
+          q.touch.run(t, row.id);
+        }
+        return row;
+      });
+    },
+
+    guest(tokenHash) {
+      const row = q.byToken.get(tokenHash);
+      if (!row) return null;
+      if (row.merged_into != null) return { retired: true, mergedInto: row.merged_into };
+      q.touch.run(now(), row.id);
+      return row;
+    },
+
+    createGuest(tokenHash) {
+      return tx(() => {
+        const t = now();
+        q.insGuest.run(tokenHash, t, t);
+        return q.byToken.get(tokenHash);
+      });
+    },
+
+    stateOf(holderId) {
+      const row = q.holder.get(holderId);
+      if (!row || row.merged_into != null) return null;
+      return buildState(row);
+    },
+
+    hasDeed(holderId, deedKey) {
+      return !!q.deedHas.get(holderId, deedKey);
+    },
+
+    knownDeeds(holderId) {
+      const set = new Set();
+      for (const r of q.deedsAll.all(holderId)) set.add(r.deed_key);
+      return set;
+    },
+
+    /** Grant a unique one-time deed atomically. Never double-counts across tabs or retries. */
+    grantDeed(holderId, deedKey, xp = 0, credits = 0, at = now()) {
+      if (typeof deedKey !== 'string' || !deedKey || deedKey.length > MAX_DEED_KEY) {
+        return { granted: false, state: null };
+      }
+      const dxp = clampInt(xp, 5000);
+      const dcr = clampInt(credits, MAX_CREDITS);
+      return tx(() => {
+        const row = q.holder.get(holderId);
+        if (!row || row.merged_into != null) return { granted: false, retired: true, state: null };
+        const pxp = payableXp(row, dxp);
+        const res = q.deedAdd.run(holderId, deedKey, pxp, dcr, at);
+        if (Number(res.changes) !== 1) return { granted: false, state: null };
+        q.addProgress.run(pxp, dcr, 0, 0, at, holderId);
+        return { granted: true, xp: pxp, credits: dcr, capped: pxp < dxp, state: buildState(q.holder.get(holderId)) };
+      });
+    },
+
+    /** Add server-measured walking/active-minute flow XP (never credits). */
+    addFlow(holderId, { xp = 0, metres = 0, minutes = 0, at = now() } = {}) {
+      const dxp = clampInt(xp, 500);
+      const dm = Number.isFinite(Number(metres)) && Number(metres) > 0 ? Math.min(5000, Number(metres)) : 0;
+      const dmin = clampInt(minutes, 60);
+      if (!dxp && !dm && !dmin) return { changed: false, state: store.stateOf(holderId) };
+      return tx(() => {
+        const row = q.holder.get(holderId);
+        if (!row || row.merged_into != null) return { changed: false, retired: true, state: null };
+        const pxp = payableXp(row, dxp);
+        q.addProgress.run(pxp, 0, dm, dmin, at, holderId);
+        return { changed: true, xp: pxp, capped: pxp < dxp, state: buildState(q.holder.get(holderId)) };
+      });
+    },
+
+    /** Check whether a holder can start a course session at deptId right now (returns next course or block code). */
+    canStartSession(holderId, deptId, cooldownMs, at = now()) {
+      const dept = validDepartmentId(deptId);
+      if (!dept) return { ok: false, code: 'invalid_department' };
+      const row = q.holder.get(holderId);
+      if (!row || row.merged_into != null) return { ok: false, code: 'retired' };
+      const dayKey = renoDayKey(at);
+      const list = coursesForDepartment(dept);
+      const doneSet = new Set(q.compAll.all(holderId).map((r) => r.course_id));
+      const next = list.find((c) => !doneSet.has(c.id)) || null;
+      if (!next) return { ok: false, code: 'dept_courses_complete', deptId: dept };
+      const sessionsDone = Number(q.sessForCourse.get(holderId, next.id)?.n || 0);
+      if (sessionsDone >= next.sessionsRequired) {
+        return { ok: false, code: 'needs_course_quest', deptId: dept, courseId: next.id, questId: next.questId };
+      }
+      const todaySessions = Number(q.sessOnDay.get(holderId, dayKey)?.n || 0);
+      if (!noDailyCapOn) {
+        if (q.sessHasDay.get(holderId, next.id, dayKey)) {
+          return { ok: false, code: 'course_done_today', deptId: dept, courseId: next.id, dayKey };
+        }
+        if (todaySessions >= MAX_DAILY_SESSIONS) {
+          return { ok: false, code: 'daily_session_limit', deptId: dept, todaySessions, maxDailySessions: MAX_DAILY_SESSIONS, dayKey };
+        }
+      }
+      const cd = Math.max(0, Number(cooldownMs) || 0);
+      if (cd > 0) {
+        const last = q.sessLastAt.get(holderId);
+        if (last?.last_at != null && at - Number(last.last_at) < cd) {
+          return { ok: false, code: 'cooldown', deptId: dept, retryMs: cd - (at - Number(last.last_at)) };
+        }
+      }
+      return { ok: true, course: next, dayKey, sessionsDone, todaySessions };
+    },
+
+    /**
+     * Atomically record one session for a course (awards small session XP, 0 credits).
+     * When NO_DAILY_CAP is off, enforces 1 session/course/Reno day and max MAX_DAILY_SESSIONS/Reno day; when on,
+     * removes daily/distinct-day caps while still enforcing prereqs, sessionsRequired, non-repeatability, and cooldown.
+     * Automatically completes the course (+3 credits, +60 XP ONCE) if sessionsRequired AND linked quest are both met.
+     */
+    recordCourseSession(holderId, courseId, cooldownMs, at = now()) {
+      const course = courseById(courseId);
+      if (!course) return { ok: false, code: 'invalid_course' };
+      const cd = Math.max(0, Number(cooldownMs) || 0);
+      const dayKey = renoDayKey(at);
+      return tx(() => {
+        const row = q.holder.get(holderId);
+        if (!row || row.merged_into != null) return { ok: false, code: 'retired' };
+        if (q.compHas.get(holderId, course.id)) {
+          return { ok: false, code: 'course_already_completed', courseId: course.id };
+        }
+        if (course.prereq && !q.compHas.get(holderId, course.prereq)) {
+          return { ok: false, code: 'prereq_required', courseId: course.id, prereq: course.prereq };
+        }
+        const curCount = Number(q.sessForCourse.get(holderId, course.id)?.n || 0);
+        if (curCount >= course.sessionsRequired) {
+          return { ok: false, code: 'needs_course_quest', courseId: course.id, questId: course.questId };
+        }
+        if (!noDailyCapOn) {
+          if (q.sessHasDay.get(holderId, course.id, dayKey)) {
+            return { ok: false, code: 'course_done_today', courseId: course.id, dayKey };
+          }
+          const todayCount = Number(q.sessOnDay.get(holderId, dayKey)?.n || 0);
+          if (todayCount >= MAX_DAILY_SESSIONS) {
+            return { ok: false, code: 'daily_session_limit', todaySessions: todayCount, maxDailySessions: MAX_DAILY_SESSIONS, dayKey };
+          }
+        }
+        if (cd > 0) {
+          const last = q.sessLastAt.get(holderId);
+          if (last?.last_at != null && at - Number(last.last_at) < cd) {
+            return { ok: false, code: 'cooldown', retryMs: cd - (at - Number(last.last_at)) };
+          }
+        }
+        const sessionXp = payableXp(row, course.sessionXp);
+        const ins = q.sessAdd.run(holderId, course.id, course.deptId, dayKey, sessionXp, at);
+        if (Number(ins.changes) !== 1) {
+          return { ok: false, code: 'internal', courseId: course.id, dayKey };
+        }
+        q.addProgress.run(sessionXp, 0, 0, 0, at, holderId);
+        const completedCourses = checkCourseCompletionsInTx(holderId, at);
+        return {
+          ok: true,
+          sessionId: Number(ins.lastInsertRowid),
+          courseId: course.id,
+          deptId: course.deptId,
+          title: course.title,
+          dayKey,
+          sessionXp,
+          sessionsDone: curCount + 1,
+          sessionsRequired: course.sessionsRequired,
+          questDone: !!q.deedHas.get(holderId, 'q:' + course.questId),
+          completedCourses,
+          state: buildState(q.holder.get(holderId)),
+        };
+      });
+    },
+
+    /** Check and atomically complete any courses newly unlocked by completing a linked campus quest. */
+    checkCourseCompletions(holderId, at = now()) {
+      return tx(() => {
+        const row = q.holder.get(holderId);
+        if (!row || row.merged_into != null) return { completedCourses: [], state: null };
+        const completedCourses = checkCourseCompletionsInTx(holderId, at);
+        return { completedCourses, state: buildState(q.holder.get(holderId)) };
+      });
+    },
+
+    /** Declare or switch department at Level >= minLevel. Never wipes XP, credits, deeds, or courses. */
+    declareDepartment(holderId, deptId, minLevel = DECLARE_MIN_LEVEL, at = now()) {
+      const dept = validDepartmentId(deptId);
+      if (!dept) return { ok: false, code: 'invalid_department' };
+      return tx(() => {
+        const row = q.holder.get(holderId);
+        if (!row || row.merged_into != null) return { ok: false, code: 'retired' };
+        const lv = levelOfXp(Number(row.total_xp || 0)).level;
+        if (lv < minLevel) return { ok: false, code: 'level_required', level: lv, need: minLevel };
+        const prev = validDepartmentId(row.department);
+        q.setDept.run(dept, at, holderId);
+        return { ok: true, changed: prev !== dept, prev, deptId: dept, state: buildState(q.holder.get(holderId)) };
+      });
+    },
+
+    /** Atomic idempotent merge of a guest holder into a signed-in account holder (enforcing daily & course caps). */
+    mergeGuestToAccount(guestId, accountId, at = now()) {
+      return tx(() => {
+        const acct = q.holder.get(accountId);
+        if (!acct || acct.kind !== 'account') return { merged: false };
+        const r = db.prepare("UPDATE holders SET merged_into = ?, merged_at = ? WHERE id = ? AND kind = 'guest' AND merged_into IS NULL")
+          .run(accountId, at, guestId);
+        if (Number(r.changes) !== 1) return { merged: false };
+
+        const guest = q.holder.get(guestId);
+        const guestDeeds = q.deedsAll.all(guestId);
+        const guestClasses = q.classAll.all(guestId);
+        const guestSessions = q.sessAll.all(guestId);
+        const guestDeedXpTotal = Number(q.deedXpSum.get(guestId)?.s || 0);
+        const guestClassXpTotal = Number(q.classXpSum.get(guestId)?.s || 0);
+        const guestSessXpTotal = Number(q.sessXpSum.get(guestId)?.s || 0);
+        const guestCompXpTotal = Number(q.compXpSum.get(guestId)?.s || 0);
+        const guestFlowXp = Math.max(
+          0,
+          Number(guest.total_xp || 0) - guestDeedXpTotal - guestClassXpTotal - guestSessXpTotal - guestCompXpTotal,
+        );
+
+        const eitherDeclared = !!(validDepartmentId(acct.department) || validDepartmentId(guest.department));
+        const acctXp = Number(acct.total_xp || 0);
+        const guestXp = Number(guest.total_xp || 0);
+        const undeclaredCeil = Math.max(acctXp, guestXp, MAX_UNDECLARED_XP);
+        const clampUndeclared = () => {
+          if (!eitherDeclared) {
+            db.prepare('UPDATE holders SET total_xp = MIN(total_xp, ?) WHERE id = ?').run(undeclaredCeil, accountId);
+          }
+        };
+
+        let addXp = guestFlowXp;
+        let addCredits = 0;
+        for (const d of guestDeeds) {
+          const ins = q.deedAdd.run(accountId, d.deed_key, Number(d.xp || 0), Number(d.credits || 0), Number(d.at || at));
+          if (Number(ins.changes) === 1) {
+            addXp += Number(d.xp || 0);
+            addCredits += Number(d.credits || 0);
+          }
+        }
+        for (const c of guestClasses) {
+          q.classAdd.run(accountId, c.dept_id, Number(c.xp || 0), Number(c.credits || 0), Number(c.at || at));
+          addXp += Number(c.xp || 0);
+          addCredits += Number(c.credits || 0);
+        }
+        q.addProgress.run(addXp, addCredits, Number(guest.metres || 0), Number(guest.minutes || 0), at, accountId);
+        clampUndeclared();
+
+        // Award any courses already unlocked by merged deeds before merging sessions (using live post-clamp total_xp and
+        // undeclaredCeil so legacy banked guest completion XP is never lost and course_completions.xp matches total_xp)
+        const compOpts = { capXp: !eitherDeclared, xpCap: undeclaredCeil };
+        const completedCourses = checkCourseCompletionsInTx(accountId, at, compOpts);
+        // Merge course sessions respecting prereqs, per-course & non-repeatability caps (plus daily caps when NO_DAILY_CAP is off)
+        for (const s of guestSessions) {
+          const course = courseById(s.course_id);
+          if (!course) continue;
+          if (q.compHas.get(accountId, s.course_id)) continue;
+          if (course.prereq && !q.compHas.get(accountId, course.prereq)) continue;
+          const curForCourse = Number(q.sessForCourse.get(accountId, s.course_id)?.n || 0);
+          if (curForCourse >= course.sessionsRequired) continue;
+          if (!noDailyCapOn) {
+            if (q.sessHasDay.get(accountId, s.course_id, s.day_key)) continue;
+            const curOnDay = Number(q.sessOnDay.get(accountId, s.day_key)?.n || 0);
+            if (curOnDay >= MAX_DAILY_SESSIONS) continue;
+          }
+          const ins = q.sessAdd.run(accountId, s.course_id, s.dept_id, s.day_key, Number(s.xp || 0), Number(s.at || at));
+          if (Number(ins.changes) === 1) {
+            q.addProgress.run(Number(s.xp || 0), 0, 0, 0, at, accountId);
+            clampUndeclared();
+            if (curForCourse + 1 >= course.sessionsRequired) {
+              completedCourses.push(...checkCourseCompletionsInTx(accountId, at, compOpts));
+            }
+          }
+        }
+
+        // Award any remaining courses newly completed by the merged sessions + deeds (once per course, never doubled)
+        completedCourses.push(...checkCourseCompletionsInTx(accountId, at, compOpts));
+        clampUndeclared();
+
+        if (!validDepartmentId(acct.department) && validDepartmentId(guest.department)) {
+          const mergedRow = q.holder.get(accountId);
+          if (levelOfXp(Number(mergedRow.total_xp || 0)).level >= DECLARE_MIN_LEVEL) {
+            q.setDept.run(guest.department, at, accountId);
+          }
+        }
+
+        db.prepare('DELETE FROM deeds WHERE holder = ?').run(guestId);
+        db.prepare('DELETE FROM classes WHERE holder = ?').run(guestId);
+        db.prepare('DELETE FROM course_sessions WHERE holder = ?').run(guestId);
+        db.prepare('DELETE FROM course_completions WHERE holder = ?').run(guestId);
+        db.prepare('UPDATE holders SET total_xp = 0, credits = 0, metres = 0, minutes = 0, department = NULL WHERE id = ?').run(guestId);
+        return { merged: true, completedCourses, state: buildState(q.holder.get(accountId)) };
+      });
+    },
+
+    /** Account deletion hook (matches server/hunt forgetAccount). */
+    forgetAccount(pid) {
+      if (typeof pid !== 'string' || !pid) return false;
+      return tx(() => {
+        const acct = q.byPid.get(pid);
+        if (!acct) return false;
+        const mergedGuests = db.prepare('SELECT id FROM holders WHERE merged_into = ?').all(acct.id);
+        for (const g of mergedGuests) {
+          db.prepare('DELETE FROM deeds WHERE holder = ?').run(g.id);
+          db.prepare('DELETE FROM classes WHERE holder = ?').run(g.id);
+          db.prepare('DELETE FROM course_sessions WHERE holder = ?').run(g.id);
+          db.prepare('DELETE FROM course_completions WHERE holder = ?').run(g.id);
+          db.prepare('DELETE FROM holders WHERE id = ?').run(g.id);
+        }
+        db.prepare('DELETE FROM deeds WHERE holder = ?').run(acct.id);
+        db.prepare('DELETE FROM classes WHERE holder = ?').run(acct.id);
+        db.prepare('DELETE FROM course_sessions WHERE holder = ?').run(acct.id);
+        db.prepare('DELETE FROM course_completions WHERE holder = ?').run(acct.id);
+        db.prepare('DELETE FROM holders WHERE id = ?').run(acct.id);
+        return true;
+      });
+    },
+
+    pruneGuests(cutoffMs = now() - GUEST_TTL_MS) {
+      return tx(() => {
+        const stale = db.prepare("SELECT id FROM holders WHERE kind = 'guest' AND merged_into IS NULL AND last_seen < ?").all(cutoffMs);
+        for (const g of stale) {
+          db.prepare('DELETE FROM deeds WHERE holder = ?').run(g.id);
+          db.prepare('DELETE FROM classes WHERE holder = ?').run(g.id);
+          db.prepare('DELETE FROM course_sessions WHERE holder = ?').run(g.id);
+          db.prepare('DELETE FROM course_completions WHERE holder = ?').run(g.id);
+          db.prepare('DELETE FROM holders WHERE id = ?').run(g.id);
+        }
+        return stale.length;
+      });
+    },
+
+    close() {
+      try { db.close(); } catch {}
+    },
+  };
+
+  return store;
+}

@@ -1,0 +1,602 @@
+/* Academic Advisor non-blocking Level-5 tracker line & dismissable advising dialogue (ACADEMICS 2, PR 1).
+   Loaded lazily ONLY when VITE_ADVISOR=1 (0 bytes bundled when off).
+   Uses .unr-ui prefixes alongside direct classes so global .unr-ui button defaults never override CTA ink.
+   No backdrop-filter over the live WebGL canvas (keeps phone GPU & Playwright renders snappy). */
+
+/* ---- Non-blocking Level-5 tracker line ("Declare your major: see your academic advisor") ---- */
+.yr-adv-tracker {
+  position: fixed;
+  left: calc(var(--sal, 0px) + 68px);
+  top: calc(var(--sat, 0px) + 222px);
+  z-index: 33;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  max-width: min(440px, calc(100vw - 380px));
+  border-radius: 10px;
+  background: rgba(11, 22, 38, 0.92);
+  border: 1.5px solid rgba(241, 199, 91, 0.72);
+  border-left: 4px solid #f1c75b;
+  color: #f8fafc;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+  font: 600 12.5px/1.25 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+}
+.yr-adv-tracker[hidden] { display: none; }
+
+.unr-ui .yr-adv-tracker .yr-adv-tracker-main,
+.yr-adv-tracker .yr-adv-tracker-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: #f8fafc;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.unr-ui .yr-adv-tracker .yr-adv-tracker-main:hover,
+.yr-adv-tracker .yr-adv-tracker-main:hover {
+  background: rgba(241, 199, 91, 0.12);
+}
+
+.yr-adv-tracker-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #f1c75b;
+  box-shadow: 0 0 0 3px rgba(241, 199, 91, 0.22);
+}
+.yr-adv-tracker-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fef3c7;
+}
+.yr-adv-tracker-dist {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f1c75b;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.yr-adv-tracker-dist[hidden] { display: none; }
+
+.unr-ui .yr-adv-tracker .yr-adv-tracker-go,
+.yr-adv-tracker .yr-adv-tracker-go {
+  flex: none;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-left: 1px solid rgba(241, 199, 91, 0.28);
+  background: rgba(241, 199, 91, 0.16);
+  color: #fde68a;
+  font: 700 11.5px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.unr-ui .yr-adv-tracker .yr-adv-tracker-go:hover,
+.yr-adv-tracker .yr-adv-tracker-go:hover {
+  background: rgba(241, 199, 91, 0.28);
+  color: #fffbeb;
+}
+
+@media (max-width: 640px) {
+  .yr-adv-tracker {
+    left: calc(var(--sal, 0px) + 10px);
+    right: calc(var(--sar, 0px) + 106px);
+    top: calc(var(--sat, 0px) + 178px);
+    transform: none;
+    max-width: none;
+    width: auto;
+    border-radius: 10px;
+  }
+  .unr-ui .yr-adv-tracker .yr-adv-tracker-main,
+  .yr-adv-tracker .yr-adv-tracker-main {
+    min-height: 44px;
+    padding: 5px 8px;
+    gap: 6px;
+    font-size: 11.5px;
+  }
+  .yr-adv-tracker-text {
+    white-space: normal;
+    line-height: 1.18;
+  }
+  .unr-ui .yr-adv-tracker .yr-adv-tracker-go,
+  .yr-adv-tracker .yr-adv-tracker-go {
+    min-height: 44px;
+    padding: 5px 10px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .yr-adv-tracker {
+    top: calc(var(--sat, 0px) + 10px);
+    max-width: min(360px, calc(100vw - 440px));
+  }
+}
+
+/* ---- Dismissable Academic Advisor dialogue ---- */
+.yr-adv-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: auto;
+  background: rgba(5, 11, 20, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, var(--sat, 0px)) 16px max(16px, var(--sab, 0px));
+}
+.yr-adv-backdrop[hidden] { display: none; }
+
+.yr-adv-dlg {
+  position: relative;
+  width: min(860px, 100%);
+  max-height: min(760px, 100%);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 16px;
+  background: #0e1726;
+  border: 1px solid rgba(241, 223, 164, 0.40);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62);
+  color: #f8fafc;
+  font: 500 13.5px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.yr-adv-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.yr-adv-head-info { min-width: 0; flex: 1; }
+.yr-adv-title-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.yr-adv-title {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.2;
+  font-weight: 750;
+  color: #f7e6ad;
+}
+.yr-adv-pill {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(241, 199, 91, 0.18);
+  color: #fde68a;
+  border: 1px solid rgba(241, 199, 91, 0.42);
+  font-size: 11px;
+  font-weight: 750;
+}
+.yr-adv-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.unr-ui .yr-adv-dlg .yr-adv-x,
+.yr-adv-dlg .yr-adv-x {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 22px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.unr-ui .yr-adv-dlg .yr-adv-x:hover,
+.yr-adv-dlg .yr-adv-x:hover { background: rgba(255, 255, 255, 0.18); }
+
+.yr-adv-speech {
+  flex: none;
+  margin: 10px 18px 10px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: rgba(241, 223, 164, 0.09);
+  border-left: 3px solid #f1c75b;
+  color: #e2e8f0;
+  font-size: 13px;
+  line-height: 1.42;
+}
+
+.yr-adv-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+  gap: 12px;
+  padding: 0 18px 12px;
+  overflow: hidden;
+}
+
+.yr-adv-list-wrap {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.yr-adv-list-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.yr-adv-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 4px 14px 0;
+}
+
+.yr-adv-list-fade {
+  position: absolute;
+  left: 0;
+  right: 4px;
+  bottom: 0;
+  height: 30px;
+  background: linear-gradient(to bottom, rgba(14, 23, 38, 0), rgba(14, 23, 38, 0.94) 85%);
+  pointer-events: none;
+  z-index: 2;
+}
+.yr-adv-list-fade[hidden] { display: none; }
+
+.unr-ui .yr-adv-dlg .yr-adv-scroll-cue,
+.yr-adv-dlg .yr-adv-scroll-cue {
+  flex: none;
+  align-self: center;
+  min-height: 30px;
+  padding: 4px 14px;
+  margin-bottom: 2px;
+  border-radius: 999px;
+  border: 1px solid rgba(241, 199, 91, 0.55);
+  background: rgba(241, 199, 91, 0.14);
+  color: #fde68a;
+  font: 700 11.5px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.unr-ui .yr-adv-dlg .yr-adv-scroll-cue:hover,
+.yr-adv-dlg .yr-adv-scroll-cue:hover {
+  background: rgba(241, 199, 91, 0.24);
+  color: #fffbeb;
+}
+.yr-adv-scroll-cue[hidden] { display: none; }
+
+.yr-adv-item {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  border-radius: 11px;
+}
+
+.yr-adv-inline-detail {
+  display: none;
+}
+.yr-adv-inline-detail[hidden] { display: none; }
+
+.unr-ui .yr-adv-dlg .yr-adv-row,
+.yr-adv-dlg .yr-adv-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex: 0 0 auto;
+  gap: 3px;
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 4px solid var(--yr-accent, #8fb8ee);
+  background: rgba(255, 255, 255, 0.045);
+  color: #f1f5f9;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.unr-ui .yr-adv-dlg .yr-adv-row:hover,
+.yr-adv-dlg .yr-adv-row:hover { background: rgba(255, 255, 255, 0.09); }
+.unr-ui .yr-adv-dlg .yr-adv-row.is-selected,
+.yr-adv-dlg .yr-adv-row.is-selected {
+  background: rgba(241, 199, 91, 0.13);
+  border-color: #f1c75b;
+  border-left-color: var(--yr-accent, #8fb8ee);
+  box-shadow: inset 0 0 0 1px #f1c75b;
+}
+.unr-ui .yr-adv-dlg .yr-adv-row.is-current,
+.yr-adv-dlg .yr-adv-row.is-current {
+  background: rgba(74, 222, 128, 0.08);
+}
+
+.yr-adv-row-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.yr-adv-row-head strong { flex: 1; min-width: 0; font-size: 14px; line-height: 1.25; color: #ffffff; }
+.yr-adv-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--yr-accent, #8fb8ee);
+}
+.yr-adv-cur-tag {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(74, 222, 128, 0.18);
+  color: #bbf7d0;
+  border: 1px solid rgba(74, 222, 128, 0.36);
+}
+.yr-adv-cur-tag[hidden] { display: none; }
+.yr-adv-sel-tag {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(241, 199, 91, 0.22);
+  color: #fef08a;
+  border: 1px solid rgba(241, 199, 91, 0.62);
+}
+.yr-adv-sel-tag[hidden] { display: none; }
+.yr-adv-check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #f1c75b;
+  color: #161108;
+  font-size: 12px;
+  font-weight: 900;
+  visibility: hidden;
+}
+.yr-adv-row.is-selected .yr-adv-check { visibility: visible; }
+.yr-adv-row-college { font-size: 11.5px; color: #94a3b8; }
+.yr-adv-row-blurb { font-size: 12.5px; color: #e2e8f0; line-height: 1.32; }
+.yr-adv-row-plan { font-size: 11.5px; color: #f6e4aa; margin-top: 2px; }
+
+.yr-adv-detail {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-top: 3px solid var(--yr-accent, #8fb8ee);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.yr-adv-detail-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; color: #ffffff; }
+.yr-adv-detail-college { font-size: 12px; color: #cbd5e1; }
+.yr-adv-detail-blurb { margin: 0; font-size: 13px; color: #f1f5f9; line-height: 1.4; }
+.yr-adv-detail-empty { margin: 0; color: #94a3b8; font-size: 13px; }
+
+.yr-adv-plan-box {
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: rgba(7, 13, 24, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: grid;
+  gap: 5px;
+}
+.yr-adv-plan-kicker {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f1c75b;
+}
+.yr-adv-plan-headline { font-size: 12.5px; font-weight: 700; color: #ffffff; }
+.yr-adv-plan-row { font-size: 12px; color: #cbd5e1; line-height: 1.35; }
+.yr-adv-plan-sub { font-size: 11.5px; font-weight: 700; color: #f6e4aa; margin-top: 3px; }
+.yr-adv-courses {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  color: #e2e8f0;
+}
+.yr-adv-keep-note {
+  margin: 0;
+  font-size: 11.5px;
+  color: #bbf7d0;
+  line-height: 1.35;
+}
+.unr-ui .yr-adv-dlg .yr-adv-bldg-btn,
+.yr-adv-dlg .yr-adv-bldg-btn {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(143, 184, 238, 0.42);
+  background: rgba(45, 114, 184, 0.25);
+  color: #e0f2fe;
+  font: 600 12px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  cursor: pointer;
+}
+.unr-ui .yr-adv-dlg .yr-adv-bldg-btn:hover,
+.yr-adv-dlg .yr-adv-bldg-btn:hover { background: rgba(45, 114, 184, 0.40); }
+
+.yr-adv-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+  background: #0b1320;
+}
+.yr-adv-status {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 12.5px;
+  color: #cbd5e1;
+  overflow-wrap: anywhere;
+}
+.yr-adv-status.is-warn { color: #fcd34d; }
+.yr-adv-foot-btns { display: flex; align-items: center; gap: 8px; flex: none; }
+
+.unr-ui .yr-adv-dlg .yr-adv-cancel,
+.yr-adv-dlg .yr-adv-cancel {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  font: 650 13.5px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  cursor: pointer;
+}
+.unr-ui .yr-adv-dlg .yr-adv-cancel:hover:not(:disabled),
+.yr-adv-dlg .yr-adv-cancel:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+
+.unr-ui .yr-adv-dlg .yr-adv-cta,
+.yr-adv-dlg .yr-adv-cta {
+  min-height: 44px;
+  min-width: 170px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 999px;
+  background: #f1c75b;
+  color: #161108;
+  font: 750 14px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.unr-ui .yr-adv-dlg .yr-adv-cta:hover:not(:disabled),
+.yr-adv-dlg .yr-adv-cta:hover:not(:disabled) { background: #f6d47a; }
+.unr-ui .yr-adv-dlg .yr-adv-cta:disabled,
+.yr-adv-dlg .yr-adv-cta:disabled {
+  background: rgba(255, 255, 255, 0.10);
+  color: #a3b1c4;
+  cursor: not-allowed;
+}
+.unr-ui .yr-adv-dlg .yr-adv-cta.is-pending:disabled,
+.yr-adv-dlg .yr-adv-cta.is-pending:disabled { background: #b8963f; color: #161108; cursor: progress; }
+.unr-ui .yr-adv-dlg button:focus-visible,
+.yr-adv-dlg button:focus-visible { outline: 2px solid #8cc0ff; outline-offset: 2px; }
+.yr-adv-dlg:focus, .yr-adv-dlg:focus-visible { outline: none; }
+
+@media (max-width: 720px) {
+  .yr-adv-backdrop { padding: 0; align-items: stretch; }
+  .yr-adv-dlg {
+    width: 100%;
+    max-height: none;
+    height: 100%;
+    border-radius: 0;
+    border: none;
+  }
+  .yr-adv-head { padding: calc(var(--sat, 0px) + 10px) 12px 8px; }
+  .yr-adv-title { font-size: 16.5px; }
+  .yr-adv-speech { margin: 6px 12px 8px; padding: 7px 10px; font-size: 12px; line-height: 1.36; }
+  .yr-adv-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0 12px 0;
+    overflow: hidden;
+  }
+  .yr-adv-list-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .yr-adv-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    padding: 2px 0 14px 0;
+  }
+  .yr-adv-list-fade { right: 0; }
+  .unr-ui .yr-adv-dlg .yr-adv-scroll-cue,
+  .yr-adv-dlg .yr-adv-scroll-cue { margin-bottom: 6px; }
+  .yr-adv-detail { display: none; }
+  .yr-adv-item.is-selected {
+    border: 1.5px solid #f1c75b;
+    border-left: 4px solid var(--yr-accent, #8fb8ee);
+    border-radius: 12px;
+    background: rgba(241, 199, 91, 0.08);
+    overflow: hidden;
+  }
+  .unr-ui .yr-adv-dlg .yr-adv-item.is-selected .yr-adv-row,
+  .yr-adv-dlg .yr-adv-item.is-selected .yr-adv-row {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: rgba(241, 199, 91, 0.14);
+  }
+  .yr-adv-item.is-selected .yr-adv-row-plan { display: none; }
+  .yr-adv-item.is-selected .yr-adv-inline-detail:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 11px 12px;
+    border-top: 1px solid rgba(241, 199, 91, 0.28);
+    background: rgba(7, 13, 24, 0.62);
+  }
+  .yr-adv-item.is-selected .yr-adv-inline-detail .yr-adv-plan-box {
+    background: rgba(14, 23, 38, 0.72);
+    border-color: rgba(241, 199, 91, 0.20);
+  }
+  .yr-adv-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px calc(var(--sab, 0px) + 12px);
+  }
+  .yr-adv-status { text-align: center; }
+  .yr-adv-foot-btns { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+  .unr-ui .yr-adv-dlg .yr-adv-cancel,
+  .yr-adv-dlg .yr-adv-cancel,
+  .unr-ui .yr-adv-dlg .yr-adv-cta,
+  .yr-adv-dlg .yr-adv-cta { min-height: 46px; min-width: 0; }
+}

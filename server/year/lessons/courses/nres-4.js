@@ -1,0 +1,302 @@
+// nres-4 · Natural Resources Capstone (Natural Resources, College of Agriculture, Biotechnology & Natural Resources)
+// Four senior-capstone mini-lessons. Validated by server/year/lessons/validate.js.
+
+const BG = '#0b1829';
+const INK = '#e2e8f0';
+const MUTED = '#94a3b8';
+
+export default Object.freeze([
+  {
+    courseId: 'nres-4',
+    session: 1,
+    title: 'Western Water Law: Prior Appropriation and the Truckee-Carson Project',
+    skill: 'Explain "first in time, first in right" prior appropriation, beneficial use, and how the Truckee-Carson diversion affected Pyramid Lake.',
+    brief: 'In Nevada and most western states, water rights follow prior appropriation: the first person to put water to a beneficial use holds the senior right, and in a dry year juniors get nothing until seniors are satisfied — "first in time, first in right." Rights are usufructuary: you own the use of the water, not the water. The federal Truckee-Carson (later Newlands) Project diverted Truckee River water at Derby Dam, from 1905 to irrigate farmland near Fallon, cutting flows to Pyramid Lake, which dropped sharply; later agreements such as the Truckee River Operating Agreement now coordinate reservoirs for cities, fish and the river.',
+    source: 'Nevada Division of Water Resources water-law guidance (NRS ch. 533); USGS Truckee River basin studies; Truckee-Carson Irrigation District history; Truckee River Operating Agreement (2008).',
+    steps: [
+      {
+        type: 'quiz',
+        prompt: 'Under prior appropriation, a dry year arrives. A farm holds a Truckee River water right dated 1910 and a city holds one dated 1985. Who gets water first, and why?',
+        choices: [
+          'The city, because drinking water outranks farming',
+          'The farm, because its right is senior — first in time, first in right',
+          'They split the river 50-50 by statute',
+          'Whoever owns the land along the riverbank',
+        ],
+        answer: 1,
+        hint: 'Prior appropriation ranks rights by the date the water was first put to beneficial use, not by the type of use or land ownership.',
+        explanation: 'The 1910 farm right is senior, so it is satisfied first; the 1985 city right is junior and may receive nothing in a severe drought. Beneficial use (irrigation, municipal supply, industry, wildlife) defines how much water the right covers, but seniority decides priority in shortage years.',
+      },
+      {
+        type: 'sort',
+        prompt: 'On the Carson River, a ditch company holds a water right dated 1960. Sort each claim on that river as senior to it, junior to it, or no water right at all.',
+        buckets: [
+          { id: 'senior', label: 'Senior to the 1960 right' },
+          { id: 'junior', label: 'Junior to the 1960 right' },
+          { id: 'not', label: 'Not a water right' },
+        ],
+        items: [
+          { id: 's1', text: 'Irrigation right established in 1903 on the Carson River', bucket: 'senior' },
+          { id: 's2', text: 'A town’s municipal water right permitted in 1955', bucket: 'senior' },
+          { id: 'j1', text: 'A bottled-water plant permit issued in 2022', bucket: 'junior' },
+          { id: 'j2', text: 'A municipal well permit issued in 2010', bucket: 'junior' },
+          { id: 'n1', text: 'Owning riverfront land, claimed as an automatic right to the river', bucket: 'not' },
+          { id: 'n2', text: 'A tribal fishing permit for Pyramid Lake', bucket: 'not' },
+        ],
+        hint: 'Rank by the date each right was first put to beneficial use; remember Nevada grants no automatic right to landowners along a river.',
+        explanation: 'In Nevada, water rights come from prior appropriation, so land along a river confers no automatic water right. Earlier-dated rights are senior and are satisfied first in drought; later permits are junior. A fishing permit is permission to fish, not an appropriative water right.',
+      },
+      {
+        type: 'sim',
+        prompt: 'At Derby Dam the Truckee carries 600 units/yr in this illustrative model. Water can be diverted into the Truckee Canal for senior irrigation or for a town; whatever stays in the river flows on to Pyramid Lake. Set the two diversions so senior agriculture still receives at least 250 units and at least 150 units reach the lake.',
+        goalText: 'Divert so agriculture receives 250+ units and Pyramid Lake receives 150+ units from the 600 total.',
+        formula: 'linear',
+        params: {
+          metrics: [
+            { id: 'ag', label: 'Water delivered to senior agriculture', weights: { ag: 1 }, unit: 'units/yr', decimals: 0, gaugeMax: 400 },
+            { id: 'muni', label: 'Water delivered to the municipality', weights: { muni: 1 }, unit: 'units/yr', decimals: 0, gaugeMax: 200 },
+            { id: 'delta', label: 'Flow reaching Pyramid Lake', bias: 600, weights: { ag: -1, muni: -1 }, unit: 'units/yr', decimals: 0, gaugeMax: 600 },
+          ],
+        },
+        controls: [
+          { id: 'ag', label: 'Agricultural diversion (units/yr)', min: 0, max: 400, step: 20, initial: 360 },
+          { id: 'muni', label: 'Municipal diversion (units/yr)', min: 0, max: 200, step: 10, initial: 150 },
+        ],
+        check: { delta: { min: 150 }, ag: { min: 250 } },
+        solution: { ag: 300, muni: 150 },
+        hint: 'The lake receives what remains: 600 minus agriculture minus the municipality. Work backwards from the 150 the lake must get, then check the farm floor.',
+        explanation: '300 units to agriculture and 150 to the town leaves exactly 150 for Pyramid Lake, meeting both floors; the starting plan leaves only 90 for the lake. In a dry Nevada year every unit is claimed, and seniority decides who is cut first — the juniors — which is why modern operating agreements juggle reservoirs, fish flows and farm deliveries together.',
+      },
+    ],
+  },
+  {
+    courseId: 'nres-4',
+    session: 2,
+    title: 'NEPA and Environmental Impact Assessment: CE, EA and EIS',
+    skill: 'Classify a federal action under NEPA as a categorical exclusion, an EA/FONSI or an EIS, and describe the public comment process.',
+    brief: 'NEPA (1970) makes federal agencies assess environmental impacts before deciding. The statute, amended in 2023 and now applied through agency procedures after CEQ withdrew its rules in 2025, sets three levels: a categorical exclusion (CE) for actions without normally significant effects; an environmental assessment (EA), a concise study ending in a Finding of No Significant Impact (FONSI) or a decision to prepare an EIS; and the full EIS: alternatives, impacts, mitigation, a draft for public comment, and a Record of Decision (ROD). Nevada mines and transmission lines on federal land routinely go through it.',
+    source: 'NEPA, 42 U.S.C. 4321 et seq., as amended by the Fiscal Responsibility Act of 2023; CEQ, NEPA guidance and 2025 rescission of 40 CFR 1500-1508 (nepa.gov); U.S. EPA NEPA review process pages.',
+    steps: [
+      {
+        type: 'quiz',
+        prompt: 'A federal agency plans to repaint the interior of its regional office and restripe its parking lot. No significant environmental effect is expected. Which NEPA path fits?',
+        choices: [
+          'A full EIS with a Record of Decision',
+          'An environmental assessment ending in a FONSI',
+          'A categorical exclusion (CE)',
+          'No review is ever required for indoor work',
+        ],
+        answer: 2,
+        hint: 'CEs are for categories of actions the agency has already shown do not normally cause significant impacts; the agency still documents the CE.',
+        explanation: 'Interior painting and restriping are typical categorical exclusions: the agency documents that the action fits a listed CE and no EA or EIS is needed. If effects could be significant, the agency must step up to an EA, and possibly a full EIS.',
+      },
+      {
+        type: 'diagram',
+        prompt: 'This flowchart shows a federal proposal moving through NEPA review. Match each numbered pin to the step or document it marks.',
+        svg: {
+          viewBox: '0 0 360 220',
+          shapes: [
+            { tag: 'rect', x: 0, y: 0, width: 360, height: 220, fill: BG },
+            { tag: 'text', x: 12, y: 16, text: 'NEPA review path', fill: MUTED, fontSize: 11 },
+            { tag: 'rect', x: 30, y: 40, width: 76, height: 40, fill: '#13263d', stroke: '#38bdf8', strokeWidth: 2 },
+            { tag: 'polygon', points: '150,100 195,120 150,140 105,120', fill: '#13263d', stroke: '#fbbf24', strokeWidth: 2 },
+            { tag: 'rect', x: 268, y: 40, width: 72, height: 40, fill: '#13263d', stroke: '#34d399', strokeWidth: 2 },
+            { tag: 'rect', x: 30, y: 160, width: 76, height: 40, fill: '#13263d', stroke: '#c084fc', strokeWidth: 2 },
+            { tag: 'rect', x: 268, y: 160, width: 72, height: 40, fill: '#13263d', stroke: '#f87171', strokeWidth: 2 },
+            { tag: 'line', x1: 106, y1: 60, x2: 108, y2: 114, stroke: MUTED, strokeWidth: 2 },
+            { tag: 'polygon', points: '108,114 100,108 112,106', fill: MUTED },
+            { tag: 'line', x1: 193, y1: 108, x2: 264, y2: 66, stroke: MUTED, strokeWidth: 2 },
+            { tag: 'polygon', points: '264,66 254,68 260,76', fill: MUTED },
+            { tag: 'line', x1: 135, y1: 143, x2: 108, y2: 158, stroke: MUTED, strokeWidth: 2 },
+            { tag: 'polygon', points: '108,158 112,148 118,156', fill: MUTED },
+            { tag: 'line', x1: 106, y1: 180, x2: 264, y2: 180, stroke: MUTED, strokeWidth: 2 },
+            { tag: 'polygon', points: '264,180 254,175 254,185', fill: MUTED },
+          ],
+        },
+        hotspots: [
+          { id: 'action', label: 'Proposed federal action', x: 60, y: 60 },
+          { id: 'question', label: 'Is a Categorical Exclusion applicable?', x: 150, y: 120 },
+          { id: 'ce', label: 'Categorical Exclusion (CE) documented', x: 300, y: 60 },
+          { id: 'ea', label: 'Environmental Assessment (EA) and FONSI', x: 60, y: 180 },
+          { id: 'eis', label: 'EIS and Record of Decision (ROD)', x: 300, y: 180 },
+        ],
+        distractors: ['State environmental permit'],
+        hint: 'Follow the arrows from the proposal: the quickest exit skips any study, the middle path is a concise study that may end in a FONSI, and if that study finds significant effects it escalates to the longest path.',
+        explanation: 'CE when no significant effect is expected; an EA (a short study) when effects are uncertain, ending in a FONSI or a decision to escalate; and a full EIS — draft, public comment, final, ROD — when impacts may be significant. Agencies take formal public comment on the draft EIS.',
+      },
+      {
+        type: 'sort',
+        prompt: 'Sort each Nevada-style federal action by the NEPA level it would most likely require.',
+        buckets: [
+          { id: 'ce', label: 'Categorical Exclusion' },
+          { id: 'ea', label: 'Environmental Assessment' },
+          { id: 'eis', label: 'Environmental Impact Statement' },
+        ],
+        items: [
+          { id: 'ce1', text: 'Trail maintenance on an existing Forest Service path', bucket: 'ce' },
+          { id: 'ce2', text: 'Replacing culverts on an existing Forest Service road', bucket: 'ce' },
+          { id: 'ea1', text: 'Widening a rural highway where wetland effects are possible but unclear', bucket: 'ea' },
+          { id: 'eis1', text: 'A new transmission line across federal land', bucket: 'eis' },
+          { id: 'eis2', text: 'A large mining plan of operations on BLM land', bucket: 'eis' },
+          { id: 'ea2', text: 'A small fuel-break project near a wildland-urban interface, effects uncertain', bucket: 'ea' },
+        ],
+        hint: 'CE for routine, minor actions; EA when the agency must look before deciding; EIS for major actions with potentially significant impacts.',
+        explanation: 'The level of review matches the expected significance of impacts. CEs are documented but quick; EAs are concise; EISs are comprehensive, include an alternatives analysis, and take public comment on the draft before the Record of Decision.',
+      },
+    ],
+  },
+  {
+    courseId: 'nres-4',
+    session: 3,
+    title: 'Conservation Biology: Minimum Viable Population, Fragmentation and Corridors',
+    skill: 'Explain minimum viable population, habitat fragmentation and wildlife corridors, and plan sampling that estimates habitat parameters precisely.',
+    brief: 'Conservation biology asks how small a population can get and still persist. A minimum viable population (MVP) is the smallest number of individuals giving a population a high probability of surviving a set period despite chance events (Shaffer used 99% over 1,000 years; 95% over 100 years is also common); for vertebrates it is often hundreds to thousands. Fragmentation cuts habitat into patches, isolating populations, adding edge effects and blocking gene flow; wildlife corridors reconnect patches so animals can migrate and recolonize. Nevada examples: sage-grouse habitat fragmented by wildfire and roads, and pronghorn migration routes.',
+    source: 'Primack, Introduction to Conservation Biology (Oxford Univ. Press); Shaffer (1981), BioScience, on minimum viable populations; Beier & Noss (1998), Conservation Biology, on corridors; IUCN Red List criteria.',
+    steps: [
+      {
+        type: 'quiz',
+        prompt: 'A Nevada herd of 40 pronghorn is isolated by a highway and a subdivision. A population viability analysis estimates the herd needs at least 500 adults to persist with 95% probability over 100 years. What is the core conservation problem?',
+        choices: [
+          'The herd is below its minimum viable population',
+          'Pronghorn are an invasive species in Nevada',
+          'The herd has too much genetic diversity',
+          'Highways do not affect wildlife',
+        ],
+        answer: 0,
+        hint: 'MVP is the smallest size with a good chance of surviving chance events over a long time; compare 40 against the 500 estimate.',
+        explanation: 'Small isolated populations suffer inbreeding depression, demographic stochasticity (random swings in births and deaths) and environmental catastrophes, and cannot recover from them. Below the MVP, extinction risk rises sharply — which is exactly why corridors and translocations matter.',
+      },
+      {
+        type: 'sort',
+        prompt: 'Sort each item by whether it describes a harm from fragmentation or a benefit of reconnecting habitat.',
+        buckets: [
+          { id: 'frag', label: 'Fragmentation effect (harm)' },
+          { id: 'corridor', label: 'Corridor benefit' },
+        ],
+        items: [
+          { id: 'f1', text: 'Edge habitat increases, exposing nests to more predators', bucket: 'frag' },
+          { id: 'f2', text: 'Gene flow between patches drops, raising inbreeding', bucket: 'frag' },
+          { id: 'f3', text: 'Road mortality rises where a highway crosses a migration route', bucket: 'frag' },
+          { id: 'c1', text: 'Animals can migrate seasonally between summer and winter range', bucket: 'corridor' },
+          { id: 'c2', text: 'Populations can recolonize a patch after a local die-off', bucket: 'corridor' },
+          { id: 'c3', text: 'Gene flow resumes between formerly isolated groups', bucket: 'corridor' },
+        ],
+        hint: 'Ask whether the item describes damage from broken-up habitat, or a gain from reconnecting it.',
+        explanation: 'Fragmentation creates edges, isolates gene flow and raises mortality; corridors restore movement, migration, recolonization and gene flow. Managers pair corridor protection with reducing road mortality (crossings, fencing), because a corridor with a deadly highway through it still fails.',
+      },
+      {
+        type: 'sim',
+        prompt: 'You monitor sage-grouse habitat by measuring n random transects of patch size (hectares). A pilot season put the standard deviation of patch size at about 4 ha (illustrative). Choose the transect count so the 95% margin of error on mean patch size is at most 1 ha.',
+        goalText: 'Choose n so the 95% margin of error (z = 1.96, sigma = 4 ha) is 1 ha or less.',
+        formula: 'stats',
+        params: { z: 1.96, sigma: 4, unit: 'ha' },
+        controls: [
+          { id: 'n', label: 'Transects measured n', min: 2, max: 120, step: 2, initial: 10 },
+        ],
+        check: { moe: { max: 1 } },
+        solution: { n: 64 },
+        hint: 'MOE = 1.96 x 4 / sqrt(n) = 7.84 / sqrt(n). The square root must reach 7.84, so n must be at least about 62; doubling n cuts the error by only about 30%.',
+        explanation: 'With n = 64, SE = 4/8 = 0.5 ha and MOE = 1.96 x 0.5 = 0.98 ha, inside the 1 ha target; the starting 10 transects give about 2.5 ha. Wildlife estimates live or die by sampling design: small convenience samples produce confident-sounding numbers that are wrong.',
+      },
+    ],
+  },
+  {
+    courseId: 'nres-4',
+    session: 4,
+    title: 'Climate Adaptation, Mitigation and Carbon Accounting: Sources vs Sinks',
+    skill: 'Distinguish mitigation from adaptation, separate carbon sources from sinks, and compute a net emissions inventory.',
+    brief: 'Mitigation reduces emissions or increases removals: cutting fossil fuels, improving efficiency, protecting forests, wetlands and soils. Adaptation adjusts to impacts already happening or expected: drought-proof water systems, wildfire-smoke plans, heat-resilient infrastructure. A carbon inventory counts sources (coal, gas, transport, agriculture, cement) and land-sector sinks (forest growth, soil carbon) and reports net emissions = sources minus sinks, as in EPA\'s Inventory of U.S. Greenhouse Gas Emissions and Sinks; natural ocean uptake is not credited. Adaptation plans sit beside the ledger, not in it.',
+    source: 'IPCC AR6 Synthesis Report (2023), mitigation vs adaptation; U.S. EPA, Inventory of U.S. Greenhouse Gas Emissions and Sinks; GHG Protocol Corporate Accounting and Reporting Standard.',
+    steps: [
+      {
+        type: 'quiz',
+        prompt: 'A city builds cooling centers and smoke filtration for wildfire season but does not change its emissions. Which response is this?',
+        choices: [
+          'Mitigation only',
+          'Adaptation only',
+          'Carbon offsetting',
+          'Geoengineering',
+        ],
+        answer: 1,
+        hint: 'Mitigation cuts the causes (emissions); adaptation copes with effects already locked in. Cooling centers cope with heat.',
+        explanation: 'Adaptation manages unavoidable impacts; mitigation addresses the cause. Both are needed: adaptation without mitigation eventually fails as impacts grow, and mitigation without adaptation leaves communities exposed to changes already underway.',
+      },
+      {
+        type: 'diagram',
+        prompt: 'This sketch shows carbon moving into and out of the atmosphere: red arrows add CO2, green arrows remove it. Match each numbered pin.',
+        svg: {
+          viewBox: '0 0 360 220',
+          shapes: [
+            { tag: 'rect', x: 0, y: 0, width: 360, height: 220, fill: BG },
+            { tag: 'text', x: 12, y: 16, text: 'Carbon flows, sketch', fill: MUTED, fontSize: 11 },
+            // Atmosphere pool
+            { tag: 'ellipse', cx: 180, cy: 58, rx: 64, ry: 20, fill: '#13263d', stroke: '#38bdf8', strokeWidth: 2 },
+            // Factory with smokestack
+            { tag: 'rect', x: 46, y: 112, width: 40, height: 26, fill: '#334155', stroke: MUTED, strokeWidth: 1.5 },
+            { tag: 'rect', x: 74, y: 92, width: 8, height: 20, fill: '#334155', stroke: MUTED, strokeWidth: 1.5 },
+            { tag: 'circle', cx: 80, cy: 84, r: 5, fill: '#64748b', opacity: 0.8 },
+            { tag: 'circle', cx: 88, cy: 76, r: 6, fill: '#64748b', opacity: 0.7 },
+            // Cleared land: stump and felled log
+            { tag: 'line', x1: 40, y1: 192, x2: 120, y2: 192, stroke: '#a16207', strokeWidth: 2 },
+            { tag: 'rect', x: 58, y: 176, width: 14, height: 16, fill: '#92400e', stroke: '#fbbf24', strokeWidth: 1 },
+            { tag: 'rect', x: 78, y: 184, width: 34, height: 8, rx: 3, fill: '#92400e', stroke: '#fbbf24', strokeWidth: 1 },
+            // Ocean surface
+            { tag: 'rect', x: 250, y: 112, width: 72, height: 20, fill: '#164e63' },
+            { tag: 'path', d: 'M250 112 Q262 104 274 112 T298 112 T322 112', fill: 'none', stroke: '#38bdf8', strokeWidth: 2 },
+            // Young forest
+            { tag: 'polygon', points: '286,150 272,180 300,180', fill: '#166534', stroke: '#34d399', strokeWidth: 1.5 },
+            { tag: 'rect', x: 283, y: 180, width: 6, height: 12, fill: '#92400e' },
+            { tag: 'polygon', points: '312,162 302,182 322,182', fill: '#166534', stroke: '#34d399', strokeWidth: 1.5 },
+            { tag: 'rect', x: 309, y: 182, width: 6, height: 10, fill: '#92400e' },
+            // Red flows into the atmosphere
+            { tag: 'line', x1: 94, y1: 80, x2: 120, y2: 68, stroke: '#f87171', strokeWidth: 2 },
+            { tag: 'polygon', points: '124,66 118,74 114,65', fill: '#f87171' },
+            { tag: 'line', x1: 92, y1: 168, x2: 138, y2: 87, stroke: '#f87171', strokeWidth: 2 },
+            { tag: 'polygon', points: '142,80 142,90 133,85', fill: '#f87171' },
+            // Green flows out of the atmosphere
+            { tag: 'line', x1: 238, y1: 68, x2: 254, y2: 97, stroke: '#34d399', strokeWidth: 2 },
+            { tag: 'polygon', points: '258,104 249,99 258,94', fill: '#34d399' },
+            { tag: 'line', x1: 206, y1: 78, x2: 257, y2: 149, stroke: '#34d399', strokeWidth: 2 },
+            { tag: 'polygon', points: '262,156 253,152 261,146', fill: '#34d399' },
+          ],
+        },
+        hotspots: [
+          { id: 'fossil', label: 'Fossil fuel combustion (source)', x: 62, y: 125 },
+          { id: 'ocean', label: 'Ocean uptake (sink)', x: 286, y: 122 },
+          { id: 'defor', label: 'Deforestation (source)', x: 65, y: 178 },
+          { id: 'refor', label: 'Growing forest (sink)', x: 286, y: 170 },
+          { id: 'atmo', label: 'Atmospheric CO2 pool', x: 180, y: 58 },
+        ],
+        distractors: ['Ozone layer'],
+        hint: 'Sources add CO2 to the atmosphere; sinks remove it. The pool in the middle is what both act on.',
+        explanation: 'Combustion and deforestation are sources; ocean uptake and growing forests (with soils) are sinks. Net emissions = total sources minus total sinks, and only a shrinking net — eventually negative — stabilizes the climate.',
+      },
+      {
+        type: 'sim',
+        prompt: 'Build an illustrative community carbon budget in tCO2e/yr. The sliders set each sector’s emissions (coal, gas, transport, agriculture, cement) and each sink’s removal (forest, soil). The climate plan requires gross emissions of at most 1,000 and net emissions of at most 600 tCO2e/yr.',
+        goalText: 'Gross emissions at or below 1,000 tCO2e/yr (sinks cannot carry the plan alone) and net emissions (sources minus sinks) at or below 600.',
+        formula: 'linear',
+        params: {
+          metrics: [
+            { id: 'emissions', label: 'Gross emissions (sources)', weights: { coal: 1, gas: 1, transport: 1, ag: 1, cement: 1 }, unit: 'tCO2e/yr', decimals: 0, gaugeMax: 1500 },
+            { id: 'sinks', label: 'Removals (sinks)', weights: { forest: 1, soil: 1 }, unit: 'tCO2e/yr', decimals: 0, gaugeMax: 800 },
+            { id: 'net', label: 'Net emissions', weights: { coal: 1, gas: 1, transport: 1, ag: 1, cement: 1, forest: -1, soil: -1 }, unit: 'tCO2e/yr', decimals: 0, gaugeMax: 1500 },
+          ],
+        },
+        controls: [
+          { id: 'coal', label: 'Coal (tCO2e/yr)', min: 0, max: 500, step: 25, initial: 475 },
+          { id: 'gas', label: 'Natural gas (tCO2e/yr)', min: 0, max: 400, step: 20, initial: 380 },
+          { id: 'transport', label: 'Transport (tCO2e/yr)', min: 0, max: 300, step: 10, initial: 290 },
+          { id: 'ag', label: 'Agriculture (tCO2e/yr)', min: 0, max: 200, step: 10, initial: 190 },
+          { id: 'cement', label: 'Cement (tCO2e/yr)', min: 0, max: 150, step: 5, initial: 145 },
+          { id: 'forest', label: 'Forest sink (tCO2e/yr)', min: 0, max: 300, step: 25, initial: 100 },
+          { id: 'soil', label: 'Soil sink (tCO2e/yr)', min: 0, max: 150, step: 10, initial: 90 },
+        ],
+        check: { emissions: { max: 1000 }, net: { max: 600 } },
+        solution: { coal: 200, gas: 160, transport: 120, ag: 80, cement: 50, forest: 250, soil: 150 },
+        hint: 'Net = the five sources minus the two sinks. Cut the biggest sources first — they are the largest levers — then grow the sinks.',
+        explanation: '200+160+120+80+50 = 610 from sources, minus 250 forest and 150 soil = 400 removed, gives net 210 tCO2e/yr, under the 600 cap. National inventories such as EPA\'s report gross emissions, land-sector removals and the net, year over year; corporate GHG Protocol reports keep removals separate from emissions.',
+      },
+    ],
+  },
+]);

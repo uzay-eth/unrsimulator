@@ -1,0 +1,25 @@
+{
+  "name": "unr-simulator",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "node tools/real/assets.mjs && vite build --manifest && node tools/real/budgets.mjs && node tools/perf/hints-check.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "pipeline": "bash pipeline/run.sh",
+    "shots": "node tools/shots.mjs",
+    "sizes": "node tools/sizes.mjs",
+    "test": "node tools/test-controller.mjs && node --test \"server/**/*.test.js\" src/net/net.test.mjs src/snow/snow.test.mjs src/snow/duel.test.mjs src/fly/fly.test.mjs src/ui/social/*.test.js src/mmo/*.test.mjs \"src/photo/*.test.mjs\" src/life/life.test.mjs src/xmas/xmas.test.mjs tools/build/pwa-off-files.test.mjs \"src/ui/calm/*.test.mjs\" \"src/onboard/*.test.mjs\" src/year/*.test.mjs src/year/chapter/*.test.mjs src/year/screens/*.test.mjs src/year/september/*.test.mjs src/year/october/*.test.mjs src/year/academics/*.test.mjs tools/map-audit/reach.test.mjs \"src/real/people/*.test.mjs\" \"src/real/cars/*.test.mjs\" \"tools/perf/*.test.mjs\" src/paintn/enter.test.mjs \"tools/map-audit/*.test.mjs\" src/realm/p2/people.test.mjs",
+    "server": "node server/index.js",
+    "loadtest": "node server/loadtest/run.js"
+  },
+  "dependencies": {
+    "three": "0.170.0",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1",
+    "vite": "6.3.5"
+  }
+}

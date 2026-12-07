@@ -1,0 +1,25 @@
+name: Feature Request
+description: Suggest an improvement or new campus feature
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remember that UNR Simulator is an independent fan project (no official university logos, seals, or marks). Never include secrets or private personal data in issues.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to see?
+      description: Describe the feature or improvement and why it helps players or contributors.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Proposed design or scope
+      description: Any details on controls, UI, performance budget, or client/server protocol impact.
+  - type: textarea
+    id: licensing
+    attributes:
+      label: Assets or data sources (if any)
+      description: If this needs new textures, models, or datasets, note their licence (must allow public redistribution).

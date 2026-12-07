@@ -1,0 +1,26 @@
+{
+ "horse.glb": {
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Animals/Horse_Brown_Saddle_01",
+  "lic": "MIT",
+  "changes": "Rocketbox saddled brown horse (rigged, 39 bones, 4550 tris): converted FBX->GLB, two primitives (body+saddle, reins), no materials, KHR_mesh_quantization; animated in code (src/real/people/horse.js)",
+  "tiers": "high,medium,low"
+ },
+ "horse.c2.webp": {
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Animals/Horse_Brown_Saddle_01",
+  "lic": "MIT",
+  "changes": "horse_brown_saddle_color.tga 2048x2048 -> WebP q82",
+  "tiers": "high"
+ },
+ "horse.c1.webp": {
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Animals/Horse_Brown_Saddle_01",
+  "lic": "MIT",
+  "changes": "horse_brown_saddle_color.tga -> 1024x1024 WebP q80",
+  "tiers": "medium,low"
+ },
+ "reins.c.webp": {
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Animals/Horse_Brown_Saddle_01",
+  "lic": "MIT",
+  "changes": "horse_reins_color.tga 1024x256 -> 256x64 WebP q80",
+  "tiers": "high,medium,low"
+ }
+}

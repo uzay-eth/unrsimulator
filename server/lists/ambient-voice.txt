@@ -1,0 +1,311 @@
+# Voice rules for ambient chat lines (server/ambient/talk/voice.js, used by the corpus check and at render time).
+# docs/LAUNCH.md "Corpus format" text rules; docs/BRIEF-LAUNCH.md task 2. Maintained by hand; changes go through review.
+#
+# Format: "[section]" starts a section; every other non-empty line is one term. Terms match whole words,
+# case-insensitive; a trailing "*" matches any ending ("drunk*" = drunk, drunken); a term with spaces is a phrase.
+# Sections in [error:*] refuse a line (lint error, never rendered). Sections in [review:*] are printed by the lint
+# for a human reader and do not refuse the line (common words that are fine in most sentences).
+# The M2 word filter (server/lists/blocked-words.txt: slurs, sexual content, self-harm) is applied as well.
+
+[error:identity]
+# never a claim to be human, never an answer about what the speaker is
+bot
+bots
+robot*
+npc*
+ai
+a.i.
+chatbot*
+simulated
+simulation
+scripted
+algorithm*
+i'm human
+i am human
+im human
+i'm real
+i am real
+im real
+real person
+real people
+not a bot
+are you a bot
+are you real
+are you human
+human being
+
+[error:politics]
+politic*
+election*
+vote
+voting
+voter*
+democrat*
+republican*
+liberal*
+conservative*
+congress*
+senator*
+governor*
+president
+presidential
+mayor
+legislat*
+protest*
+immigration
+abortion*
+gun control
+maga
+woke
+trump
+biden
+harris
+obama
+
+[error:religion]
+god
+gods
+jesus
+christ
+allah
+pray*
+church service
+bible*
+quran
+koran
+torah
+mosque*
+synagogue*
+religio*
+atheis*
+satan*
+sermon*
+blessed
+
+[error:dating]
+date night
+dating
+crush
+boyfriend*
+girlfriend*
+hook up
+hookup*
+kiss*
+sexy
+hot girl*
+hot guy*
+single and
+tinder
+hinge
+bumble
+romantic*
+flirt*
+
+[error:alcohol-drugs]
+beer*
+brew*
+booze
+drunk*
+wasted
+hungover
+hangover*
+alcohol*
+wine*
+vodka
+whiskey
+tequila
+liquor*
+shots
+bar crawl
+pub
+pubs
+party hard
+weed
+cannabis
+marijuana
+stoned
+high af
+vape*
+vaping
+smok*
+cigarette*
+dispensar*
+drug*
+pill
+pills
+adderall
+molly
+shrooms
+casino*
+bar
+bars
+cantina*
+fraternit*
+sororit*
+frat
+frats
+gambl*
+betting
+
+[error:profanity-insults]
+damn
+dammit
+hell
+crap
+crappy
+sucks
+suck
+stupid
+idiot*
+dumb
+moron*
+loser*
+shut up
+ugly
+fat
+lame
+trash
+pathetic
+hate you
+wtf
+omfg
+stfu
+lmfao
+
+[error:medical-crisis]
+sick
+illness
+ill
+flu
+covid*
+fever
+vomit*
+puke*
+hospital*
+clinic*
+doctor*
+nurse*
+medic*
+meds
+therapy
+therapist*
+depress*
+anxiety
+anxious
+panic attack*
+suicid*
+kill myself
+want to die
+self harm
+hurt myself
+crisis
+emergency
+911
+ambulance
+injur*
+bleed*
+blood
+overdos*
+allerg*
+pregnan*
+
+[error:grades-courses]
+gpa
+grade*
+graded
+flunk*
+failing
+failed the
+got an a
+got a b
+got a c
+got a d
+got an f
+straight as
+transcript*
+syllabus
+professor
+prof
+dean
+midterm grade*
+cs 135
+math 181
+chem 121
+engl 102
+
+[error:prices-rules-events]
+dollar*
+bucks
+tuition
+parking ticket*
+citation*
+fines
+fee
+fees
+price*
+cost*
+discount*
+free food
+policy
+policies
+rule
+rules
+allowed to
+not allowed
+banned
+illegal
+police
+cop
+cops
+arrest*
+security guard*
+commencement
+graduation
+homecoming
+game day
+gameday
+concert*
+tickets
+kickoff
+tip-off
+schedule*
+registration
+deadline*
+closed today
+open until
+opens at
+closes at
+
+[review:schedule-words]
+# fine in "late for class" or "after class"; a reader checks there is no real time, date or event
+class
+classes
+lecture*
+lab
+exam*
+final
+finals
+midterm*
+quiz*
+homework
+assignment*
+semester
+week
+tomorrow
+monday
+tuesday
+wednesday
+thursday
+friday
+saturday
+sunday
+game
+match
+event*
+show
+open
+fine
+bet
+closed
+library hours
+instructor*

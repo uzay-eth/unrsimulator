@@ -1,0 +1,49 @@
+.sw-active .tgt { display:none }
+.sw-dock { position:absolute; z-index:5; top:calc(var(--sat) + 12px); left:50%; transform:translateX(-50%); width:min(520px, 48vw); display:grid; justify-items:center; gap:5px; pointer-events:none; color:#f4eada; }
+.has-modal .sw-dock,.has-dlg .sw-dock {display:none}
+.sw-dock button,.sw-dock input {font:inherit; color:inherit}
+.sw-dock button {cursor:pointer; background:#2e3739; border:1px solid #897348; border-radius:5px; padding:5px 9px;}
+.sw-dock button:focus-visible,.sw-dock input:focus {outline:2px solid #f2ce75}
+.sw-dock section,.sw-nearby {pointer-events:auto}
+.sw-dock section {background:linear-gradient(150deg,#263135f5,#141c20fa);border:1px solid #9d814b;border-radius:7px;box-shadow:0 2px 8px #0007;padding:7px}
+.sw-dock header {display:flex;align-items:center;gap:7px}
+.sw-dock header strong,.sw-thread header button:first-child {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sw-target {min-width:230px}
+.sw-level,.sw-target small {color:#f2cf88}
+.sw-target strong {font: bold 19px Georgia,serif}
+.sw-actions,.sw-deck,.sw-thread form {display:flex;gap:4px}
+.sw-actions {flex-wrap:wrap;margin-top:4px}
+.sw-deck {max-width:100%;overflow-x:auto;align-items:flex-start;pointer-events:auto}
+.sw-thread {flex:0 0 216px;min-width:0}
+.sw-log {height:72px;overflow:auto;overflow-wrap:anywhere;font-size:13px}
+.sw-log p {margin:4px 0}
+.sw-thread input {min-width:0;width:100%;background:#151e23;border:1px solid #777;border-radius:4px;padding:4px}
+.sw-list {display:grid;max-height:23vh;overflow:auto;gap:2px}
+.sw-dock [hidden] {display:none!important}
+@media(max-width:700px) {
+ .sw-dock {top:calc(var(--sat) + 144px);width:calc(100% - 16px);font-size:13px}
+ .sw-dock button {min-height:34px}
+ .sw-thread {flex-basis:calc(50% - 2px)}
+ .sw-deck {width:100%}
+ .sw-thread input {font-size:16px}
+ .sw-log {height:55px}
+}
+.sw-list:not([hidden]) ~ .sw-target,.sw-list:not([hidden]) ~ .sw-deck { display:none }
+@media(max-width:700px) {
+ .sw-actions button,.sw-nearby,.sw-thread header button,.sw-list button {min-height:40px}
+}
+@media(min-width:701px) {
+ .sw-dock {top:calc(var(--sat) + 65px)}
+}
+@media(max-width:700px) and (orientation:portrait) {
+ /* The hunt help chip and the right-hand action stack occupy the next two rows. */
+ .sw-nearby {margin-bottom:83px}
+}
+.unr-ui .sw-deck.allow-scroll {touch-action:pan-x pan-y}
+.unr-ui.is-adv .sw-dock section {background:var(--panel-adv);border-color:var(--frame)}
+.unr-ui .sw-active .hud-tc:focus-within {z-index:6}
+@media(min-width:701px) and (min-height:521px) {
+ .unr-ui .sw-active .toast,.unr-ui .sw-active .hunt-toasts {top:calc(var(--sat) + 245px)}
+}
+.sw-identity {display:grid;min-width:0;flex:1}
+.sw-identity small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

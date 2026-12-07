@@ -1,0 +1,1196 @@
+{
+ "stats": {
+  "buildings": 3672,
+  "named": 284,
+  "lidarMeasured": 3485,
+  "unmeasured": 187,
+  "addedFromLidar": 7,
+  "trees": 24407,
+  "roads": 3471,
+  "areas": 935,
+  "places": 409,
+  "campusBuildings": 155
+ },
+ "unmeasured": [
+  {
+   "id": "w249131287",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 29% of the footprint"
+  },
+  {
+   "id": "w249131289",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 38% of the footprint"
+  },
+  {
+   "id": "w258933126",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 10% of the footprint"
+  },
+  {
+   "id": "w258933140",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w258933142",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 11% of the footprint"
+  },
+  {
+   "id": "w258933165",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w270983452",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w270983460",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w300401393",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 35% of the footprint"
+  },
+  {
+   "id": "w300401411",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w300401427",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w300713838",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 29% of the footprint"
+  },
+  {
+   "id": "w354410242",
+   "name": "Yellow 2",
+   "h": "none",
+   "reason": "roof returns cover 9% of the footprint"
+  },
+  {
+   "id": "w354410253",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 16% of the footprint"
+  },
+  {
+   "id": "w354410266",
+   "name": "Distinguised Nevadans Memorial",
+   "h": "none",
+   "reason": "roof returns cover 19% of the footprint"
+  },
+  {
+   "id": "w354410272",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w354410278",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 7% of the footprint"
+  },
+  {
+   "id": "w354410286",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w356117008",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 38% of the footprint"
+  },
+  {
+   "id": "w356117009",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w356117017",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w375623133",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 2% of the footprint"
+  },
+  {
+   "id": "w376897272",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w376897273",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w376897275",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 1% of the footprint"
+  },
+  {
+   "id": "w376897281",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w376897283",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w376897284",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w376897291",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 1% of the footprint"
+  },
+  {
+   "id": "w376897295",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 18% of the footprint"
+  },
+  {
+   "id": "w382382243",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 2% of the footprint"
+  },
+  {
+   "id": "w382382247",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 17% of the footprint"
+  },
+  {
+   "id": "w382382248",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 8% of the footprint"
+  },
+  {
+   "id": "w382382253",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 9% of the footprint"
+  },
+  {
+   "id": "w382382255",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 2% of the footprint"
+  },
+  {
+   "id": "w401822814",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 19% of the footprint"
+  },
+  {
+   "id": "w401822827",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w401822834",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w401822839",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 29% of the footprint"
+  },
+  {
+   "id": "w402193195",
+   "name": null,
+   "h": "none",
+   "reason": "roof not above the surrounding ground"
+  },
+  {
+   "id": "w402508412",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w409606120",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 43% of the footprint"
+  },
+  {
+   "id": "w409606128",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 36% of the footprint"
+  },
+  {
+   "id": "w410645679",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w410645739",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 24% of the footprint"
+  },
+  {
+   "id": "w410645741",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w410645743",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 7% of the footprint"
+  },
+  {
+   "id": "w410645744",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w454081208",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 3% of the footprint"
+  },
+  {
+   "id": "w454081211",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w454418798",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 44% of the footprint"
+  },
+  {
+   "id": "w454418855",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w482127173",
+   "name": null,
+   "h": "osm",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w484781803",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 41% of the footprint"
+  },
+  {
+   "id": "w485603383",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w485603403",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 33% of the footprint"
+  },
+  {
+   "id": "w485603408",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 13% of the footprint"
+  },
+  {
+   "id": "w485603409",
+   "name": "Columbus Gazebo",
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w487879182",
+   "name": "Coral Academy of Science",
+   "h": "none",
+   "reason": "roof returns cover 25% of the footprint"
+  },
+  {
+   "id": "w499755703",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w524435110",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w666991920",
+   "name": "YOUnion - Parking Garage",
+   "h": "osm",
+   "reason": "roof returns cover 6% of the footprint"
+  },
+  {
+   "id": "w1106907211",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 37% of the footprint"
+  },
+  {
+   "id": "w1210343396",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1317995621",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1317995627",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 26% of the footprint"
+  },
+  {
+   "id": "w1317999630",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 5% of the footprint"
+  },
+  {
+   "id": "w1317999633",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 27% of the footprint"
+  },
+  {
+   "id": "w1317999634",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1317999636",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 6% of the footprint"
+  },
+  {
+   "id": "w1317999637",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1317999647",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1317999648",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1317999771",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1317999772",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1317999774",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1317999776",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1317999800",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 13% of the footprint"
+  },
+  {
+   "id": "w1317999801",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 25% of the footprint"
+  },
+  {
+   "id": "w1317999802",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1318000358",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1318000421",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1318000449",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1318000560",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1318000638",
+   "name": null,
+   "h": "none",
+   "reason": "roof not above the surrounding ground"
+  },
+  {
+   "id": "w1318000644",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 26% of the footprint"
+  },
+  {
+   "id": "w1318000758",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 5% of the footprint"
+  },
+  {
+   "id": "w1318000761",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1318000778",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1318000780",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 37% of the footprint"
+  },
+  {
+   "id": "w1318000783",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 31% of the footprint"
+  },
+  {
+   "id": "w1318000786",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1318000788",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1318000793",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 25% of the footprint"
+  },
+  {
+   "id": "w1318000795",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1318000804",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 32% of the footprint"
+  },
+  {
+   "id": "w1318000807",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1318000812",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1318148373",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1318148374",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1318148375",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1318460474",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 37% of the footprint"
+  },
+  {
+   "id": "w1318460492",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 42% of the footprint"
+  },
+  {
+   "id": "w1328302465",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 36% of the footprint"
+  },
+  {
+   "id": "w1328304065",
+   "name": null,
+   "h": "none",
+   "reason": "roof not above the surrounding ground"
+  },
+  {
+   "id": "w1328305667",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328305821",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 4% of the footprint"
+  },
+  {
+   "id": "w1328305972",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 41% of the footprint"
+  },
+  {
+   "id": "w1328306462",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306478",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 8% of the footprint"
+  },
+  {
+   "id": "w1328306497",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306503",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 44% of the footprint"
+  },
+  {
+   "id": "w1328306511",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306512",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 4% of the footprint"
+  },
+  {
+   "id": "w1328306518",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 3% of the footprint"
+  },
+  {
+   "id": "w1328306524",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 43% of the footprint"
+  },
+  {
+   "id": "w1328306525",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306540",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306541",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306546",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306547",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306551",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306552",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 5% of the footprint"
+  },
+  {
+   "id": "w1328306559",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306570",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 34% of the footprint"
+  },
+  {
+   "id": "w1328306588",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306591",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306611",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 35% of the footprint"
+  },
+  {
+   "id": "w1328306630",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306646",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306647",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 15% of the footprint"
+  },
+  {
+   "id": "w1328306689",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306703",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306724",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306729",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306732",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306736",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 38% of the footprint"
+  },
+  {
+   "id": "w1328306741",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306742",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306766",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306778",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306780",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306781",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306782",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306786",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328306836",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 34% of the footprint"
+  },
+  {
+   "id": "w1328306837",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 17% of the footprint"
+  },
+  {
+   "id": "w1328307118",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307139",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 11% of the footprint"
+  },
+  {
+   "id": "w1328307145",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 27% of the footprint"
+  },
+  {
+   "id": "w1328307146",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 8% of the footprint"
+  },
+  {
+   "id": "w1328307162",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307163",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307165",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307169",
+   "name": null,
+   "h": "none",
+   "reason": "roof not above the surrounding ground"
+  },
+  {
+   "id": "w1328307173",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307177",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307179",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307186",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 15% of the footprint"
+  },
+  {
+   "id": "w1328307190",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307191",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307192",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 5% of the footprint"
+  },
+  {
+   "id": "w1328307193",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 5% of the footprint"
+  },
+  {
+   "id": "w1328307195",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307196",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307198",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307200",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 19% of the footprint"
+  },
+  {
+   "id": "w1328307201",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307205",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307210",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 6% of the footprint"
+  },
+  {
+   "id": "w1328307212",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307213",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307214",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307216",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307217",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328307218",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328610317",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 14% of the footprint"
+  },
+  {
+   "id": "w1328610333",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328610334",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1328610336",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 1% of the footprint"
+  },
+  {
+   "id": "w1328610444",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 14% of the footprint"
+  },
+  {
+   "id": "w1328610454",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 1% of the footprint"
+  },
+  {
+   "id": "w1328610455",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 35% of the footprint"
+  },
+  {
+   "id": "w1328610460",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 43% of the footprint"
+  },
+  {
+   "id": "w1424521873",
+   "name": "John Tulloch Business Building",
+   "h": "osm",
+   "reason": "roof returns cover 1% of the footprint"
+  },
+  {
+   "id": "w1460192344",
+   "name": null,
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  },
+  {
+   "id": "w1526497941",
+   "name": "Ozmen Center for Entrepreneurship",
+   "h": "none",
+   "reason": "roof returns cover 0% of the footprint"
+  }
+ ],
+ "addedFromLidar": [
+  {
+   "id": "lidar0",
+   "x": -152.38,
+   "z": -716.06,
+   "area": 240,
+   "height": 4.99
+  },
+  {
+   "id": "lidar1",
+   "x": -541.34,
+   "z": -664.06,
+   "area": 360,
+   "height": 3.16
+  },
+  {
+   "id": "lidar2",
+   "x": -211.85,
+   "z": -61.56,
+   "area": 342,
+   "height": 12.66
+  },
+  {
+   "id": "lidar3",
+   "x": -193.75,
+   "z": -10.56,
+   "area": 813,
+   "height": 10.8
+  },
+  {
+   "id": "lidar4",
+   "x": -295.19,
+   "z": 211.94,
+   "area": 398,
+   "height": 7.18
+  },
+  {
+   "id": "lidar5",
+   "x": -277.47,
+   "z": 291.44,
+   "area": 593,
+   "height": 6.2
+  },
+  {
+   "id": "lidar6",
+   "x": -138.13,
+   "z": 796.94,
+   "area": 513,
+   "height": 11.27
+  }
+ ],
+ "roofs": {
+  "hipped": 160,
+  "complex": 106,
+  "gabled": 501,
+  "pyramid": 45,
+  "flat": 2860
+ }
+}

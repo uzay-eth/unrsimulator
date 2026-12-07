@@ -1,0 +1,3252 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-03T03:19:09.275Z",
+  "totalsBytes": {
+    "high": 15042736,
+    "medium": 3660370,
+    "low": 1560400,
+    "coreHigh": 8937820
+  },
+  "materials": [
+    {
+      "id": "brick_red",
+      "category": "masonry",
+      "source": "ambientcg",
+      "assetId": "Bricks101",
+      "captureMethod": "PBRPhotogrammetry",
+      "sourceUrl": "https://ambientcg.com/view?id=Bricks101",
+      "licence": "CC0 1.0",
+      "author": "Lennart Demes (ambientCG)",
+      "changes": "2K->WebP 3 tiers, ORM packed (R=AO G=Rough B=0), deepened to UNR Knowledge Center / Crowley crimson-russet collegiate brick (T3b NEEDS-T1)",
+      "hero": true,
+      "core": true,
+      "tileMeters": 2,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 1.35,
+      "aoIntensity": 1,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/brick_red/color.webp",
+            "url": "/real/pbr/high/brick_red/color.webp",
+            "sha256": "1d4673f1f364e9a96c1fd65b827e005eb0340b32c3d136cd96992071a1f20eb0",
+            "bytes": 228034,
+            "size": 2048
+          },
+          "normal": {
+            "path": "public/real/pbr/high/brick_red/normal.webp",
+            "url": "/real/pbr/high/brick_red/normal.webp",
+            "sha256": "f6a64eaa4db64415a0d786c4d0fc3ec70ba705843d4e2a50158b86e883d57596",
+            "bytes": 137052,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/brick_red/orm.webp",
+            "url": "/real/pbr/high/brick_red/orm.webp",
+            "sha256": "cb25ce9fd32e0758734c87da35ab6dc440490eb1beb262e488af99a259731986",
+            "bytes": 20630,
+            "size": 512
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/brick_red/color.webp",
+            "url": "/real/pbr/medium/brick_red/color.webp",
+            "sha256": "1c2ce30804fe278fd3e8894edf70c7d776b7c608b33f5defcec383661f0260b4",
+            "bytes": 69694,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/brick_red/normal.webp",
+            "url": "/real/pbr/medium/brick_red/normal.webp",
+            "sha256": "7a45d8dca9b44107e223a5212411ee719fd54adf732fad43b64cd3ec7a283666",
+            "bytes": 26780,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/brick_red/orm.webp",
+            "url": "/real/pbr/medium/brick_red/orm.webp",
+            "sha256": "0ce420b23a584a8d9ba860766655bd6e42d6bd4ee4ad2f2a758b38d032336742",
+            "bytes": 6548,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/brick_red/color.webp",
+            "url": "/real/pbr/low/brick_red/color.webp",
+            "sha256": "9be9d2d21cd103579156e90d1fbf8bd48a9b0523fdc1f56e263a94ef81c3f9fa",
+            "bytes": 21676,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/brick_red/normal.webp",
+            "url": "/real/pbr/low/brick_red/normal.webp",
+            "sha256": "0e1129cbfcb5e9d21e6e120ebb23b8a44f5d7ddd9304c8c978fa6a7ae92ad136",
+            "bytes": 24692,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/low/brick_red/orm.webp",
+            "url": "/real/pbr/low/brick_red/orm.webp",
+            "sha256": "f75f518a17aa3d8de9355cf5f6597310573e4ac22e68ec2eeb78fb97cfa0f264",
+            "bytes": 6084,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "brick_historic",
+      "category": "masonry",
+      "source": "polyhaven",
+      "assetId": "red_brick_03",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/red_brick_03",
+      "licence": "CC0 1.0",
+      "author": "Rob Tuytel (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, deepened to historic Morrill/Mackay/Frandsen dark red-brown brick with dark headers",
+      "hero": true,
+      "core": true,
+      "tileMeters": 2,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 1.38,
+      "aoIntensity": 1,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/brick_historic/color.webp",
+            "url": "/real/pbr/high/brick_historic/color.webp",
+            "sha256": "a10e7db0894d85e4562f76d47356d4b4e0dbf3174c0de3b22286b14858e992a2",
+            "bytes": 1021720,
+            "size": 2048
+          },
+          "normal": {
+            "path": "public/real/pbr/high/brick_historic/normal.webp",
+            "url": "/real/pbr/high/brick_historic/normal.webp",
+            "sha256": "58070fdabf95b42d4e65866cfde2fa8869299b985ccdaccd9dc9291c8509f430",
+            "bytes": 229048,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/brick_historic/orm.webp",
+            "url": "/real/pbr/high/brick_historic/orm.webp",
+            "sha256": "f3e0b47c4207a81ef90c54d8dd157e6b35ad73fd3ca536a3b406c58ec1912749",
+            "bytes": 17396,
+            "size": 512
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/brick_historic/color.webp",
+            "url": "/real/pbr/medium/brick_historic/color.webp",
+            "sha256": "f761e4e5f30795bde0203707f76f07513512d5ec28261fbc1bdd5c10a6ec9060",
+            "bytes": 209020,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/brick_historic/normal.webp",
+            "url": "/real/pbr/medium/brick_historic/normal.webp",
+            "sha256": "2f3a3c3287f82dfcfcaab0e8f38aec8473b519d02a8a4d2af7998b5343d32020",
+            "bytes": 36948,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/brick_historic/orm.webp",
+            "url": "/real/pbr/medium/brick_historic/orm.webp",
+            "sha256": "e65978091864bd901bd37ebffe592622b191a905a68371cc73a2bb57bd45877d",
+            "bytes": 6150,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/brick_historic/color.webp",
+            "url": "/real/pbr/low/brick_historic/color.webp",
+            "sha256": "d9c4a0d4d89d05c39b112d4a2d9e2d2f3d1cefe237fbe03f817707417ae56e1d",
+            "bytes": 35990,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/brick_historic/normal.webp",
+            "url": "/real/pbr/low/brick_historic/normal.webp",
+            "sha256": "21669c7abae67df8ca623135ec77b7984ebe2e3b2cbf5a2512202f8f6a09e6ed",
+            "bytes": 35090,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/low/brick_historic/orm.webp",
+            "url": "/real/pbr/low/brick_historic/orm.webp",
+            "sha256": "1d0f12b32f2471febb6aaecc31e4efa0820622c0e01d853914eec37f375e7824",
+            "bytes": 5840,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "brick_buff",
+      "category": "masonry",
+      "source": "ambientcg",
+      "assetId": "Bricks105",
+      "captureMethod": "PBRPhotogrammetry",
+      "sourceUrl": "https://ambientcg.com/view?id=Bricks105",
+      "licence": "CC0 1.0",
+      "author": "Lennart Demes (ambientCG)",
+      "changes": "2K->WebP 3 tiers, ORM packed, slightly desaturated for UNR sandy-buff brick",
+      "hero": false,
+      "core": false,
+      "tileMeters": 2,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 0.95,
+      "aoIntensity": 0.85,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/brick_buff/color.webp",
+            "url": "/real/pbr/high/brick_buff/color.webp",
+            "sha256": "385314e46c45bbf4e821e725fce178facdf9add1bd997212bc3e72c6f2294e68",
+            "bytes": 98316,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/brick_buff/normal.webp",
+            "url": "/real/pbr/high/brick_buff/normal.webp",
+            "sha256": "68bbb0d017e35728f1a7a89f425f34ad5b3ec2c4eff988fccce679691b971a8b",
+            "bytes": 120938,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/brick_buff/orm.webp",
+            "url": "/real/pbr/high/brick_buff/orm.webp",
+            "sha256": "8e7f18fc9801192adbad4748e1b6a42302dfb900409f437f35a3ce45ab89d752",
+            "bytes": 4174,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/brick_buff/color.webp",
+            "url": "/real/pbr/medium/brick_buff/color.webp",
+            "sha256": "1555b197a21d2c0ea6f24b997dbf4d1db653490d410035a64c80dc5d9279edc6",
+            "bytes": 20424,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/brick_buff/normal.webp",
+            "url": "/real/pbr/medium/brick_buff/normal.webp",
+            "sha256": "cd5d6f3382489c710cd40a26c735d1d21461964a45cb1525b34ec49b5558b6c2",
+            "bytes": 24594,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/brick_buff/orm.webp",
+            "url": "/real/pbr/medium/brick_buff/orm.webp",
+            "sha256": "861994fe116c15ae033dcd26003f8b9df643babe5d2ea6d63f444e25a394c85a",
+            "bytes": 4056,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/brick_buff/color.webp",
+            "url": "/real/pbr/low/brick_buff/color.webp",
+            "sha256": "5790f9b404db7a838c2129373d2c87636965177d39fbc15680449608b774cd27",
+            "bytes": 19238,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/brick_buff/normal.webp",
+            "url": "/real/pbr/low/brick_buff/normal.webp",
+            "sha256": "4333cc75a939e9e16d87b75f0ed54f5ccd6ec64fcdfd1428bc12af57fb932368",
+            "bytes": 5944,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/brick_buff/orm.webp",
+            "url": "/real/pbr/low/brick_buff/orm.webp",
+            "sha256": "a537bdd8b1c40330478b757cf6ab2d698f402415fdea77b1020d19b346c7b6ef",
+            "bytes": 3796,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "sandstone",
+      "category": "stone",
+      "source": "polyhaven",
+      "assetId": "sandstone_blocks_08",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/sandstone_blocks_08",
+      "licence": "CC0 1.0",
+      "author": "Rob Tuytel (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, lifted to dressed cream UNR sandstone trim tone",
+      "hero": true,
+      "core": true,
+      "tileMeters": 2,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 0.95,
+      "aoIntensity": 0.85,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/sandstone/color.webp",
+            "url": "/real/pbr/high/sandstone/color.webp",
+            "sha256": "8b565b753df094909275921bff4867e310f398244d843cef090ad9854fd66111",
+            "bytes": 84170,
+            "size": 2048
+          },
+          "normal": {
+            "path": "public/real/pbr/high/sandstone/normal.webp",
+            "url": "/real/pbr/high/sandstone/normal.webp",
+            "sha256": "341df37675ddfe13539bada1624f9bb4039019bd0bcac89d883bde440a84a7b1",
+            "bytes": 9502,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/sandstone/orm.webp",
+            "url": "/real/pbr/high/sandstone/orm.webp",
+            "sha256": "aa56052bebda1093e77489d20d2b37361088616a5bc447208dddb0054eba2e67",
+            "bytes": 3156,
+            "size": 512
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/sandstone/color.webp",
+            "url": "/real/pbr/medium/sandstone/color.webp",
+            "sha256": "9885c1c9f605ab4b4d3a5814bb16a722f08fe95b0148e57f42e45b8c00b8755c",
+            "bytes": 15684,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/sandstone/normal.webp",
+            "url": "/real/pbr/medium/sandstone/normal.webp",
+            "sha256": "3e0ceb95cf4445e72f35e951fb469c555e8db6a0c83d23786ae1569bf5bd8298",
+            "bytes": 2364,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/sandstone/orm.webp",
+            "url": "/real/pbr/medium/sandstone/orm.webp",
+            "sha256": "95e85a8c15437a386dd81b7d3aed9dade3318f53650f5793bbdcefeff1d69a71",
+            "bytes": 872,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/sandstone/color.webp",
+            "url": "/real/pbr/low/sandstone/color.webp",
+            "sha256": "4006f5244e808f287fd1fbc5ce8508383f950c721b95fc78232fdeda956ba6b5",
+            "bytes": 3466,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/sandstone/normal.webp",
+            "url": "/real/pbr/low/sandstone/normal.webp",
+            "sha256": "80f0d7395c2177b0f2d6ddef4caca9f1aa7e939ef2e41f199b0a3644bd5af698",
+            "bytes": 2238,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/low/sandstone/orm.webp",
+            "url": "/real/pbr/low/sandstone/orm.webp",
+            "sha256": "718ac6c533559442a3f9d50dcf63daf51420285fe2f8e59cb6d2971e0d90b8bc",
+            "bytes": 780,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "granite",
+      "category": "stone",
+      "source": "polyhaven",
+      "assetId": "granite_tile",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/granite_tile",
+      "licence": "CC0 1.0",
+      "author": "Charlotte Baglioni (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, calibrated to crisp light cut granite ashlar",
+      "hero": true,
+      "core": true,
+      "tileMeters": 2.5,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 1.25,
+      "aoIntensity": 0.95,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/granite/color.webp",
+            "url": "/real/pbr/high/granite/color.webp",
+            "sha256": "d23ad709640196f4a61a7a8c2137fb30fc1f5d1b175dff65b3e91100be68958d",
+            "bytes": 523264,
+            "size": 2048
+          },
+          "normal": {
+            "path": "public/real/pbr/high/granite/normal.webp",
+            "url": "/real/pbr/high/granite/normal.webp",
+            "sha256": "68c66894c0c423ad64f999a6569ed924a1d6b8a801f1ed7f62ff5683be0bb940",
+            "bytes": 13174,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/granite/orm.webp",
+            "url": "/real/pbr/high/granite/orm.webp",
+            "sha256": "abb7a722a2ac73caed13d341844a58964eb6016e394f35199e1f59ae8404e837",
+            "bytes": 3754,
+            "size": 512
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/granite/color.webp",
+            "url": "/real/pbr/medium/granite/color.webp",
+            "sha256": "60cbc7a9fb85382eebcb0ac21f912a981911b8f9d3a6aedb95c2df952b9b43eb",
+            "bytes": 91142,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/granite/normal.webp",
+            "url": "/real/pbr/medium/granite/normal.webp",
+            "sha256": "95ef2331b09409c50b160a37109cecadb84b10d3179780d05b9a3763beaa780a",
+            "bytes": 2304,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/granite/orm.webp",
+            "url": "/real/pbr/medium/granite/orm.webp",
+            "sha256": "8d5b637dc2472974b1894bb9a1c374677e5bc55318a9d4f5136749721ee49999",
+            "bytes": 1218,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/granite/color.webp",
+            "url": "/real/pbr/low/granite/color.webp",
+            "sha256": "89eff2f167df86a3d1e42f12c292875508a9e1c0109ab8ccbb705226120c7c6a",
+            "bytes": 13378,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/granite/normal.webp",
+            "url": "/real/pbr/low/granite/normal.webp",
+            "sha256": "567a48ec88b3ed1a66ca6b895094ef25ad14719a15079e2411b38397ebd23713",
+            "bytes": 2240,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/low/granite/orm.webp",
+            "url": "/real/pbr/low/granite/orm.webp",
+            "sha256": "ecaa006ab2eb4d0e0c2dd5aa7e6a4e40de297fc456a23dcda43f6572e26cb180",
+            "bytes": 1096,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "concrete",
+      "category": "concrete",
+      "source": "polyhaven",
+      "assetId": "concrete_floor_worn_001",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/concrete_floor_worn_001",
+      "licence": "CC0 1.0",
+      "author": "Dimitrios Savva, Rico Cilliers (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, brightened to architectural pale poured concrete",
+      "hero": true,
+      "core": true,
+      "tileMeters": 3,
+      "mode": "stochastic",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 0.85,
+      "aoIntensity": 0.8,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/concrete/color.webp",
+            "url": "/real/pbr/high/concrete/color.webp",
+            "sha256": "75de3049658d51c3d7ab23effc9bbc8d5ca9848e40ddb2ba64fa95ec4aa23f3b",
+            "bytes": 138778,
+            "size": 2048
+          },
+          "normal": {
+            "path": "public/real/pbr/high/concrete/normal.webp",
+            "url": "/real/pbr/high/concrete/normal.webp",
+            "sha256": "aba0af372832b460cc380701edcde93ebf84ae007a047957833ba80064cf93e5",
+            "bytes": 15174,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/concrete/orm.webp",
+            "url": "/real/pbr/high/concrete/orm.webp",
+            "sha256": "9e0f20036c3dae6053cf0bc404cb3ca10f9ce6758b7e29d504c1522df2dc0f35",
+            "bytes": 6984,
+            "size": 512
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/concrete/color.webp",
+            "url": "/real/pbr/medium/concrete/color.webp",
+            "sha256": "64f3b1a0c7bd5e758e538bcc9c01456adbbd0181849180a7dc3453bc0fdf16eb",
+            "bytes": 31850,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/concrete/normal.webp",
+            "url": "/real/pbr/medium/concrete/normal.webp",
+            "sha256": "f7f69c6a7710b17a4e75376701d51aa2dc21d68326ddd1147ece76ea8559601b",
+            "bytes": 1096,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/concrete/orm.webp",
+            "url": "/real/pbr/medium/concrete/orm.webp",
+            "sha256": "d654001c25f975121f90367cf9d56884f79cca22ead08c295358c60b2db298af",
+            "bytes": 1120,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/concrete/color.webp",
+            "url": "/real/pbr/low/concrete/color.webp",
+            "sha256": "2bc91812d6be1296fa3f08852f147ee4e3fdbd7a60360ef9eeca20aae4bf65b2",
+            "bytes": 5680,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/concrete/normal.webp",
+            "url": "/real/pbr/low/concrete/normal.webp",
+            "sha256": "b3a364b55ceaf4f5bcbeb3eecb735dea43f115dcb114545d8cfadea5b1b9fa27",
+            "bytes": 1062,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/low/concrete/orm.webp",
+            "url": "/real/pbr/low/concrete/orm.webp",
+            "sha256": "c6787f5f9f856ee861eb3f53230818c8787a31813b00604a5c4fe8108495b362",
+            "bytes": 1000,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "board_concrete",
+      "category": "concrete",
+      "source": "polyhaven",
+      "assetId": "wood_textured_concrete",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/wood_textured_concrete",
+      "licence": "CC0 1.0",
+      "author": "Dimitrios Savva (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, lightened to pale architectural board-formed concrete",
+      "hero": false,
+      "core": false,
+      "tileMeters": 3,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 1,
+      "aoIntensity": 0.85,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/board_concrete/color.webp",
+            "url": "/real/pbr/high/board_concrete/color.webp",
+            "sha256": "27d04ec54e211266a2b83f2fcad4f62755611548becee5a14cb33d89e8f1d68d",
+            "bytes": 44588,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/board_concrete/normal.webp",
+            "url": "/real/pbr/high/board_concrete/normal.webp",
+            "sha256": "a8c6b3b9f92f5c0c95b2b2b54606553024e24109868e1fc2bf8133decad96f86",
+            "bytes": 54558,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/board_concrete/orm.webp",
+            "url": "/real/pbr/high/board_concrete/orm.webp",
+            "sha256": "0853e00aa563e02a3c2eeee41361ef226b0002c1cf6e82aef03fcb1b5295a672",
+            "bytes": 1670,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/board_concrete/color.webp",
+            "url": "/real/pbr/medium/board_concrete/color.webp",
+            "sha256": "fb0e063e9cc2bae7b4129af5ede7a1841356ad996262a3f00a9dbdcac92e71c6",
+            "bytes": 9702,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/board_concrete/normal.webp",
+            "url": "/real/pbr/medium/board_concrete/normal.webp",
+            "sha256": "d1c4b06024f5f0f790bc709d4cc8c66d7283b2faade1cb4d28bf5a73ed351636",
+            "bytes": 6032,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/board_concrete/orm.webp",
+            "url": "/real/pbr/medium/board_concrete/orm.webp",
+            "sha256": "f56b4ad9566434811b298da4fbf572de066365222c6ee38a0f3893a80794e794",
+            "bytes": 1684,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/board_concrete/color.webp",
+            "url": "/real/pbr/low/board_concrete/color.webp",
+            "sha256": "f0c33e6cdfa1714230a6fbadd634bad9ca5febd67ffc544e42b01fef81c0f37b",
+            "bytes": 9018,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/board_concrete/normal.webp",
+            "url": "/real/pbr/low/board_concrete/normal.webp",
+            "sha256": "772d4eba655b5ce1177defdcaa0d1c73b3a8c4ab818c5a8f7c8f4c8e9b7ef5b6",
+            "bytes": 730,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/board_concrete/orm.webp",
+            "url": "/real/pbr/low/board_concrete/orm.webp",
+            "sha256": "cdcec887c146965c0447bd15c439d2fc4c356aeda137eb532e1e9d364398fecf",
+            "bytes": 1482,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "concrete_precast",
+      "category": "concrete",
+      "source": "polyhaven",
+      "assetId": "concrete_wall_004",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/concrete_wall_004",
+      "licence": "CC0 1.0",
+      "author": "Dario Barresi, Charlotte Baglioni (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, architectural pale-gray precast concrete wall panels",
+      "hero": false,
+      "core": false,
+      "tileMeters": 3,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 0.95,
+      "aoIntensity": 0.85,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/concrete_precast/color.webp",
+            "url": "/real/pbr/high/concrete_precast/color.webp",
+            "sha256": "f5044fa2a5d47cf893edb4b58e0764e82a982142403674c1ff07f18f29391280",
+            "bytes": 42682,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/concrete_precast/normal.webp",
+            "url": "/real/pbr/high/concrete_precast/normal.webp",
+            "sha256": "972648be101fcf1192d01fa89159b79e7c0414662cad3cce252708f84ef288ee",
+            "bytes": 214430,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/concrete_precast/orm.webp",
+            "url": "/real/pbr/high/concrete_precast/orm.webp",
+            "sha256": "d962fc05cfaffaad193bb7b671bf5ae8011c536d00767d2f00d00a0c8069ecd0",
+            "bytes": 2206,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/concrete_precast/color.webp",
+            "url": "/real/pbr/medium/concrete_precast/color.webp",
+            "sha256": "570b286053100997dcc4207bba64fa72f685003f95ed1b2e01d36c7fea9c343f",
+            "bytes": 4176,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/concrete_precast/normal.webp",
+            "url": "/real/pbr/medium/concrete_precast/normal.webp",
+            "sha256": "d571278e77b18ee4c09ad7398e96d7f289124823e8c767357c1e3c0d647d5579",
+            "bytes": 23618,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/concrete_precast/orm.webp",
+            "url": "/real/pbr/medium/concrete_precast/orm.webp",
+            "sha256": "bc261dc1736d1e6dff5f6d8b16dd51efb8c86661db587b9fcf81dcc06ee92577",
+            "bytes": 2104,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/concrete_precast/color.webp",
+            "url": "/real/pbr/low/concrete_precast/color.webp",
+            "sha256": "8a0f6c2ea9f97ecef4784999f15c95b903bdd6a41e97510490480b087503861c",
+            "bytes": 3828,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/concrete_precast/normal.webp",
+            "url": "/real/pbr/low/concrete_precast/normal.webp",
+            "sha256": "3a688cf1cdb7cec36eab415faf7b9ebaa59fae0528c1acdadd945c9105e3522f",
+            "bytes": 1864,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/concrete_precast/orm.webp",
+            "url": "/real/pbr/low/concrete_precast/orm.webp",
+            "sha256": "d3febb62e5c120a61189ebed42291e490ecd164db46ee8f3da541ebe8f3392aa",
+            "bytes": 1896,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "stucco",
+      "category": "wall",
+      "source": "polyhaven",
+      "assetId": "white_stucco",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/white_stucco",
+      "licence": "CC0 1.0",
+      "author": "Amal Kumar (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, warmed subtly for Nevada stucco",
+      "hero": false,
+      "core": false,
+      "tileMeters": 3,
+      "mode": "stochastic",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 0.8,
+      "aoIntensity": 0.75,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/stucco/color.webp",
+            "url": "/real/pbr/high/stucco/color.webp",
+            "sha256": "44f5b0f1425137e50b6d7d74e9afaac3d92420dd77e6a70752eb579a38e9dc3c",
+            "bytes": 19688,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/stucco/normal.webp",
+            "url": "/real/pbr/high/stucco/normal.webp",
+            "sha256": "b28d30509625d2c89943ab434153caa9f9401025ae00a96b287df03e2c6cc88b",
+            "bytes": 176362,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/stucco/orm.webp",
+            "url": "/real/pbr/high/stucco/orm.webp",
+            "sha256": "62269b26c1b8a37bc64d60b399a3f5b147dc37bc970de57968dbb61076e169e1",
+            "bytes": 322,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/stucco/color.webp",
+            "url": "/real/pbr/medium/stucco/color.webp",
+            "sha256": "bc49f219b63a39da8e009ec206be67e9691184d2f74609b8924e92fc5e41caf8",
+            "bytes": 764,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/stucco/normal.webp",
+            "url": "/real/pbr/medium/stucco/normal.webp",
+            "sha256": "0d588b45f38b246433e248827e959961bb7939e9ba6efb1a0e0382c88d70fee8",
+            "bytes": 6838,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/stucco/orm.webp",
+            "url": "/real/pbr/medium/stucco/orm.webp",
+            "sha256": "92947b115da5de21caa3e569052686dc1cab040bfda654a34dfb7e29fe463a77",
+            "bytes": 304,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/stucco/color.webp",
+            "url": "/real/pbr/low/stucco/color.webp",
+            "sha256": "846234ceb037b87953365195349bbb093bd51d072f6e3b8b679a6a03176c76b3",
+            "bytes": 714,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/stucco/normal.webp",
+            "url": "/real/pbr/low/stucco/normal.webp",
+            "sha256": "141780bf11e24d2833008fd0db3c42e89ce793233423d3034e19f2caa1f2d51b",
+            "bytes": 290,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/stucco/orm.webp",
+            "url": "/real/pbr/low/stucco/orm.webp",
+            "sha256": "a5c49b12454ef4e86d4075f51aa7e371999ff5d84a6c25848c6ce9f88f01ca70",
+            "bytes": 312,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "metal_panel",
+      "category": "metal",
+      "source": "polyhaven",
+      "assetId": "blue_metal_plate",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/blue_metal_plate",
+      "licence": "CC0 1.0",
+      "author": "Rob Tuytel (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, desaturated & lifted to satin anodized silver architectural cladding",
+      "hero": false,
+      "core": false,
+      "tileMeters": 2.5,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0.82,
+      "normalScale": 0.7,
+      "aoIntensity": 0.65,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/metal_panel/color.webp",
+            "url": "/real/pbr/high/metal_panel/color.webp",
+            "sha256": "591a6602ef2c17cd3df3b8b0cdf05c5da955eeb788ba79439652ab75467dedc6",
+            "bytes": 22402,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/metal_panel/normal.webp",
+            "url": "/real/pbr/high/metal_panel/normal.webp",
+            "sha256": "e1b7cd287754c02f1ac4028d5b6a457d7cdb18b69b4299cf2826b14853713d60",
+            "bytes": 7022,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/metal_panel/orm.webp",
+            "url": "/real/pbr/high/metal_panel/orm.webp",
+            "sha256": "b16aa8d4eb64006d5b9bf89fc24b85e474fd4a3060a9e0853debe2b3379c547b",
+            "bytes": 1038,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/metal_panel/color.webp",
+            "url": "/real/pbr/medium/metal_panel/color.webp",
+            "sha256": "b217f3aae581b927611c4cfb641609d1a98fbcf0918df759911fd34469aeec56",
+            "bytes": 6054,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/metal_panel/normal.webp",
+            "url": "/real/pbr/medium/metal_panel/normal.webp",
+            "sha256": "a0f94664477eb2db029709412892db69cb55c17fce8ab7c922ed51108f3461d7",
+            "bytes": 1612,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/metal_panel/orm.webp",
+            "url": "/real/pbr/medium/metal_panel/orm.webp",
+            "sha256": "7a75ec943fdbc5a6822ea6bed7c146dac8289739ea11e675a6a1a9a84cd59fcd",
+            "bytes": 982,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/metal_panel/color.webp",
+            "url": "/real/pbr/low/metal_panel/color.webp",
+            "sha256": "832925958e5e3fdfb7447d6fa25af9d192fa0cad923068f76ada8f774f4c0326",
+            "bytes": 5548,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/metal_panel/normal.webp",
+            "url": "/real/pbr/low/metal_panel/normal.webp",
+            "sha256": "327ceb726a4d487430876b9bf1092bb493783b66b3857c0d73e29d42c666ff73",
+            "bytes": 438,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/metal_panel/orm.webp",
+            "url": "/real/pbr/low/metal_panel/orm.webp",
+            "sha256": "04f99a0fa882419552cb650b2eae2154c5d4adf6267a57fa6f0edb36f7a3b97c",
+            "bytes": 948,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "metal_dark",
+      "category": "metal",
+      "source": "ambientcg",
+      "assetId": "Metal063",
+      "captureMethod": "PBRApproximated",
+      "sourceUrl": "https://ambientcg.com/view?id=Metal063",
+      "licence": "CC0 1.0",
+      "author": "Lennart Demes (ambientCG)",
+      "changes": "2K->WebP 3 tiers, ORM packed, calibrated to powder-coated dark bronze/charcoal frame metal",
+      "hero": false,
+      "core": false,
+      "tileMeters": 2,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0.78,
+      "normalScale": 0.75,
+      "aoIntensity": 0.75,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/metal_dark/color.webp",
+            "url": "/real/pbr/high/metal_dark/color.webp",
+            "sha256": "133225639235740f0f0749df1cfec1941b2bc03a137f71154c39c43a9d646d43",
+            "bytes": 100020,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/metal_dark/normal.webp",
+            "url": "/real/pbr/high/metal_dark/normal.webp",
+            "sha256": "717c98ae96d5dc4fec54f964aa1a429ec77553df1ab71f55ed4d0f9db81ba6a8",
+            "bytes": 1944,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/metal_dark/orm.webp",
+            "url": "/real/pbr/high/metal_dark/orm.webp",
+            "sha256": "f2c731838c9175fbcb68fe36e5d6106bd1479f41da14e76b9c3eb49063e8546a",
+            "bytes": 1210,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/metal_dark/color.webp",
+            "url": "/real/pbr/medium/metal_dark/color.webp",
+            "sha256": "7267201c332a491c2c034710e4ffe1717988090c69fd7d9b471c1c74ee9438cf",
+            "bytes": 7008,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/metal_dark/normal.webp",
+            "url": "/real/pbr/medium/metal_dark/normal.webp",
+            "sha256": "17cd1100fb3537f9f649ec384a95090058d396396c77dce487f5434ffafdabe3",
+            "bytes": 546,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/metal_dark/orm.webp",
+            "url": "/real/pbr/medium/metal_dark/orm.webp",
+            "sha256": "eca6cde04bddc34efe117298079046e8dca08d652683cd55152435948e5b0ea5",
+            "bytes": 1136,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/metal_dark/color.webp",
+            "url": "/real/pbr/low/metal_dark/color.webp",
+            "sha256": "e1974622ee42dbd23679d35f26afdd655b4d9861e80d958d5208aacdcdd3a8c5",
+            "bytes": 5840,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/metal_dark/normal.webp",
+            "url": "/real/pbr/low/metal_dark/normal.webp",
+            "sha256": "c87d06766bb8efc6095ebda41a484c07682d08af03e24b00d1da801cd4730499",
+            "bytes": 204,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/metal_dark/orm.webp",
+            "url": "/real/pbr/low/metal_dark/orm.webp",
+            "sha256": "cc6eb5a7394f8586dcd17f8862a67c49253a9f825dcacfa01194d1ae71e18f6d",
+            "bytes": 1046,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "copper_patina",
+      "category": "metal",
+      "source": "polyhaven",
+      "assetId": "green_metal_rust",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/green_metal_rust",
+      "licence": "CC0 1.0",
+      "author": "Rob Tuytel (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, calibrated to aged verdigris Mackay roof copper patina",
+      "hero": false,
+      "core": false,
+      "tileMeters": 2,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0.68,
+      "normalScale": 0.95,
+      "aoIntensity": 0.85,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/copper_patina/color.webp",
+            "url": "/real/pbr/high/copper_patina/color.webp",
+            "sha256": "ffe9780da6aa270ede714bccbf057ca038c27472e5e0ca3cbd75087a8ee7f346",
+            "bytes": 23246,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/copper_patina/normal.webp",
+            "url": "/real/pbr/high/copper_patina/normal.webp",
+            "sha256": "a6678d3c92fdfd145e961ce4624fcfe3c8935009224ddc06aef2811736a5e3ac",
+            "bytes": 5950,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/copper_patina/orm.webp",
+            "url": "/real/pbr/high/copper_patina/orm.webp",
+            "sha256": "097ab84788a86dd00902f25411823b25ca424c2182ed955b558e73e6c8fee0d4",
+            "bytes": 598,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/copper_patina/color.webp",
+            "url": "/real/pbr/medium/copper_patina/color.webp",
+            "sha256": "73866a1efaaac070e58ccecaa2bb0400a6be0a20deabeea8974e6d3a4a43bae6",
+            "bytes": 5102,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/copper_patina/normal.webp",
+            "url": "/real/pbr/medium/copper_patina/normal.webp",
+            "sha256": "7ad517d02a7445a8153e38df90468958a384d10257a7ba8973329f66b8a7bae1",
+            "bytes": 1038,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/copper_patina/orm.webp",
+            "url": "/real/pbr/medium/copper_patina/orm.webp",
+            "sha256": "c6298b536a7ff0737e793706e73c8d4a88f79cc14cd4a592781b85fd994b70d9",
+            "bytes": 580,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/copper_patina/color.webp",
+            "url": "/real/pbr/low/copper_patina/color.webp",
+            "sha256": "7b9a85b76b788136d9d5a7ecb095e71314714bdc2405d820955019ca5486e615",
+            "bytes": 4704,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/copper_patina/normal.webp",
+            "url": "/real/pbr/low/copper_patina/normal.webp",
+            "sha256": "93dacd8753b057bd4a65290b2aaeab56cb0cf704440aff8b456b0523ffb33614",
+            "bytes": 286,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/copper_patina/orm.webp",
+            "url": "/real/pbr/low/copper_patina/orm.webp",
+            "sha256": "2898e6928afa49b0753e1e972a436266a42084f6e795dda872306f161b93ce8e",
+            "bytes": 540,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "bronze_patina",
+      "category": "metal",
+      "source": "polyhaven",
+      "assetId": "metal_plate_02",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/metal_plate_02",
+      "licence": "CC0 1.0",
+      "author": "Rob Tuytel (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, warmed to aged cast statue bronze (Mackay statue)",
+      "hero": false,
+      "core": false,
+      "tileMeters": 1.5,
+      "mode": "stochastic",
+      "roughness": 1,
+      "metalness": 0.8,
+      "normalScale": 0.9,
+      "aoIntensity": 0.85,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/bronze_patina/color.webp",
+            "url": "/real/pbr/high/bronze_patina/color.webp",
+            "sha256": "f8beb842f62d6b740fb9bea64ca8191898be885ab09af03c5380e92b2979eee9",
+            "bytes": 41698,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/bronze_patina/normal.webp",
+            "url": "/real/pbr/high/bronze_patina/normal.webp",
+            "sha256": "f014a416bb9452b6677b4ad50582ca416182cd27c78a6250d358fe8832365ea4",
+            "bytes": 10942,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/bronze_patina/orm.webp",
+            "url": "/real/pbr/high/bronze_patina/orm.webp",
+            "sha256": "c614bb6b3f4624eb18f0d7ad8281d49bd94781ca43711bc6a4d26d28c1e7d9e7",
+            "bytes": 7930,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/bronze_patina/color.webp",
+            "url": "/real/pbr/medium/bronze_patina/color.webp",
+            "sha256": "c5064a2fffb841a26227aead70957ee6cdab5d8d702a0a346ed441a8adba9dcc",
+            "bytes": 10530,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/bronze_patina/normal.webp",
+            "url": "/real/pbr/medium/bronze_patina/normal.webp",
+            "sha256": "9d966eb8f564fd9b21ac6c879be1ef0f45c86cf0fa7bd1109a84671af6c9e88e",
+            "bytes": 3438,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/bronze_patina/orm.webp",
+            "url": "/real/pbr/medium/bronze_patina/orm.webp",
+            "sha256": "6be95e134af81572e2fe575c4c1b38bbc9178aa6cd7c8293777a5ebea1a70a3c",
+            "bytes": 7530,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/bronze_patina/color.webp",
+            "url": "/real/pbr/low/bronze_patina/color.webp",
+            "sha256": "9eef0a797e8ac56794f2bc874bd82117100ac65a7ce9658f76a319aef0afacb5",
+            "bytes": 10028,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/bronze_patina/normal.webp",
+            "url": "/real/pbr/low/bronze_patina/normal.webp",
+            "sha256": "98f75c5913ee21f278e7c29520d243beddf9499346c836a3af9a969b208b06d8",
+            "bytes": 962,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/bronze_patina/orm.webp",
+            "url": "/real/pbr/low/bronze_patina/orm.webp",
+            "sha256": "72eac65bf15d4ae45a996a5fdd65956af306c26fddd356f8f5993dee3f159713",
+            "bytes": 7120,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "wood_painted",
+      "category": "wood",
+      "source": "polyhaven",
+      "assetId": "white_planks_clean",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/white_planks_clean",
+      "licence": "CC0 1.0",
+      "author": "Rob Tuytel (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, warm cream Morrill Hall architectural painted wood trim",
+      "hero": false,
+      "core": false,
+      "tileMeters": 2,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 0.78,
+      "aoIntensity": 0.78,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/wood_painted/color.webp",
+            "url": "/real/pbr/high/wood_painted/color.webp",
+            "sha256": "9546034a3f1b06d7c2e4d75a94204f67a099040bca659a82d40d3202fbb264af",
+            "bytes": 13896,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/wood_painted/normal.webp",
+            "url": "/real/pbr/high/wood_painted/normal.webp",
+            "sha256": "fa8c63f9ee004fd38ffd0d705cc426f41b1cdd268c30bedd4bd6498a65c68ea1",
+            "bytes": 9134,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/wood_painted/orm.webp",
+            "url": "/real/pbr/high/wood_painted/orm.webp",
+            "sha256": "103dd0b80b6b8055634945aa5b1f56692ec3b653c9ed681151d5315314f81037",
+            "bytes": 1220,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/wood_painted/color.webp",
+            "url": "/real/pbr/medium/wood_painted/color.webp",
+            "sha256": "a47e4d3c591298ac35e9b93d49136cb4a0d2e4303493f6e3c7b6899a340f619b",
+            "bytes": 3442,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/wood_painted/normal.webp",
+            "url": "/real/pbr/medium/wood_painted/normal.webp",
+            "sha256": "f8402def22e3b20e8b65a0b0ab92303f9bcce6891ea6dc17db9f106d894a1d15",
+            "bytes": 2644,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/wood_painted/orm.webp",
+            "url": "/real/pbr/medium/wood_painted/orm.webp",
+            "sha256": "30b40a8ae59cf89aebc727f117f059dd33ce55b99420c9790d4d4d017a26b8cc",
+            "bytes": 1120,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/wood_painted/color.webp",
+            "url": "/real/pbr/low/wood_painted/color.webp",
+            "sha256": "ad45700697bdbbc5b97a1890b573ef27526c52a01b26cb5b74b9dbfea0824892",
+            "bytes": 3270,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/wood_painted/normal.webp",
+            "url": "/real/pbr/low/wood_painted/normal.webp",
+            "sha256": "e1691851b3cf73ec209b01cb0f023b8c2c25dce0f5ac83d141cd2fb41f8eb723",
+            "bytes": 954,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/wood_painted/orm.webp",
+            "url": "/real/pbr/low/wood_painted/orm.webp",
+            "sha256": "221f6b5d3d0cdc4ec7d0dbc4d5cd6a062262ac7baa2a9b03b4069f3d73cb020d",
+            "bytes": 1158,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "wood",
+      "category": "wood",
+      "source": "polyhaven",
+      "assetId": "brown_planks_05",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/brown_planks_05",
+      "licence": "CC0 1.0",
+      "author": "Rob Tuytel (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, warmed to weathered outdoor cedar bench planks",
+      "hero": false,
+      "core": false,
+      "tileMeters": 2,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 0.95,
+      "aoIntensity": 0.85,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/wood/color.webp",
+            "url": "/real/pbr/high/wood/color.webp",
+            "sha256": "ab579adec2efd36de1e33fa1771143058468d3b1ed46ed84e513bb359640c904",
+            "bytes": 34254,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/wood/normal.webp",
+            "url": "/real/pbr/high/wood/normal.webp",
+            "sha256": "6c1cfd8a1b7744eb83174abf30cad06a29dabb6596445dfac4b14af7d602e71e",
+            "bytes": 85062,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/wood/orm.webp",
+            "url": "/real/pbr/high/wood/orm.webp",
+            "sha256": "e1bb57277117c40de3ae3e4cccb8a6b768e34564e018f37336fe64c639776862",
+            "bytes": 2538,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/wood/color.webp",
+            "url": "/real/pbr/medium/wood/color.webp",
+            "sha256": "b2c14352ea61fd4efee994b3e0f67c3b7c69a8abe94d68dfc73d86ed4452d6fe",
+            "bytes": 7082,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/wood/normal.webp",
+            "url": "/real/pbr/medium/wood/normal.webp",
+            "sha256": "d7f064f565ca30c89811aef526eef54e01e06ce4b4c8cc3e38ec29676777655a",
+            "bytes": 6450,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/wood/orm.webp",
+            "url": "/real/pbr/medium/wood/orm.webp",
+            "sha256": "d129c85c44d71474b4aec7bcc5c3a6da8d17094b440bfc0adf4b2b09dd37ebfd",
+            "bytes": 2460,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/wood/color.webp",
+            "url": "/real/pbr/low/wood/color.webp",
+            "sha256": "1bcadeef58b5438f08130760990d356fdc5c21e3dd3eaf9c629abe8fd6a0e4a4",
+            "bytes": 6488,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/wood/normal.webp",
+            "url": "/real/pbr/low/wood/normal.webp",
+            "sha256": "354d89e0dd07906dbd774363a1613c823c9e818f22c1bc2187996d9ea98d02b5",
+            "bytes": 1634,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/wood/orm.webp",
+            "url": "/real/pbr/low/wood/orm.webp",
+            "sha256": "332c6fd8adb97813c31ca087a165330fcf66dcf9a59e524d5ca02eb7d0e720fc",
+            "bytes": 2324,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "wood_door",
+      "category": "wood",
+      "source": "polyhaven",
+      "assetId": "brown_planks_09",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/brown_planks_09",
+      "licence": "CC0 1.0",
+      "author": "Rob Tuytel (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, rich stained walnut/oak historic entry doors",
+      "hero": false,
+      "core": false,
+      "tileMeters": 1.5,
+      "mode": "coursed",
+      "roughness": 0.84,
+      "metalness": 0,
+      "normalScale": 0.9,
+      "aoIntensity": 0.85,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/wood_door/color.webp",
+            "url": "/real/pbr/high/wood_door/color.webp",
+            "sha256": "aead870edaae688cef33e6122a306d507dbc43b81ca425701098aaf3b032c51f",
+            "bytes": 106666,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/wood_door/normal.webp",
+            "url": "/real/pbr/high/wood_door/normal.webp",
+            "sha256": "9a671ff39107312ee14428aa77e31f0666ad0d39324006e4620d90a0c6a5f13e",
+            "bytes": 94300,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/wood_door/orm.webp",
+            "url": "/real/pbr/high/wood_door/orm.webp",
+            "sha256": "c880c454291442cc1f47d6ed65d585504635673c04958902a8ff97bfca57bf12",
+            "bytes": 1736,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/wood_door/color.webp",
+            "url": "/real/pbr/medium/wood_door/color.webp",
+            "sha256": "54278bc484539d9d40079b98f687680b5970e49f2420065bf0a738de5de15bc9",
+            "bytes": 21194,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/wood_door/normal.webp",
+            "url": "/real/pbr/medium/wood_door/normal.webp",
+            "sha256": "fa1fdb9a798822448e190bb6347dff360bc8ea790d42b87a670cc90cb961a465",
+            "bytes": 10358,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/wood_door/orm.webp",
+            "url": "/real/pbr/medium/wood_door/orm.webp",
+            "sha256": "8268b480106a984e9afdd54a389f35476edfa205b5ef96d44e5662b0e26fedaa",
+            "bytes": 1708,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/wood_door/color.webp",
+            "url": "/real/pbr/low/wood_door/color.webp",
+            "sha256": "866df889c4d99fbddefac4772551b254138702bae9051417471a1c01012d7313",
+            "bytes": 19132,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/wood_door/normal.webp",
+            "url": "/real/pbr/low/wood_door/normal.webp",
+            "sha256": "d6c242232a0feb106af13812987177f42855a89eb8b987fd971eb7c694302d8a",
+            "bytes": 1852,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/wood_door/orm.webp",
+            "url": "/real/pbr/low/wood_door/orm.webp",
+            "sha256": "d6a4d8304ecc86e5579bcc79558431e467f497ec36e16e42ea44165e9154155f",
+            "bytes": 1614,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "roof_shingle",
+      "category": "roof",
+      "source": "polyhaven",
+      "assetId": "roof_slates_02",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/roof_slates_02",
+      "licence": "CC0 1.0",
+      "author": "Rob Tuytel (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, weathered warm tan-gray overlapping shingles (Morrill mansard / houses)",
+      "hero": true,
+      "core": false,
+      "tileMeters": 2,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 1.18,
+      "aoIntensity": 0.95,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/roof_shingle/color.webp",
+            "url": "/real/pbr/high/roof_shingle/color.webp",
+            "sha256": "1f2d9be1556c39cee7956d564603aa3f73f00baae3deddc921fd6d4834316639",
+            "bytes": 540672,
+            "size": 2048
+          },
+          "normal": {
+            "path": "public/real/pbr/high/roof_shingle/normal.webp",
+            "url": "/real/pbr/high/roof_shingle/normal.webp",
+            "sha256": "8ad1775ee1a070d13b35ebfd1a9ba8e0009e2d37f536b019bb1a288bb1a69a3b",
+            "bytes": 213918,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/roof_shingle/orm.webp",
+            "url": "/real/pbr/high/roof_shingle/orm.webp",
+            "sha256": "d123ab670145ed281636b735091b80b778ba208538dbda8487b754d70b3527d7",
+            "bytes": 36420,
+            "size": 512
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/roof_shingle/color.webp",
+            "url": "/real/pbr/medium/roof_shingle/color.webp",
+            "sha256": "b3bef39283cb19e3a2794b81bc68b332c6184c5bdcf2e51313bd4ee8ba6163b5",
+            "bytes": 179728,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/roof_shingle/normal.webp",
+            "url": "/real/pbr/medium/roof_shingle/normal.webp",
+            "sha256": "ac5269c7ef63c957ae517d07f988b3fe3869c7d15aa61d92919230c7027c6227",
+            "bytes": 52920,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/roof_shingle/orm.webp",
+            "url": "/real/pbr/medium/roof_shingle/orm.webp",
+            "sha256": "a2024ff1299c749bc4e1c573141e105bb7f36e28e828fb6d29b2b96eeb734e66",
+            "bytes": 11036,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/roof_shingle/color.webp",
+            "url": "/real/pbr/low/roof_shingle/color.webp",
+            "sha256": "0ba7b9334e577a9257da0d1a641c66c93c49957f7be67ef4cf14ef638bfb65b4",
+            "bytes": 48766,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/roof_shingle/normal.webp",
+            "url": "/real/pbr/low/roof_shingle/normal.webp",
+            "sha256": "c8a143eff1b50a335b103c62c5353f58b10446b5d30c7f6f94bde8ce4fb6d7bb",
+            "bytes": 50514,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/low/roof_shingle/orm.webp",
+            "url": "/real/pbr/low/roof_shingle/orm.webp",
+            "sha256": "5ea06c7da3b5ca6cbf758cdcea4bc72c2d85ecae58ca54c3e1c2bd8c915abed4",
+            "bytes": 10492,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "roof_membrane",
+      "category": "roof",
+      "source": "ambientcg",
+      "assetId": "Asphalt031",
+      "captureMethod": "PBRPhotogrammetry",
+      "sourceUrl": "https://ambientcg.com/view?id=Asphalt031",
+      "licence": "CC0 1.0",
+      "author": "Lennart Demes (ambientCG)",
+      "changes": "2K->WebP 3 tiers, ORM packed, pale cool-gray flat TPO/aggregate roof membrane",
+      "hero": false,
+      "core": false,
+      "tileMeters": 4,
+      "mode": "stochastic",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 0.7,
+      "aoIntensity": 0.75,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/roof_membrane/color.webp",
+            "url": "/real/pbr/high/roof_membrane/color.webp",
+            "sha256": "aeefa5ce3c82e04e64c42455d77c43b7af775df272e28770a5af0c62e7f5b47a",
+            "bytes": 309680,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/roof_membrane/normal.webp",
+            "url": "/real/pbr/high/roof_membrane/normal.webp",
+            "sha256": "0902a1f203123b62d65b33776ef3fee24314805e72b990a2523bef1cb83fcd73",
+            "bytes": 36646,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/high/roof_membrane/orm.webp",
+            "url": "/real/pbr/high/roof_membrane/orm.webp",
+            "sha256": "b1929bfb207036ae8ce93324a40484e044812b6f56c6018ded63523150343094",
+            "bytes": 944,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/roof_membrane/color.webp",
+            "url": "/real/pbr/medium/roof_membrane/color.webp",
+            "sha256": "a52e8ca9be1fc2348afd93919d0fbbf73499ddf18671659a71e46f28886c71b2",
+            "bytes": 62462,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/roof_membrane/normal.webp",
+            "url": "/real/pbr/medium/roof_membrane/normal.webp",
+            "sha256": "0902a1f203123b62d65b33776ef3fee24314805e72b990a2523bef1cb83fcd73",
+            "bytes": 36646,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/roof_membrane/orm.webp",
+            "url": "/real/pbr/medium/roof_membrane/orm.webp",
+            "sha256": "01b57afe9d0ca5f8a9ee6d283b02ad5300149d62863cdaafe798d90d0bc2f212",
+            "bytes": 894,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/roof_membrane/color.webp",
+            "url": "/real/pbr/low/roof_membrane/color.webp",
+            "sha256": "ec7147745111ab0520fa26b75b85aa147c4a58c2429868871ce8c5e8fb88cd8d",
+            "bytes": 59890,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/roof_membrane/normal.webp",
+            "url": "/real/pbr/low/roof_membrane/normal.webp",
+            "sha256": "c14603575656ebfc0368d3bbc404f53f8757be2641e04648571e117326eaee22",
+            "bytes": 1074,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/roof_membrane/orm.webp",
+            "url": "/real/pbr/low/roof_membrane/orm.webp",
+            "sha256": "bf56ae244dfeecd859ce18e6c3db3b65339007a4f12a03d11508258ac527840a",
+            "bytes": 748,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "roof_standing_seam",
+      "category": "roof",
+      "source": "polyhaven",
+      "assetId": "corrugated_iron_02",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/corrugated_iron_02",
+      "licence": "CC0 1.0",
+      "author": "Jenelle van Heerden, Sergej Majboroda (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, weathered slate-gray ribbed architectural metal roof",
+      "hero": false,
+      "core": false,
+      "tileMeters": 2.5,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0.72,
+      "normalScale": 1.05,
+      "aoIntensity": 0.85,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/roof_standing_seam/color.webp",
+            "url": "/real/pbr/high/roof_standing_seam/color.webp",
+            "sha256": "d90d81ec0f286865e74c3198af6e894cba538de6fb2d44b536e6a8a40722d04b",
+            "bytes": 20944,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/roof_standing_seam/normal.webp",
+            "url": "/real/pbr/high/roof_standing_seam/normal.webp",
+            "sha256": "31aa38283694c1ce1e37e06d0cd3abd7c4ef7db0738d567860652b5ecc83a0c8",
+            "bytes": 16604,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/roof_standing_seam/orm.webp",
+            "url": "/real/pbr/high/roof_standing_seam/orm.webp",
+            "sha256": "8819de29c321d41509f75fe61dd91acdc587dd0ae3275594226922f729dee5a6",
+            "bytes": 1044,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/roof_standing_seam/color.webp",
+            "url": "/real/pbr/medium/roof_standing_seam/color.webp",
+            "sha256": "f1c2a0c74a22b162e76bfd09885c4fab541097e7d9829a34391837dbf903239b",
+            "bytes": 3366,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/roof_standing_seam/normal.webp",
+            "url": "/real/pbr/medium/roof_standing_seam/normal.webp",
+            "sha256": "5d3eb0e25ba4488c7cf2ded0b0f5e29ebb5566b8c325530e34ced821a70184b9",
+            "bytes": 5260,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/roof_standing_seam/orm.webp",
+            "url": "/real/pbr/medium/roof_standing_seam/orm.webp",
+            "sha256": "8edcf935c104223b6707edffa0b89019ad804643090b550922dca77d5a46f4da",
+            "bytes": 1074,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/roof_standing_seam/color.webp",
+            "url": "/real/pbr/low/roof_standing_seam/color.webp",
+            "sha256": "3c473bc27606a9818679abd3381c7674dc6632a9fed279a01113e13fe568999f",
+            "bytes": 3154,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/roof_standing_seam/normal.webp",
+            "url": "/real/pbr/low/roof_standing_seam/normal.webp",
+            "sha256": "5d1fe8955e904f3c066d4afd3b6e08ffeec2a15f0c2f32aed7f7e1d762159ef3",
+            "bytes": 1612,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/roof_standing_seam/orm.webp",
+            "url": "/real/pbr/low/roof_standing_seam/orm.webp",
+            "sha256": "dad4e9bc1f9d44b5114631cf5eaa0c8c0e8388d297c4704158707ef0f33735ca",
+            "bytes": 1042,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "clay_tile",
+      "category": "roof",
+      "source": "polyhaven",
+      "assetId": "clay_roof_tiles_02",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/clay_roof_tiles_02",
+      "licence": "CC0 1.0",
+      "author": "Amal Kumar (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, terracotta barrel roof tiles",
+      "hero": false,
+      "core": false,
+      "tileMeters": 2,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 1.15,
+      "aoIntensity": 0.95,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/clay_tile/color.webp",
+            "url": "/real/pbr/high/clay_tile/color.webp",
+            "sha256": "41476dd44a46080810d836103d9eda72ae16392acb5f1fb4e1a09814c2566e30",
+            "bytes": 122928,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/clay_tile/normal.webp",
+            "url": "/real/pbr/high/clay_tile/normal.webp",
+            "sha256": "1f4776e42d3b131fda17d6446b985f247e0471b9dac6506d6583bdef62bad573",
+            "bytes": 192100,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/clay_tile/orm.webp",
+            "url": "/real/pbr/high/clay_tile/orm.webp",
+            "sha256": "8bbdb0f48624d68af2e3c4e96bd0d51c4e10b6548a257cc6001caf66ce6544dc",
+            "bytes": 6548,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/clay_tile/color.webp",
+            "url": "/real/pbr/medium/clay_tile/color.webp",
+            "sha256": "345c3c1e33762363664cd790397e7f71e29e4772f0798f614007b0f7157bf240",
+            "bytes": 36374,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/clay_tile/normal.webp",
+            "url": "/real/pbr/medium/clay_tile/normal.webp",
+            "sha256": "595afc742e3b8cb4d6ea4139070a2141ea8f0db569abef4c4d9a2cf40bf6ddd1",
+            "bytes": 53556,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/clay_tile/orm.webp",
+            "url": "/real/pbr/medium/clay_tile/orm.webp",
+            "sha256": "cd2ac433b3e54b6bef1c187d67898b2a749e31934b4e100acb2e5e88168eb930",
+            "bytes": 6400,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/clay_tile/color.webp",
+            "url": "/real/pbr/low/clay_tile/color.webp",
+            "sha256": "d8fe8412b67dfac17651f014d7c704e2a0081f6b33c62dfbf4e2db53673b333c",
+            "bytes": 34812,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/clay_tile/normal.webp",
+            "url": "/real/pbr/low/clay_tile/normal.webp",
+            "sha256": "a5c9ecf105b7fcd55351a8067de92d2346554c2f00bf8c65ba56e5906390aa02",
+            "bytes": 15720,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/clay_tile/orm.webp",
+            "url": "/real/pbr/low/clay_tile/orm.webp",
+            "sha256": "3c72c89e8ca9313568722b919a5f1c6624a8b2e789fc90dbd83266a7707f25ee",
+            "bytes": 6058,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "slate",
+      "category": "roof",
+      "source": "polyhaven",
+      "assetId": "roof_slates_03",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/roof_slates_03",
+      "licence": "CC0 1.0",
+      "author": "Rob Tuytel (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, dark cool split slate roof tiles",
+      "hero": false,
+      "core": false,
+      "tileMeters": 2,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 1.05,
+      "aoIntensity": 0.9,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/slate/color.webp",
+            "url": "/real/pbr/high/slate/color.webp",
+            "sha256": "9b62ade96073a9df91b68a883c638123384bc1dd289c0dc27a41a6eb7aad99a7",
+            "bytes": 67040,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/slate/normal.webp",
+            "url": "/real/pbr/high/slate/normal.webp",
+            "sha256": "f2dd761382446a7af09b6984302843da27ec67db7ec6f6bc1c4c1a58eb4e8404",
+            "bytes": 104478,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/slate/orm.webp",
+            "url": "/real/pbr/high/slate/orm.webp",
+            "sha256": "82334f9c97ff61fd54b8552a17fd90168396421f80c15be28eff891d2f8dc75d",
+            "bytes": 7046,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/slate/color.webp",
+            "url": "/real/pbr/medium/slate/color.webp",
+            "sha256": "275c493ab8dfb237dc3d320850c1904cc5453561013f88c032716127a9e28306",
+            "bytes": 21012,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/slate/normal.webp",
+            "url": "/real/pbr/medium/slate/normal.webp",
+            "sha256": "5bfa6a697ffe7e6fbbf58a9396b290164b721c8a1707ca24ad1595be20b7336f",
+            "bytes": 25852,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/slate/orm.webp",
+            "url": "/real/pbr/medium/slate/orm.webp",
+            "sha256": "50cfc28cdfae5621cc45743a71788356b81fd46df84f8fca41fe3aad305bcd2e",
+            "bytes": 6928,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/slate/color.webp",
+            "url": "/real/pbr/low/slate/color.webp",
+            "sha256": "27a55aa1076a3786b9bb076ada9104f9aafd9e2f8d5badceac5d0199ea865b2c",
+            "bytes": 20204,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/slate/normal.webp",
+            "url": "/real/pbr/low/slate/normal.webp",
+            "sha256": "1dabe2a3e2d1395d00829396cc3b00ec78a9350210968e970617af0d5e545e10",
+            "bytes": 4610,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/slate/orm.webp",
+            "url": "/real/pbr/low/slate/orm.webp",
+            "sha256": "ebfed5c815911c25f8dcd513269baa882384f9efb8d134a06a7ef89fe80ef2bf",
+            "bytes": 6404,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "asphalt",
+      "category": "ground",
+      "source": "polyhaven",
+      "assetId": "asphalt_02",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/asphalt_02",
+      "licence": "CC0 1.0",
+      "author": "Rob Tuytel (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, weathered charcoal aggregate roadway asphalt with crisp grain",
+      "hero": true,
+      "core": true,
+      "tileMeters": 4,
+      "mode": "stochastic",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 1.2,
+      "aoIntensity": 0.92,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/asphalt/color.webp",
+            "url": "/real/pbr/high/asphalt/color.webp",
+            "sha256": "bbdfa82de8b816da91a9e4762e5a71fae9a9618d4eda1859673ff44477b2e15e",
+            "bytes": 1202668,
+            "size": 2048
+          },
+          "normal": {
+            "path": "public/real/pbr/high/asphalt/normal.webp",
+            "url": "/real/pbr/high/asphalt/normal.webp",
+            "sha256": "7e825474a39da0d21fad657a3d3ed1a45df22d64eb7177faa3c251aa1bb9afcf",
+            "bytes": 304252,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/asphalt/orm.webp",
+            "url": "/real/pbr/high/asphalt/orm.webp",
+            "sha256": "77e1eaf3e4b6dd4ffa13aa6481ecd9a57dc9efcde6ebb52b02f31f8e4ddf223b",
+            "bytes": 40256,
+            "size": 512
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/asphalt/color.webp",
+            "url": "/real/pbr/medium/asphalt/color.webp",
+            "sha256": "8020f2d630a6d137f96b6e392fc1c6a8e3c307e85f3c976402a990c14c1dd6de",
+            "bytes": 284158,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/asphalt/normal.webp",
+            "url": "/real/pbr/medium/asphalt/normal.webp",
+            "sha256": "b5de62ac3cf09276f6ab569d52ef3ade86f818a40e13aa3992bad85fb7755c68",
+            "bytes": 45136,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/asphalt/orm.webp",
+            "url": "/real/pbr/medium/asphalt/orm.webp",
+            "sha256": "579bee163aa8e7832fb9a0807c2917826a95d86309f12b10e11dc26270fd64f3",
+            "bytes": 3690,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/asphalt/color.webp",
+            "url": "/real/pbr/low/asphalt/color.webp",
+            "sha256": "8f48e56695c827b587f618f53f7f71f6676f00d3bf794c8db25f68becc8651c3",
+            "bytes": 54524,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/asphalt/normal.webp",
+            "url": "/real/pbr/low/asphalt/normal.webp",
+            "sha256": "28e06bb0d5d58ab917f7029e95eba8256773fd2b3ab586a30eb7589a1f1fd98b",
+            "bytes": 41802,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/low/asphalt/orm.webp",
+            "url": "/real/pbr/low/asphalt/orm.webp",
+            "sha256": "6f721ae935d6e1bcdfe967b114b6bce8f7c25886685a7357275727e4e3435d31",
+            "bytes": 3214,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "sidewalk_concrete",
+      "category": "ground",
+      "source": "polyhaven",
+      "assetId": "brushed_concrete_04",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/brushed_concrete_04",
+      "licence": "CC0 1.0",
+      "author": "Amal Kumar (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, sunlit broom-finished Reno concrete sidewalk with slab joints",
+      "hero": true,
+      "core": true,
+      "tileMeters": 3,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 0.95,
+      "aoIntensity": 0.85,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/sidewalk_concrete/color.webp",
+            "url": "/real/pbr/high/sidewalk_concrete/color.webp",
+            "sha256": "04efe04edd8b9f950ef80be897889e91bca99482883908984106dddac9dd1ae1",
+            "bytes": 835180,
+            "size": 2048
+          },
+          "normal": {
+            "path": "public/real/pbr/high/sidewalk_concrete/normal.webp",
+            "url": "/real/pbr/high/sidewalk_concrete/normal.webp",
+            "sha256": "959bfa8879efc44ac80ff602d153c174eabcb5227305b21d5aab728fe5b5c622",
+            "bytes": 295614,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/sidewalk_concrete/orm.webp",
+            "url": "/real/pbr/high/sidewalk_concrete/orm.webp",
+            "sha256": "a4e6c7aeaddafda63d3046a3e71fa80697ea7b7a91e91ef751837e88b3eebf2e",
+            "bytes": 27894,
+            "size": 512
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/sidewalk_concrete/color.webp",
+            "url": "/real/pbr/medium/sidewalk_concrete/color.webp",
+            "sha256": "c0f478b6e3f6fe96dd86e1f7d7d6ed681b758c0be8a0dd037168b61737a90ad1",
+            "bytes": 220694,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/sidewalk_concrete/normal.webp",
+            "url": "/real/pbr/medium/sidewalk_concrete/normal.webp",
+            "sha256": "25e3a03871925caf357babd4787ef73e3a65f51881b0b95f35f7845a5140e83d",
+            "bytes": 53548,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/sidewalk_concrete/orm.webp",
+            "url": "/real/pbr/medium/sidewalk_concrete/orm.webp",
+            "sha256": "46122cad93bdc397bd0c8ad85c68c9da1378f92c4255ef2bdb3268a63b5528ff",
+            "bytes": 4282,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/sidewalk_concrete/color.webp",
+            "url": "/real/pbr/low/sidewalk_concrete/color.webp",
+            "sha256": "9811aab426a0494e090e180961bd5ac16a92cba09e45e08904b3c00a930f050f",
+            "bytes": 36228,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/sidewalk_concrete/normal.webp",
+            "url": "/real/pbr/low/sidewalk_concrete/normal.webp",
+            "sha256": "fab966a935d8faaa0c539d6db0257288595bdba011efce81abf369b51fbc6b26",
+            "bytes": 50180,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/low/sidewalk_concrete/orm.webp",
+            "url": "/real/pbr/low/sidewalk_concrete/orm.webp",
+            "sha256": "eb4a0d9836728987d9faf40a9e70d32c57eda6f9e06a8fb3821a21c288adb598",
+            "bytes": 4000,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "brick_pavers",
+      "category": "ground",
+      "source": "polyhaven",
+      "assetId": "herringbone_brick_03",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/herringbone_brick_03",
+      "licence": "CC0 1.0",
+      "author": "Charlotte Baglioni (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, rich sun-baked terracotta clay plaza pavers with crisp legible joint relief",
+      "hero": true,
+      "core": true,
+      "tileMeters": 2.15,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 1.75,
+      "aoIntensity": 1,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/brick_pavers/color.webp",
+            "url": "/real/pbr/high/brick_pavers/color.webp",
+            "sha256": "59b64017340e8e9f4d79c89e2c712eb3688a653113549efbd8ec96971c557070",
+            "bytes": 938736,
+            "size": 2048
+          },
+          "normal": {
+            "path": "public/real/pbr/high/brick_pavers/normal.webp",
+            "url": "/real/pbr/high/brick_pavers/normal.webp",
+            "sha256": "a4a95af36e979b700b13fcd95632877940464ef5e4c8b3e32bd3716bf1ca9925",
+            "bytes": 166642,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/brick_pavers/orm.webp",
+            "url": "/real/pbr/high/brick_pavers/orm.webp",
+            "sha256": "f50be960506626d88b4f8b087c862b58bb84c9a29cfbb68c8bd941d18c0a8762",
+            "bytes": 7514,
+            "size": 512
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/brick_pavers/color.webp",
+            "url": "/real/pbr/medium/brick_pavers/color.webp",
+            "sha256": "af592933ea9304ba7588951c7ce25ce20934a4752e5c28259fcacdd0e9418ec0",
+            "bytes": 137820,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/brick_pavers/normal.webp",
+            "url": "/real/pbr/medium/brick_pavers/normal.webp",
+            "sha256": "6227816165d0061e99a8ed734d3bdac139ee7d38714ba8d7efe64dbd098d3d82",
+            "bytes": 15434,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/brick_pavers/orm.webp",
+            "url": "/real/pbr/medium/brick_pavers/orm.webp",
+            "sha256": "b5739edda1166a81c45b4c91dbbf509f628800cb488aef672ac90f77da9b9915",
+            "bytes": 1756,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/brick_pavers/color.webp",
+            "url": "/real/pbr/low/brick_pavers/color.webp",
+            "sha256": "cd5252d5d9f04f85b47e376261d0ba2741fc465c24f5ba2e5f769fa53e8be44e",
+            "bytes": 11786,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/brick_pavers/normal.webp",
+            "url": "/real/pbr/low/brick_pavers/normal.webp",
+            "sha256": "37f5782d2e2b7c1a957c44f1d4d044f44e64dc35b7df389572cba5d7e6ce9872",
+            "bytes": 13658,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/low/brick_pavers/orm.webp",
+            "url": "/real/pbr/low/brick_pavers/orm.webp",
+            "sha256": "d3fe8b1479c9cd563deedc3b2920f4bc678cc4870b9a5c9c25ad3540ac613433",
+            "bytes": 1590,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "lawn",
+      "category": "ground",
+      "source": "polyhaven",
+      "assetId": "leafy_grass",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/leafy_grass",
+      "licence": "CC0 1.0",
+      "author": "Charlotte Baglioni (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, natural Sierra campus turf grass",
+      "hero": true,
+      "core": true,
+      "tileMeters": 3.5,
+      "mode": "stochastic",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 1.05,
+      "aoIntensity": 0.9,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/lawn/color.webp",
+            "url": "/real/pbr/high/lawn/color.webp",
+            "sha256": "ab4ccbda88d3ba794e5df51945ce0c1bc287bf63185b2a3cd96165ca4c786cf2",
+            "bytes": 1000466,
+            "size": 2048
+          },
+          "normal": {
+            "path": "public/real/pbr/high/lawn/normal.webp",
+            "url": "/real/pbr/high/lawn/normal.webp",
+            "sha256": "e191bf954ed139815584f13e871d3323115b4108246da6a6169e4a8eb7794e25",
+            "bytes": 485264,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/lawn/orm.webp",
+            "url": "/real/pbr/high/lawn/orm.webp",
+            "sha256": "a801123330a971a1c2dbc73688d08f1d5743738845e3d58f68dc4925fb2eb0de",
+            "bytes": 28940,
+            "size": 512
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/lawn/color.webp",
+            "url": "/real/pbr/medium/lawn/color.webp",
+            "sha256": "198de62e49282a03d6b7ae0d86e584f9646cdbad637fbfaa463ec3db82ca7b9e",
+            "bytes": 251298,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/lawn/normal.webp",
+            "url": "/real/pbr/medium/lawn/normal.webp",
+            "sha256": "8904715179410340bebe4fe89ec02dc14b046694139fda1702a4287878d56a33",
+            "bytes": 110132,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/lawn/orm.webp",
+            "url": "/real/pbr/medium/lawn/orm.webp",
+            "sha256": "3c7f33c8dbd771620daef5ade363b6fbaf7153943dfea77761225b939f4d8e07",
+            "bytes": 4588,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/lawn/color.webp",
+            "url": "/real/pbr/low/lawn/color.webp",
+            "sha256": "414fa9576e436ba94cfc9caf755af6c2115eab86df2f2baa14e9b6e15b202ea0",
+            "bytes": 56746,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/lawn/normal.webp",
+            "url": "/real/pbr/low/lawn/normal.webp",
+            "sha256": "97c3b6ebdd3d7d0038f51d2b987160860d84147b3979224a89c58fae05c65026",
+            "bytes": 105776,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/low/lawn/orm.webp",
+            "url": "/real/pbr/low/lawn/orm.webp",
+            "sha256": "5a72e9e81c53635fba603e07e9af39285ca74161dbf9273bf2d9e7b6002a3d4a",
+            "bytes": 4184,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "dry_grass",
+      "category": "ground",
+      "source": "polyhaven",
+      "assetId": "withered_grass",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/withered_grass",
+      "licence": "CC0 1.0",
+      "author": "Charlotte Baglioni (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, high-desert dry golden grass",
+      "hero": false,
+      "core": false,
+      "tileMeters": 4,
+      "mode": "stochastic",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 0.95,
+      "aoIntensity": 0.85,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/dry_grass/color.webp",
+            "url": "/real/pbr/high/dry_grass/color.webp",
+            "sha256": "e45311fa73f26e3fd08c4dd13f00ce998e67bd76e965d14688edcba7adc96556",
+            "bytes": 305728,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/dry_grass/normal.webp",
+            "url": "/real/pbr/high/dry_grass/normal.webp",
+            "sha256": "c5cb3bb58e74e307a56f50a9754e432accad279bc7901c2dfc8d313c03cfcb5a",
+            "bytes": 105680,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/high/dry_grass/orm.webp",
+            "url": "/real/pbr/high/dry_grass/orm.webp",
+            "sha256": "15c92a54b4d230c5aebafb48b10780a500d97fd2bde6976e7e426abe77eb0dd0",
+            "bytes": 3398,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/dry_grass/color.webp",
+            "url": "/real/pbr/medium/dry_grass/color.webp",
+            "sha256": "92a6d0bcc3087ca03cc0a83f71d7d2214ded4a25121b2c577323f8c09504e629",
+            "bytes": 60458,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/dry_grass/normal.webp",
+            "url": "/real/pbr/medium/dry_grass/normal.webp",
+            "sha256": "c5cb3bb58e74e307a56f50a9754e432accad279bc7901c2dfc8d313c03cfcb5a",
+            "bytes": 105680,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/dry_grass/orm.webp",
+            "url": "/real/pbr/medium/dry_grass/orm.webp",
+            "sha256": "edcdce3f4cba1bb5e4e58a6fbc0dc4a1edd3829f530fb80f25cd2557a7c63dd2",
+            "bytes": 3042,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/dry_grass/color.webp",
+            "url": "/real/pbr/low/dry_grass/color.webp",
+            "sha256": "32c6b9dcbec864a463d61e7be555bf90ab04c4e349a4d4ee5274c5f58c80bbd6",
+            "bytes": 57726,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/dry_grass/normal.webp",
+            "url": "/real/pbr/low/dry_grass/normal.webp",
+            "sha256": "41bf96eecb4565df95904aa7165133805402bf85e7b90e9714a3d1f5bb4f3128",
+            "bytes": 16064,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/dry_grass/orm.webp",
+            "url": "/real/pbr/low/dry_grass/orm.webp",
+            "sha256": "b9fdc4557c06d133a27bc98cfdd326017014f697f7c5003b19f820620771bc16",
+            "bytes": 2638,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "dirt",
+      "category": "ground",
+      "source": "polyhaven",
+      "assetId": "dirt",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/dirt",
+      "licence": "CC0 1.0",
+      "author": "Charlotte Baglioni (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, warmed to Nevada sandy decomposed-granite earth",
+      "hero": false,
+      "core": false,
+      "tileMeters": 3.5,
+      "mode": "stochastic",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 0.95,
+      "aoIntensity": 0.85,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/dirt/color.webp",
+            "url": "/real/pbr/high/dirt/color.webp",
+            "sha256": "651124f12dcbcc19596f13acfd696cc39b53dd5dccaead87cbc6aadeff31c291",
+            "bytes": 86916,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/dirt/normal.webp",
+            "url": "/real/pbr/high/dirt/normal.webp",
+            "sha256": "89e39bdcfe62be28cc0302299792051d11272c85b61b4a91529b3d3a1c89ec31",
+            "bytes": 338052,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/dirt/orm.webp",
+            "url": "/real/pbr/high/dirt/orm.webp",
+            "sha256": "3caff337e6d786abcbcb295dc120ab80dc318cf7ab061e86da3cc095fd24e6ea",
+            "bytes": 1764,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/dirt/color.webp",
+            "url": "/real/pbr/medium/dirt/color.webp",
+            "sha256": "4a8df8b667d543effe4f500d073d4026f6b5aa29a00121cfa97073db902e53eb",
+            "bytes": 15146,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/dirt/normal.webp",
+            "url": "/real/pbr/medium/dirt/normal.webp",
+            "sha256": "970639ce1001f8b64b7dbe2490d61ce27613ec2ec86d67cebd48844463ff3eb4",
+            "bytes": 62092,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/dirt/orm.webp",
+            "url": "/real/pbr/medium/dirt/orm.webp",
+            "sha256": "55c37d3c8908a91ca08715746ce9ce5b986481e228adb613c7d4f4c88ecf42f2",
+            "bytes": 1662,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/dirt/color.webp",
+            "url": "/real/pbr/low/dirt/color.webp",
+            "sha256": "4b23785844e9900949d5721b0250e6b4ebbd4e9d4b337ba8017a7e9ac4653564",
+            "bytes": 13590,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/dirt/normal.webp",
+            "url": "/real/pbr/low/dirt/normal.webp",
+            "sha256": "dacd5a6587293ab0e459f22c5043b8b155f2226c79e48c1ecf26b0fabf21281b",
+            "bytes": 9788,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/dirt/orm.webp",
+            "url": "/real/pbr/low/dirt/orm.webp",
+            "sha256": "7073760142f1f0b8252594186c7e05e18af8b9a9411d1892074da5c7560f84f8",
+            "bytes": 1536,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "gravel",
+      "category": "ground",
+      "source": "ambientcg",
+      "assetId": "Gravel041",
+      "captureMethod": "PBRPhotogrammetry",
+      "sourceUrl": "https://ambientcg.com/view?id=Gravel041",
+      "licence": "CC0 1.0",
+      "author": "Lennart Demes (ambientCG)",
+      "changes": "2K->WebP 3 tiers, ORM packed, pale tan-gray landscape gravel beds",
+      "hero": false,
+      "core": false,
+      "tileMeters": 2.5,
+      "mode": "stochastic",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 1,
+      "aoIntensity": 0.9,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/gravel/color.webp",
+            "url": "/real/pbr/high/gravel/color.webp",
+            "sha256": "7cddb34348051af8daf2d536517aab3337872ca6f5fca11ef4279179b4308bde",
+            "bytes": 240254,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/gravel/normal.webp",
+            "url": "/real/pbr/high/gravel/normal.webp",
+            "sha256": "bf6e152f7b2c62a1b55aab3c106bbf985199105afedac271ad593e6a9dde04d9",
+            "bytes": 108678,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/high/gravel/orm.webp",
+            "url": "/real/pbr/high/gravel/orm.webp",
+            "sha256": "5b4946a8b90ec83adc861832150b5eb7d5f5b63014eccd080d6310d7d0b29a4d",
+            "bytes": 6800,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/gravel/color.webp",
+            "url": "/real/pbr/medium/gravel/color.webp",
+            "sha256": "bb0b9dfcb91642093b167d02646805152f09f24c47590155a9db15b0b1e9c7ee",
+            "bytes": 66746,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/gravel/normal.webp",
+            "url": "/real/pbr/medium/gravel/normal.webp",
+            "sha256": "bf6e152f7b2c62a1b55aab3c106bbf985199105afedac271ad593e6a9dde04d9",
+            "bytes": 108678,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/gravel/orm.webp",
+            "url": "/real/pbr/medium/gravel/orm.webp",
+            "sha256": "0b42b23c8a6757c50323a0f50900f55186a40f15665a9afe2e3f338327dd3ab5",
+            "bytes": 6594,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/gravel/color.webp",
+            "url": "/real/pbr/low/gravel/color.webp",
+            "sha256": "4577cf428dfebb3d561a483e9f30cabdeb5a7655721511fb53212186ce5e8c6a",
+            "bytes": 63320,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/gravel/normal.webp",
+            "url": "/real/pbr/low/gravel/normal.webp",
+            "sha256": "cc99e1a93607a19face145bce9fba4f8eea9b8ae4612e4aa6ebad171d650e6c4",
+            "bytes": 24042,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/gravel/orm.webp",
+            "url": "/real/pbr/low/gravel/orm.webp",
+            "sha256": "91993dab71e9d912eda7697a2ef6c51814e1b570b1271605911118e28aab55cb",
+            "bytes": 6028,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "stone_riprap",
+      "category": "ground",
+      "source": "polyhaven",
+      "assetId": "stone_wall",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/stone_wall",
+      "licence": "CC0 1.0",
+      "author": "Dario Barresi, Charlotte Baglioni (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, natural granite fieldstone riprap",
+      "hero": false,
+      "core": false,
+      "tileMeters": 2.5,
+      "mode": "stochastic",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 1.15,
+      "aoIntensity": 0.95,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/stone_riprap/color.webp",
+            "url": "/real/pbr/high/stone_riprap/color.webp",
+            "sha256": "3730da6582243d7a200b34dbdf7679a541d4a14fde6170c5c4715bec32f2cac8",
+            "bytes": 123780,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/stone_riprap/normal.webp",
+            "url": "/real/pbr/high/stone_riprap/normal.webp",
+            "sha256": "7d6fcd58ae765f070835de965f5f52b1b5f9ea734b8e4c6d503bafef01dc2792",
+            "bytes": 301808,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/stone_riprap/orm.webp",
+            "url": "/real/pbr/high/stone_riprap/orm.webp",
+            "sha256": "ba52eb3dea50d900582f86ecff2d20d00c0e5085c2f276178c3dcc20985af684",
+            "bytes": 7016,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/stone_riprap/color.webp",
+            "url": "/real/pbr/medium/stone_riprap/color.webp",
+            "sha256": "140a57a2d0d2ad78df2dce342cef48aee839104a04ba5d425c514aa97fed19c9",
+            "bytes": 33786,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/stone_riprap/normal.webp",
+            "url": "/real/pbr/medium/stone_riprap/normal.webp",
+            "sha256": "d4ccb4e0523e4379368e5f216a42c8f1803ffbfb69365f575e3c95e989e18325",
+            "bytes": 88398,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/stone_riprap/orm.webp",
+            "url": "/real/pbr/medium/stone_riprap/orm.webp",
+            "sha256": "f019ee9ee7589128cf05e44cfdfa8fef85a9faa4fc630048d344b4522bf93733",
+            "bytes": 6836,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/stone_riprap/color.webp",
+            "url": "/real/pbr/low/stone_riprap/color.webp",
+            "sha256": "ca16b0e1328cf1cde0a4e91c7a3113b69c9b9cbfdfc8314f7721113199f2751f",
+            "bytes": 32268,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/stone_riprap/normal.webp",
+            "url": "/real/pbr/low/stone_riprap/normal.webp",
+            "sha256": "eeac8670661a7899f1e023de7da1d869ba6f3d5eb60df46a98988d63a5665af1",
+            "bytes": 23892,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/stone_riprap/orm.webp",
+            "url": "/real/pbr/low/stone_riprap/orm.webp",
+            "sha256": "cf6089ec2942f8cfe674f627c9c8e8814160a350cdfe85b20b80bd1992dd32e3",
+            "bytes": 6550,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "turf_field",
+      "category": "ground",
+      "source": "polyhaven",
+      "assetId": "grass_ground",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/grass_ground",
+      "licence": "CC0 1.0",
+      "author": "Charlotte Baglioni (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, Mackay Stadium athletic turf",
+      "hero": false,
+      "core": false,
+      "tileMeters": 4,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 0.8,
+      "aoIntensity": 0.78,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/turf_field/color.webp",
+            "url": "/real/pbr/high/turf_field/color.webp",
+            "sha256": "3616f18d7d65d78eff902bceafddb6d698f67f3d6c0ddd295a4616bdd74eb1c1",
+            "bytes": 172502,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/turf_field/normal.webp",
+            "url": "/real/pbr/high/turf_field/normal.webp",
+            "sha256": "efd76266d1e91337570bf837463738b65abb074434c8078eead948abee47c71f",
+            "bytes": 71882,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/high/turf_field/orm.webp",
+            "url": "/real/pbr/high/turf_field/orm.webp",
+            "sha256": "82eacdc425b090b082e97a99cf7f447af980d4a0f48c720fe7961bc1c1ac8150",
+            "bytes": 1604,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/turf_field/color.webp",
+            "url": "/real/pbr/medium/turf_field/color.webp",
+            "sha256": "e4f24af9fa8fce8877ab3b12fd96a689ca45fc2a94f4d7f171db5c093bd32aaa",
+            "bytes": 27236,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/turf_field/normal.webp",
+            "url": "/real/pbr/medium/turf_field/normal.webp",
+            "sha256": "efd76266d1e91337570bf837463738b65abb074434c8078eead948abee47c71f",
+            "bytes": 71882,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/turf_field/orm.webp",
+            "url": "/real/pbr/medium/turf_field/orm.webp",
+            "sha256": "1fbe0dc8884c06c863fc27dbae2673912403aa96b13cd30810d04f6380e33f0d",
+            "bytes": 1508,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/turf_field/color.webp",
+            "url": "/real/pbr/low/turf_field/color.webp",
+            "sha256": "8b0814b28ce2b67bf6d063bdc486ac375f12983ec55cdf9ed12bf164796daeb0",
+            "bytes": 24490,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/turf_field/normal.webp",
+            "url": "/real/pbr/low/turf_field/normal.webp",
+            "sha256": "ed9915bab8c4e82ffd7bca9a10fe1c4598a4fb300c918da31497c1f448e61c6d",
+            "bytes": 7110,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/turf_field/orm.webp",
+            "url": "/real/pbr/low/turf_field/orm.webp",
+            "sha256": "3614f8e16dacb2ec68e89c2e7639b9f3ba463d005f1da07c3c7f6f9acb04245a",
+            "bytes": 1394,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "bark",
+      "category": "nature",
+      "source": "polyhaven",
+      "assetId": "bark_willow_02",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/bark_willow_02",
+      "licence": "CC0 1.0",
+      "author": "Charlotte Baglioni (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, furrowed elm/deciduous bark",
+      "hero": true,
+      "core": true,
+      "tileMeters": 1.5,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 1.15,
+      "aoIntensity": 0.95,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/bark/color.webp",
+            "url": "/real/pbr/high/bark/color.webp",
+            "sha256": "2996bd8bb4278202b3dfe883d916b8c91e66203ce35090b17631c713aa845898",
+            "bytes": 720868,
+            "size": 2048
+          },
+          "normal": {
+            "path": "public/real/pbr/high/bark/normal.webp",
+            "url": "/real/pbr/high/bark/normal.webp",
+            "sha256": "1ed1b8ec2ff175f7f425a45c10fe41f72c4ae62b062e4beb0451e2ad1d1640dc",
+            "bytes": 397122,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/bark/orm.webp",
+            "url": "/real/pbr/high/bark/orm.webp",
+            "sha256": "af23830143885fcc463d8a197950e534273423bf9fa1bd2c0ccabeae996d1f99",
+            "bytes": 34568,
+            "size": 512
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/bark/color.webp",
+            "url": "/real/pbr/medium/bark/color.webp",
+            "sha256": "55f51fe85803433c1e0cb716ac74ebd2feccf9d73621dcc6ffbbc5ff0ed5cc36",
+            "bytes": 177720,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/bark/normal.webp",
+            "url": "/real/pbr/medium/bark/normal.webp",
+            "sha256": "b390bb73148f805ef4d47dd9ba97df523d24d72992dfaa539f072713ce3fdfa9",
+            "bytes": 102320,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/bark/orm.webp",
+            "url": "/real/pbr/medium/bark/orm.webp",
+            "sha256": "34c02fe2f38ad74e13734a0c76f7284a0aa1d74ec7389fc01439f616deddc1db",
+            "bytes": 7622,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/bark/color.webp",
+            "url": "/real/pbr/low/bark/color.webp",
+            "sha256": "63f7b2e195bb79c93fb2fc334da45e50c754502345c46f54f57ccd4e966bdb3c",
+            "bytes": 43358,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/bark/normal.webp",
+            "url": "/real/pbr/low/bark/normal.webp",
+            "sha256": "6b0527cfef6208876a3c4ac1cafec0e587c3e6ac7a200cfc3a44b779eb495761",
+            "bytes": 97944,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/low/bark/orm.webp",
+            "url": "/real/pbr/low/bark/orm.webp",
+            "sha256": "e7e20e73726ba4a402ebdbef8f123db226574859a0439de8bac8c64aabf51b9a",
+            "bytes": 7024,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "bark_conifer",
+      "category": "nature",
+      "source": "polyhaven",
+      "assetId": "pine_bark",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/pine_bark",
+      "licence": "CC0 1.0",
+      "author": "Dimitrios Savva (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, scaly Ponderosa pine bark",
+      "hero": false,
+      "core": false,
+      "tileMeters": 1.5,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 1.15,
+      "aoIntensity": 0.95,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/bark_conifer/color.webp",
+            "url": "/real/pbr/high/bark_conifer/color.webp",
+            "sha256": "d8d6a45c71eb1a16599e340c9cb902a8eb7c74e21d6a14934e2f3b5a2ca2aa44",
+            "bytes": 105886,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/bark_conifer/normal.webp",
+            "url": "/real/pbr/high/bark_conifer/normal.webp",
+            "sha256": "f49d70c147966a852fc9dfda3040a314224328011df5502754aff396f5727f57",
+            "bytes": 73824,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/high/bark_conifer/orm.webp",
+            "url": "/real/pbr/high/bark_conifer/orm.webp",
+            "sha256": "e16124f303b6d7896a36d3892a264829ab386608ec1b7d78c3e666f8cc4fee58",
+            "bytes": 6014,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/bark_conifer/color.webp",
+            "url": "/real/pbr/medium/bark_conifer/color.webp",
+            "sha256": "d8ad0e804287c0ffe3072ae877a1c9751d5113ccdbaafee2e2c261271d104f6f",
+            "bytes": 24970,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/bark_conifer/normal.webp",
+            "url": "/real/pbr/medium/bark_conifer/normal.webp",
+            "sha256": "f49d70c147966a852fc9dfda3040a314224328011df5502754aff396f5727f57",
+            "bytes": 73824,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/bark_conifer/orm.webp",
+            "url": "/real/pbr/medium/bark_conifer/orm.webp",
+            "sha256": "048410bceaef9e0476ece4f163c141d5448422f35b9ff89c979f6ad586a064c3",
+            "bytes": 5926,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/bark_conifer/color.webp",
+            "url": "/real/pbr/low/bark_conifer/color.webp",
+            "sha256": "2ce8f5698758e279341fff649bed5a15a3cb93a5fb8dd56f44035256b680c54f",
+            "bytes": 23622,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/bark_conifer/normal.webp",
+            "url": "/real/pbr/low/bark_conifer/normal.webp",
+            "sha256": "3ec04e54bc4698bb912372e0266b89989046dc39b893881b30ef2d0ee0b17f96",
+            "bytes": 15312,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/bark_conifer/orm.webp",
+            "url": "/real/pbr/low/bark_conifer/orm.webp",
+            "sha256": "7164bb804d1a9f736e700a6ed94c9c8c2bb280b00494e4150665dc728f66b4d1",
+            "bytes": 5380,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "bark_pale",
+      "category": "nature",
+      "source": "polyhaven",
+      "assetId": "bark_bluegum",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/bark_bluegum",
+      "licence": "CC0 1.0",
+      "author": "Dimitrios Savva (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, lifted to pale mottled sycamore/birch bark",
+      "hero": false,
+      "core": false,
+      "tileMeters": 1.5,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 1,
+      "aoIntensity": 0.85,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/bark_pale/color.webp",
+            "url": "/real/pbr/high/bark_pale/color.webp",
+            "sha256": "8c18d34686b289f575e67f0dd582607dc534ba66dbfdfe7456ef9debfe64850b",
+            "bytes": 179362,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/bark_pale/normal.webp",
+            "url": "/real/pbr/high/bark_pale/normal.webp",
+            "sha256": "9be86507b7ec61aef68077e597f9d9cf9f5380ebf040695404d5b180ceeb9c5e",
+            "bytes": 64518,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/high/bark_pale/orm.webp",
+            "url": "/real/pbr/high/bark_pale/orm.webp",
+            "sha256": "ae1f44b86c6a9bfec73570fe40fa195f7b93409f66e63b1eaa2f0b564fad2e36",
+            "bytes": 2188,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/bark_pale/color.webp",
+            "url": "/real/pbr/medium/bark_pale/color.webp",
+            "sha256": "378ca52ff02663ccf364645c30ec8c13de4ed0d01146e254499a0ba156a28299",
+            "bytes": 38546,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/bark_pale/normal.webp",
+            "url": "/real/pbr/medium/bark_pale/normal.webp",
+            "sha256": "9be86507b7ec61aef68077e597f9d9cf9f5380ebf040695404d5b180ceeb9c5e",
+            "bytes": 64518,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/bark_pale/orm.webp",
+            "url": "/real/pbr/medium/bark_pale/orm.webp",
+            "sha256": "ad81d2a6438da9083d737bc78257d2a0a342aa43515897c72df8935a80f3ac83",
+            "bytes": 2088,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/bark_pale/color.webp",
+            "url": "/real/pbr/low/bark_pale/color.webp",
+            "sha256": "cc1f1e6d1e278185f013bf916cfcb59b630ff9a0417def69c8bd7d3ef4ac122d",
+            "bytes": 36202,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/bark_pale/normal.webp",
+            "url": "/real/pbr/low/bark_pale/normal.webp",
+            "sha256": "62c9037236c196517c78d5dffcc7b3eb6eb75cca0ac7e1a3174ec23de70e71e8",
+            "bytes": 14222,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/bark_pale/orm.webp",
+            "url": "/real/pbr/low/bark_pale/orm.webp",
+            "sha256": "ad96e1e18c77c498c9e510bf72757d9bd6707704a8af50004215710ac64bdaa7",
+            "bytes": 1824,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "lap_siding",
+      "category": "wall",
+      "source": "ambientcg",
+      "assetId": "WoodSiding009",
+      "captureMethod": "PBRPhotogrammetry",
+      "sourceUrl": "https://ambientcg.com/view?id=WoodSiding009",
+      "licence": "CC0 1.0",
+      "author": "Lennart Demes (ambientCG)",
+      "changes": "2K->WebP 3 tiers, ORM packed, neutralized toward light off-white for per-house tinting (T4 NEEDS-T1)",
+      "hero": false,
+      "core": false,
+      "tileMeters": 2,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 0.95,
+      "aoIntensity": 0.85,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/lap_siding/color.webp",
+            "url": "/real/pbr/high/lap_siding/color.webp",
+            "sha256": "f1c35e05256dc849ed23c915bf8d65496b66b41fe56aea5ebaa92a4a0a1970e7",
+            "bytes": 75814,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/lap_siding/normal.webp",
+            "url": "/real/pbr/high/lap_siding/normal.webp",
+            "sha256": "12cbce30e2e5f479ea7f211fc86e9950a97c415b985c1274f2f55e7ed2b2b3ae",
+            "bytes": 153166,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/lap_siding/orm.webp",
+            "url": "/real/pbr/high/lap_siding/orm.webp",
+            "sha256": "04665b4dec377bfecc5a4d115cbe4c54efe89c82561b0a1de93893f9a87c53a3",
+            "bytes": 1422,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/lap_siding/color.webp",
+            "url": "/real/pbr/medium/lap_siding/color.webp",
+            "sha256": "62b909385a748698c29d1c6eff8b7ec0f3342c0eaf883d06c2b0e9606b8f2c00",
+            "bytes": 14142,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/lap_siding/normal.webp",
+            "url": "/real/pbr/medium/lap_siding/normal.webp",
+            "sha256": "16b4293da41fe82afd48b8d7106531e158da7be851c8817ef9fd709e50452f44",
+            "bytes": 14928,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/lap_siding/orm.webp",
+            "url": "/real/pbr/medium/lap_siding/orm.webp",
+            "sha256": "2bcb6cf63fe6b5f75d2ae4cb9acdc4a13f16dc77910f537d5b7f0d85b0ff2fdf",
+            "bytes": 1366,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/lap_siding/color.webp",
+            "url": "/real/pbr/low/lap_siding/color.webp",
+            "sha256": "e494caa30c128e5d3d954c965318359aeac1ee5c30442cfa411cfd8c33497750",
+            "bytes": 12886,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/lap_siding/normal.webp",
+            "url": "/real/pbr/low/lap_siding/normal.webp",
+            "sha256": "24e23eac56a0350133465302ff44cfa913ad0d01f00d8d1cffb99bad4b96a54a",
+            "bytes": 2448,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/lap_siding/orm.webp",
+            "url": "/real/pbr/low/lap_siding/orm.webp",
+            "sha256": "f90eff158b1898b7157b531ca96c76a98c4ac91a470aa9356bfaeae4f082e064",
+            "bytes": 1284,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "cmu_block",
+      "category": "masonry",
+      "source": "polyhaven",
+      "assetId": "concrete_block_wall",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/concrete_block_wall",
+      "licence": "CC0 1.0",
+      "author": "Charlotte Baglioni (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, lifted to realistic light-gray CMU block masonry (T4 NEEDS-T1)",
+      "hero": false,
+      "core": false,
+      "tileMeters": 2,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0,
+      "normalScale": 1.05,
+      "aoIntensity": 0.9,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/cmu_block/color.webp",
+            "url": "/real/pbr/high/cmu_block/color.webp",
+            "sha256": "49c236c0a27feb52e0840988737b10f4c94f9b60a58af3528dfa0de76ad598cf",
+            "bytes": 227848,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/cmu_block/normal.webp",
+            "url": "/real/pbr/high/cmu_block/normal.webp",
+            "sha256": "7a4cf137d8d31298423a34fe7c883d2e429ace2019aede4a105b8e82602ce423",
+            "bytes": 271638,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/cmu_block/orm.webp",
+            "url": "/real/pbr/high/cmu_block/orm.webp",
+            "sha256": "ea526e8a3873de03263cbeab3fe6c099f78223e558ed0cc61d0840bde93fb020",
+            "bytes": 2736,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/cmu_block/color.webp",
+            "url": "/real/pbr/medium/cmu_block/color.webp",
+            "sha256": "f4caa70aa7d29ff7b2c26ec0a163b18f6ef72b606f044856e641e96014c00730",
+            "bytes": 52192,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/cmu_block/normal.webp",
+            "url": "/real/pbr/medium/cmu_block/normal.webp",
+            "sha256": "41afcaeecc728b5e3748bf871e64d665b1ef67c1ba34dd6893e7c1857b938a95",
+            "bytes": 61546,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/cmu_block/orm.webp",
+            "url": "/real/pbr/medium/cmu_block/orm.webp",
+            "sha256": "7de4858a78c6163897471d481d174a266fd8fe7671986204dda182d3cd27f6ac",
+            "bytes": 2696,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/cmu_block/color.webp",
+            "url": "/real/pbr/low/cmu_block/color.webp",
+            "sha256": "fa27ade90d64f2c6edd6b4e6964f6352412bed97110508cd18d310406cf48fc7",
+            "bytes": 50108,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/cmu_block/normal.webp",
+            "url": "/real/pbr/low/cmu_block/normal.webp",
+            "sha256": "183c3a63bdf4b6452dc217085c5a856eef03d9c3098917acaacd04e233748afb",
+            "bytes": 14564,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/cmu_block/orm.webp",
+            "url": "/real/pbr/low/cmu_block/orm.webp",
+            "sha256": "57cc709ecce15896d573caca158545b26f320ab853f5979ffb2263785e15b2a8",
+            "bytes": 2436,
+            "size": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "corrugated_metal",
+      "category": "metal",
+      "source": "polyhaven",
+      "assetId": "corrugated_iron_03",
+      "captureMethod": "PolyHavenPhotoscan",
+      "sourceUrl": "https://polyhaven.com/a/corrugated_iron_03",
+      "licence": "CC0 1.0",
+      "author": "Charlotte Baglioni (Poly Haven)",
+      "changes": "2K->WebP 3 tiers, ORM from ARM, galvanized corrugated wall cladding (T4 NEEDS-T1)",
+      "hero": false,
+      "core": false,
+      "tileMeters": 2.5,
+      "mode": "coursed",
+      "roughness": 1,
+      "metalness": 0.72,
+      "normalScale": 1.05,
+      "aoIntensity": 0.85,
+      "tiers": {
+        "high": {
+          "color": {
+            "path": "public/real/pbr/high/corrugated_metal/color.webp",
+            "url": "/real/pbr/high/corrugated_metal/color.webp",
+            "sha256": "527758075c195fc7a2cd8b4e9b7539cbb692f983a771a417de21353bec6858e5",
+            "bytes": 16408,
+            "size": 1024
+          },
+          "normal": {
+            "path": "public/real/pbr/high/corrugated_metal/normal.webp",
+            "url": "/real/pbr/high/corrugated_metal/normal.webp",
+            "sha256": "c01c97577d907b50d1a879d0817184140c694fbae27cad7dac4dde1896e735ef",
+            "bytes": 17622,
+            "size": 1024
+          },
+          "orm": {
+            "path": "public/real/pbr/high/corrugated_metal/orm.webp",
+            "url": "/real/pbr/high/corrugated_metal/orm.webp",
+            "sha256": "044cb78814a7cd16617a0ea28bb3acd342a42d5d7f1fba30f6b050c6ef5ea08d",
+            "bytes": 856,
+            "size": 256
+          }
+        },
+        "medium": {
+          "color": {
+            "path": "public/real/pbr/medium/corrugated_metal/color.webp",
+            "url": "/real/pbr/medium/corrugated_metal/color.webp",
+            "sha256": "eedda08d9f2cf6e726dd57f4189fec1e5b7a17a288ff73a0f9c9b0593524d264",
+            "bytes": 4628,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/medium/corrugated_metal/normal.webp",
+            "url": "/real/pbr/medium/corrugated_metal/normal.webp",
+            "sha256": "446cd95f787e24e572f3e6f5335e5f0a06e664f3e5d7b61bede35e20b320240a",
+            "bytes": 5544,
+            "size": 512
+          },
+          "orm": {
+            "path": "public/real/pbr/medium/corrugated_metal/orm.webp",
+            "url": "/real/pbr/medium/corrugated_metal/orm.webp",
+            "sha256": "f283d89e806e487e67e9c7ed822462c16eef1a1c6b6f41553f88bbe2e162cb3d",
+            "bytes": 906,
+            "size": 256
+          }
+        },
+        "low": {
+          "color": {
+            "path": "public/real/pbr/low/corrugated_metal/color.webp",
+            "url": "/real/pbr/low/corrugated_metal/color.webp",
+            "sha256": "e5ca71e7a38a9344da50aacba70fe0025987bc6338a816facdaa3e75fa2d0757",
+            "bytes": 4398,
+            "size": 512
+          },
+          "normal": {
+            "path": "public/real/pbr/low/corrugated_metal/normal.webp",
+            "url": "/real/pbr/low/corrugated_metal/normal.webp",
+            "sha256": "ddc9e6f12d2b3d6e05003296649b9bce3972a5c04f85d36de36e5582708c4d04",
+            "bytes": 1872,
+            "size": 256
+          },
+          "orm": {
+            "path": "public/real/pbr/low/corrugated_metal/orm.webp",
+            "url": "/real/pbr/low/corrugated_metal/orm.webp",
+            "sha256": "8cde10aa9037c8a3978258d00817df1725022633e233ff46cf2e1bb43989b957",
+            "bytes": 778,
+            "size": 256
+          }
+        }
+      }
+    }
+  ]
+}

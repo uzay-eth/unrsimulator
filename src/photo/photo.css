@@ -1,0 +1,116 @@
+/* Photo mode. Loaded with src/photo/mode.js on first use. Colours and safe-area variables come from .unr-ui. */
+
+/* the interface steps aside; place labels and name tags are 2D canvases over the scene */
+.unr-ui.photo-on > .ui-hud { display: none !important; }
+html.photo-on #labels { visibility: hidden; }
+html.photo-on:not(.photo-names) #net-overlay { visibility: hidden; }
+
+.unr-ui .photo { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
+.unr-ui .photo-stage { position: absolute; inset: 0; pointer-events: auto; touch-action: none; cursor: grab; }
+.unr-ui .photo-stage:active { cursor: grabbing; }
+
+/* the caption strip, at the size it has in the picture: 5% of the short side */
+.unr-ui .photo-strip {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 5vmin; padding: 0 2.5vmin;
+  display: flex; align-items: center; justify-content: space-between; gap: 2.5vmin;
+  background: rgba(8, 18, 32, .78); font-size: 2.5vmin; line-height: 1; white-space: nowrap;
+}
+.unr-ui .photo-strip-place { font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.unr-ui .photo-strip-site { font-weight: 500; color: #c9d4e3; flex: none; }
+
+.unr-ui .photo-hint {
+  position: absolute; top: calc(var(--sat) + 14px); left: 50%; transform: translateX(-50%); max-width: min(560px, calc(100vw - 120px));
+  padding: 7px 14px; border-radius: 14px; background: var(--c-bg); border: 1px solid var(--c-line);
+  font-size: 13px; text-align: center; opacity: 0;
+}
+.unr-ui .photo-hint.go { animation: photo-hint 7s ease both; }
+@keyframes photo-hint { 0% { opacity: 0; } 6% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+.unr-ui .photo-close { position: absolute; top: calc(var(--sat) + 12px); right: calc(var(--sar) + 12px); width: 44px; height: 44px; }
+
+/* bottom cluster, above the strip: pad on the left, shutter in the middle, up/down and zoom on the right */
+/* --strip: the caption strip; --panel: height of the time and switches panel; --base: where the cluster stands */
+.unr-ui .photo { --strip: 5vmin; --panel: 90px; --low: max(var(--sab), var(--strip)); --base: calc(var(--low) + var(--panel) + 18px); }
+.unr-ui.is-mobile .photo { --panel: 108px; }
+.unr-ui .photo-pad {
+  position: absolute; left: calc(var(--sal) + 16px); bottom: var(--base); width: 96px; height: 96px; border-radius: 50%;
+  background: rgba(8, 18, 32, .5); border: 1px solid rgba(220, 232, 248, .35); pointer-events: auto; touch-action: none;
+}
+.unr-ui .photo-knob {
+  position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%;
+  background: rgba(240, 246, 255, .9); box-shadow: 0 2px 10px rgba(0, 0, 0, .4); pointer-events: none;
+}
+.unr-ui .photo-side {
+  position: absolute; right: calc(var(--sar) + 16px); bottom: var(--base); display: grid; grid-template-columns: 44px 44px; gap: 8px;
+}
+.unr-ui .photo-side .icon-btn { width: 44px; height: 44px; touch-action: none; }
+.unr-ui .photo .icon-btn.is-down { background: rgba(45, 130, 230, .75); }
+.unr-ui .photo-shutter {
+  position: absolute; left: 50%; bottom: calc(var(--base) + 12px); width: 72px; height: 72px; margin-left: -36px; padding: 0; border-radius: 50%;
+  background: rgba(8, 18, 32, .35); border: 3px solid #fff; pointer-events: auto; display: grid; place-items: center;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .45); transition: transform .1s;
+}
+.unr-ui .photo-shutter i { display: block; width: 54px; height: 54px; border-radius: 50%; background: #fff; }
+.unr-ui .photo-shutter:active { transform: scale(.93); }
+
+.unr-ui .photo-panel {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--low) + 8px);
+  width: min(520px, calc(100vw - 24px - var(--sal) - var(--sar))); padding: 8px 12px 10px; border-radius: var(--r);
+  background: var(--c-bg); border: 1px solid var(--c-line); pointer-events: auto;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.unr-ui .photo-time { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.unr-ui .photo-time-name { color: var(--c-dim); flex: none; }
+.unr-ui .photo-time-val { flex: none; min-width: 5.2em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.unr-ui .photo .photo-range { flex: 1 1 auto; min-width: 0; height: 30px; margin: 0; accent-color: #4a9cff; cursor: pointer; touch-action: none; overflow: visible; }
+.unr-ui .photo-row { display: flex; gap: 8px; }
+.unr-ui .photo-row .btn { flex: 1 1 auto; min-width: 0; min-height: 36px; padding-left: .5em; padding-right: .5em; white-space: nowrap; }
+.unr-ui .photo-row .btn[aria-pressed="false"] { color: var(--c-dim); }
+
+.unr-ui .photo-toast {
+  position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 3; padding: 9px 16px; border-radius: 999px;
+  background: var(--c-bg-solid); border: 1px solid var(--c-line); font-weight: 600; white-space: nowrap;
+}
+.unr-ui .photo-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.unr-ui .photo-flash.go { animation: photo-flash .35s ease-out both; }
+@keyframes photo-flash { 0% { opacity: .7; } 100% { opacity: 0; } }
+
+/* the picture, with Share / Save / Copy link */
+.unr-ui .photo.has-sheet > :not(.photo-sheet):not(.photo-toast) { visibility: hidden; }
+.unr-ui .photo-sheet { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: auto; padding: calc(var(--sat) + 12px) calc(var(--sar) + 12px) calc(var(--sab) + 12px) calc(var(--sal) + 12px); }
+.unr-ui .photo-scrim { position: absolute; inset: 0; background: rgba(2, 8, 16, .72); }
+.unr-ui .photo-card {
+  position: relative; max-width: min(720px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 12px;
+  border-radius: var(--r); background: var(--c-bg-solid); border: 1px solid var(--c-line); box-shadow: 0 18px 60px rgba(0, 0, 0, .6);
+}
+.unr-ui .photo-preview {
+  display: block; min-height: 0; max-width: 100%; max-height: 62vh; object-fit: contain; margin: 0 auto; border-radius: 8px; background: #000;
+  /* holding the picture opens the phone's own image menu (save, share) */
+  -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; touch-action: auto; pointer-events: auto;
+}
+.unr-ui .photo-note { margin: 0; font-size: 13px; color: var(--c-dim); text-align: center; }
+.unr-ui .photo-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.unr-ui .photo-acts .btn { flex: 1 1 auto; min-height: 44px; }
+
+@media (orientation: portrait) {
+  .unr-ui .photo { --strip: 6vmin; }
+  .unr-ui .photo-strip { height: 6vmin; padding: 0 3vmin; gap: 3vmin; font-size: 3vmin; }
+}
+/* fingers: 44 px switches and a taller slider */
+.unr-ui.is-mobile .photo-row .btn { min-height: 44px; }
+.unr-ui.is-mobile .photo .photo-range { height: 40px; }
+/* short screens (a phone on its side): one row for time and switches, smaller cluster */
+@media (max-height: 520px) {
+  .unr-ui .photo, .unr-ui.is-mobile .photo { --panel: 48px; }
+  .unr-ui.is-mobile .photo { --panel: 58px; }
+  .unr-ui .photo-panel { flex-direction: row; align-items: center; width: min(640px, calc(100vw - 24px - var(--sal) - var(--sar))); padding: 6px 10px; }
+  .unr-ui .photo-time { flex: 1 1 0; min-width: 0; }
+  .unr-ui .photo-row { flex: none; gap: 6px; }
+  .unr-ui .photo-row .btn { flex: none; padding: .3em .7em; }
+  .unr-ui .photo-pad { width: 84px; height: 84px; }
+  .unr-ui .photo-shutter { width: 62px; height: 62px; margin-left: -31px; bottom: calc(var(--base) + 8px); }
+  .unr-ui .photo-shutter i { width: 46px; height: 46px; }
+  .unr-ui .photo-preview { max-height: 52vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unr-ui .photo-flash.go { animation: none; }
+}

@@ -1,0 +1,120 @@
+// Round minimap: the world is drawn once into an offscreen canvas, then translated/rotated around the player each frame.
+import { h, storageGet, storageSet } from './util.js';
+import { ICONS } from './icons.js';
+import { drawMap, drawMinimapQuest, LAND, OUTSIDE } from './mapdraw.js';
+import { remotePlayers, playersSig } from './netutil.js';
+
+const KEY = 'unr-sim-minimap-v1';
+
+export function createMinimap(api, model, { onOpen }) {
+  const wrap = h('div', 'minimap');
+  wrap.setAttribute('role', 'button'); wrap.setAttribute('aria-label', 'Open map'); wrap.tabIndex = -1;
+  const canvas = h('canvas', 'minimap-canvas');
+  const north = h('div', 'minimap-n', 'N');
+  const rot = h('button', 'minimap-rot'); rot.type = 'button'; rot.innerHTML = ICONS.compass;
+  wrap.append(canvas, north, rot);
+  const g = canvas.getContext('2d');
+
+  let headingUp = storageGet(KEY) !== 'north';
+  let base = null, mpp = 1, S = 0, dpr = 1, radius = 220, lastX = NaN, lastZ = NaN, lastH = NaN, lastR = NaN, lastS = 0, lastSig = 0, lastOthers = 0, lastGuide = '';
+  const b = model.bounds;
+
+  function syncRot() {
+    rot.setAttribute('aria-pressed', String(headingUp));
+    rot.title = headingUp ? 'Heading up (tap for north up)' : 'North up (tap for heading up)';
+  }
+  syncRot();
+
+  function build() {
+    if (base) return;
+    const maxDim = api.isMobile ? 1536 : 2048;
+    const W = b.maxX - b.minX, H = b.maxZ - b.minZ;
+    mpp = Math.min(maxDim / W, maxDim / H, 1);
+    const c = document.createElement('canvas');
+    c.width = Math.max(2, Math.ceil(W * mpp)); c.height = Math.max(2, Math.ceil(H * mpp));
+    const x = c.getContext('2d');
+    x.fillStyle = LAND; x.fillRect(0, 0, c.width, c.height);
+    x.scale(mpp, mpp); x.translate(-b.minX, -b.minZ);
+    drawMap(x, model, { pxPerM: mpp });
+    base = c;
+  }
+
+  function resize() {
+    const s = wrap.clientWidth;
+    if (!s) return;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    S = s;
+    canvas.width = Math.round(S * dpr); canvas.height = Math.round(S * dpr);
+    lastX = NaN; // canvas was cleared: force a redraw
+  }
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(wrap);
+
+  rot.addEventListener('click', (e) => { e.stopPropagation(); headingUp = !headingUp; storageSet(KEY, headingUp ? 'heading' : 'north'); syncRot(); rot.blur(); lastX = NaN; });
+  rot.addEventListener('pointerdown', (e) => e.stopPropagation());
+  wrap.addEventListener('click', () => { onOpen(); });
+
+  function update(dt) {
+    if (!S) resize();
+    if (!S) return;
+    const p = api.getPlayer();
+    if (!p) return;
+    if (!base) build();
+    const target = p.mode === 'bike' ? 330 : 220;
+    radius += (target - radius) * Math.min(1, dt * 2.5);
+
+    // other players: redraw when they moved (at most ~12 times a second), or when the last one left
+    const others = remotePlayers(api);
+    const sig = playersSig(others);
+    const now = performance.now();
+    const othersChanged = sig !== lastSig && now - lastOthers > 80;
+
+    // nothing moved: keep the last frame
+    const guideSig = api.questGuide?.sig?.() || '';
+    if (!othersChanged && guideSig === lastGuide && p.x === lastX && p.z === lastZ && p.heading === lastH && Math.abs(radius - lastR) < 0.01 && S === lastS) return;
+    lastX = p.x; lastZ = p.z; lastH = p.heading; lastR = radius; lastS = S;
+    lastSig = sig; lastGuide = guideSig; if (othersChanged) lastOthers = now;
+    const theta = headingUp ? -Math.PI / 2 + p.heading : 0;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = OUTSIDE; g.fillRect(0, 0, S, S);
+    const k = S / (2 * radius * mpp);
+    g.save();
+    g.translate(S / 2, S / 2); g.rotate(theta); g.scale(k, k);
+    g.translate(-(p.x - b.minX) * mpp, -(p.z - b.minZ) * mpp);
+    g.imageSmoothingQuality = 'medium';
+    g.drawImage(base, 0, 0);
+    if (others) { // small amber dots (the player's blue arrow stays distinct), constant size on screen
+      const r = (S / 60) / k, ring = 1.4 / k, lim = radius * 1.12;
+      g.lineWidth = ring; g.strokeStyle = '#ffffff'; g.fillStyle = '#ff9f1c';
+      for (const q of others.values()) {
+        const dx = q.x - p.x, dz = q.z - p.z;
+        if (!(dx * dx + dz * dz < lim * lim)) continue; // also skips NaN
+        g.beginPath(); g.arc((q.x - b.minX) * mpp, (q.z - b.minZ) * mpp, r, 0, 6.2832); g.fill(); g.stroke();
+      }
+    }
+    g.restore();
+
+    // player: view cone + arrow. Facing on screen = (-p.heading + theta) from +x; the arrow base points up.
+    const a = (-p.heading + theta) + Math.PI / 2;
+    g.save();
+    g.translate(S / 2, S / 2); g.rotate(a);
+    const cone = g.createRadialGradient(0, 0, 2, 0, 0, S * 0.3);
+    cone.addColorStop(0, 'rgba(27,111,208,.42)'); cone.addColorStop(1, 'rgba(27,111,208,0)');
+    g.fillStyle = cone; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, S * 0.3, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); g.closePath(); g.fill();
+    const u = S / 180; // scale arrow with the minimap size
+    g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 4;
+    g.beginPath(); g.moveTo(0, -9 * u); g.lineTo(6.5 * u, 7 * u); g.lineTo(0, 3.2 * u); g.lineTo(-6.5 * u, 7 * u); g.closePath();
+    g.fillStyle = '#1b6fd0'; g.fill();
+    g.shadowBlur = 0; g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
+    g.restore();
+
+    // quest destination marker or rim edge arrow
+    const guide = api.questGuide?.get?.() || null;
+    if (guide) drawMinimapQuest(g, guide, { S, p, radius, theta });
+
+    // N marker on the rim
+    const ang = -Math.PI / 2 + theta, r = S / 2 - 12;
+    north.style.transform = `translate(${(S / 2 + Math.cos(ang) * r - 9).toFixed(1)}px, ${(S / 2 + Math.sin(ang) * r - 9).toFixed(1)}px)`;
+  }
+
+  return { el: wrap, update, build };
+}

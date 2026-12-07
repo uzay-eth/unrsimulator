@@ -1,0 +1,19 @@
+[
+  {"id":"great-basin","position":[-103,24.78,396.34],"look":[-104.98,23.98,400.93],"player":[-105.42,402,-1.98],"probes":[[0.15,0.55],[0.175,0.55],[0.2,0.55],[0.5,0.4],[0.5,0.407],[0.5,0.42],[0.5,0.45],[0.5,0.5],[0.1806,0.5371],[0.1097,0.5638]]},
+  {"id":"great-basin-phone","viewport":"phone","position":[-103,24.78,396.34],"look":[-104.98,23.98,400.93],"player":[-105.42,402,-1.98]},
+  {"id":"unsupported-computer-center","x":-243.63,"z":-430.47,"bearing":250,"distance":14,"height":1.8,"aimHeight":1.7},
+  {"id":"unsupported-legacy-hall","x":-129.63,"z":-214.47,"bearing":150,"distance":10,"height":1.8,"aimHeight":1.5},
+  {"id":"obstruction-artemesia","x":-201.5,"z":469.5,"bearing":300,"distance":9,"height":2.7,"aimHeight":0.8},
+  {"id":"obstruction-ansari","x":129.5,"z":325.5,"bearing":165,"distance":9,"height":2.7,"aimHeight":0.8},
+  {"id":"walk-tibbetts-plaza","x":260,"z":514.82,"bearing":225,"distance":9,"height":4},
+  {"id":"walk-fitzgerald-student-services","x":-7.5,"z":83.35,"bearing":10,"distance":14,"height":24},
+  {"id":"terrain-legacy","x":-130,"z":-212,"bearing":60,"distance":8,"height":3.5},
+  {"id":"terrain-pennington","x":320,"z":376,"bearing":285,"distance":10,"height":4},
+  {"id":"building-facilities","x":150.49,"z":359.84,"bearing":60,"distance":12,"height":2.6,"aimHeight":1.25},
+  {"id":"building-pennington-health","x":229.08,"z":-670.48,"bearing":90,"distance":12,"height":2.6,"aimHeight":1.25},
+  {"id":"overlap-student-union-south","x":-3.63,"z":-207.47,"bearing":95,"distance":7,"height":5},
+  {"id":"overlap-student-union-north","x":-12.63,"z":-220.47,"bearing":105,"distance":7,"height":5},
+  {"id":"aerial-the-quad","place":"The Quad"},
+  {"id":"aerial-fitzgerald-student-services","place":"Fitzgerald Student Services"},
+  {"id":"aerial-lawlor-events-center","place":"Lawlor Events Center"}
+]

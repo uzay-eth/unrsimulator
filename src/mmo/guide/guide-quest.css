@@ -1,0 +1,370 @@
+/* Wave 3 GUIDE lane styles (scoped strictly to .mmo-guide-v3, active only when VITE_GUIDE=1). */
+
+/* Clear action text in the left-edge quest tracker without truncating "Go to the John Mackay statue" */
+.mmo-on.mmo-guide-v3 .mmo-tracker {
+  width: min(296px, calc(100vw - 320px));
+}
+.mmo-on.mmo-guide-v3 .mmo-track {
+  padding: 7px 11px;
+  gap: 3px;
+}
+.mmo-on.mmo-guide-v3 .mmo-track-sub {
+  align-items: flex-start;
+  gap: 8px;
+}
+.mmo-on.mmo-guide-v3 .mmo-track-place {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.25;
+  color: var(--m-ink, #f4ece0);
+  opacity: .92;
+}
+
+/* Non-blocking dismissible NevadaFIT intro note (below tracker on desktop; well above chat >= 610px) */
+.mmo-on.mmo-guide-v3 .mmo-qnote {
+  position: fixed;
+  left: calc(var(--sal, 0px) + 14px);
+  top: calc(var(--sat, 0px) + 216px);
+  width: min(334px, calc(100vw - 320px));
+  z-index: 22;
+  pointer-events: auto;
+  display: grid;
+  gap: 7px;
+  padding: 11px 13px 10px;
+  border-radius: var(--m-r, 12px);
+  border: 1.5px solid var(--m-gold, #f5c654);
+  background: rgba(20, 15, 9, .92);
+  color: #f6efe3;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .52), inset 0 1px 0 rgba(255, 232, 168, .18);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-family: var(--m-font, system-ui, sans-serif);
+}
+.mmo-on.mmo-guide-v3.mmo-theme-b .mmo-qnote {
+  background: rgba(15, 22, 34, .9);
+  border-color: rgba(245, 198, 84, .82);
+}
+.mmo-on.mmo-guide-v3 .mmo-qnote[hidden] { display: none; }
+.mmo-on.mmo-guide-v3 .mmo-qnote-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mmo-on.mmo-guide-v3 .mmo-qnote-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--m-gold, #f5c654);
+}
+.mmo-on.mmo-guide-v3 .mmo-qnote-x {
+  width: 30px;
+  height: 30px;
+  margin: -4px -5px -4px 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, .18);
+  background: rgba(255, 255, 255, .07);
+  color: #f6efe3;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.mmo-on.mmo-guide-v3 .mmo-qnote-x:hover { background: rgba(255, 255, 255, .16); }
+.mmo-on.mmo-guide-v3 .mmo-qnote-title {
+  margin: 0;
+  font: 700 16px/1.2 var(--m-head, Georgia, serif);
+  color: #fff8e6;
+}
+.mmo-on.mmo-guide-v3 .mmo-qnote-body {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: rgba(246, 239, 227, .9);
+}
+.mmo-on.mmo-guide-v3 .mmo-qnote-obj {
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(245, 198, 84, .14);
+  border-left: 3px solid var(--m-gold, #f5c654);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffe28c;
+}
+.mmo-on.mmo-guide-v3 .mmo-qnote-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 1px;
+}
+.mmo-on.mmo-guide-v3 .mmo-qnote-btn {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, .2);
+  background: rgba(255, 255, 255, .08);
+  color: #fff6e0;
+  font: 600 12px/1 var(--m-font, system-ui, sans-serif);
+  cursor: pointer;
+}
+.mmo-on.mmo-guide-v3 .mmo-qnote-btn:hover { background: rgba(255, 255, 255, .15); }
+.mmo-on.mmo-guide-v3 .mmo-qnote-btn.is-primary {
+  background: linear-gradient(180deg, #f3c451, #d59a1f);
+  border-color: #ffe399;
+  color: #1c1306;
+  font-weight: 700;
+}
+.mmo-on.mmo-guide-v3 .mmo-qnote-btn.is-primary:hover { filter: brightness(1.06); }
+.mmo-on.mmo-guide-v3 .mmo-qnote-hint {
+  font-size: 11px;
+  line-height: 1.3;
+  color: rgba(246, 239, 227, .66);
+}
+
+/* Non-blocking Quest Complete + Next Step announcement card */
+.mmo-on.mmo-guide-v3 .mmo-qdone {
+  position: fixed;
+  top: calc(var(--sat, 0px) + 56px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, calc(100vw - 440px));
+  z-index: 26;
+  pointer-events: auto;
+  text-align: left;
+  display: grid;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: var(--m-r, 12px);
+  border: 1.5px solid #f5c654;
+  background: linear-gradient(180deg, rgba(30, 22, 10, .95), rgba(16, 12, 6, .95));
+  color: #fff7e6;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .58), 0 0 0 1px rgba(255, 232, 168, .18) inset;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-family: var(--m-font, system-ui, sans-serif);
+  cursor: pointer;
+}
+.mmo-on.mmo-guide-v3 .mmo-qdone[hidden] { display: none; }
+.mmo-on.mmo-guide-v3 .mmo-qdone.is-show { animation: mmo-qdone-in .28s ease-out both; }
+@keyframes mmo-qdone-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+@keyframes mmo-qdone-in-m {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.mmo-on.mmo-guide-v3 .mmo-qdone-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mmo-on.mmo-guide-v3 .mmo-qdone-badge {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: #f5c654;
+}
+.mmo-on.mmo-guide-v3 .mmo-qdone-xp {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 198, 84, .2);
+  border: 1px solid rgba(245, 198, 84, .65);
+  color: #ffe699;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.mmo-on.mmo-guide-v3 .mmo-qdone-title {
+  font: 700 17px/1.2 var(--m-head, Georgia, serif);
+  color: #fff9ec;
+}
+.mmo-on.mmo-guide-v3 .mmo-qdone-fact {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.38;
+  color: rgba(255, 247, 230, .82);
+}
+.mmo-on.mmo-guide-v3 .mmo-qdone { cursor: default; }
+.mmo-on.mmo-guide-v3 .mmo-qdone-x {
+  width: 32px;
+  height: 32px;
+  margin-left: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #ffe9b0;
+  font: 700 22px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.mmo-on.mmo-guide-v3 .mmo-qdone-next {
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(245, 198, 84, .26);
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffe28c;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mmo-on.mmo-guide-v3 .mmo-qdone-hint {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 226, 140, .72);
+}
+.mmo-on.mmo-guide-v3 .mmo-qdone-go {
+  min-height: 44px;
+  min-width: 88px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #f3c451, #d59a1f);
+  color: #1c1306;
+  font: 700 15px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+/* Land here: shown while flying over a quest spot. One key on desktop, one button on a phone. */
+.mmo-on .mmo-land {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--sab, 0px) + 96px);
+  transform: translateX(-50%);
+  z-index: 28;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 14px;
+  border: 1.5px solid #f5c654;
+  background: rgba(20, 14, 6, .92);
+  color: #fff6e0;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+  pointer-events: auto;
+  font: 600 15px/1.2 system-ui, sans-serif;
+}
+.mmo-on .mmo-land[hidden] { display: none; }
+.mmo-on .mmo-land-key {
+  min-width: 1.6em;
+  padding: .12em .45em;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 227, 153, .7);
+  background: rgba(255, 255, 255, .08);
+  text-align: center;
+}
+.mmo-on .mmo-land-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #f3c451, #d59a1f);
+  color: #1c1306;
+  font: 700 15px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.compact .mmo-on .mmo-land {
+  bottom: calc(var(--sab, 0px) + 168px);
+  width: min(280px, calc(100vw - 32px));
+  justify-content: space-between;
+}
+.compact .mmo-on .mmo-land-key { display: none; }
+
+/* Never stack XP pops, Level Up splashes, old toasts, the Read tracker button, or department proximity banners over the Quest Complete card */
+.mmo-on.mmo-guide-v3:has(.mmo-qdone:not([hidden])) .xp-pop,
+.mmo-on.mmo-guide-v3:has(.mmo-qdone:not([hidden])) .lvlup,
+.mmo-on.mmo-guide-v3:has(.mmo-qdone:not([hidden])) .mmo-banner,
+.mmo-on.mmo-guide-v3:has(.mmo-qdone:not([hidden])) .toast,
+.mmo-on.mmo-guide-v3:has(.mmo-qdone:not([hidden])) .mmo-tracker,
+.unr-ui:has(.mmo-on.mmo-guide-v3:not(.has-modal):not(.mmo-has-win):not(.calm-menu-open):not(.yr-has-modal) .mmo-qdone:not([hidden])) .yr-bldg-bar {
+  display: none !important;
+}
+
+/* Hide intro note and complete card when modals, windows, calm menu, First Year modal, or snowball duel are open */
+.mmo-on.mmo-guide-v3.has-modal .mmo-qnote,
+.mmo-on.mmo-guide-v3.mmo-has-win .mmo-qnote,
+.mmo-on.mmo-guide-v3.calm-menu-open .mmo-qnote,
+.mmo-on.mmo-guide-v3.yr-has-modal .mmo-qnote,
+.mmo-on.mmo-guide-v3 .mmo-in-duel .mmo-qnote,
+.mmo-on.mmo-guide-v3.has-modal .mmo-qdone,
+.mmo-on.mmo-guide-v3.mmo-has-win .mmo-qdone,
+.mmo-on.mmo-guide-v3.calm-menu-open .mmo-qdone,
+.mmo-on.mmo-guide-v3.yr-has-modal .mmo-qdone,
+.mmo-on.mmo-guide-v3 .mmo-in-duel .mmo-qdone {
+  display: none !important;
+}
+
+/* Phone & compact touch (390x844): tracker stays < y=200px (clear of CHAT & MENU); 44px touch targets; complete card sits below Level Up banner */
+.compact .mmo-on.mmo-guide-v3 .mmo-tracker {
+  left: calc(var(--sal, 0px) + 60px);
+  top: calc(var(--sat, 0px) + 118px);
+  width: min(194px, calc(100vw - 196px));
+}
+.compact .mmo-on.mmo-guide-v3 .mmo-track {
+  padding: 5px 8px;
+  min-height: 44px;
+}
+.compact .mmo-on.mmo-guide-v3 .mmo-track strong {
+  font-size: 12.5px;
+}
+.compact .mmo-on.mmo-guide-v3 .mmo-track-sub {
+  font-size: 11.5px;
+  gap: 5px;
+}
+.compact .mmo-on.mmo-guide-v3 .mmo-qnote {
+  left: calc(var(--sal, 0px) + 12px);
+  right: calc(var(--sar, 0px) + 12px);
+  width: auto;
+  max-width: 366px;
+  top: calc(var(--sat, 0px) + 232px);
+  padding: 10px 12px;
+  gap: 6px;
+}
+.compact .mmo-on.mmo-guide-v3 .mmo-qnote-x {
+  width: 44px;
+  height: 44px;
+}
+.compact .mmo-on.mmo-guide-v3 .mmo-qnote-btn {
+  min-height: 44px;
+}
+.compact .mmo-on.mmo-guide-v3 .mmo-qdone {
+  left: calc(var(--sal, 0px) + 12px);
+  right: calc(var(--sar, 0px) + 12px);
+  transform: none;
+  width: auto;
+  max-width: 440px;
+  top: calc(var(--sat, 0px) + 224px);
+}
+.compact .mmo-on.mmo-guide-v3 .mmo-qdone.is-show {
+  animation: mmo-qdone-in-m .25s ease-out both;
+}
+.compact .mmo-on.mmo-guide-v3 .mmo-qdone-x { width: 44px; height: 44px; }
+.compact .mmo-on.mmo-guide-v3 .mmo-qdone-hint { display: none; }
+
+/* Short landscape phones */
+@media (max-height: 520px) and (orientation: landscape) {
+  .compact .mmo-on.mmo-guide-v3 .mmo-qnote {
+    top: calc(var(--sat, 0px) + 168px);
+    width: min(320px, calc(100vw - 260px));
+    right: auto;
+  }
+  .compact .mmo-on.mmo-guide-v3 .mmo-qdone {
+    top: calc(var(--sat, 0px) + 14px);
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(360px, calc(100vw - 320px));
+  }
+  .compact .mmo-on.mmo-guide-v3 .mmo-qdone.is-show {
+    animation: mmo-qdone-in .25s ease-out both;
+  }
+}

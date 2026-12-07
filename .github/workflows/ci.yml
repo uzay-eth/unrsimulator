@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    name: Test and Public Build
+    if: github.repository == 'uzay-eth/unrsimulator'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Public build
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f deploy/public-build.env || { echo "Missing deploy/public-build.env" >&2; exit 1; }
+          loaded=0
+          while IFS='=' read -r k v; do
+            export "${k}=${v}"
+            loaded=$((loaded + 1))
+          done < <(grep -E '^[A-Z][A-Z0-9_]*=[A-Za-z0-9]+$' deploy/public-build.env)
+          test "$loaded" -gt 0 || { echo "No public build flags loaded from deploy/public-build.env" >&2; exit 1; }
+          VITE_PRESENCE_URL=wss://unrsimulator.com/ws npm run build
+          grep -q 'Content-Security-Policy' dist/index.html
+          grep -q 'wss://unrsimulator.com' dist/index.html

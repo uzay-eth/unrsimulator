@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "august",
+  "chapter": 1,
+  "month": "August",
+  "mon": "Aug",
+  "title": "Move-in",
+  "facts": "docs/year/FACTS-RECHECK.md",
+  "halls": [
+    { "id": "argenta", "label": "Argenta", "name": "Argenta Hall", "place": "Argenta Hall", "source": "S1" },
+    { "id": "great-basin", "label": "Great Basin", "name": "Great Basin Hall", "place": "Great Basin Hall", "source": "S1" },
+    { "id": "juniper", "label": "Juniper", "name": "Juniper Hall", "place": "Juniper Hall", "source": "S1" },
+    { "id": "manzanita", "label": "Manzanita", "name": "Manzanita Hall", "place": "Manzanita Hall", "source": "S1" },
+    { "id": "nevada-llc", "label": "Nevada LLC", "name": "Nevada LLC Hall", "place": "Nevada Living Learning Community", "source": "S1, S1b" },
+    { "id": "nye", "label": "Nye", "name": "Nye Hall", "place": "Nye Hall", "source": "S1" },
+    { "id": "peavine", "label": "Peavine", "name": "Peavine Hall", "place": "Peavine Hall", "source": "S1" },
+    { "id": "sierra", "label": "Sierra", "name": "Sierra Hall", "place": "Sierra Hall", "source": "S1" }
+  ],
+  "colleges": [
+    { "id": "agriculture", "label": "Agriculture, Biotechnology and Natural Resources", "building": "Max C. Fleischmann Agriculture Building", "place": "Fleischmann Agriculture", "line": "ch1.t2", "say": "ch1.say.building", "source": "S2, S3a" },
+    { "id": "business", "label": "Business", "building": "John Tulloch Business Building", "place": "John Tulloch Business Building", "line": "ch1.t2", "say": "ch1.say.building", "source": "S2, S3b" },
+    { "id": "education", "label": "Education and Human Development", "building": "William J. Raggio Building", "place": "William J. Raggio Building", "line": "ch1.t2", "say": "ch1.say.building", "source": "S2, S3c" },
+    { "id": "engineering", "label": "Engineering", "building": "William Pennington Engineering Building", "place": "William Pennington Engineering Building", "line": "ch1.t2", "say": "ch1.say.building", "source": "S2, S3d" },
+    { "id": "liberal-arts", "label": "Liberal Arts", "building": "Ansari Building", "place": "Ansari Business Building", "line": "ch1.t2", "say": "ch1.say.building", "source": "S2, S3e, map check M1" },
+    { "id": "science", "label": "Science", "building": "Davidson Math and Science Center", "place": "Davidson Mathematics and Science Center", "line": "ch1.t2", "say": "ch1.say.building", "source": "S2, S3f" },
+    { "id": "nursing", "label": "Nursing", "building": "William N. Pennington Health Sciences Building", "place": "William N. Pennington Heath Sciences Education", "line": "ch1.t2", "say": "ch1.say.building", "source": "S2, S3g, map check M2" },
+    { "id": "unsure", "label": "Not sure yet", "building": "Pennington Student Achievement Center", "place": "William N Pennington Student Achievement Center", "line": "ch1.t2.unsure", "say": "ch1.say.advising", "source": "S4" }
+  ],
+  "door": { "offset": 1.5, "step": 1, "lakeMargin": 1 },
+  "ticks": [
+    { "id": "statue", "place": "John Mackay", "label": "John Mackay statue", "building": null, "line": "ch1.t1", "say": "ch1.say.statue", "rule": { "type": "circle", "inside": 12, "outside": 25 }, "source": "S15" },
+    { "id": "college", "place": "{college}", "rule": { "type": "box", "grow": 8 }, "source": "S3" },
+    { "id": "pack-place", "place": "Argenta Hall", "label": "Argenta Hall", "building": "Argenta Hall", "line": "ch1.t3", "say": "ch1.say.pack", "rule": { "type": "box", "grow": 8 }, "source": "S5" },
+    { "id": "lake", "place": "Manzanita Lake", "label": "Manzanita Lake", "building": null, "line": "ch1.t4", "say": "ch1.say.lake", "rule": { "type": "water", "within": 30 }, "source": "S7" }
+  ],
+  "sun": { "side": "west", "maxDeg": 4, "minDeg": -2, "checkMs": 1000 },
+  "done": "ch1.done"
+}

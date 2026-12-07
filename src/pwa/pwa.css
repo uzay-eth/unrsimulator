@@ -1,0 +1,15 @@
+/* Home-screen app (src/pwa/index.js). Everything here is ours: .pwa-* only. */
+
+/* The About panel's "Home screen" lines use the panel's own text styles (about-h, about-p). */
+.pwa-hint .pwa-install { margin: 2px 0 6px; }
+
+/* Opened from the home screen the page reaches under the status bar and the home indicator. The HUD, the title screen,
+   the map, the bag and the help panel already keep clear of them (ui.css, hunt.css, social.css: --sat/--sab). The
+   plain centred panels did not (their 16 px margin is less than a notch), so in the installed app they get the inset
+   plus a little air. :where() keeps this rule as weak as the one it replaces, so every panel with its own safe-area
+   rule keeps it. The thin loading strip and its label move below the status bar too. */
+:where(.pwa-standalone) .unr-ui .modal,
+:where(.pwa-standalone) .unr-ui .wheel {
+  padding: max(16px, calc(env(safe-area-inset-top, 0px) + 8px)) max(16px, calc(env(safe-area-inset-right, 0px) + 8px)) max(16px, calc(env(safe-area-inset-bottom, 0px) + 8px)) max(16px, calc(env(safe-area-inset-left, 0px) + 8px));
+}
+:where(.pwa-standalone) .unr-ui .ui-strip { top: env(safe-area-inset-top, 0px); }

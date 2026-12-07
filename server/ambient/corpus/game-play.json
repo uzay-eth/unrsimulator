@@ -1,0 +1,7988 @@
+{
+ "version": 1,
+ "author": "corpus-b",
+ "fills": {
+  "gp_greet": [
+   "hey",
+   "hi",
+   "hello",
+   "hey all",
+   "hi everyone",
+   "hey there",
+   "yo",
+   "hi all",
+   "hello again",
+   "hey folks",
+   "hi friends",
+   "howdy"
+  ],
+  "gp_thanks": [
+   "thanks",
+   "thank you",
+   "thanks a lot",
+   "cheers",
+   "appreciate it",
+   "thx",
+   "thanks, that helps",
+   "great, thanks"
+  ],
+  "gp_ack": [
+   "ok",
+   "okay",
+   "sure",
+   "sounds good",
+   "got it",
+   "will do",
+   "deal"
+  ],
+  "gp_cheer": [
+   "nice",
+   "awesome",
+   "great",
+   "neat",
+   "sweet",
+   "cool",
+   "amazing",
+   "fun",
+   "brilliant"
+  ],
+  "gp_laugh": [
+   "haha",
+   "ha",
+   "lol",
+   "heh",
+   "hehe",
+   "ha ha"
+  ],
+  "gp_oops": [
+   "oops",
+   "whoops",
+   "oh no",
+   "ah",
+   "hm",
+   "oh"
+  ],
+  "gp_levelup": [
+   "just hit",
+   "just reached",
+   "just made",
+   "officially at",
+   "finally at",
+   "now at"
+  ],
+  "gp_spot": [
+   "the lake",
+   "the quad",
+   "the stadium stands",
+   "the planetarium",
+   "the oldest hall",
+   "the knowledge center",
+   "the student union",
+   "the fitness center",
+   "the big arena",
+   "the mines building"
+  ],
+  "gp_emote": [
+   "wave",
+   "cheer",
+   "clap",
+   "dance",
+   "laugh",
+   "point",
+   "shrug",
+   "sit"
+  ],
+  "gp_cls": [
+   "warden",
+   "pathfinder",
+   "sage",
+   "mender"
+  ],
+  "gp_college": [
+   "agriculture",
+   "business",
+   "education",
+   "engineering",
+   "science",
+   "nursing",
+   "public health",
+   "journalism",
+   "social work",
+   "graduate school",
+   "honors"
+  ],
+  "gp_speed": [
+   "quick",
+   "fast",
+   "smooth",
+   "easy",
+   "speedy",
+   "steady"
+  ],
+  "gp_bye": [
+   "see you around",
+   "later",
+   "bye for now",
+   "catch you later",
+   "take care",
+   "see you at the quad",
+   "bye all",
+   "good luck out there"
+  ],
+  "gp_tiphead": [
+   "tip",
+   "pro tip",
+   "little tip",
+   "friendly tip",
+   "tip for newcomers",
+   "tip if you are new"
+  ],
+  "gp_pleasant": [
+   "nice to see you",
+   "good to see a few people out",
+   "nice seeing people out",
+   "friendly crowd around here"
+  ],
+  "gp_walkword": [
+   "strolling",
+   "wandering",
+   "exploring",
+   "walking around",
+   "taking a loop"
+  ],
+  "gp_wow": [
+   "wow",
+   "whoa",
+   "oh nice",
+   "oh wow",
+   "look at that",
+   "what a view"
+  ],
+  "gp_maybe": [
+   "maybe",
+   "perhaps",
+   "probably",
+   "might",
+   "could be"
+  ]
+ },
+ "lines": [
+  {
+   "id": "b-0001",
+   "ch": "campus",
+   "text": "just hit level {level}",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0002",
+   "ch": "campus",
+   "text": "level {level} at last",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0003",
+   "ch": "campus",
+   "text": "level {level} and still exploring",
+   "weight": 1
+  },
+  {
+   "id": "b-0004",
+   "ch": "campus",
+   "text": "finally level {level}",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0005",
+   "ch": "campus",
+   "text": "{fill:gp_levelup} level {level}",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0006",
+   "ch": "campus",
+   "text": "{fill:gp_greet}, {fill:gp_levelup} level {level}",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0007",
+   "ch": "campus",
+   "text": "level {level} feels good",
+   "weight": 1
+  },
+  {
+   "id": "b-0008",
+   "ch": "campus",
+   "text": "new level, {level} now",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0009",
+   "ch": "campus",
+   "text": "level {level}, the little toast was nice",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0010",
+   "ch": "campus",
+   "text": "at level {level}, onward",
+   "weight": 1
+  },
+  {
+   "id": "b-0011",
+   "ch": "campus",
+   "text": "just made level {level} near {here}",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0012",
+   "ch": "campus",
+   "text": "anyone else near level {level}",
+   "weight": 1
+  },
+  {
+   "id": "b-0013",
+   "ch": "campus",
+   "text": "level {level} after a long walk",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0014",
+   "ch": "campus",
+   "text": "up to level {level} already",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0015",
+   "ch": "campus",
+   "text": "hit level {level} near {here}",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0016",
+   "ch": "campus",
+   "text": "level {level} and not slowing down",
+   "weight": 1
+  },
+  {
+   "id": "b-0017",
+   "ch": "campus",
+   "text": "level {level}, and so many places left",
+   "weight": 1
+  },
+  {
+   "id": "b-0018",
+   "ch": "campus",
+   "text": "level {level} now, that was a good loop",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0019",
+   "ch": "campus",
+   "text": "{fill:gp_levelup} level {level}, {fill:gp_cheer}",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0020",
+   "ch": "campus",
+   "text": "level {level} today, small steps count",
+   "weight": 1
+  },
+  {
+   "id": "b-0021",
+   "ch": "campus",
+   "text": "level {level}, i will take it",
+   "weight": 1
+  },
+  {
+   "id": "b-0022",
+   "ch": "campus",
+   "text": "level {level} reached, time for a break",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0023",
+   "ch": "campus",
+   "text": "{fill:gp_cheer}, level {level} just popped up",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0025",
+   "ch": "campus",
+   "text": "level {level} while heading for {dest}",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0026",
+   "ch": "campus",
+   "text": "level {level} and the map keeps growing",
+   "weight": 1
+  },
+  {
+   "id": "b-0027",
+   "ch": "campus",
+   "text": "crossed level {level} by {here}",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0028",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     6,
+     11
+    ],
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   },
+   "text": "level {level} before noon, not bad",
+   "weight": 1
+  },
+  {
+   "id": "b-0029",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     6,
+     11
+    ],
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   },
+   "text": "morning walk got me to level {level}",
+   "weight": 1
+  },
+  {
+   "id": "b-0030",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     6,
+     11
+    ],
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   },
+   "text": "level {level} already {daypart}",
+   "weight": 1
+  },
+  {
+   "id": "b-0031",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     6,
+     9
+    ],
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   },
+   "text": "early walk and now level {level}",
+   "weight": 1
+  },
+  {
+   "id": "b-0032",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     6,
+     9
+    ],
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   },
+   "text": "level {level} before the crowds",
+   "weight": 1
+  },
+  {
+   "id": "b-0033",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     6,
+     11
+    ]
+   },
+   "text": "day started and i am at level {level}",
+   "weight": 1
+  },
+  {
+   "id": "b-0034",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     12,
+     17
+    ]
+   },
+   "text": "level {level} {daypart}, good progress",
+   "weight": 1
+  },
+  {
+   "id": "b-0035",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     12,
+     17
+    ],
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   },
+   "text": "afternoon loop, level {level} now",
+   "weight": 1
+  },
+  {
+   "id": "b-0036",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     13,
+     16
+    ],
+    "speaker": {
+     "level": [
+      2,
+      60
+     ],
+     "activity": [
+      "walk"
+     ]
+    }
+   },
+   "text": "level {level} after the lunch walk",
+   "weight": 1
+  },
+  {
+   "id": "b-0037",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     12,
+     17
+    ],
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   },
+   "text": "slow afternoon but level {level} anyway",
+   "weight": 1
+  },
+  {
+   "id": "b-0038",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     12,
+     15
+    ]
+   },
+   "text": "level {level} and still plenty of daylight",
+   "weight": 1
+  },
+  {
+   "id": "b-0039",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     18,
+     23
+    ]
+   },
+   "text": "level {level} {daypart}, nice finish",
+   "weight": 1
+  },
+  {
+   "id": "b-0040",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     18,
+     20
+    ],
+    "speaker": {
+     "level": [
+      2,
+      60
+     ],
+     "activity": [
+      "walk"
+     ]
+    }
+   },
+   "text": "evening walk gave me level {level}",
+   "weight": 1
+  },
+  {
+   "id": "b-0042",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     18,
+     23
+    ],
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   },
+   "text": "one more level {daypart}, now {level}",
+   "weight": 1
+  },
+  {
+   "id": "b-0043",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     21,
+     23
+    ]
+   },
+   "text": "level {level} under the campus lights",
+   "weight": 1
+  },
+  {
+   "id": "b-0044",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     23,
+     4
+    ]
+   },
+   "text": "level {level} at {hour}, quiet out here",
+   "weight": 1
+  },
+  {
+   "id": "b-0045",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     23,
+     4
+    ]
+   },
+   "text": "late night level {level}, no crowds",
+   "weight": 1
+  },
+  {
+   "id": "b-0046",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     23,
+     4
+    ]
+   },
+   "text": "level {level} {daypart}, shh",
+   "weight": 1
+  },
+  {
+   "id": "b-0047",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     23,
+     4
+    ],
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   },
+   "text": "one more level before bed, now {level}",
+   "weight": 1
+  },
+  {
+   "id": "b-0048",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     23,
+     4
+    ]
+   },
+   "text": "night owl level {level}",
+   "weight": 1
+  },
+  {
+   "id": "b-0049",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     23,
+     4
+    ],
+    "weather": [
+     "clear"
+    ]
+   },
+   "text": "level {level} under the stars",
+   "weight": 1
+  },
+  {
+   "id": "b-0050",
+   "ch": "campus",
+   "text": "how do you all level so fast",
+   "weight": 1
+  },
+  {
+   "id": "b-0051",
+   "ch": "campus",
+   "text": "what gives the most experience for you",
+   "weight": 1
+  },
+  {
+   "id": "b-0052",
+   "ch": "campus",
+   "text": "is walking far worth anything or just new places",
+   "weight": 1
+  },
+  {
+   "id": "b-0053",
+   "ch": "campus",
+   "text": "new places give the biggest bump i think",
+   "weight": 1
+  },
+  {
+   "id": "b-0054",
+   "ch": "campus",
+   "text": "first visits to buildings really help",
+   "weight": 1
+  },
+  {
+   "id": "b-0055",
+   "ch": "campus",
+   "text": "walking in circles does very little, new spots are better",
+   "weight": 1
+  },
+  {
+   "id": "b-0056",
+   "ch": "campus",
+   "text": "meeting the ten characters around campus gives experience too",
+   "weight": 1
+  },
+  {
+   "id": "b-0057",
+   "ch": "campus",
+   "text": "talking to someone new counts like a first visit",
+   "weight": 1
+  },
+  {
+   "id": "b-0058",
+   "ch": "campus",
+   "text": "{fill:gp_tiphead}: first time at a landmark gives a good bump",
+   "weight": 1
+  },
+  {
+   "id": "b-0059",
+   "ch": "campus",
+   "text": "{fill:gp_tiphead}: wander to the corners of the map, buildings add up",
+   "weight": 1
+  },
+  {
+   "id": "b-0060",
+   "ch": "campus",
+   "text": "i level slowest when i repeat the same loop",
+   "weight": 1
+  },
+  {
+   "id": "b-0061",
+   "ch": "campus",
+   "text": "distance helps a bit, new places help a lot",
+   "weight": 1
+  },
+  {
+   "id": "b-0062",
+   "ch": "campus",
+   "text": "level up toast is a nice little moment",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0063",
+   "ch": "campus",
+   "text": "anyone close to the next level? i am almost there",
+   "weight": 1
+  },
+  {
+   "id": "b-0064",
+   "ch": "campus",
+   "text": "almost level up, just one more building",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0065",
+   "ch": "campus",
+   "text": "one more first visit and i level up",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0066",
+   "ch": "campus",
+   "text": "so many buildings, so many levels",
+   "weight": 1
+  },
+  {
+   "id": "b-0067",
+   "ch": "campus",
+   "text": "exploring is the whole point and i like it",
+   "weight": 1
+  },
+  {
+   "id": "b-0068",
+   "ch": "campus",
+   "text": "finally found {discovery}",
+   "weight": 1
+  },
+  {
+   "id": "b-0069",
+   "ch": "campus",
+   "text": "found {discovery} at last",
+   "weight": 1
+  },
+  {
+   "id": "b-0070",
+   "ch": "campus",
+   "text": "first time at {discovery}",
+   "weight": 1
+  },
+  {
+   "id": "b-0071",
+   "ch": "campus",
+   "text": "{discovery} ticked off the list",
+   "weight": 1
+  },
+  {
+   "id": "b-0072",
+   "ch": "campus",
+   "text": "just discovered {discovery}",
+   "weight": 1
+  },
+  {
+   "id": "b-0073",
+   "ch": "campus",
+   "text": "{fill:gp_cheer}, {discovery} is worth a look",
+   "weight": 1
+  },
+  {
+   "id": "b-0074",
+   "ch": "campus",
+   "text": "{discovery} was hiding in plain sight",
+   "weight": 1
+  },
+  {
+   "id": "b-0075",
+   "ch": "campus",
+   "text": "new spot unlocked: {discovery}",
+   "weight": 1
+  },
+  {
+   "id": "b-0076",
+   "ch": "campus",
+   "text": "{fill:gp_wow}, {discovery}",
+   "weight": 1
+  },
+  {
+   "id": "b-0077",
+   "ch": "campus",
+   "text": "never made it to {discovery} until now",
+   "weight": 1
+  },
+  {
+   "id": "b-0078",
+   "ch": "campus",
+   "text": "{fill:gp_greet}, just found {discovery}",
+   "weight": 1
+  },
+  {
+   "id": "b-0079",
+   "ch": "campus",
+   "text": "been looking for {discovery} for ages",
+   "weight": 1
+  },
+  {
+   "id": "b-0080",
+   "ch": "campus",
+   "text": "{discovery} done, what next",
+   "weight": 1
+  },
+  {
+   "id": "b-0081",
+   "ch": "campus",
+   "text": "found {discovery}, the map feels bigger now",
+   "weight": 1
+  },
+  {
+   "id": "b-0082",
+   "ch": "campus",
+   "text": "{discovery} is my newest find",
+   "weight": 1
+  },
+  {
+   "id": "b-0083",
+   "ch": "campus",
+   "text": "ok {discovery} is a good one",
+   "weight": 1
+  },
+  {
+   "id": "b-0084",
+   "ch": "campus",
+   "text": "found {discovery} by accident",
+   "weight": 1
+  },
+  {
+   "id": "b-0085",
+   "ch": "campus",
+   "text": "{fill:gp_cheer}, found {discovery}",
+   "weight": 1
+  },
+  {
+   "id": "b-0086",
+   "ch": "campus",
+   "text": "took a while but {discovery} is mine now",
+   "weight": 1
+  },
+  {
+   "id": "b-0087",
+   "ch": "campus",
+   "text": "tip: {discovery} is easy to miss",
+   "weight": 1
+  },
+  {
+   "id": "b-0088",
+   "ch": "campus",
+   "text": "if you never visited {discovery}, go, it is worth it",
+   "weight": 1
+  },
+  {
+   "id": "b-0089",
+   "ch": "near",
+   "text": "found {discovery} earlier, neat spot",
+   "weight": 1
+  },
+  {
+   "id": "b-0090",
+   "ch": "near",
+   "text": "first time at {discovery}, {fill:gp_cheer}",
+   "weight": 1
+  },
+  {
+   "id": "b-0091",
+   "ch": "near",
+   "text": "found {discovery} earlier, worth a visit",
+   "weight": 1
+  },
+  {
+   "id": "b-0092",
+   "ch": "near",
+   "text": "have you been to {discovery} yet",
+   "weight": 1
+  },
+  {
+   "id": "b-0094",
+   "ch": "near",
+   "text": "added {discovery} to my list today",
+   "weight": 1
+  },
+  {
+   "id": "b-0095",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "late"
+    ]
+   },
+   "text": "found {discovery} in the quiet, nice",
+   "weight": 1
+  },
+  {
+   "id": "b-0096",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "late"
+    ],
+    "hours": [
+     22,
+     4
+    ]
+   },
+   "text": "one last find tonight: {discovery}",
+   "weight": 1
+  },
+  {
+   "id": "b-0097",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "late"
+    ]
+   },
+   "text": "{discovery} is peaceful this late",
+   "weight": 1
+  },
+  {
+   "id": "b-0098",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "late"
+    ]
+   },
+   "text": "found {discovery} and nobody around, lovely",
+   "weight": 1
+  },
+  {
+   "id": "b-0149",
+   "ch": "campus",
+   "text": "student look or adventurer look, what do you pick",
+   "weight": 1
+  },
+  {
+   "id": "b-0150",
+   "ch": "campus",
+   "text": "thinking of trying the adventurer look",
+   "weight": 1
+  },
+  {
+   "id": "b-0151",
+   "ch": "campus",
+   "text": "the student look is clean, i like it",
+   "weight": 1
+  },
+  {
+   "id": "b-0152",
+   "ch": "campus",
+   "text": "the adventurer look has some nice cloaks",
+   "weight": 1
+  },
+  {
+   "id": "b-0153",
+   "ch": "campus",
+   "text": "wardens look so sturdy from behind",
+   "weight": 1
+  },
+  {
+   "id": "b-0154",
+   "ch": "campus",
+   "text": "pathfinder looks so quick with the half mask",
+   "weight": 1
+  },
+  {
+   "id": "b-0155",
+   "ch": "campus",
+   "text": "sage lantern glows nicely at night",
+   "weight": 1
+  },
+  {
+   "id": "b-0156",
+   "ch": "campus",
+   "text": "mender sash colors look great",
+   "weight": 1
+  },
+  {
+   "id": "b-0157",
+   "ch": "campus",
+   "text": "who here picked sage? the lantern is so nice",
+   "weight": 1
+  },
+  {
+   "id": "b-0158",
+   "ch": "campus",
+   "text": "warden, pathfinder, sage, mender, which one is yours",
+   "weight": 1
+  },
+  {
+   "id": "b-0159",
+   "ch": "campus",
+   "text": "every one of the four looks good on the quad",
+   "weight": 1
+  },
+  {
+   "id": "b-0160",
+   "ch": "campus",
+   "text": "choosing a look is hard, they all look good",
+   "weight": 1
+  },
+  {
+   "id": "b-0161",
+   "ch": "campus",
+   "text": "banner colors look great in a crowd",
+   "weight": 1
+  },
+  {
+   "id": "b-0162",
+   "ch": "campus",
+   "text": "i keep spotting the {fill:gp_college} banner everywhere",
+   "weight": 1
+  },
+  {
+   "id": "b-0163",
+   "ch": "campus",
+   "text": "the {fill:gp_college} banner is a nice color",
+   "weight": 1
+  },
+  {
+   "id": "b-0164",
+   "ch": "campus",
+   "text": "see many {fill:gp_college} banners today",
+   "weight": 1
+  },
+  {
+   "id": "b-0165",
+   "ch": "campus",
+   "text": "which college banner did you pick",
+   "weight": 1
+  },
+  {
+   "id": "b-0166",
+   "ch": "campus",
+   "text": "banner picked, i am happy with it",
+   "weight": 1
+  },
+  {
+   "id": "b-0168",
+   "ch": "campus",
+   "text": "nice mix of looks out here",
+   "weight": 1
+  },
+  {
+   "id": "b-0169",
+   "ch": "campus",
+   "text": "such a varied crowd of outfits today",
+   "weight": 1
+  },
+  {
+   "id": "b-0170",
+   "ch": "campus",
+   "text": "the details on the new look are nice",
+   "weight": 1
+  },
+  {
+   "id": "b-0171",
+   "ch": "campus",
+   "text": "color options are so good, hard to choose",
+   "weight": 1
+  },
+  {
+   "id": "b-0172",
+   "ch": "campus",
+   "text": "the {fill:gp_cls} look is my favorite",
+   "weight": 1
+  },
+  {
+   "id": "b-0173",
+   "ch": "campus",
+   "text": "{fill:gp_cls} fans, say hi",
+   "weight": 1
+  },
+  {
+   "id": "b-0174",
+   "ch": "campus",
+   "text": "any {fill:gp_cls} around",
+   "weight": 1
+  },
+  {
+   "id": "b-0175",
+   "ch": "campus",
+   "text": "tag colors are easy to read, good idea",
+   "weight": 1
+  },
+  {
+   "id": "b-0176",
+   "ch": "campus",
+   "text": "the name tags with levels are nice",
+   "weight": 1
+  },
+  {
+   "id": "b-0177",
+   "ch": "campus",
+   "text": "levels in the name tags make me want to catch up",
+   "weight": 1
+  },
+  {
+   "id": "b-0178",
+   "ch": "campus",
+   "text": "colors on the tags tell you the banner, neat",
+   "weight": 1
+  },
+  {
+   "id": "b-0186",
+   "ch": "near",
+   "text": "nice colors, {fill:gp_greet}",
+   "weight": 1
+  },
+  {
+   "id": "b-0196",
+   "ch": "campus",
+   "text": "dance party on the quad",
+   "weight": 1
+  },
+  {
+   "id": "b-0197",
+   "ch": "campus",
+   "text": "anyone up for a dance on the quad",
+   "weight": 1
+  },
+  {
+   "id": "b-0198",
+   "ch": "campus",
+   "text": "wave if you see this",
+   "weight": 1
+  },
+  {
+   "id": "b-0199",
+   "ch": "campus",
+   "text": "waving at everyone near {here}",
+   "weight": 1,
+   "emote": "wave"
+  },
+  {
+   "id": "b-0200",
+   "ch": "campus",
+   "text": "clap for the new arrivals",
+   "weight": 1
+  },
+  {
+   "id": "b-0201",
+   "ch": "campus",
+   "text": "the dance emote looks funny from behind",
+   "weight": 1
+  },
+  {
+   "id": "b-0202",
+   "ch": "campus",
+   "text": "nice view from {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0203",
+   "ch": "campus",
+   "text": "cheer on three, ready",
+   "weight": 1
+  },
+  {
+   "id": "b-0204",
+   "ch": "campus",
+   "text": "laugh emote is my favorite",
+   "weight": 1
+  },
+  {
+   "id": "b-0205",
+   "ch": "campus",
+   "text": "a group dance would be fun",
+   "weight": 1
+  },
+  {
+   "id": "b-0206",
+   "ch": "campus",
+   "text": "who has tried all the emotes",
+   "weight": 1
+  },
+  {
+   "id": "b-0207",
+   "ch": "campus",
+   "text": "emotes are the best way to say hi without typing",
+   "weight": 1
+  },
+  {
+   "id": "b-0208",
+   "ch": "campus",
+   "text": "try the clap emote, so satisfying",
+   "weight": 1
+  },
+  {
+   "id": "b-0209",
+   "ch": "campus",
+   "text": "i keep waving at strangers, they wave back",
+   "weight": 1,
+   "emote": "wave"
+  },
+  {
+   "id": "b-0210",
+   "ch": "campus",
+   "text": "wave at someone today, it works",
+   "weight": 1
+  },
+  {
+   "id": "b-0211",
+   "ch": "campus",
+   "text": "the sit emote is great for resting a moment",
+   "weight": 1
+  },
+  {
+   "id": "b-0212",
+   "ch": "campus",
+   "text": "point emote is useful for directions",
+   "weight": 1
+  },
+  {
+   "id": "b-0213",
+   "ch": "campus",
+   "text": "shrug emote when i get lost, so true",
+   "weight": 1
+  },
+  {
+   "id": "b-0214",
+   "ch": "campus",
+   "text": "dancing in front of {here} for no reason",
+   "weight": 1,
+   "emote": "dance"
+  },
+  {
+   "id": "b-0215",
+   "ch": "campus",
+   "text": "cheer emote for every level up",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0216",
+   "ch": "campus",
+   "text": "everyone clap for the next level up",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0217",
+   "ch": "campus",
+   "text": "who is dancing near {here}",
+   "weight": 1,
+   "when": {
+    "reply": [
+     "dance"
+    ]
+   }
+  },
+  {
+   "id": "b-0218",
+   "ch": "campus",
+   "text": "a little wave goes a long way",
+   "weight": 1
+  },
+  {
+   "id": "b-0219",
+   "ch": "campus",
+   "text": "sit and watch people go by, that is today's plan",
+   "weight": 1
+  },
+  {
+   "id": "b-0220",
+   "ch": "campus",
+   "text": "laughing at my own dance, no regrets",
+   "weight": 1,
+   "emote": "laugh"
+  },
+  {
+   "id": "b-0221",
+   "ch": "campus",
+   "text": "my dance is terrible but i keep doing it",
+   "weight": 1,
+   "emote": "dance"
+  },
+  {
+   "id": "b-0222",
+   "ch": "campus",
+   "text": "the quad is the best spot for a dance",
+   "weight": 1
+  },
+  {
+   "id": "b-0223",
+   "ch": "campus",
+   "text": "emotes at the lake feel so calm",
+   "weight": 1
+  },
+  {
+   "id": "b-0224",
+   "ch": "campus",
+   "text": "wave back if you read this",
+   "weight": 1
+  },
+  {
+   "id": "b-0225",
+   "ch": "campus",
+   "text": "{fill:gp_emote} emote is underrated",
+   "weight": 1
+  },
+  {
+   "id": "b-0226",
+   "ch": "campus",
+   "text": "trying a new emote every hour",
+   "weight": 1
+  },
+  {
+   "id": "b-0227",
+   "ch": "campus",
+   "text": "quick {fill:gp_emote}, then back to exploring",
+   "weight": 1
+  },
+  {
+   "id": "b-0228",
+   "ch": "campus",
+   "text": "a {fill:gp_emote} for everyone nearby",
+   "weight": 1
+  },
+  {
+   "id": "b-0229",
+   "ch": "near",
+   "text": "wave!",
+   "weight": 1,
+   "emote": "wave"
+  },
+  {
+   "id": "b-0230",
+   "ch": "near",
+   "text": "hi there!",
+   "weight": 1,
+   "emote": "wave"
+  },
+  {
+   "id": "b-0231",
+   "ch": "near",
+   "text": "{fill:gp_greet}!",
+   "weight": 1
+  },
+  {
+   "id": "b-0232",
+   "ch": "near",
+   "text": "{fill:gp_greet}, how is it going",
+   "weight": 1
+  },
+  {
+   "id": "b-0235",
+   "ch": "near",
+   "text": "clap clap",
+   "weight": 1,
+   "emote": "clap"
+  },
+  {
+   "id": "b-0236",
+   "ch": "near",
+   "text": "cheers, {fill:gp_greet}",
+   "weight": 1
+  },
+  {
+   "id": "b-0238",
+   "ch": "near",
+   "text": "nice dance",
+   "weight": 1,
+   "when": {
+    "reply": [
+     "dance"
+    ]
+   }
+  },
+  {
+   "id": "b-0239",
+   "ch": "near",
+   "text": "ha, nice moves",
+   "weight": 1,
+   "when": {
+    "reply": [
+     "dance"
+    ]
+   }
+  },
+  {
+   "id": "b-0240",
+   "ch": "near",
+   "text": "{fill:gp_laugh}, that was a good wave",
+   "weight": 1,
+   "when": {
+    "reply": [
+     "wave"
+    ]
+   }
+  },
+  {
+   "id": "b-0241",
+   "ch": "near",
+   "text": "thanks for the wave",
+   "weight": 1,
+   "when": {
+    "reply": [
+     "wave"
+    ]
+   }
+  },
+  {
+   "id": "b-0242",
+   "ch": "near",
+   "text": "wave back, {fill:gp_greet}",
+   "weight": 1,
+   "when": {
+    "reply": [
+     "wave"
+    ]
+   },
+   "emote": "wave"
+  },
+  {
+   "id": "b-0243",
+   "ch": "near",
+   "text": "point me to the lake",
+   "weight": 1
+  },
+  {
+   "id": "b-0245",
+   "ch": "near",
+   "text": "nice wave",
+   "weight": 1,
+   "when": {
+    "reply": [
+     "wave"
+    ]
+   }
+  },
+  {
+   "id": "b-0246",
+   "ch": "near",
+   "text": "saw that wave, {fill:gp_greet}",
+   "weight": 1,
+   "when": {
+    "reply": [
+     "wave"
+    ]
+   }
+  },
+  {
+   "id": "b-0247",
+   "ch": "near",
+   "text": "{fill:gp_laugh} good one",
+   "weight": 1
+  },
+  {
+   "id": "b-0249",
+   "ch": "near",
+   "when": {
+    "speaker": {
+     "activity": [
+      "sit"
+     ]
+    }
+   },
+   "text": "sitting here for a bit, nice view",
+   "weight": 1
+  },
+  {
+   "id": "b-0250",
+   "ch": "near",
+   "when": {
+    "speaker": {
+     "activity": [
+      "sit"
+     ]
+    }
+   },
+   "text": "nice quiet spot to sit",
+   "weight": 1
+  },
+  {
+   "id": "b-0251",
+   "ch": "near",
+   "when": {
+    "speaker": {
+     "activity": [
+      "sit"
+     ]
+    }
+   },
+   "text": "good view from this spot",
+   "weight": 1
+  },
+  {
+   "id": "b-0252",
+   "ch": "near",
+   "when": {
+    "speaker": {
+     "activity": [
+      "sit"
+     ]
+    }
+   },
+   "text": "just resting by {here}, hi",
+   "weight": 1
+  },
+  {
+   "id": "b-0253",
+   "ch": "near",
+   "when": {
+    "speaker": {
+     "activity": [
+      "sit"
+     ]
+    }
+   },
+   "text": "taking a seat near {here}, {fill:gp_greet}",
+   "weight": 1
+  },
+  {
+   "id": "b-0254",
+   "ch": "near",
+   "when": {
+    "speaker": {
+     "activity": [
+      "sit"
+     ]
+    }
+   },
+   "text": "found a good spot to rest a minute",
+   "weight": 1
+  },
+  {
+   "id": "b-0255",
+   "ch": "campus",
+   "when": {
+    "speaker": {
+     "activity": [
+      "sit"
+     ]
+    }
+   },
+   "text": "sitting near {here}, quiet moment",
+   "weight": 1
+  },
+  {
+   "id": "b-0256",
+   "ch": "campus",
+   "when": {
+    "speaker": {
+     "activity": [
+      "sit"
+     ]
+    }
+   },
+   "text": "sitting by {here}, watching people go by",
+   "weight": 1
+  },
+  {
+   "id": "b-0257",
+   "ch": "campus",
+   "when": {
+    "speaker": {
+     "activity": [
+      "sit"
+     ]
+    }
+   },
+   "text": "rest stop at {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0258",
+   "ch": "campus",
+   "when": {
+    "speaker": {
+     "activity": [
+      "sit"
+     ]
+    }
+   },
+   "text": "taking a seat at {here} for a minute",
+   "weight": 1
+  },
+  {
+   "id": "b-0259",
+   "ch": "campus",
+   "when": {
+    "speaker": {
+     "activity": [
+      "sit"
+     ]
+    }
+   },
+   "text": "good spot to sit: {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0260",
+   "ch": "campus",
+   "text": "race to {landmark}",
+   "weight": 1
+  },
+  {
+   "id": "b-0261",
+   "ch": "campus",
+   "text": "first to {landmark} wins, ready",
+   "weight": 1
+  },
+  {
+   "id": "b-0263",
+   "ch": "campus",
+   "text": "who wants a race to {landmark}",
+   "weight": 1
+  },
+  {
+   "id": "b-0264",
+   "ch": "campus",
+   "text": "race across campus to {landmark}, anyone",
+   "weight": 1
+  },
+  {
+   "id": "b-0265",
+   "ch": "campus",
+   "text": "race you all to {landmark}",
+   "weight": 1
+  },
+  {
+   "id": "b-0266",
+   "ch": "campus",
+   "text": "quick race to {place}, go in ten seconds",
+   "weight": 1
+  },
+  {
+   "id": "b-0267",
+   "ch": "campus",
+   "text": "everyone welcome, race to {landmark}, count me in",
+   "weight": 1
+  },
+  {
+   "id": "b-0268",
+   "ch": "campus",
+   "text": "meet at the start line by the quad for a race",
+   "weight": 1
+  },
+  {
+   "id": "b-0269",
+   "ch": "campus",
+   "text": "let us race to {landmark}, last one waves",
+   "weight": 1
+  },
+  {
+   "id": "b-0270",
+   "ch": "campus",
+   "text": "who is fastest across campus to {landmark}",
+   "weight": 1
+  },
+  {
+   "id": "b-0271",
+   "ch": "campus",
+   "text": "race anyone to {place}",
+   "weight": 1
+  },
+  {
+   "id": "b-0283",
+   "ch": "near",
+   "text": "race you to {dest}",
+   "weight": 1
+  },
+  {
+   "id": "b-0284",
+   "ch": "near",
+   "text": "race you to {landmark}",
+   "weight": 1
+  },
+  {
+   "id": "b-0285",
+   "ch": "near",
+   "text": "race to {dest}, ready",
+   "weight": 1
+  },
+  {
+   "id": "b-0286",
+   "ch": "near",
+   "text": "quick race to {dest}, go!",
+   "weight": 1
+  },
+  {
+   "id": "b-0288",
+   "ch": "near",
+   "text": "race to {dest}? last one waves",
+   "weight": 1
+  },
+  {
+   "id": "b-0289",
+   "ch": "near",
+   "text": "first one at {dest} wins",
+   "weight": 1
+  },
+  {
+   "id": "b-0290",
+   "ch": "near",
+   "text": "ready? race to {landmark}",
+   "weight": 1
+  },
+  {
+   "id": "b-0291",
+   "ch": "near",
+   "text": "who is up for a race to {landmark}",
+   "weight": 1
+  },
+  {
+   "id": "b-0292",
+   "ch": "near",
+   "text": "heading to {dest}, picking up speed",
+   "weight": 1
+  },
+  {
+   "id": "b-0293",
+   "ch": "near",
+   "text": "a quick race to {dest}, you in",
+   "weight": 1
+  },
+  {
+   "id": "b-0295",
+   "ch": "campus",
+   "text": "talk to the tour guide by the oldest hall, good first stop",
+   "weight": 1
+  },
+  {
+   "id": "b-0296",
+   "ch": "campus",
+   "text": "the tour guide at the oldest hall has a few good stories",
+   "weight": 1
+  },
+  {
+   "id": "b-0297",
+   "ch": "campus",
+   "text": "{fill:gp_tiphead}: start at the oldest hall and say hi to the guide",
+   "weight": 1
+  },
+  {
+   "id": "b-0298",
+   "ch": "campus",
+   "text": "the lake is a calm place to just sit for a bit",
+   "weight": 1
+  },
+  {
+   "id": "b-0299",
+   "ch": "campus",
+   "text": "the stadium stands are climbable, great view from the top",
+   "weight": 1
+  },
+  {
+   "id": "b-0300",
+   "ch": "campus",
+   "text": "climb the stadium stands, the view is worth it",
+   "weight": 1
+  },
+  {
+   "id": "b-0301",
+   "ch": "campus",
+   "text": "the stadium stands have a great view, try it",
+   "weight": 1
+  },
+  {
+   "id": "b-0302",
+   "ch": "campus",
+   "text": "the stadium stands are a nice place to watch the sky",
+   "weight": 1
+  },
+  {
+   "id": "b-0303",
+   "ch": "campus",
+   "text": "the knowledge center is worth a first visit",
+   "weight": 1
+  },
+  {
+   "id": "b-0304",
+   "ch": "campus",
+   "text": "a barista waits at the student union, say hi",
+   "weight": 1
+  },
+  {
+   "id": "b-0305",
+   "ch": "campus",
+   "text": "there is a groundskeeper by the lake who likes a chat",
+   "weight": 1
+  },
+  {
+   "id": "b-0306",
+   "ch": "campus",
+   "text": "the astronomy volunteer by the planetarium knows a few things",
+   "weight": 1
+  },
+  {
+   "id": "b-0307",
+   "ch": "campus",
+   "text": "a librarian at the knowledge center has hints",
+   "weight": 1
+  },
+  {
+   "id": "b-0308",
+   "ch": "campus",
+   "text": "the coach by the stadium is easy to find",
+   "weight": 1
+  },
+  {
+   "id": "b-0309",
+   "ch": "campus",
+   "text": "someone at the fitness center is friendly, say hi",
+   "weight": 1
+  },
+  {
+   "id": "b-0310",
+   "ch": "campus",
+   "text": "the big arena has someone to chat with, say hi",
+   "weight": 1
+  },
+  {
+   "id": "b-0311",
+   "ch": "campus",
+   "text": "a geology student hangs around the mines building",
+   "weight": 1
+  },
+  {
+   "id": "b-0312",
+   "ch": "campus",
+   "text": "a peer tutor waits at the student achievement center",
+   "weight": 1
+  },
+  {
+   "id": "b-0313",
+   "ch": "campus",
+   "text": "ten characters to meet around campus, making good progress",
+   "weight": 1
+  },
+  {
+   "id": "b-0314",
+   "ch": "campus",
+   "text": "tour guide, barista, coach: who else have you met",
+   "weight": 1
+  },
+  {
+   "id": "b-0315",
+   "ch": "campus",
+   "text": "try the quad first, then work outward",
+   "weight": 1
+  },
+  {
+   "id": "b-0316",
+   "ch": "campus",
+   "text": "follow the paths, they lead to everything",
+   "weight": 1
+  },
+  {
+   "id": "b-0317",
+   "ch": "campus",
+   "text": "the lake loop is a nice slow walk",
+   "weight": 1
+  },
+  {
+   "id": "b-0318",
+   "ch": "campus",
+   "text": "every landmark gives a first-visit bump",
+   "weight": 1
+  },
+  {
+   "id": "b-0319",
+   "ch": "campus",
+   "text": "the mines building is a good photo spot",
+   "weight": 1
+  },
+  {
+   "id": "b-0320",
+   "ch": "campus",
+   "text": "the quad looks best with a few people on it",
+   "weight": 1
+  },
+  {
+   "id": "b-0321",
+   "ch": "campus",
+   "text": "{fill:gp_tiphead}: {fill:gp_spot} is a good place to start",
+   "weight": 1
+  },
+  {
+   "id": "b-0322",
+   "ch": "campus",
+   "text": "{fill:gp_tiphead}: try {fill:gp_spot} next",
+   "weight": 1
+  },
+  {
+   "id": "b-0323",
+   "ch": "campus",
+   "text": "if you are stuck, head to {fill:gp_spot}",
+   "weight": 1
+  },
+  {
+   "id": "b-0324",
+   "ch": "campus",
+   "text": "new here? {fill:gp_spot} is a good first stop",
+   "weight": 1
+  },
+  {
+   "id": "b-0326",
+   "ch": "campus",
+   "text": "if lost, find the quad and start over",
+   "weight": 1
+  },
+  {
+   "id": "b-0327",
+   "ch": "campus",
+   "text": "the view from {fill:gp_spot} is underrated",
+   "weight": 1
+  },
+  {
+   "id": "b-0328",
+   "ch": "campus",
+   "text": "{fill:gp_spot} is quiet most of the time",
+   "weight": 1
+  },
+  {
+   "id": "b-0329",
+   "ch": "campus",
+   "text": "did you try {fill:gp_spot} yet",
+   "weight": 1
+  },
+  {
+   "id": "b-0330",
+   "ch": "campus",
+   "text": "{fill:gp_spot} is my favorite spot so far",
+   "weight": 1
+  },
+  {
+   "id": "b-0331",
+   "ch": "campus",
+   "text": "a quick walk from the quad gets you to the lake",
+   "weight": 1
+  },
+  {
+   "id": "b-0332",
+   "ch": "campus",
+   "text": "from the quad it is a short walk to the oldest hall",
+   "weight": 1
+  },
+  {
+   "id": "b-0335",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     6,
+     11
+    ]
+   },
+   "text": "{fill:gp_tiphead}: mornings are quiet at the lake",
+   "weight": 1
+  },
+  {
+   "id": "b-0336",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     6,
+     11
+    ]
+   },
+   "text": "good morning for the lake loop",
+   "weight": 1
+  },
+  {
+   "id": "b-0337",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     6,
+     11
+    ]
+   },
+   "text": "start the day with the tour guide at the oldest hall",
+   "weight": 1
+  },
+  {
+   "id": "b-0338",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     8,
+     11
+    ]
+   },
+   "text": "morning light on the quad is nice",
+   "weight": 1
+  },
+  {
+   "id": "b-0339",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     6,
+     11
+    ]
+   },
+   "text": "first stop {daypart}: the student union",
+   "weight": 1
+  },
+  {
+   "id": "b-0340",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     6,
+     11
+    ]
+   },
+   "text": "morning view from the stadium stands, try it",
+   "weight": 1
+  },
+  {
+   "id": "b-0341",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     17,
+     20
+    ]
+   },
+   "text": "the evening view from the stadium stands is pretty",
+   "weight": 1
+  },
+  {
+   "id": "b-0342",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     17,
+     23
+    ]
+   },
+   "text": "the planetarium is nice {daypart}",
+   "weight": 1
+  },
+  {
+   "id": "b-0343",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     17,
+     23
+    ]
+   },
+   "text": "quad is lovely {daypart}",
+   "weight": 1
+  },
+  {
+   "id": "b-0344",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     17,
+     23
+    ]
+   },
+   "text": "thinking about the lake loop {daypart}",
+   "weight": 1
+  },
+  {
+   "id": "b-0345",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     17,
+     23
+    ]
+   },
+   "text": "the mines building looks nice {daypart}",
+   "weight": 1
+  },
+  {
+   "id": "b-0346",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     17,
+     23
+    ]
+   },
+   "text": "try the stadium stands {daypart}",
+   "weight": 1
+  },
+  {
+   "id": "b-0347",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     23,
+     4
+    ]
+   },
+   "text": "quiet on the quad {daypart}",
+   "weight": 1
+  },
+  {
+   "id": "b-0348",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     23,
+     4
+    ],
+    "weather": [
+     "clear"
+    ]
+   },
+   "text": "stars from the stadium stands, so clear",
+   "weight": 1
+  },
+  {
+   "id": "b-0349",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     23,
+     4
+    ]
+   },
+   "text": "the lake is calm {daypart}",
+   "weight": 1
+  },
+  {
+   "id": "b-0350",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     23,
+     4
+    ]
+   },
+   "text": "empty paths {daypart}, just me and the lamps",
+   "weight": 1
+  },
+  {
+   "id": "b-0351",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     23,
+     4
+    ]
+   },
+   "text": "nice and still at {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0352",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     23,
+     4
+    ]
+   },
+   "text": "late night wander, {fill:gp_cheer}",
+   "weight": 1
+  },
+  {
+   "id": "b-0353",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     23,
+     4
+    ]
+   },
+   "text": "the quad is empty and peaceful",
+   "weight": 1
+  },
+  {
+   "id": "b-0354",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     23,
+     4
+    ]
+   },
+   "text": "one more loop before bed",
+   "weight": 1
+  },
+  {
+   "id": "b-0355",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     23,
+     4
+    ],
+    "speaker": {
+     "activity": [
+      "walk"
+     ]
+    }
+   },
+   "text": "last walk {daypart}, heading home soon",
+   "weight": 1
+  },
+  {
+   "id": "b-0356",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     23,
+     4
+    ]
+   },
+   "text": "the lamps on the paths look good {daypart}",
+   "weight": 1
+  },
+  {
+   "id": "b-0357",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     23,
+     4
+    ]
+   },
+   "text": "nobody around, perfect for dancing",
+   "weight": 1
+  },
+  {
+   "id": "b-0358",
+   "ch": "near",
+   "text": "{fill:gp_tiphead}: the tour guide at the oldest hall is worth a chat",
+   "weight": 1
+  },
+  {
+   "id": "b-0359",
+   "ch": "near",
+   "text": "have you tried the stadium stands? great view",
+   "weight": 1
+  },
+  {
+   "id": "b-0360",
+   "ch": "near",
+   "text": "the planetarium is a good spot",
+   "weight": 1
+  },
+  {
+   "id": "b-0361",
+   "ch": "near",
+   "text": "manzanita lake is a calm place to visit",
+   "weight": 1
+  },
+  {
+   "id": "b-0362",
+   "ch": "near",
+   "text": "go say hi to the barista at the student union",
+   "weight": 1
+  },
+  {
+   "id": "b-0363",
+   "ch": "near",
+   "text": "if you are new, start at the oldest hall",
+   "weight": 1
+  },
+  {
+   "id": "b-0364",
+   "ch": "near",
+   "text": "first visits give good experience, look around",
+   "weight": 1
+  },
+  {
+   "id": "b-0365",
+   "ch": "near",
+   "text": "you can climb the stadium stands, try it",
+   "weight": 1
+  },
+  {
+   "id": "b-0366",
+   "ch": "near",
+   "text": "{fill:gp_tiphead}: {fill:gp_spot}",
+   "weight": 1
+  },
+  {
+   "id": "b-0367",
+   "ch": "near",
+   "text": "the quad is a nice place to stop",
+   "weight": 1
+  },
+  {
+   "id": "b-0370",
+   "ch": "campus",
+   "text": "the lake sounds good in a bit",
+   "weight": 1
+  },
+  {
+   "id": "b-0371",
+   "ch": "campus",
+   "text": "anyone else out exploring today",
+   "weight": 1
+  },
+  {
+   "id": "b-0372",
+   "ch": "campus",
+   "text": "forming a small group near {here}",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "group": true
+    }
+   }
+  },
+  {
+   "id": "b-0374",
+   "ch": "campus",
+   "text": "off to {dest} for a look",
+   "weight": 1
+  },
+  {
+   "id": "b-0375",
+   "ch": "campus",
+   "text": "who is near {landmark}",
+   "weight": 1
+  },
+  {
+   "id": "b-0377",
+   "ch": "campus",
+   "text": "looking for friends to explore with",
+   "weight": 1
+  },
+  {
+   "id": "b-0378",
+   "ch": "campus",
+   "text": "small group out exploring campus",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "group": true
+    }
+   }
+  },
+  {
+   "id": "b-0380",
+   "ch": "campus",
+   "text": "anyone near {here}? say hi",
+   "weight": 1
+  },
+  {
+   "id": "b-0381",
+   "ch": "campus",
+   "text": "taking a group lap near {here}",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "group": true
+    }
+   }
+  },
+  {
+   "id": "b-0382",
+   "ch": "campus",
+   "text": "small group hanging out near {here}",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "group": true
+    }
+   }
+  },
+  {
+   "id": "b-0384",
+   "ch": "campus",
+   "text": "going to wander around {place} later",
+   "weight": 1
+  },
+  {
+   "id": "b-0387",
+   "ch": "campus",
+   "text": "starting a loop at {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0391",
+   "ch": "campus",
+   "text": "on the way to {dest}, nice and easy",
+   "weight": 1
+  },
+  {
+   "id": "b-0392",
+   "ch": "campus",
+   "text": "anyone for a loop around the lake",
+   "weight": 1
+  },
+  {
+   "id": "b-0393",
+   "ch": "campus",
+   "text": "joining a group sounds nice, who is exploring",
+   "weight": 1
+  },
+  {
+   "id": "b-0394",
+   "ch": "campus",
+   "text": "who has the best route to {landmark}",
+   "weight": 1
+  },
+  {
+   "id": "b-0395",
+   "ch": "campus",
+   "text": "exploring near {here} {daypart}",
+   "weight": 1
+  },
+  {
+   "id": "b-0396",
+   "ch": "campus",
+   "text": "making my way to {dest}",
+   "weight": 1
+  },
+  {
+   "id": "b-0397",
+   "ch": "campus",
+   "text": "next stop {dest}, then the quad",
+   "weight": 1
+  },
+  {
+   "id": "b-0398",
+   "ch": "campus",
+   "text": "group going to {dest}",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "group": true
+    }
+   }
+  },
+  {
+   "id": "b-0399",
+   "ch": "campus",
+   "text": "doing the landmarks one by one",
+   "weight": 1
+  },
+  {
+   "id": "b-0401",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "classchange"
+    ]
+   },
+   "text": "the quad should be calmer after the rush",
+   "weight": 1
+  },
+  {
+   "id": "b-0402",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "classchange"
+    ]
+   },
+   "text": "lots of people around {here}, hi all",
+   "weight": 1
+  },
+  {
+   "id": "b-0403",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "classchange"
+    ]
+   },
+   "text": "busy at {here}, nice to see everyone",
+   "weight": 1
+  },
+  {
+   "id": "b-0405",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "classchange"
+    ]
+   },
+   "text": "busy paths near {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0406",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "classchange"
+    ]
+   },
+   "text": "heading to {dest} with the crowd",
+   "weight": 1
+  },
+  {
+   "id": "b-0407",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "lunch"
+    ]
+   },
+   "text": "lunch break loop around the quad",
+   "weight": 1
+  },
+  {
+   "id": "b-0408",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "lunch"
+    ]
+   },
+   "text": "lunch trip to {dest}",
+   "weight": 1
+  },
+  {
+   "id": "b-0409",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "lunch"
+    ]
+   },
+   "text": "lunch break near {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0410",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "lunch"
+    ]
+   },
+   "text": "quick lunch break, then {landmark}",
+   "weight": 1
+  },
+  {
+   "id": "b-0411",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "lunch"
+    ]
+   },
+   "text": "midday loop past {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0412",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "lunch"
+    ]
+   },
+   "text": "lunch spot by {here} is nice",
+   "weight": 1
+  },
+  {
+   "id": "b-0413",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "lunch"
+    ]
+   },
+   "text": "lunch crowd near {here}, hi all",
+   "weight": 1
+  },
+  {
+   "id": "b-0414",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "afternoon"
+    ]
+   },
+   "text": "afternoon trip to {dest}",
+   "weight": 1
+  },
+  {
+   "id": "b-0415",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "afternoon"
+    ],
+    "weather": [
+     "clear",
+     "cloudy"
+    ]
+   },
+   "text": "nice afternoon for the lake loop",
+   "weight": 1
+  },
+  {
+   "id": "b-0416",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "afternoon"
+    ]
+   },
+   "text": "afternoon wander near {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0417",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "afternoon"
+    ]
+   },
+   "text": "an easy loop through the quad {daypart}",
+   "weight": 1
+  },
+  {
+   "id": "b-0418",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "afternoon"
+    ]
+   },
+   "text": "thinking of {landmark} later",
+   "weight": 1
+  },
+  {
+   "id": "b-0419",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "afternoon"
+    ]
+   },
+   "text": "afternoon explorers, say hi",
+   "weight": 1
+  },
+  {
+   "id": "b-0420",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "evening"
+    ]
+   },
+   "text": "evening loop around the quad",
+   "weight": 1
+  },
+  {
+   "id": "b-0422",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "evening"
+    ]
+   },
+   "text": "evening loop around the lake",
+   "weight": 1
+  },
+  {
+   "id": "b-0423",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "evening"
+    ]
+   },
+   "text": "making my way to {dest} {daypart}",
+   "weight": 1
+  },
+  {
+   "id": "b-0424",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "evening"
+    ]
+   },
+   "text": "quiet evening at {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0425",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "evening"
+    ]
+   },
+   "text": "last stop {daypart}: {landmark}",
+   "weight": 1
+  },
+  {
+   "id": "b-0428",
+   "ch": "near",
+   "text": "bound for {dest}",
+   "weight": 1
+  },
+  {
+   "id": "b-0434",
+   "ch": "near",
+   "text": "exploring around {here}, neat spot",
+   "weight": 1
+  },
+  {
+   "id": "b-0436",
+   "ch": "near",
+   "text": "we are heading to {dest}",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "group": true
+    }
+   }
+  },
+  {
+   "id": "b-0437",
+   "ch": "near",
+   "text": "{dest} next, then we will see",
+   "weight": 1
+  },
+  {
+   "id": "b-0438",
+   "ch": "near",
+   "text": "{dest} is worth a look",
+   "weight": 1
+  },
+  {
+   "id": "b-0444",
+   "ch": "campus",
+   "text": "such a nice crowd out today",
+   "weight": 1,
+   "when": {
+    "mood": [
+     "classchange",
+     "lunch",
+     "afternoon"
+    ]
+   }
+  },
+  {
+   "id": "b-0445",
+   "ch": "campus",
+   "text": "{fill:gp_pleasant}",
+   "weight": 1,
+   "when": {
+    "mood": [
+     "classchange",
+     "lunch",
+     "afternoon"
+    ]
+   }
+  },
+  {
+   "id": "b-0446",
+   "ch": "campus",
+   "text": "the paths are busy and happy",
+   "weight": 1,
+   "when": {
+    "mood": [
+     "classchange",
+     "lunch",
+     "afternoon"
+    ]
+   }
+  },
+  {
+   "id": "b-0447",
+   "ch": "campus",
+   "text": "good vibes on the quad",
+   "weight": 1
+  },
+  {
+   "id": "b-0448",
+   "ch": "campus",
+   "text": "so many friendly waves today",
+   "weight": 1
+  },
+  {
+   "id": "b-0449",
+   "ch": "campus",
+   "text": "a lot of new faces today, welcome!",
+   "weight": 1
+  },
+  {
+   "id": "b-0450",
+   "ch": "campus",
+   "text": "welcome to campus, newcomers",
+   "weight": 1
+  },
+  {
+   "id": "b-0451",
+   "ch": "campus",
+   "text": "hello to everyone walking around",
+   "weight": 1
+  },
+  {
+   "id": "b-0452",
+   "ch": "campus",
+   "text": "{fill:gp_greet}, how is everyone exploring",
+   "weight": 1
+  },
+  {
+   "id": "b-0453",
+   "ch": "campus",
+   "text": "how is everyone doing out there",
+   "weight": 1
+  },
+  {
+   "id": "b-0454",
+   "ch": "campus",
+   "text": "nice day for a walk",
+   "weight": 1,
+   "when": {
+    "weather": [
+     "clear",
+     "cloudy"
+    ],
+    "hours": [
+     8,
+     17
+    ]
+   }
+  },
+  {
+   "id": "b-0455",
+   "ch": "campus",
+   "text": "feeling good about exploring today",
+   "weight": 1
+  },
+  {
+   "id": "b-0456",
+   "ch": "campus",
+   "text": "there is always one more spot to find",
+   "weight": 1
+  },
+  {
+   "id": "b-0457",
+   "ch": "campus",
+   "text": "map is big but friendly",
+   "weight": 1
+  },
+  {
+   "id": "b-0458",
+   "ch": "campus",
+   "text": "just {fill:gp_walkword}, enjoying the view",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "activity": [
+      "walk"
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0459",
+   "ch": "campus",
+   "text": "taking my time today, no rush",
+   "weight": 1
+  },
+  {
+   "id": "b-0460",
+   "ch": "campus",
+   "text": "every corner has something new",
+   "weight": 1
+  },
+  {
+   "id": "b-0461",
+   "ch": "campus",
+   "text": "small detail in the buildings made me smile",
+   "weight": 1
+  },
+  {
+   "id": "b-0462",
+   "ch": "campus",
+   "text": "you can see the mountains from the quad on clear days",
+   "weight": 1
+  },
+  {
+   "id": "b-0463",
+   "ch": "campus",
+   "text": "i like how the paths curve here",
+   "weight": 1
+  },
+  {
+   "id": "b-0464",
+   "ch": "campus",
+   "text": "i just keep taking new paths",
+   "weight": 1
+  },
+  {
+   "id": "b-0465",
+   "ch": "campus",
+   "text": "what a place to wander",
+   "weight": 1
+  },
+  {
+   "id": "b-0466",
+   "ch": "campus",
+   "text": "paths are smooth today",
+   "weight": 1
+  },
+  {
+   "id": "b-0467",
+   "ch": "campus",
+   "text": "good luck to the first-timers",
+   "weight": 1
+  },
+  {
+   "id": "b-0468",
+   "ch": "campus",
+   "text": "{fill:gp_bye}",
+   "weight": 1,
+   "when": {
+    "leaving": true
+   }
+  },
+  {
+   "id": "b-0469",
+   "ch": "campus",
+   "text": "back from a long walk, hi",
+   "weight": 1
+  },
+  {
+   "id": "b-0470",
+   "ch": "campus",
+   "text": "ok back to exploring",
+   "weight": 1
+  },
+  {
+   "id": "b-0471",
+   "ch": "campus",
+   "text": "one more loop and then a break",
+   "weight": 1
+  },
+  {
+   "id": "b-0472",
+   "ch": "campus",
+   "text": "good luck, everyone, find new places",
+   "weight": 1
+  },
+  {
+   "id": "b-0473",
+   "ch": "campus",
+   "text": "stay curious, keep walking",
+   "weight": 1
+  },
+  {
+   "id": "b-0474",
+   "ch": "campus",
+   "text": "learning the map one path at a time",
+   "weight": 1
+  },
+  {
+   "id": "b-0475",
+   "ch": "campus",
+   "text": "anyone else still lost around {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0476",
+   "ch": "campus",
+   "text": "where am i? near {here}, i think",
+   "weight": 1
+  },
+  {
+   "id": "b-0477",
+   "ch": "campus",
+   "text": "figuring out {here} still",
+   "weight": 1
+  },
+  {
+   "id": "b-0478",
+   "ch": "campus",
+   "text": "this part of the map is great",
+   "weight": 1
+  },
+  {
+   "id": "b-0479",
+   "ch": "campus",
+   "text": "{fill:gp_wow}, {here} looks great right now",
+   "weight": 1
+  },
+  {
+   "id": "b-0480",
+   "ch": "campus",
+   "text": "{fill:gp_laugh}, got lost again near {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0481",
+   "ch": "campus",
+   "text": "turned the wrong way again, {fill:gp_laugh}",
+   "weight": 1
+  },
+  {
+   "id": "b-0482",
+   "ch": "campus",
+   "text": "walked a loop and ended up at {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0483",
+   "ch": "campus",
+   "text": "oh nice, {here} is closer than i thought",
+   "weight": 1
+  },
+  {
+   "id": "b-0484",
+   "ch": "campus",
+   "text": "ok {here} is prettier than i expected",
+   "weight": 1
+  },
+  {
+   "id": "b-0485",
+   "ch": "campus",
+   "text": "just strolling past {here}",
+   "weight": 1,
+   "when": {
+    "speaker": {
+     "activity": [
+      "walk"
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-0486",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     5,
+     10
+    ]
+   },
+   "text": "good morning, everyone",
+   "weight": 1
+  },
+  {
+   "id": "b-0487",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     5,
+     10
+    ]
+   },
+   "text": "morning walkers, hello",
+   "weight": 1
+  },
+  {
+   "id": "b-0488",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     5,
+     10
+    ]
+   },
+   "text": "early start for me today",
+   "weight": 1
+  },
+  {
+   "id": "b-0489",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     5,
+     10
+    ]
+   },
+   "text": "first lap of the day, {fill:gp_greet}",
+   "weight": 1
+  },
+  {
+   "id": "b-0490",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     5,
+     10
+    ]
+   },
+   "text": "fresh start {daypart}, {fill:gp_greet}",
+   "weight": 1
+  },
+  {
+   "id": "b-0491",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     5,
+     10
+    ]
+   },
+   "text": "morning crowd is small and friendly",
+   "weight": 1
+  },
+  {
+   "id": "b-0493",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     5,
+     10
+    ]
+   },
+   "text": "{daypart} is a good time to explore",
+   "weight": 1
+  },
+  {
+   "id": "b-0494",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     5,
+     10
+    ]
+   },
+   "text": "up early to get some levels",
+   "weight": 1
+  },
+  {
+   "id": "b-0495",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     11,
+     14
+    ]
+   },
+   "text": "around midday and the paths are busy",
+   "weight": 1
+  },
+  {
+   "id": "b-0496",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     11,
+     14
+    ]
+   },
+   "text": "{fill:gp_greet}, lunch crowd",
+   "weight": 1
+  },
+  {
+   "id": "b-0497",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     11,
+     14
+    ],
+    "weather": [
+     "clear"
+    ]
+   },
+   "text": "midday near {here}, bright out there",
+   "weight": 1
+  },
+  {
+   "id": "b-0498",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     11,
+     14
+    ],
+    "speaker": {
+     "activity": [
+      "walk"
+     ]
+    }
+   },
+   "text": "quick walk before the next stop",
+   "weight": 1
+  },
+  {
+   "id": "b-0499",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     11,
+     14
+    ]
+   },
+   "text": "a lot going on at {here} right now",
+   "weight": 1
+  },
+  {
+   "id": "b-0500",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     11,
+     14
+    ],
+    "speaker": {
+     "activity": [
+      "stand",
+      "sit",
+      "idle"
+     ]
+    }
+   },
+   "text": "nice break from the walk at {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0501",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     13,
+     16
+    ]
+   },
+   "text": "{fill:gp_greet}, afternoon walkers",
+   "weight": 1
+  },
+  {
+   "id": "b-0502",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     13,
+     16
+    ],
+    "weather": [
+     "clear",
+     "cloudy"
+    ]
+   },
+   "text": "good afternoon for a loop",
+   "weight": 1
+  },
+  {
+   "id": "b-0503",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     13,
+     16
+    ]
+   },
+   "text": "afternoon on the quad is lovely",
+   "weight": 1
+  },
+  {
+   "id": "b-0504",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     13,
+     16
+    ],
+    "speaker": {
+     "activity": [
+      "walk"
+     ]
+    }
+   },
+   "text": "slow afternoon, easy walk",
+   "weight": 1
+  },
+  {
+   "id": "b-0505",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     14,
+     18
+    ]
+   },
+   "text": "lots of space {daypart}, easy to explore",
+   "weight": 1
+  },
+  {
+   "id": "b-0506",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     13,
+     15
+    ],
+    "weather": [
+     "clear"
+    ]
+   },
+   "text": "afternoon light on the buildings is so nice",
+   "weight": 1
+  },
+  {
+   "id": "b-0507",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     18,
+     22
+    ]
+   },
+   "text": "{fill:gp_greet}, evening walkers",
+   "weight": 1
+  },
+  {
+   "id": "b-0508",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     18,
+     22
+    ]
+   },
+   "text": "good evening, all",
+   "weight": 1
+  },
+  {
+   "id": "b-0509",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     18,
+     22
+    ]
+   },
+   "text": "evening on the quad is nice",
+   "weight": 1
+  },
+  {
+   "id": "b-0510",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     21,
+     22
+    ]
+   },
+   "text": "the campus lights look nice {daypart}",
+   "weight": 1
+  },
+  {
+   "id": "b-0511",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     18,
+     22
+    ]
+   },
+   "text": "the paths are quieter {daypart}",
+   "weight": 1
+  },
+  {
+   "id": "b-0512",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     18,
+     22
+    ]
+   },
+   "text": "nice to wander {daypart}",
+   "weight": 1
+  },
+  {
+   "id": "b-0513",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     18,
+     22
+    ]
+   },
+   "text": "{daypart} is a good time for the lake",
+   "weight": 1
+  },
+  {
+   "id": "b-0514",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     4
+    ]
+   },
+   "text": "{fill:gp_greet} night owls",
+   "weight": 1
+  },
+  {
+   "id": "b-0515",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     5
+    ]
+   },
+   "text": "still up, still exploring",
+   "weight": 1
+  },
+  {
+   "id": "b-0516",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     4
+    ],
+    "speaker": {
+     "activity": [
+      "walk"
+     ]
+    }
+   },
+   "text": "night walk, {fill:gp_greet}",
+   "weight": 1
+  },
+  {
+   "id": "b-0517",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     5
+    ]
+   },
+   "text": "it is {hour} and i am still exploring",
+   "weight": 1
+  },
+  {
+   "id": "b-0518",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     5
+    ]
+   },
+   "text": "quiet hours, my favorite time",
+   "weight": 1
+  },
+  {
+   "id": "b-0520",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     5
+    ]
+   },
+   "text": "the campus feels bigger {daypart}",
+   "weight": 1
+  },
+  {
+   "id": "b-0521",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     5
+    ]
+   },
+   "text": "just a few of us out, nice",
+   "weight": 1
+  },
+  {
+   "id": "b-0522",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     5
+    ]
+   },
+   "text": "{fill:gp_greet}, anyone else awake",
+   "weight": 1
+  },
+  {
+   "id": "b-0523",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     5
+    ]
+   },
+   "text": "one more discovery then i head off",
+   "weight": 1
+  },
+  {
+   "id": "b-0524",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     4
+    ]
+   },
+   "text": "late night loop, no rush",
+   "weight": 1
+  },
+  {
+   "id": "b-0525",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     5
+    ],
+    "speaker": {
+     "activity": [
+      "walk"
+     ]
+    }
+   },
+   "text": "a calm walk {daypart}, {fill:gp_cheer}",
+   "weight": 1
+  },
+  {
+   "id": "b-0526",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     5
+    ],
+    "leaving": true
+   },
+   "text": "one last wave before i go",
+   "weight": 1,
+   "emote": "wave"
+  },
+  {
+   "id": "b-0527",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     5
+    ]
+   },
+   "text": "quiet {daypart}, just wandering",
+   "weight": 1
+  },
+  {
+   "id": "b-0528",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     4
+    ]
+   },
+   "text": "night view from {here}, so still",
+   "weight": 1
+  },
+  {
+   "id": "b-0529",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     4
+    ],
+    "leaving": true
+   },
+   "text": "goodnight, everyone",
+   "weight": 1
+  },
+  {
+   "id": "b-0530",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     5
+    ],
+    "leaving": true
+   },
+   "text": "heading out soon, {fill:gp_bye}",
+   "weight": 1
+  },
+  {
+   "id": "b-0531",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     4
+    ],
+    "speaker": {
+     "activity": [
+      "walk"
+     ]
+    }
+   },
+   "text": "night walk, hello to the other owls",
+   "weight": 1
+  },
+  {
+   "id": "b-0532",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "late"
+    ]
+   },
+   "text": "the quad is calm {daypart}",
+   "weight": 1
+  },
+  {
+   "id": "b-0533",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "late"
+    ],
+    "hours": [
+     22,
+     4
+    ]
+   },
+   "text": "a few lights on, a few of us out, nice",
+   "weight": 1
+  },
+  {
+   "id": "b-0534",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "late"
+    ],
+    "hours": [
+     22,
+     4
+    ]
+   },
+   "text": "night loop around {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0535",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "late"
+    ]
+   },
+   "text": "peaceful at {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0536",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "late"
+    ]
+   },
+   "text": "late and quiet, just how i like it",
+   "weight": 1
+  },
+  {
+   "id": "b-0537",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "late"
+    ]
+   },
+   "text": "who is awake at {hour}? say hi",
+   "weight": 1
+  },
+  {
+   "id": "b-0538",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "rain"
+    ]
+   },
+   "text": "level {level} in the {weather}, worth it",
+   "weight": 1
+  },
+  {
+   "id": "b-0539",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "rain"
+    ]
+   },
+   "text": "still exploring in the {weather}, the quad is quiet",
+   "weight": 1
+  },
+  {
+   "id": "b-0540",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "rain"
+    ]
+   },
+   "text": "dancing in the {weather} near {here}",
+   "weight": 1,
+   "emote": "dance"
+  },
+  {
+   "id": "b-0542",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "rain"
+    ]
+   },
+   "text": "exploring in the {weather} is neat",
+   "weight": 1
+  },
+  {
+   "id": "b-0543",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "rain"
+    ]
+   },
+   "text": "the {weather} did not stop me, found {discovery}",
+   "weight": 1
+  },
+  {
+   "id": "b-0544",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "snow"
+    ]
+   },
+   "text": "snow on the quad, best time for a walk",
+   "weight": 1
+  },
+  {
+   "id": "b-0545",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "snow"
+    ]
+   },
+   "text": "level {level} in the {weather}, wow",
+   "weight": 1
+  },
+  {
+   "id": "b-0546",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "snow"
+    ]
+   },
+   "text": "the lake in the {weather} is so pretty",
+   "weight": 1
+  },
+  {
+   "id": "b-0547",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "snow"
+    ]
+   },
+   "text": "the stadium stands in the {weather}, great view",
+   "weight": 1
+  },
+  {
+   "id": "b-0548",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "snow"
+    ]
+   },
+   "text": "dancing in the {weather} by {here}",
+   "weight": 1,
+   "emote": "dance"
+  },
+  {
+   "id": "b-0549",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "snow"
+    ]
+   },
+   "text": "quiet paths in the {weather}, i like it",
+   "weight": 1
+  },
+  {
+   "id": "b-0550",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "clear"
+    ]
+   },
+   "text": "clear skies, perfect for the stadium stands",
+   "weight": 1
+  },
+  {
+   "id": "b-0551",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "clear"
+    ],
+    "hours": [
+     8,
+     17
+    ]
+   },
+   "text": "level {level} under {weather}, good day",
+   "weight": 1
+  },
+  {
+   "id": "b-0552",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "clear"
+    ]
+   },
+   "text": "the lake is gorgeous under {weather}",
+   "weight": 1
+  },
+  {
+   "id": "b-0553",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "clear"
+    ]
+   },
+   "text": "exploring under {weather}, {fill:gp_cheer}",
+   "weight": 1
+  },
+  {
+   "id": "b-0554",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "clear"
+    ]
+   },
+   "text": "dance party on the quad, {weather} and all",
+   "weight": 1
+  },
+  {
+   "id": "b-0555",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "clear"
+    ],
+    "hours": [
+     8,
+     17
+    ]
+   },
+   "text": "great view for exploring, {weather} everywhere",
+   "weight": 1
+  },
+  {
+   "id": "b-0556",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "hot"
+    ],
+    "hours": [
+     10,
+     18
+    ]
+   },
+   "text": "warm out, {temp}, shade by the lake sounds good",
+   "weight": 1
+  },
+  {
+   "id": "b-0557",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "hot"
+    ],
+    "speaker": {
+     "activity": [
+      "sit",
+      "stand",
+      "idle"
+     ]
+    }
+   },
+   "text": "level {level} and {temp}, taking a break by {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0558",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "hot"
+    ],
+    "hours": [
+     10,
+     18
+    ]
+   },
+   "text": "warm trip to {dest}, the shade is welcome",
+   "weight": 1
+  },
+  {
+   "id": "b-0559",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "hot"
+    ],
+    "hours": [
+     10,
+     18
+    ]
+   },
+   "text": "looking for shade near {here}",
+   "weight": 1
+  },
+  {
+   "id": "b-0560",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "hot"
+    ],
+    "hours": [
+     10,
+     18
+    ]
+   },
+   "text": "shade is the plan at {temp}",
+   "weight": 1
+  },
+  {
+   "id": "b-0561",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "cold"
+    ]
+   },
+   "text": "cold out, {temp}, but the quad looks great",
+   "weight": 1
+  },
+  {
+   "id": "b-0562",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "cold"
+    ]
+   },
+   "text": "level {level} and {temp}, brisk out",
+   "weight": 1
+  },
+  {
+   "id": "b-0563",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "cold"
+    ]
+   },
+   "text": "bundled up and exploring, {temp}",
+   "weight": 1
+  },
+  {
+   "id": "b-0564",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "cold"
+    ]
+   },
+   "text": "brisk trip to {dest}, {temp}",
+   "weight": 1
+  },
+  {
+   "id": "b-0565",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "cold"
+    ]
+   },
+   "text": "chilly at {temp}, a loop will warm me up",
+   "weight": 1
+  },
+  {
+   "id": "b-0566",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "windy"
+    ]
+   },
+   "text": "windy on the quad, hold on to your hat",
+   "weight": 1
+  },
+  {
+   "id": "b-0567",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "windy"
+    ]
+   },
+   "text": "windy trip to {dest}",
+   "weight": 1
+  },
+  {
+   "id": "b-0568",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "windy"
+    ]
+   },
+   "text": "wind at {here} is strong, still exploring",
+   "weight": 1
+  },
+  {
+   "id": "b-0569",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "windy"
+    ]
+   },
+   "text": "pennants are flapping on the quad",
+   "weight": 1
+  },
+  {
+   "id": "b-0570",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "fog"
+    ]
+   },
+   "text": "fog on the quad, so quiet",
+   "weight": 1
+  },
+  {
+   "id": "b-0571",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "fog"
+    ],
+    "hours": [
+     21,
+     4
+    ]
+   },
+   "text": "foggy trip to {dest}, the lamps look pretty",
+   "weight": 1
+  },
+  {
+   "id": "b-0572",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "fog"
+    ]
+   },
+   "text": "the lake is hidden in the {weather}",
+   "weight": 1
+  },
+  {
+   "id": "b-0573",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "fog"
+    ]
+   },
+   "text": "taking it slow in the {weather}",
+   "weight": 1
+  },
+  {
+   "id": "b-0574",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "cloudy"
+    ]
+   },
+   "text": "level {level} under the {weather}, still good",
+   "weight": 1
+  },
+  {
+   "id": "b-0575",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "cloudy"
+    ],
+    "speaker": {
+     "activity": [
+      "walk"
+     ]
+    }
+   },
+   "text": "walking under the {weather}, {fill:gp_cheer}",
+   "weight": 1
+  },
+  {
+   "id": "b-0576",
+   "ch": "campus",
+   "when": {
+    "weather": [
+     "cloudy"
+    ]
+   },
+   "text": "quiet paths under the {weather}",
+   "weight": 1
+  }
+ ],
+ "exchanges": [
+  {
+   "id": "b-x001",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "how do you level so fast?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "new landmarks give the most, i found"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ah ok, going exploring then"
+    }
+   ]
+  },
+  {
+   "id": "b-x002",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "what level are you at?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "level {level} now, you?"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}, i am close behind"
+    }
+   ]
+  },
+  {
+   "id": "b-x003",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "anyone else about to level up?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "one more building for me"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "same here, race you to {landmark}"
+    }
+   ],
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-x004",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "just hit level {level}!"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{fill:gp_cheer}, congrats"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ],
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-x005",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "which gives more, distance or first visits?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "first visits, by far"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ok, new places then"
+    }
+   ]
+  },
+  {
+   "id": "b-x006",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "is the level up toast the same for everyone?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "think so, it is short and quiet"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "nice, i like that"
+    }
+   ],
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-x007",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "level {level}, finally"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{fill:gp_cheer}, welcome to the club"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ha, thanks, onward"
+    }
+   ],
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-x008",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "how many places have you found so far?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "a lot, but there is always more"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "true, i will keep walking"
+    }
+   ]
+  },
+  {
+   "id": "b-x009",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "{name}, what level are you?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "level {level}, you?"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}, still working on mine"
+    }
+   ]
+  },
+  {
+   "id": "b-x010",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "i am stuck on one level, ideas?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "visit a landmark you have not seen yet"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}, going to {landmark}"
+    }
+   ]
+  },
+  {
+   "id": "b-x011",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "do talkable characters give experience?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, the first chat with each does"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ok, going to find the tour guide"
+    }
+   ]
+  },
+  {
+   "id": "b-x012",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "how many characters did you meet?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "a few, the barista was nice"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "i am going there next"
+    }
+   ]
+  },
+  {
+   "id": "b-x013",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "where did you find {discovery}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "just follow the paths from the quad"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}, going now"
+    }
+   ]
+  },
+  {
+   "id": "b-x014",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "has anyone been to {place} yet?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, it is quiet and worth a visit"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ok, heading over"
+    }
+   ]
+  },
+  {
+   "id": "b-x016",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "what is a good first stop for a newcomer?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "the tour guide at the oldest hall"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}, going there"
+    }
+   ]
+  },
+  {
+   "id": "b-x017",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "i keep missing the lake, where is it?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "it is right by the quad, follow the paths"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ]
+  },
+  {
+   "id": "b-x018",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "found {discovery}! what is next?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "try the stadium stands"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ooh, good idea"
+    }
+   ]
+  },
+  {
+   "id": "b-x019",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "who knows a quiet spot?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "the lake is calm"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}, going there"
+    }
+   ]
+  },
+  {
+   "id": "b-x020",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "is {landmark} worth visiting?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, first visit gives a nice boost"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "perfect, on my way"
+    }
+   ]
+  },
+  {
+   "id": "b-x021",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "what is the best view on campus?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "the stadium stands, hands down"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}, climbing up"
+    }
+   ]
+  },
+  {
+   "id": "b-x022",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "is it true you can climb the stadium stands?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, the view from the top is great"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "going now, {fill:gp_thanks}"
+    }
+   ]
+  },
+  {
+   "id": "b-x023",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "any hidden spots near {here}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "check behind the buildings, i found one"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ok, will look"
+    }
+   ]
+  },
+  {
+   "id": "b-x024",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "what did you discover last?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{discovery}, you will like it"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}, adding it to my list"
+    }
+   ]
+  },
+  {
+   "id": "b-x026",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "how do i get to {landmark}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "follow the main paths and watch the labels"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}, found it"
+    }
+   ]
+  },
+  {
+   "id": "b-x042",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "which of the four should i pick?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "warden looks sturdy, sage has a lantern"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ooh, sage then"
+    }
+   ]
+  },
+  {
+   "id": "b-x043",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "student look or adventurer?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "adventurer if you want cloaks, student if you like it clean"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}, going adventurer"
+    }
+   ]
+  },
+  {
+   "id": "b-x045",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "where do i change my banner?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "press C for the character sheet, the banner is there"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ]
+  },
+  {
+   "id": "b-x046",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "what does the pathfinder look like?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "light gear and a half mask"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}, sounds good"
+    }
+   ]
+  },
+  {
+   "id": "b-x047",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "what does the mender look like?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "sashes and charms, very colorful"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "nice, i like that"
+    }
+   ]
+  },
+  {
+   "id": "b-x048",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "is the sage look worth it?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "the lantern glows at night, yes"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ok, choosing sage"
+    }
+   ]
+  },
+  {
+   "id": "b-x049",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "what does the warden carry?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "a banner pole and a steady look"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ok, nice and calm"
+    }
+   ]
+  },
+  {
+   "id": "b-x050",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "can i switch looks later?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "you can change banners anytime, or switch looks on the title screen"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ]
+  },
+  {
+   "id": "b-x051",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "do colourways matter?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "just for style, pick what you like"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ]
+  },
+  {
+   "id": "b-x053",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "is the name tag color the banner?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, it follows the college you pick"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ah nice"
+    }
+   ]
+  },
+  {
+   "id": "b-x054",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "what is {fill:gp_cls} like?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "good looks, you will like it"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}, trying it"
+    }
+   ]
+  },
+  {
+   "id": "b-x058",
+   "ch": "near",
+   "turns": [
+    {
+     "who": "A",
+     "text": "{fill:gp_greet}, nice colors"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{fill:gp_thanks}, you too"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_laugh}"
+    }
+   ]
+  },
+  {
+   "id": "b-x063",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "anyone up for a dance?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, at the quad in a minute"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "see you there"
+    }
+   ]
+  },
+  {
+   "id": "b-x064",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "dance party on the quad!"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "on my way"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}, bring friends"
+    }
+   ]
+  },
+  {
+   "id": "b-x065",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "wave if you read this"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "wave!",
+     "emote": "wave"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_laugh}, hi"
+    }
+   ]
+  },
+  {
+   "id": "b-x066",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "who has the best dance?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "mine, obviously"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_laugh}"
+    }
+   ]
+  },
+  {
+   "id": "b-x067",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "what is your favorite emote?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "dance, the clap is close"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}"
+    }
+   ]
+  },
+  {
+   "id": "b-x068",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "try the clap emote"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "ok, clap clap",
+     "emote": "clap"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_laugh}"
+    }
+   ]
+  },
+  {
+   "id": "b-x069",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "everyone cheer on three"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "one, two, three"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}!"
+    }
+   ]
+  },
+  {
+   "id": "b-x070",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "i keep waving and nobody waves back"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "wave!",
+     "emote": "wave"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}!"
+    }
+   ]
+  },
+  {
+   "id": "b-x071",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "is the sit emote good for resting?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, sit by the lake"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ]
+  },
+  {
+   "id": "b-x072",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "where is a good spot to dance?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "the quad, wide and flat"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}"
+    }
+   ]
+  },
+  {
+   "id": "b-x073",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "{name}, do a dance?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{fill:gp_laugh}, ok one dance"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}"
+    }
+   ]
+  },
+  {
+   "id": "b-x074",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "group dance by {here}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "count me in"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "three, two, one, dance"
+    }
+   ]
+  },
+  {
+   "id": "b-x075",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "who wants a cheer for their level?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "me, level {level}"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "cheers, well done"
+    }
+   ]
+  },
+  {
+   "id": "b-x076",
+   "ch": "near",
+   "turns": [
+    {
+     "who": "A",
+     "text": "wave!",
+     "emote": "wave"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "wave back!",
+     "emote": "wave"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_laugh}"
+    }
+   ]
+  },
+  {
+   "id": "b-x077",
+   "ch": "near",
+   "turns": [
+    {
+     "who": "A",
+     "text": "{fill:gp_greet}!"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{fill:gp_greet}, how is it going"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}, good walk"
+    }
+   ],
+   "when": {
+    "speaker": {
+     "activity": [
+      "walk"
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-x078",
+   "ch": "near",
+   "turns": [
+    {
+     "who": "A",
+     "text": "nice dance"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{fill:gp_laugh}, that was fun to watch"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_laugh}"
+    }
+   ],
+   "when": {
+    "reply": [
+     "dance"
+    ]
+   }
+  },
+  {
+   "id": "b-x080",
+   "ch": "near",
+   "turns": [
+    {
+     "who": "A",
+     "text": "clap for the new level"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "clap clap",
+     "emote": "clap"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ],
+   "when": {
+    "speaker": {
+     "level": [
+      2,
+      60
+     ]
+    }
+   }
+  },
+  {
+   "id": "b-x083",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "race to {landmark}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "on three, go"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "one, two, three, go"
+    }
+   ]
+  },
+  {
+   "id": "b-x085",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "who is fastest here?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "me, i think"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "race to {landmark} to find out"
+    }
+   ]
+  },
+  {
+   "id": "b-x086",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "race you to {dest}"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "you are on"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ready, go"
+    }
+   ]
+  },
+  {
+   "id": "b-x087",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "first to {landmark} wins"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "accepted"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "go go go"
+    }
+   ]
+  },
+  {
+   "id": "b-x088",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "i won the race to {landmark}!"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{fill:gp_cheer}, rematch?"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "rematch at the quad"
+    }
+   ]
+  },
+  {
+   "id": "b-x089",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "can anyone beat me to {landmark}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "i can try"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ok, three, two, one"
+    }
+   ]
+  },
+  {
+   "id": "b-x090",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "who is racing to {place}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "count me in"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "meet at the start line"
+    }
+   ]
+  },
+  {
+   "id": "b-x091",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "{fill:gp_greet}, ready for a race?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "always, where to?"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{landmark}, go in five"
+    }
+   ]
+  },
+  {
+   "id": "b-x094",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "how about a race to {landmark}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "sure, last one waves"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "deal"
+    }
+   ]
+  },
+  {
+   "id": "b-x095",
+   "ch": "near",
+   "turns": [
+    {
+     "who": "A",
+     "text": "race you to {dest}"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "you are on"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "go!"
+    }
+   ]
+  },
+  {
+   "id": "b-x096",
+   "ch": "near",
+   "turns": [
+    {
+     "who": "A",
+     "text": "race to {landmark}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "ready when you are"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "go on three"
+    }
+   ]
+  },
+  {
+   "id": "b-x097",
+   "ch": "near",
+   "turns": [
+    {
+     "who": "A",
+     "text": "{fill:gp_greet}, a quick race?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "sure, to where?"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{dest}, go!"
+    }
+   ]
+  },
+  {
+   "id": "b-x100",
+   "ch": "near",
+   "turns": [
+    {
+     "who": "A",
+     "text": "want to race to {dest}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{fill:gp_ack}"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "go"
+    }
+   ]
+  },
+  {
+   "id": "b-x101",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "what do i do first?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "say hi to the tour guide by the oldest hall"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}, going"
+    }
+   ]
+  },
+  {
+   "id": "b-x102",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "any tips for a first day?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "walk to the lake, climb the stadium stands"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}, will do"
+    }
+   ]
+  },
+  {
+   "id": "b-x103",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "how do i find the guide?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "look near the oldest hall on the quad"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}, found it"
+    }
+   ]
+  },
+  {
+   "id": "b-x104",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "are the stadium stands climbable?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, go all the way up"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ]
+  },
+  {
+   "id": "b-x106",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "what is by the lake?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "a groundskeeper and a calm spot to sit"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}, going there"
+    }
+   ]
+  },
+  {
+   "id": "b-x107",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "who is at the student union?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "a barista, say hi"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}"
+    }
+   ]
+  },
+  {
+   "id": "b-x108",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "what is a good route to {landmark}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "follow the main path from the quad"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ]
+  },
+  {
+   "id": "b-x109",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "is the quad good for meeting?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, central and easy to find"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "meet there in five"
+    }
+   ]
+  },
+  {
+   "id": "b-x110",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "anything to do at night?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "the stadium stands on a clear night, great view"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "good idea, on my way"
+    }
+   ],
+   "when": {
+    "hours": [
+     21,
+     4
+    ],
+    "weather": [
+     "clear"
+    ]
+   }
+  },
+  {
+   "id": "b-x111",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "what should i visit next?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "try {fill:gp_spot}"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ]
+  },
+  {
+   "id": "b-x112",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "is it worth walking to the stadium?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, the stands have a view"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ok, going now"
+    }
+   ]
+  },
+  {
+   "id": "b-x113",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "where is the fitness center?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "close to the student union"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ]
+  },
+  {
+   "id": "b-x114",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "where can i find the big arena?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "not far from the student union"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ]
+  },
+  {
+   "id": "b-x115",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "where is the knowledge center?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "near the student union, big building"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ]
+  },
+  {
+   "id": "b-x116",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "meet at the quad?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, five minutes"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "see you there"
+    }
+   ]
+  },
+  {
+   "id": "b-x119",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "who is near {here}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "i'm over by {here}"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_ack}, coming over"
+    }
+   ]
+  },
+  {
+   "id": "b-x122",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "where is everyone going?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{dest}, you?"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ok, enjoy it"
+    }
+   ]
+  },
+  {
+   "id": "b-x123",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "forming a group at the quad"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "count me in"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "the more the better"
+    }
+   ],
+   "when": {
+    "speaker": {
+     "group": true
+    }
+   }
+  },
+  {
+   "id": "b-x124",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "do you want to see {landmark}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, first visit for me"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}, worth the trip"
+    }
+   ]
+  },
+  {
+   "id": "b-x126",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "ready to go?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{fill:gp_ack}"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "let us go"
+    }
+   ]
+  },
+  {
+   "id": "b-x127",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "where should we go first?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "the quad, then the lake"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "sounds like a plan"
+    }
+   ]
+  },
+  {
+   "id": "b-x129",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "i lost the group, where is everyone?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "not sure, try the map"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}, will do"
+    }
+   ]
+  },
+  {
+   "id": "b-x134",
+   "ch": "near",
+   "turns": [
+    {
+     "who": "A",
+     "text": "where are you heading?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{dest}, you?"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}, enjoy it"
+    }
+   ]
+  },
+  {
+   "id": "b-x135",
+   "ch": "near",
+   "turns": [
+    {
+     "who": "A",
+     "text": "are you new here?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, just exploring"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "start at the oldest hall, say hi to the guide"
+    }
+   ]
+  },
+  {
+   "id": "b-x137",
+   "ch": "near",
+   "turns": [
+    {
+     "who": "A",
+     "text": "do you know the way to {landmark}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "check the map, it is marked"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ]
+  },
+  {
+   "id": "b-x140",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "{fill:gp_greet}, how is everyone?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "good, just exploring"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "same here"
+    }
+   ]
+  },
+  {
+   "id": "b-x141",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "nice crowd today"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, lots of waves"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}"
+    }
+   ],
+   "when": {
+    "mood": [
+     "classchange",
+     "lunch",
+     "afternoon"
+    ]
+   }
+  },
+  {
+   "id": "b-x142",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "i got lost again"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{fill:gp_laugh}, same, try the paths from the quad"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ]
+  },
+  {
+   "id": "b-x143",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "walking loops makes me feel at home"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "ha, same, the map is cozy"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}"
+    }
+   ]
+  },
+  {
+   "id": "b-x144",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "what are you up to?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "just exploring {here}, you?"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "heading to {dest}"
+    }
+   ]
+  },
+  {
+   "id": "b-x145",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "beautiful spot at {here}"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, it is one of my favorites"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}"
+    }
+   ]
+  },
+  {
+   "id": "b-x146",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "good luck, new folks"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{fill:gp_thanks}, we need it"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_laugh}"
+    }
+   ]
+  },
+  {
+   "id": "b-x147",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "i like how calm the paths are"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "same, it is relaxing"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}"
+    }
+   ]
+  },
+  {
+   "id": "b-x148",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "{name}, good to see you"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{fill:gp_greet}, same here"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}"
+    }
+   ]
+  },
+  {
+   "id": "b-x149",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "how is the walk to {dest}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "easy, take the main path"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ]
+  },
+  {
+   "id": "b-x150",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "is it just me or is it quiet?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "a bit, but it is nice"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "true, peaceful"
+    }
+   ]
+  },
+  {
+   "id": "b-x151",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "what is your favorite place so far?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "the lake, calm and pretty"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}, adding it to my list"
+    }
+   ]
+  },
+  {
+   "id": "b-x152",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "are you also trying to see everything?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "trying, there is so much"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}, good luck"
+    }
+   ]
+  },
+  {
+   "id": "b-x153",
+   "ch": "campus",
+   "turns": [
+    {
+     "who": "A",
+     "text": "what are you up to {daypart}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "just taking a break"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ok, enjoy"
+    }
+   ]
+  },
+  {
+   "id": "b-x154",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     4
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "who is awake at {hour}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "me, just out and about"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}, night owls"
+    }
+   ]
+  },
+  {
+   "id": "b-x155",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     4
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "quiet night, huh"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, i like it"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "same, the quad is calm"
+    }
+   ]
+  },
+  {
+   "id": "b-x156",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     4
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "one more discovery before bed?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "sure, {landmark} sounds good"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ok, then bed"
+    }
+   ]
+  },
+  {
+   "id": "b-x158",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     4
+    ],
+    "weather": [
+     "clear"
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "the stars are nice {daypart}"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "the stadium stands are the spot"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "good idea, heading there"
+    }
+   ]
+  },
+  {
+   "id": "b-x159",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     4
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "what are you doing up?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "exploring, still a few spots left"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_laugh}, same"
+    }
+   ]
+  },
+  {
+   "id": "b-x160",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     4
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "is the lake nice at night?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "very calm, go see it"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}, heading there"
+    }
+   ]
+  },
+  {
+   "id": "b-x161",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     4
+    ],
+    "leaving": true
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "goodnight, all"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "goodnight"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "sleep well, see you around"
+    }
+   ]
+  },
+  {
+   "id": "b-x162",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     22,
+     4
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "{fill:gp_greet}, night walker"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{fill:gp_greet}, small crowd tonight"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "quiet is nice"
+    }
+   ]
+  },
+  {
+   "id": "b-x163",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     6,
+     10
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "good morning, all"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "morning"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_greet}, ready to explore"
+    }
+   ]
+  },
+  {
+   "id": "b-x164",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     6,
+     10
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "anyone up for an early walk?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, where to?"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "the lake, then the quad"
+    }
+   ]
+  },
+  {
+   "id": "b-x165",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     6,
+     10
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "first discovery of the day!"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{fill:gp_cheer}, which one?"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{discovery}, easy to miss"
+    }
+   ]
+  },
+  {
+   "id": "b-x166",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     6,
+     10
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "early walkers, check in"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "here, near {here}"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}, enjoy the morning"
+    }
+   ]
+  },
+  {
+   "id": "b-x167",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     6,
+     10
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "where does the day start?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "the oldest hall, say hi to the guide"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "good plan"
+    }
+   ]
+  },
+  {
+   "id": "b-x168",
+   "ch": "campus",
+   "when": {
+    "hours": [
+     6,
+     10
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "quiet {daypart}"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, i like it"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "enjoy it"
+    }
+   ]
+  },
+  {
+   "id": "b-x169",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "lunch"
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "lunch trip to {dest}?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "sure, i will join"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}, see you there"
+    }
+   ]
+  },
+  {
+   "id": "b-x171",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "lunch"
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "lunch spot at the lake?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "good idea"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "meet there in five"
+    }
+   ]
+  },
+  {
+   "id": "b-x172",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "lunch"
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "busy at the student union"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, grab a seat outside"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ]
+  },
+  {
+   "id": "b-x173",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "lunch"
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "picnic on the quad?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "sounds nice"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "see you there"
+    }
+   ]
+  },
+  {
+   "id": "b-x174",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "classchange"
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "so many people at {here}!"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, the paths fill up"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_laugh}, wave to everyone"
+    }
+   ]
+  },
+  {
+   "id": "b-x175",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "classchange"
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "crowded at the quad"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "wait a few minutes, it clears up"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_thanks}"
+    }
+   ]
+  },
+  {
+   "id": "b-x176",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "classchange"
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "wow, a lot of waves today"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, lots of friendly folks"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}"
+    }
+   ]
+  },
+  {
+   "id": "b-x177",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "classchange"
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "everyone is rushing"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "and i am taking my time"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_laugh}, same"
+    }
+   ]
+  },
+  {
+   "id": "b-x178",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "evening"
+    ],
+    "weather": [
+     "clear",
+     "cloudy"
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "nice evening for the lake loop"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "yes, meet at the quad"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "on my way"
+    }
+   ]
+  },
+  {
+   "id": "b-x179",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "evening"
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "evening view from the stadium stands?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "great idea, go now"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "{fill:gp_cheer}, see you there"
+    }
+   ]
+  },
+  {
+   "id": "b-x180",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "evening"
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "evening walkers, where to?"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "{dest}, you?"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "ok, enjoy it"
+    }
+   ]
+  },
+  {
+   "id": "b-x181",
+   "ch": "campus",
+   "when": {
+    "mood": [
+     "evening"
+    ],
+    "hours": [
+     21,
+     21
+    ]
+   },
+   "turns": [
+    {
+     "who": "A",
+     "text": "the campus lights look great"
+    },
+    {
+     "who": "B",
+     "delay": [
+      4,
+      10
+     ],
+     "text": "looks nice from {here}"
+    },
+    {
+     "who": "A",
+     "delay": [
+      3,
+      8
+     ],
+     "text": "same, pretty"
+    }
+   ]
+  }
+ ]
+}

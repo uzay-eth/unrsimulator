@@ -1,0 +1,15 @@
+# How a place is said in an ambient chat line: "<name as sim.places() gives it> = <spoken form>".
+# Applied to the slots {here}, {dest}, {place}, {discovery} (server/ambient/talk/voice.js spokenPlace).
+# A spoken form at the start of a line is capitalised, mid-line it is written as here ("the Mackay statue").
+John Mackay = the Mackay statue
+The Quad = the Quad
+Mathewson-IGT Knowledge Center = the Knowledge Center
+Joe Crowley Student Union = the Student Union
+William N Pennington Student Achievement Center = the Achievement Center
+William N. Pennington Student Achievement Center = the Achievement Center
+E. L. Wiegand Fitness Center = the fitness center
+Fleischmann Planetarium = the Planetarium
+Lawlor Events Center = Lawlor
+Nell J Redfield Learning and Resource Center = the Redfield learning center
+Marguerite W. Peterson Athletic Academic Center = the athletic academic center
+Davidson Mathematics and Science Center = the Davidson center

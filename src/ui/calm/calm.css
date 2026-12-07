@@ -1,0 +1,258 @@
+/* Calm UI (src/ui/calm). Everything is scoped under .unr-ui.calm, which only exists while the switch is on.
+   One family: the game's own system-ui stack (ui.css). Type scale 11 / 13 / 15 / 18 / 32. Spacing 8 / 12 / 16 / 24.
+   Panels are translucent and sit at the edges; nothing stays over the middle of the view. */
+.unr-ui.calm {
+  --k-ink: #f4f7fb;
+  --k-dim: rgba(228, 235, 244, .74);
+  --k-glass: rgba(9, 15, 25, .52);
+  --k-glass-hi: rgba(9, 15, 25, .7);
+  --k-line: rgba(255, 255, 255, .16);
+  --k-shadow: 0 10px 34px rgba(0, 0, 0, .32);
+  --k-text-shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 0 14px rgba(0, 0, 0, .45);
+  --k-gap: 16px;
+  --mm: 148px;
+}
+.unr-ui.calm.compact { --mm: 112px; --k-gap: 12px; --k-glass: rgba(9, 15, 25, .62); }
+.unr-ui.calm .calm-start, .unr-ui.calm .calm-menu-head, .unr-ui.calm .hud-tools, .unr-ui.calm .calm-clock, .unr-ui.calm .calm-menu-btn {
+  backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+}
+
+/* ---------- start screen ---------- */
+.unr-ui.calm .ui-title.calm-title { background: linear-gradient(180deg, rgba(4, 9, 18, 0) 50%, rgba(4, 9, 18, .42) 100%); }
+.unr-ui.calm .calm-title:not(.calm-cust) .title-col { display: none; }
+.unr-ui.calm .calm-title.calm-cust { background: linear-gradient(90deg, rgba(4, 12, 24, .78) 0%, rgba(4, 12, 24, .42) 34%, rgba(4, 12, 24, 0) 60%); }
+.unr-ui.calm .calm-title .title-brand { display: none; }
+.unr-ui.calm .calm-title.calm-cust .calm-start, .unr-ui.calm .calm-title.calm-cust .calm-fact, .unr-ui.calm .calm-title.calm-cust .calm-notes { display: none; }
+.unr-ui.calm .calm-dim { position: absolute; inset: 0; background: #04080f; opacity: 0; pointer-events: none; }
+
+.unr-ui.calm .calm-start {
+  position: absolute; left: 50%; bottom: max(64px, 9vh); transform: translateX(-50%); z-index: 1;
+  width: min(380px, calc(100vw - 32px)); padding: 26px 28px 8px; display: grid; gap: 10px; text-align: center; pointer-events: auto;
+  background: var(--k-glass); border: 1px solid var(--k-line); border-radius: 20px; box-shadow: var(--k-shadow); color: var(--k-ink);
+}
+.unr-ui.calm .calm-name { margin: 0 0 10px; font-size: 32px; line-height: 1.1; font-weight: 600; letter-spacing: -.01em; }
+.unr-ui.calm .calm-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; padding: 0 20px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .07); color: var(--k-ink); font-size: 15px; font-weight: 600; letter-spacing: .01em;
+  pointer-events: auto; transition: background .15s, border-color .15s, transform .1s;
+}
+.unr-ui.calm .calm-btn:hover { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .45); }
+.unr-ui.calm .calm-btn:active { transform: scale(.98); }
+.unr-ui.calm .calm-btn-main { background: rgba(244, 247, 251, .94); border-color: transparent; color: #0a1422; }
+.unr-ui.calm .calm-btn-main:hover { background: #fff; }
+.unr-ui.calm .calm-line { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--k-dim); }
+
+.unr-ui.calm .calm-fact {
+  position: absolute; left: calc(var(--sal) + 28px); bottom: calc(var(--sab) + 26px); max-width: min(380px, 30vw); z-index: 1;
+  color: var(--k-ink); text-shadow: var(--k-text-shadow); pointer-events: none; transition: opacity .2s linear;
+}
+.unr-ui.calm .calm-fact-place { font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; margin-bottom: 4px; }
+.unr-ui.calm .calm-fact-text { font-size: 13px; line-height: 1.45; color: rgba(244, 247, 251, .9); }
+
+.unr-ui.calm .calm-notes {
+  position: absolute; right: calc(var(--sar) + 24px); bottom: calc(var(--sab) + 22px); max-width: min(560px, 40vw); z-index: 1; text-align: right;
+  font-size: 10.5px; line-height: 1.5; color: var(--k-dim); text-shadow: var(--k-text-shadow); pointer-events: none;
+}
+.unr-ui.calm .calm-links { display: flex; justify-content: center; gap: 0 18px; flex-wrap: wrap; margin-top: -2px; }
+.unr-ui.calm .calm-link {
+  pointer-events: auto; background: none; border: 0; padding: 0; min-height: 44px; color: var(--k-dim); font-size: 13px; font-weight: 500;
+  text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .4); text-underline-offset: 3px;
+}
+.unr-ui.calm .calm-link:hover { color: var(--k-ink); text-decoration-color: #fff; }
+.unr-ui.calm .calm-done { display: none; position: absolute; top: calc(var(--sat) + 20px); right: calc(var(--sar) + 24px); width: auto; z-index: 2; background: var(--k-glass-hi); }
+.unr-ui.calm .calm-title.calm-cust .calm-done { display: inline-flex; }
+
+.unr-ui.calm.compact .calm-start { bottom: calc(var(--sab) + 92px); padding: 22px 20px 6px; gap: 10px; }
+.unr-ui.calm.compact .calm-name { font-size: 28px; margin-bottom: 8px; }
+.unr-ui.calm.compact .calm-fact { left: calc(var(--sal) + 20px); right: calc(var(--sar) + 20px); top: calc(var(--sat) + 22px); bottom: auto; max-width: none; }
+.unr-ui.calm.compact .calm-notes { left: calc(var(--sal) + 16px); right: calc(var(--sar) + 16px); bottom: calc(var(--sab) + 12px); max-width: none; text-align: center; font-size: 10.5px; }
+.unr-ui.calm.compact .calm-done { top: calc(var(--sat) + 12px); right: calc(var(--sar) + 12px); min-height: 44px; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .unr-ui.calm .calm-start, .unr-ui.calm.compact .calm-start {
+    bottom: auto; top: calc(50% + (var(--sat) - var(--sab)) / 2); transform: translate(-50%, -50%);
+    padding: 14px 18px 8px; gap: 6px; width: min(340px, 50vw);
+  }
+  .unr-ui.calm .calm-name, .unr-ui.calm.compact .calm-name { font-size: 24px; margin-bottom: 2px; }
+  .unr-ui.calm.compact .calm-btn { min-height: 44px; }
+  .unr-ui.calm.compact .calm-fact { right: auto; max-width: min(28vw, calc(50vw - min(170px, 25vw) - var(--sal) - 32px)); top: auto; bottom: calc(var(--sab) + 16px); }
+  .unr-ui.calm.compact .calm-notes { left: auto; max-width: min(28vw, calc(50vw - min(170px, 25vw) - var(--sar) - 28px)); text-align: right; }
+}
+
+/* ---------- in play ---------- */
+/* status chips: the clock replaces time + weather, the bike/horse tools show the mode; people and level live in the menu */
+.unr-ui.calm .calm-hud .chip-mode, .unr-ui.calm .calm-hud .chip-time, .unr-ui.calm .calm-hud .chip-wx { display: none; }
+.unr-ui.calm .calm-hud .hud-tc { display: none; } /* search: in the menu and on / (hud.js opens the map's search when this is hidden) */
+.unr-ui.calm .calm-hud .hud-hint { opacity: 0 !important; }
+.unr-ui.calm .calm-hud.calm-hints .hud-hint { opacity: 1 !important; }
+.unr-ui.calm .calm-hud.has-dlg .hud-hint { opacity: 0 !important; }
+
+.unr-ui.calm .calm-clock {
+  position: absolute; top: calc(var(--sat) + var(--k-gap)); left: 50%; transform: translateX(-50%); z-index: 1;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 999px; white-space: nowrap;
+  background: var(--k-glass); border: 1px solid var(--k-line); color: var(--k-ink); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums;
+  pointer-events: auto; box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
+}
+.unr-ui.calm .calm-clock:hover { background: var(--k-glass-hi); }
+.unr-ui.calm .calm-clock-ic { display: flex; color: rgba(200, 225, 255, .9); margin-left: 4px; }
+.unr-ui.calm .calm-clock-w { font-weight: 500; color: var(--k-dim); }
+.unr-ui.calm .calm-clock-deg { font-weight: 500; color: var(--k-dim); }
+.unr-ui.calm.compact .calm-clock { left: calc(var(--sal) + var(--k-gap)); transform: none; min-height: 44px; padding: 0 14px; font-size: 13.5px; gap: 6px; }
+.unr-ui.calm.compact .calm-clock-w { display: none; }
+
+.unr-ui.calm .calm-hud .hud-tr { top: calc(var(--sat) + var(--k-gap)); right: calc(var(--sar) + var(--k-gap)); gap: 8px; width: var(--mm); align-items: stretch; }
+.unr-ui.calm .calm-hud .minimap { border: 2px solid rgba(244, 247, 251, .85); outline: 0; box-shadow: 0 8px 26px rgba(0, 0, 0, .35); }
+.unr-ui.calm .calm-menu-btn {
+  position: absolute; top: 0; right: calc(100% + 10px); width: 44px; height: 44px; border-radius: 50%; padding: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 20px; color: var(--k-ink);
+  background: var(--k-glass); border: 1px solid var(--k-line); pointer-events: auto; box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
+}
+.unr-ui.calm .calm-menu-btn svg { width: 1em; height: 1em; }
+.unr-ui.calm .calm-menu-btn:hover, .unr-ui.calm .calm-menu-btn[aria-expanded="true"] { background: var(--k-glass-hi); border-color: rgba(255, 255, 255, .34); }
+.unr-ui.calm .calm-place {
+  text-align: center; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; line-height: 1.35;
+  color: var(--k-ink); text-shadow: var(--k-text-shadow); pointer-events: none; overflow-wrap: anywhere;
+}
+.unr-ui.calm .calm-place:empty { display: none; }
+.unr-ui.calm.compact .calm-place { font-size: 10px; letter-spacing: .1em; }
+
+/* the menu: the existing toolbar as a labelled list, under the map */
+.unr-ui.calm .calm-hud .hud-tools, .unr-ui.calm .calm-menu-head { display: none; }
+.unr-ui.calm .calm-hud.calm-menu-open .hud-tr { z-index: 7; }
+/* phones: while the menu is open the stick and buttons step aside (as they do for any panel), so the list has the height */
+.unr-ui.calm .calm-hud.calm-menu-open .touch, .unr-ui.calm.compact .calm-hud.calm-menu-open .chat { display: none; }
+.unr-ui.calm .calm-hud.calm-menu-open .sw-dock { visibility: hidden; } /* the people menu's own button sits under the list */
+.unr-ui.calm:not(.compact) .calm-hud .sw-dock { top: calc(var(--sat) + var(--k-gap) + 52px); } /* the people menu sits under the clock, not against it */
+.unr-ui.calm.compact .calm-hud { --k-glass-hi: rgba(9, 15, 25, .86); }
+.unr-ui.calm .calm-hud.calm-menu-open .calm-menu-head {
+  display: flex; flex-wrap: wrap; gap: 6px; align-self: flex-end; width: 236px; padding: 10px 10px 8px; margin-bottom: -8px;
+  background: var(--k-glass-hi); border: 1px solid var(--k-line); border-bottom: 0; border-radius: 16px 16px 0 0; pointer-events: auto;
+}
+.unr-ui.calm .calm-menu-head:empty { display: none !important; }
+.unr-ui.calm .calm-menu-head .chip { box-shadow: none; font-size: 13px; padding: 6px 12px 6px 10px; min-height: 36px; background: rgba(255, 255, 255, .06); }
+.unr-ui.calm .calm-hud.calm-menu-open .hud-tools {
+  display: grid; grid-template-columns: 1fr; gap: 2px; align-self: flex-end; width: 236px; padding: 6px; pointer-events: auto;
+  max-height: calc(100vh - var(--mm) - 120px); max-height: calc(100dvh - var(--mm) - 120px); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--k-glass-hi); border: 1px solid var(--k-line); border-radius: 16px; box-shadow: var(--k-shadow);
+}
+.unr-ui.calm .calm-hud.calm-menu-open .calm-menu-head:not(:empty) + .hud-tools { border-top-left-radius: 0; border-top-right-radius: 0; border-top: 1px solid rgba(255, 255, 255, .08); }
+.unr-ui.calm .calm-hud .hud-tools > button {
+  display: flex; width: 100%; height: 44px; border-radius: 10px; justify-content: flex-start; gap: 12px; padding: 0 12px;
+  background: transparent; border: 0; box-shadow: none; font-size: 17px; color: var(--k-ink); text-align: left;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.unr-ui.calm .calm-hud .hud-tools > button[hidden] { display: none; }
+.unr-ui.calm .calm-hud .hud-tools > button::after { content: attr(aria-label); font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.unr-ui.calm .calm-hud .hud-tools > button:hover { background: rgba(255, 255, 255, .1); }
+.unr-ui.calm .calm-hud .hud-tools > button.is-on { background: rgba(120, 180, 255, .2); }
+.unr-ui.calm .calm-hud .hud-tools > .tool-search { display: flex; }
+.unr-ui.calm .calm-hud .hud-tools .tool-dot { left: 26px; top: 9px; right: auto; }
+
+/* the chat folds to its existing bar, drawn as a small pill (no preview line) */
+.unr-ui.calm .calm-hud .chat.is-collapsed { width: auto; }
+.unr-ui.calm .calm-hud .chat.is-collapsed .chat-bar { width: auto; height: 44px; padding: 0 16px 0 14px; background: var(--k-glass); border-color: var(--k-line); }
+.unr-ui.calm .calm-hud .chat.is-collapsed .chat-bar.has-unread { border-color: rgba(232, 80, 91, .8); }
+.unr-ui.calm .calm-hud .chat.is-collapsed .chat-bar-prev { display: none; }
+
+/* the key list at the bottom (first minute of a first visit, and on H) */
+.unr-ui.calm .calm-hud .hud-hint { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(var(--sab) + var(--k-gap)); max-width: min(900px, 70vw); justify-content: center; background: var(--k-glass); }
+.unr-ui.calm:not(.is-mobile) .calm-hud.has-chat .hud-hint { left: 50%; right: auto; }
+@media (max-width: 1180px) { .unr-ui.calm:not(.is-mobile) .calm-hud.has-chat .hud-hint { left: auto; right: calc(var(--sar) + var(--k-gap)); transform: none; max-width: calc(100vw - 260px); } }
+
+@media (prefers-reduced-motion: reduce) { .unr-ui.calm .calm-fact { transition: none; } }
+
+/* #105: the open menu hides what is behind it, on phones and desktop (an opaque list; the Throw button steps aside while
+   it is open, as the stick does on phones, so the list never sits on it) */
+.unr-ui.calm .calm-hud.calm-menu-open .hud-tools, .unr-ui.calm .calm-hud.calm-menu-open .calm-menu-head { background: rgb(9, 15, 25); }
+.unr-ui.calm .calm-hud.calm-menu-open .snow-throw-wrap { display: none; }
+/* #105, phones: the start screen keeps the one-sentence disclaimer; the data credits (same words) are under "About this project" */
+.unr-ui.calm.compact .calm-notes .calm-note + .calm-note { display: none; }
+/* #105, 5, phones: the place sentence and the one-line note each keep a dark backing of their own, so they stay
+   readable over a bright hillside at noon and over rooftops. The words stay where they were: the backing grows
+   outwards (negative margin, same padding). Nothing is drawn while the sentence is still empty. */
+.unr-ui.calm.compact .calm-fact:has(.calm-fact-text:not(:empty)) { margin: -10px -12px; padding: 10px 12px; border-radius: 14px; background: rgba(9, 15, 25, .5); }
+.unr-ui.calm.compact .calm-notes {
+  left: calc(var(--sal) + 4px); right: calc(var(--sar) + 4px); width: fit-content; margin: 0 auto -5px; padding: 5px 12px; border-radius: 12px;
+  background: rgba(9, 15, 25, .5); color: rgba(236, 241, 248, .88);
+}
+@media (max-height: 520px) and (orientation: landscape) { .unr-ui.calm.compact .calm-notes { left: auto; margin: 0 0 -5px; max-width: calc(28vw + 24px); } }
+/* #105, 4: the players chip in the menu is a full 44 px target, like the rows under it */
+.unr-ui.calm .calm-menu-head .chip { min-height: 44px; }
+
+/* Phones in portrait with the Adventurer quick bar (bottom 256 px, 54 px tall): the chat sits just above the bar (8 px gap)
+   instead of across its first slots; below it would be inside the stick's touch area (the bottom-left 230 px). */
+@media (orientation: portrait) {
+  .unr-ui.calm.is-mobile .calm-hud.has-bar .chat.is-collapsed { bottom: calc(var(--sab) + 318px); }
+}
+/* Desktop: while the key list shows (first minute of a first visit, and on H), the "Press H for help" pill waits: one cue
+   for help at a time (#105). */
+.unr-ui.calm:not(.is-mobile) .calm-hud.calm-hints .help-hint { display: none; }
+/* Desktop: tuck the one-time "Press H for help" pill into the top HUD bar beside the Menu button,
+   out of the mid-screen player name-plate corridor and clear of the loading chip under the minimap. */
+@media (min-width: 1020px) {
+  .unr-ui.calm:not(.compact) .calm-hud .help-hint:not(.is-chip) {
+    top: calc(var(--sat) + var(--k-gap));
+    right: calc(var(--sar) + var(--k-gap) + var(--mm) + 64px);
+    min-height: 44px;
+    padding: 0 16px;
+    background: var(--k-glass);
+    border-color: var(--k-line);
+    color: var(--k-ink);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
+    backdrop-filter: blur(14px) saturate(1.2);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  }
+  .unr-ui.calm:not(.compact) .calm-hud .help-hint:not(.is-chip):hover {
+    background: var(--k-glass-hi);
+    border-color: rgba(255, 255, 255, .34);
+  }
+}
+/* The loading screen fades out over the start panel; its words go at once so they never cross the panel. */
+.unr-ui.calm .ui-loading.hide > * { visibility: hidden; }
+
+/* ---------- phones: the top-left corner (hud.js layoutCorner) ---------- */
+/* One stack, one gap: the clock (its own top), the MMO bar, the Visitor chip (in .hud-tl), the loading chip while the
+   campus streams, the Help chip while it shows. hud.js measures them and publishes each top; nothing leaves its parent. */
+.unr-ui.calm.compact .calm-hud .hud-tl {
+  top: var(--calm-tl-top, calc(var(--sat) + 62px));
+  left: calc(var(--sal) + var(--k-gap));
+  max-width: min(228px, calc(100vw - var(--mm) - var(--sal) - var(--sar) - 36px));
+}
+.unr-ui.calm.compact .calm-hud .hud-tl .chip-visitor { max-width: 100%; }
+.unr-ui.calm.compact .calm-hud.calm-menu-open .hud-tl { display: none; }
+.unr-ui.calm.compact .calm-hud .real-loading-status { top: var(--calm-load-top, calc(var(--sat) + 62px)); }
+.unr-ui.calm.compact .calm-hud .help-hint.is-chip { top: var(--calm-help-top, calc(var(--sat) + 68px)); bottom: auto; left: var(--calm-help-left, calc(var(--sal) + 12px)); }
+/* beside the clock with no room for the word before the Menu button: the icon alone; with no room at all, not this time */
+.unr-ui.calm.compact .calm-hud .help-hint.is-chip.is-icon { padding: 0; width: 40px; justify-content: center; }
+.unr-ui.calm.compact .calm-hud .help-hint.is-chip.is-icon span { display: none; }
+.unr-ui.calm.compact .calm-hud .help-hint.is-chip.is-noroom { display: none; }
+/* a loading chip with no room this moment waits (phones, and desktop under the map: hud.js, corner.js) */
+.unr-ui.calm .calm-hud .real-loading-status.is-noroom { display: none; }
+/* While the Menu's list is open under the map, the two chips step aside (phones and desktop). */
+.unr-ui.calm .calm-hud.calm-menu-open .real-loading-status, .unr-ui.calm .calm-hud.calm-menu-open .help-hint.is-chip { display: none; }
+/* Desktop: the loading chip sits under the round map and its place name, right-aligned with the map (hud.js publishes
+   the top), not in the bottom right corner, where the snow Throw button is (#179). Until hud.js has placed it
+   (.calm-load-placed) it is not drawn: a guessed top would cover a place name of two lines or more. */
+.unr-ui.calm:not(.compact) .calm-hud .real-loading-status {
+  top: var(--calm-load-top, calc(var(--sat) + var(--k-gap) + var(--mm) + 36px)); bottom: auto; right: calc(var(--sar) + var(--k-gap));
+}
+.unr-ui.calm:not(.compact) .calm-hud:not(.calm-load-placed) .real-loading-status { visibility: hidden; }
+/* The year HUD's box (its own layer, its own rules) starts under that stack; its chip and bars stay above the stick. */
+@media (orientation: portrait) {
+  .unr-ui.calm.compact .ui-hud.calm-hud .yr-hud .yr-hud-anchor { top: max(calc(var(--sat) + 180px), calc(var(--calm-col-bottom, 0px) + 8px)); }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .unr-ui.calm.compact .ui-hud.calm-hud .yr-hud .yr-hud-anchor { top: max(calc(var(--sat) + 64px), calc(var(--calm-col-bottom, 0px) + 8px)); }
+}
+/* Landscape phones: the Talk prompt has one place, the top centre, as one row (words beside the button), clear of the
+   corner and the map. A selected character's panel takes the top centre: then the Talk button sits under the panel, left
+   of the Broom column, and the words step aside (the panel names the person). */
+@media (max-height: 520px) and (orientation: landscape) {
+  .unr-ui.calm.is-mobile .calm-hud .talk-hint { top: calc(var(--sat) + 12px); bottom: auto; left: 50%; right: auto; transform: translateX(-50%); flex-direction: row; align-items: center; }
+  .unr-ui.calm.is-mobile .calm-hud .talk-hint-text { max-width: 180px; }
+  .unr-ui.calm.is-mobile .calm-hud:has(.tgt:not([hidden])) .talk-hint { top: calc(var(--calm-tgt-bottom, 100px) + 8px); left: auto; right: calc(var(--sar) + 242px); transform: none; }
+  .unr-ui.calm.is-mobile .calm-hud:has(.tgt:not([hidden])) .talk-hint-text { display: none; }
+}
+
+/* The Adventurer quick bar steps aside the moment the chat unfolds (the HUD's own .chat-open class follows on its next
+   tick, up to 250 ms later, while the panel would already cover the bar). */
+.unr-ui.calm.is-mobile .calm-hud:has(.chat:not(.is-collapsed):not([hidden])) .qbar { display: none; }

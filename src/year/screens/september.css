@@ -1,0 +1,317 @@
+/* Private-only September (month 2, "Up at dawn") styles.
+   Loaded exclusively when September is enabled via src/year/screens/index.js (// @september).
+   Every rule is scoped to September elements or .yr-sept-on so August-only screens stay untouched.
+   Guarantees: >= 16px text, >= 44px touch targets, visible focus rings, solid #0b1727 opaque backing,
+   and full menu / clock / minimap / Throw clearance on desktop (1440x900) and phone (390x844). */
+
+/* ---------- 1. Solid opaque backing on overlays and caption clearance ---------- */
+.unr-ui .yr-hud.yr-sept-on .yr-title-card,
+.unr-ui .yr-hud.yr-sept-on .yr-say,
+.unr-ui .yr-hud.yr-sept-on .yr-done-card,
+.unr-ui .yr-hud.yr-sept-on .yr-sunset-bar,
+.unr-ui .yr-year-modal.yr-sept-on .yr-year-card {
+  background: #0b1727;
+}
+
+/* Keep active cards above the anchor inside .yr-hud (stays below calm menu z-index: 7 and modals z-index: 8). */
+.unr-ui .yr-hud.yr-sept-on .yr-hud-anchor {
+  z-index: 1;
+}
+.unr-ui .yr-hud.yr-sept-on .yr-title-card-wrap,
+.unr-ui .yr-hud.yr-sept-on .yr-done-wrap,
+.unr-ui .yr-hud.yr-sept-on .yr-say {
+  z-index: 2;
+}
+
+/* Keep transient HUD text out of captions while being read. */
+.unr-ui .ui-hud:has(.yr-hud.yr-sept-on:not([hidden]) .yr-say:not([hidden])) .xp-pop,
+.unr-ui.compact .ui-hud:has(.yr-hud.yr-sept-on:not([hidden]) .yr-title-card-wrap:not([hidden])) .help-hint {
+  visibility: hidden;
+}
+
+/* Keep the map and its controls out of the open Your year dialog. */
+.unr-ui .ui-hud:has(> .yr-year-modal.yr-sept-on:not([hidden])) .minimap {
+  visibility: hidden;
+}
+
+/* Dock the payoff panels at the bottom, leaving the skyline and camera drag area clear. */
+.unr-ui .yr-hud.yr-sept-finish {
+  display: grid;
+  grid-template-columns: minmax(0, 460px);
+  justify-content: center;
+  align-content: end;
+  align-items: end;
+  gap: 8px;
+  padding: calc(var(--sat) + 12px) calc(var(--sar) + 12px)
+    calc(var(--sab) + 18px) calc(var(--sal) + 12px);
+}
+.unr-ui .yr-hud.yr-sept-finish :is(.yr-say, .yr-done-wrap) {
+  position: static;
+  width: 100%;
+  transform: none;
+}
+.unr-ui .yr-hud.yr-sept-finish .yr-done-wrap {
+  max-width: 420px;
+  justify-self: center;
+}
+.unr-ui .yr-hud.yr-sept-finish .yr-done-card {
+  padding: 12px 14px;
+}
+.unr-ui .yr-hud.yr-sept-finish .yr-done-body {
+  margin-bottom: 8px;
+}
+.unr-ui .yr-hud.yr-sept-finish:has(.yr-done-wrap[hidden]) .yr-say,
+.unr-ui .yr-hud.yr-sept-finish:has(.yr-done-wrap:not([hidden])) .yr-hud-anchor {
+  visibility: hidden;
+}
+
+.unr-ui.compact .yr-hud.yr-sept-finish {
+  padding-bottom: calc(var(--sab) + 12px);
+}
+.unr-ui.compact .ui-hud:has(.yr-hud.yr-sept-finish:not([hidden]) .yr-done-wrap:not([hidden]))
+  :is(.joy-zone, .touch-btns, .snow-throw-wrap, .chat, .minimap, .calm-place) {
+  visibility: hidden;
+}
+.unr-ui .ui-hud:has(.yr-hud.yr-sept-finish:not([hidden]) .yr-done-wrap:not([hidden])) :is(.help-hint, .hud-hint, .snow-throw-wrap, .chat, .minimap, .calm-place) {
+  visibility: hidden;
+}
+
+.unr-ui .ui-hud:has(.yr-hud.yr-sept-finish:not([hidden]) .yr-done-wrap:not([hidden])) :is(.calm-clock-w, .calm-clock-deg, .calm-clock-ic) {
+  display: none;
+}
+
+/* Keep whole destination names visible, including long college building names. */
+.unr-ui .yr-hud.yr-sept-chapter .yr-chip {
+  border-radius: 18px;
+}
+.unr-ui .yr-hud.yr-sept-chapter .yr-chip-text {
+  display: block;
+  text-align: left;
+}
+.unr-ui .yr-hud.yr-sept-chapter .yr-chip-place {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.unr-ui .yr-hud.yr-sept-chapter .yr-chip-dist {
+  display: inline-block;
+}
+.unr-ui .yr-chip-ride {
+  display: block;
+  margin-top: 2px;
+  color: var(--c-silver);
+  font-weight: 500;
+}
+/* Inset the checklist hint from the left-edge waypoint arrow. */
+.unr-ui .yr-hud.yr-sept-chapter .yr-chip-hint {
+  align-self: center;
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 2. Bell countdown / missed bar and Park dawn skip bar ---------- */
+.unr-ui .yr-bell-bar,
+.unr-ui .yr-dawn-bar {
+  order: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: #0b1727;
+  border: 1px solid rgba(159, 208, 255, .45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .42);
+  pointer-events: auto;
+  max-width: 100%;
+  font-size: 16px;
+}
+
+.unr-ui .yr-bell-bar.is-missed {
+  border-color: rgba(255, 168, 128, .65);
+}
+
+.unr-ui .yr-dawn-bar {
+  border-color: rgba(255, 211, 122, .5);
+}
+
+.unr-ui .yr-bell-time {
+  color: #bfe0ff;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.unr-ui .yr-bell-missed {
+  color: #ffd3c0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.unr-ui .yr-dawn-wait,
+.unr-ui .yr-list-dawn-wait {
+  color: #ffe8b0;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.unr-ui .yr-bell-retry,
+.unr-ui .yr-list-retry {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(255, 168, 128, .22);
+  border-color: rgba(255, 168, 128, .68);
+  color: #fff2ec;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.unr-ui .yr-bell-retry:hover,
+.unr-ui .yr-list-retry:hover {
+  background: rgba(255, 168, 128, .34);
+}
+
+.unr-ui .yr-dawn-btn,
+.unr-ui .yr-list-skip-dawn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(255, 211, 122, .22);
+  border-color: rgba(255, 211, 122, .65);
+  color: #fff4d6;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.unr-ui .yr-dawn-btn:hover,
+.unr-ui .yr-list-skip-dawn:hover {
+  background: rgba(255, 211, 122, .34);
+}
+
+/* ---------- 3. Checklist inline controls and post-August Start September ---------- */
+.unr-ui .yr-list-bell,
+.unr-ui .yr-list-dawn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding-left: 34px;
+}
+
+.unr-ui .yr-list-bell-time {
+  font-size: 16px;
+  font-weight: 600;
+  color: #bfe0ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.unr-ui .yr-list-bell-missed {
+  font-size: 16px;
+  font-weight: 600;
+  color: #ffd3c0;
+}
+
+.unr-ui .yr-hud.yr-sept-on .yr-list-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.unr-ui .yr-list-sept {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.unr-ui .yr-done-actions .yr-done-sept {
+  flex: 1 0 100%;
+  font-weight: 800;
+}
+
+/* ---------- 4. Year page September ready row + Start September button ---------- */
+.unr-ui .yr-year-row[data-status="ready"] {
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  background: rgba(45, 130, 230, .18);
+  border-color: rgba(159, 208, 255, .48);
+}
+
+.unr-ui .yr-year-row[data-status="ready"] .yr-year-mark {
+  border-color: #6ab0ff;
+  background: rgba(45, 130, 230, .28);
+}
+
+.unr-ui .yr-year-row[data-status="ready"] .yr-year-text {
+  flex: 1 1 150px;
+  min-width: 0;
+  font-weight: 700;
+  color: #fff;
+}
+
+.unr-ui .yr-year-sept {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  flex: none;
+  margin-left: auto;
+}
+
+/* ---------- 5. Focus visibility for keyboard navigation ---------- */
+.unr-ui .yr-bell-retry:focus-visible,
+.unr-ui .yr-dawn-btn:focus-visible,
+.unr-ui .yr-list-retry:focus-visible,
+.unr-ui .yr-list-skip-dawn:focus-visible,
+.unr-ui .yr-list-sept:focus-visible,
+.unr-ui .yr-done-sept:focus-visible,
+.unr-ui .yr-year-sept:focus-visible {
+  outline: 2px solid #9fd0ff;
+  outline-offset: 2px;
+}
+
+/* ---------- 6. Compact / phone layout and Throw / Menu / Caption clearance ---------- */
+.unr-ui.compact .yr-bell-bar,
+.unr-ui.compact .yr-dawn-bar {
+  order: 2;
+  width: 100%;
+  justify-content: space-between;
+  padding: 8px 10px;
+  gap: 6px 8px;
+  flex: none;
+}
+
+.unr-ui.compact .yr-bell-retry,
+.unr-ui.compact .yr-dawn-btn {
+  padding: 8px 12px;
+}
+
+@media (max-width: 700px) and (orientation: portrait) {
+  /* Leave the two 30px-inset navigation arrows room beside the taller park chip. */
+  .unr-ui.compact .yr-sept-chapter .yr-chip:has(.yr-chip-ride:not([hidden])) {
+    align-self: center;
+    max-width: calc(100% - 84px);
+  }
+  .unr-ui.calm .yr-hud.yr-sept-chapter .yr-say {
+    top: calc(var(--sat) + 184px);
+    padding: 8px 14px;
+    line-height: 1.32;
+  }
+  .unr-ui.calm .yr-hud.yr-sept-chapter .yr-title-card-wrap {
+    top: calc(var(--sat) + 192px);
+  }
+}
+
+/* Clear portrait phone Throw control even when snowball is enabled without broom. */
+@media (orientation: portrait) {
+  .unr-ui.calm.compact .ui-hud:has(.snow-throw-btn):not(:has(.tool-broom)) .yr-hud.yr-sept-on .yr-hud-anchor {
+    bottom: calc(var(--sab) + 266px);
+  }
+}

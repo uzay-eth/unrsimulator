@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>UNR Real Landmarks — Lane T3a Sandbox</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #78a8dc; font-family: system-ui, sans-serif; }
+    #hud {
+      position: fixed; top: 10px; left: 10px; z-index: 10;
+      background: rgba(15, 22, 32, 0.82); color: #f4f2ec;
+      padding: 8px 12px; border-radius: 8px; max-width: 92vw; font-size: 12px;
+    }
+    #nav { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    #nav a {
+      color: #d7e4f2; text-decoration: none; background: rgba(255,255,255,0.12);
+      padding: 3px 7px; border-radius: 4px;
+    }
+    #nav a.active { background: #c9583e; color: #fff; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div id="title">Loading T3a real landmarks…</div>
+    <div id="stats"></div>
+    <div id="nav"></div>
+  </div>
+  <script type="module" src="./sandbox.js"></script>
+</body>
+</html>

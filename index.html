@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1e33" />
+  <title>UNR Simulator</title>
+  <meta name="description" content="Walk a stylised University of Nevada, Reno campus in your browser, built from public map and elevation data, and meet other people there. Independent fan project, not affiliated with the university." />
+  <link rel="canonical" href="https://unrsimulator.com/" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="./favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UNR Simulator" />
+  <meta property="og:title" content="UNR Simulator" />
+  <meta property="og:description" content="Walk a stylised Reno campus in your browser, with other people. Independent fan project." />
+  <meta property="og:url" content="https://unrsimulator.com/" />
+  <meta property="og:image" content="https://unrsimulator.com/card.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="A red-brick hall with a bell tower and lit windows at dusk, autumn trees and a brick walk in front of it." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="referrer" content="no-referrer" />
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1e33; overscroll-behavior: none; }
+    body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+    #app { position: fixed; inset: 0; }
+    #app canvas { display: block; width: 100%; height: 100%; outline: none; }
+    #labels { position: fixed; inset: 0; pointer-events: none; width: 100%; height: 100%; }
+    #ui { position: fixed; inset: 0; pointer-events: none; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    #debug { position: fixed; left: 8px; bottom: 8px; color: #fff; font: 11px/1.35 ui-monospace, monospace; background: rgba(0,0,0,.55); padding: 6px 8px; border-radius: 6px; pointer-events: none; white-space: pre; display: none; z-index: 50; }
+    noscript { color: #fff; font: 16px system-ui; position: fixed; inset: 0; display: grid; place-items: center; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <canvas id="labels"></canvas>
+  <canvas id="net-overlay" style="position:fixed;inset:0;pointer-events:none;width:100%;height:100%"></canvas>
+  <div id="ui"></div>
+  <div id="debug"></div>
+  <noscript>UNR Simulator needs JavaScript and a browser with WebGL 2.</noscript>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,733 @@
+/* Milestone 2 UI: presence chip, expression wheel, NPC dialogue, talk button, toasts, chat panel, sign-in and report dialogs. */
+
+/* ---------- presence chip ---------- */
+.unr-ui .chip-people { gap: 7px; }
+.unr-ui .chip-people-icon { display: inline-flex; color: #9fd0ff; }
+.unr-ui .presence-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #7e8a9c; box-shadow: 0 0 0 2px rgba(255, 255, 255, .15); }
+.unr-ui .chip-people.is-online .presence-dot { background: #4ade80; box-shadow: 0 0 0 2px rgba(74, 222, 128, .28); }
+.unr-ui .chip-people.is-wait .presence-dot { background: #f5b942; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+.unr-ui.is-mobile .tool-emote { display: none; }
+
+/* ---------- badges ---------- */
+.unr-ui .badge {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px;
+  background: #e8505b; color: #fff; font-size: 11px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px rgba(8, 18, 32, .6);
+}
+
+/* ---------- expression wheel ---------- */
+.unr-ui .wheel { position: absolute; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: auto; }
+.unr-ui .wheel-card {
+  position: relative; width: min(780px, 100%); max-height: 100%; padding: 0 22px 18px; border-radius: 22px; background: rgba(9, 20, 36, .96);
+  border: 1px solid var(--c-line); box-shadow: 0 24px 70px rgba(0, 0, 0, .55);
+}
+.unr-ui .wheel-card .modal-head { background: transparent; }
+.unr-ui .wheel-tabs { display: none; gap: 6px; margin: 0 0 10px; }
+.unr-ui .wheel-cols { display: flex; gap: 26px; align-items: center; }
+.unr-ui .wheel-sec { min-width: 0; }
+.unr-ui .wheel-emotes { flex: none; }
+.unr-ui .wheel-phrases { flex: 1; }
+.unr-ui .wheel-h { font-size: 12.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--c-dim); margin: 0 0 10px; font-weight: 700; }
+.unr-ui .wheel-ring { position: relative; width: 340px; height: 340px; }
+.unr-ui .wheel-hub {
+  position: absolute; left: 50%; top: 50%; width: 118px; height: 118px; margin: -59px 0 0 -59px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 10px; background: radial-gradient(circle, rgba(45, 130, 230, .22), rgba(255, 255, 255, .04)); border: 1px dashed rgba(180, 196, 218, .35);
+}
+.unr-ui .wheel-hub-t { font-weight: 800; font-size: 17px; } .unr-ui .wheel-hub-s { font-size: 11px; line-height: 1.3; color: var(--c-dim); margin-top: 3px; }
+.unr-ui .wheel-item {
+  position: absolute; left: 50%; top: 50%; width: 82px; height: 82px; margin: -41px 0 0 -41px; transform: translate(var(--x), var(--y)); border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0;
+  background: rgba(255, 255, 255, .07); border: 1.5px solid var(--c-line); color: var(--c-text); transition: background .12s, border-color .12s, scale .12s;
+}
+.unr-ui .wheel-item:hover, .unr-ui .wheel-item:focus-visible { background: rgba(45, 130, 230, .45); border-color: #bfe0ff; scale: 1.08; }
+.unr-ui .wheel-ic { font-size: 26px; display: flex; color: #cfe4ff; } .unr-ui .wheel-ic svg { width: 1em; height: 1em; }
+.unr-ui .wheel-lb { font-size: 12px; font-weight: 700; }
+.unr-ui .wheel-key { position: absolute; top: 2px; right: 4px; min-width: 0; padding: 0 .4em; font-size: 10px; opacity: .7; }
+.unr-ui .wheel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.unr-ui .phrase-btn {
+  min-height: 46px; padding: 8px 12px; border-radius: 14px; background: rgba(255, 255, 255, .07); border: 1px solid var(--c-line); text-align: left; font-weight: 600; font-size: 14px; line-height: 1.25;
+  transition: background .12s, border-color .12s;
+}
+.unr-ui .phrase-btn:hover, .unr-ui .phrase-btn:focus-visible { background: rgba(45, 130, 230, .4); border-color: #bfe0ff; }
+.unr-ui .wheel-note { margin: 14px 0 0; font-size: 12px; color: var(--c-dim); }
+@media (max-width: 700px), (max-height: 520px) {
+  .unr-ui .wheel-tabs { display: flex; }
+  .unr-ui .wheel-cols { display: block; }
+  .unr-ui .wheel[data-tab="emotes"] .wheel-phrases, .unr-ui .wheel[data-tab="phrases"] .wheel-emotes { display: none; }
+  .unr-ui .wheel-ring { width: auto; height: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .unr-ui .wheel-hub, .unr-ui .wheel-key { display: none; }
+  .unr-ui .wheel-item { position: relative; left: auto; top: auto; margin: 0; transform: none; width: auto; height: 74px; border-radius: 16px; }
+  .unr-ui .wheel-card { padding: 0 14px 14px; }
+  .unr-ui .wheel-note { display: none; }
+  .unr-ui .wheel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .unr-ui .wheel-card .modal-head { padding: 12px 0 8px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .unr-ui .wheel-card { width: min(640px, 100%); }
+  .unr-ui .wheel-item { height: 62px; } .unr-ui .wheel-ic { font-size: 22px; }
+  .unr-ui .wheel-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .unr-ui .phrase-btn { min-height: 40px; font-size: 13px; padding: 6px 10px; }
+}
+
+/* ---------- touch: emote button ---------- */
+
+/* ---------- NPC dialogue ---------- */
+.unr-ui .dlg {
+  position: absolute; z-index: 4; left: 50%; bottom: calc(var(--sab) + 24px); transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); pointer-events: none;
+}
+.unr-ui .dlg-card {
+  pointer-events: auto; padding: 14px 18px 14px; border-radius: 18px; background: rgba(9, 20, 36, .94); border: 1px solid rgba(159, 208, 255, .45);
+  box-shadow: 0 16px 50px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .08); cursor: pointer; animation: dlgIn .22s ease both;
+}
+@keyframes dlgIn { from { opacity: 0; transform: translateY(10px); } }
+.unr-ui .dlg-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.unr-ui .dlg-name { font-size: 17px; font-weight: 800; color: #fff; letter-spacing: -.005em; }
+.unr-ui .dlg-role { font-size: 12.5px; color: #9fd0ff; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unr-ui .dlg-x { margin-left: auto; width: 28px; height: 28px; border-radius: 50%; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, .08); border: 1px solid var(--c-line); font-size: 14px; flex: none; }
+.unr-ui .dlg-text { margin: 0; font-size: 16px; line-height: 1.5; color: #eef2f8; min-height: 3em; user-select: text; -webkit-user-select: text; }
+.unr-ui .dlg-text.swap { animation: dlgText .25s ease both; }
+@keyframes dlgText { from { opacity: 0; } }
+.unr-ui .dlg-foot { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.unr-ui .dlg-duel { flex: none; min-height: 44px; }
+/* The MMO bottom bar sits on the same edge. Lift the card so Next and Snowball duel stay above it. */
+.unr-ui .mmo-on .dlg { bottom: calc(var(--sab) + 108px); z-index: 32; }
+.unr-ui .dlg-dots { display: flex; gap: 5px; } .unr-ui .dlg-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, .25); } .unr-ui .dlg-dots i.is-on { background: #6fb3ff; }
+.unr-ui .dlg-keyhint { flex: 1; font-size: 12px; color: var(--c-dim); text-align: right; }
+.unr-ui:not(.is-mobile) .ui-hud.has-chat .dlg { left: calc(50% + 227px); width: min(520px, calc(100vw - 500px)); }
+
+/* ---------- talk hint and Talk button ---------- */
+.unr-ui .talk-hint {
+  position: absolute; z-index: 4; left: 50%; bottom: calc(var(--sab) + 24px); transform: translateX(-50%); pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.unr-ui .talk-hint-text {
+  pointer-events: auto; padding: 9px 16px; border-radius: 999px; background: var(--c-bg); border: 1px solid rgba(159, 208, 255, .55); font-weight: 700; font-size: 14.5px; color: #fff; cursor: pointer; white-space: nowrap;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .35); animation: hintIn .25s ease both;
+}
+@keyframes hintIn { from { opacity: 0; transform: translateY(6px); } }
+.unr-ui .talk-btn { display: none; }
+.unr-ui.is-mobile .talk-hint { left: auto; right: calc(var(--sar) + 16px); bottom: calc(var(--sab) + 236px); transform: none; align-items: flex-end; }
+.unr-ui.is-mobile .talk-hint-text { max-width: 220px; white-space: normal; text-align: right; font-size: 12.5px; padding: 6px 12px; border-radius: 14px; pointer-events: none; }
+.unr-ui.is-mobile .talk-btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 0 20px; height: 52px; border-radius: 999px; pointer-events: auto; touch-action: manipulation; font-weight: 800; font-size: 16px; color: #fff;
+  background: linear-gradient(180deg, #3b93f5, #0e57b0); border: 2px solid rgba(255, 255, 255, .55); box-shadow: 0 6px 20px rgba(14, 87, 176, .6);
+}
+.unr-ui.is-mobile .talk-btn svg { font-size: 22px; }
+.unr-ui .ui-hud.has-dlg .talk-hint { display: none; }
+.unr-ui:not(.is-mobile) .ui-hud.has-chat .talk-hint { left: calc(50% + 227px); }
+
+/* ---------- toast ---------- */
+.unr-ui .toast {
+  position: absolute; z-index: 9; left: 50%; top: calc(var(--sat) + 68px); transform: translateX(-50%); max-width: min(520px, calc(100vw - 32px)); padding: 9px 18px; border-radius: 999px; text-align: center;
+  background: rgba(9, 20, 36, .94); border: 1px solid rgba(159, 208, 255, .5); color: #fff; font-weight: 600; font-size: 14px; pointer-events: none; box-shadow: 0 8px 26px rgba(0, 0, 0, .4);
+}
+.unr-ui .toast.show { animation: toastIn .3s ease both; }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, -8px); } }
+@media (max-width: 700px) and (orientation: portrait) { .unr-ui .toast { top: calc(var(--sat) + 194px); border-radius: 16px; } }
+
+/* ---------- chat ---------- */
+.unr-ui .chat { position: absolute; z-index: 4; left: calc(var(--sal) + 14px); bottom: calc(var(--sab) + 14px); width: min(450px, calc(100vw - 28px)); pointer-events: none; }
+.unr-ui .chat > * { pointer-events: auto; }
+.unr-ui .chat-bar {
+  display: none; align-items: center; gap: 9px; width: 100%; height: 40px; padding: 0 12px; border-radius: 999px; background: var(--c-bg); border: 1px solid var(--c-line);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 4px 14px rgba(0, 0, 0, .3); text-align: left; font-weight: 700; font-size: 14px;
+}
+.unr-ui .chat-bar.has-unread { border-color: rgba(232, 80, 91, .8); }
+.unr-ui .chat-bar-ic { display: flex; color: #9fd0ff; font-size: 17px; }
+.unr-ui .chat-bar-prev { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--c-dim); font-size: 13px; }
+.unr-ui .chat-bar-chev { display: flex; color: var(--c-dim); }
+.unr-ui .chat.is-collapsed .chat-bar { display: flex; }
+.unr-ui .chat.is-collapsed .chat-panel { display: none; }
+.unr-ui .chat-panel {
+  display: flex; flex-direction: column; height: min(300px, 44vh); border-radius: var(--r); overflow: hidden; background: rgba(8, 18, 32, .84); border: 1px solid var(--c-line);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 8px 28px rgba(0, 0, 0, .4);
+}
+.unr-ui .chat-head { display: flex; align-items: center; gap: 4px; padding: 5px 6px 0 8px; border-bottom: 1px solid var(--c-line); background: rgba(0, 0, 0, .18); }
+.unr-ui .chat-tabs { display: flex; flex: 1; min-width: 0; gap: 2px; }
+.unr-ui .chat-tab {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px 8px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--c-dim); font-weight: 700; font-size: 13.5px; white-space: nowrap;
+}
+.unr-ui .chat-tab:hover { color: #fff; }
+.unr-ui .chat-tab.is-active { color: #fff; border-bottom-color: #4a9cff; }
+.unr-ui .chat-ico { width: 30px; height: 30px; font-size: 16px; background: transparent; border-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; margin-bottom: 2px; }
+.unr-ui .chat-notice { display: flex; align-items: center; gap: 7px; padding: 4px 10px; font-size: 11.5px; color: #f5d98f; background: rgba(245, 185, 66, .09); border-bottom: 1px solid rgba(245, 185, 66, .18); }
+.unr-ui .chat-notice-ic { display: flex; font-size: 13px; }
+.unr-ui .chat-body { position: relative; flex: 1; min-height: 0; display: flex; }
+.unr-ui .chat-log { flex: 1; min-width: 0; padding: 6px 10px; user-select: text; -webkit-user-select: text; }
+.unr-ui .chat-line { padding: 2px 6px; margin: 0 -6px; border-radius: 8px; font-size: 14px; line-height: 1.38; overflow-wrap: anywhere; word-break: break-word; }
+.unr-ui .chat-line.is-tap { cursor: pointer; } .unr-ui .chat-line.is-tap:hover { background: rgba(255, 255, 255, .06); }
+.unr-ui .chat-line.is-selected { background: rgba(45, 130, 230, .28); }
+.unr-ui .chat-line.is-sys { color: #f5d98f; font-style: italic; font-size: 12.5px; }
+.unr-ui .chat-time { font-size: 10.5px; color: rgba(168, 180, 198, .75); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.unr-ui .chat-name { font-weight: 800; }
+.unr-ui .chat-chtag { display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 6px; font-size: 10px; line-height: 1.5; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; vertical-align: 1px; color: #bfe3c8; background: rgba(120, 200, 140, .16); }
+.unr-ui .chat-colon { color: var(--c-dim); }
+.unr-ui .chat-text { color: #eef2f8; }
+.unr-ui .chat-empty { padding: 26px 10px; text-align: center; color: var(--c-dim); } .unr-ui .chat-empty-a { font-weight: 700; color: var(--c-silver); } .unr-ui .chat-empty-b { font-size: 12.5px; margin-top: 4px; }
+.unr-ui .chat-foot { border-top: 1px solid var(--c-line); padding: 7px 8px; background: rgba(0, 0, 0, .22); }
+.unr-ui .chat-form { display: flex; gap: 6px; align-items: center; }
+.unr-ui .chat-input {
+  flex: 1; min-width: 0; height: 38px; padding: 0 14px; border-radius: 999px; background: rgba(255, 255, 255, .09); border: 1px solid var(--c-line); outline: 0; font-size: 16px; color: #fff; user-select: text; -webkit-user-select: text;
+}
+.unr-ui .chat-input:focus { border-color: #7fb8ff; box-shadow: 0 0 0 3px rgba(45, 130, 230, .3); }
+.unr-ui .chat-input::placeholder { color: var(--c-dim); }
+.unr-ui .chat-send { width: 38px; height: 38px; background: #1b6fd0; border-color: rgba(255, 255, 255, .3); }
+.unr-ui .chat-send:disabled, .unr-ui .chat-input:disabled { opacity: .5; }
+.unr-ui .chat-guest { display: flex; align-items: center; gap: 10px; }
+.unr-ui .chat-guest-t { flex: 1; font-size: 12.5px; color: var(--c-silver); line-height: 1.3; }
+.unr-ui .chat-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.unr-ui .chat-actions-who { font-weight: 800; margin-right: auto; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+/* messages tab */
+.unr-ui .conv-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 6px; margin: 0 -6px; border: 0; border-radius: 10px; background: transparent; text-align: left; }
+.unr-ui .conv-row:hover { background: rgba(255, 255, 255, .07); }
+/* a Messages row of a person blocked in the MMO shell (by name or by the pid the row carries; #150) */
+.unr-ui .mmo-on .conv-row.mmo-blocked-line { display: none; }
+.unr-ui .conv-av { width: 34px; height: 34px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center; color: #0a1626; font-weight: 800; }
+.unr-ui .conv-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; } .unr-ui .conv-name { font-weight: 800; } .unr-ui .conv-prev { font-size: 12.5px; color: var(--c-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unr-ui .conv-head { display: flex; align-items: center; gap: 6px; margin: -2px 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--c-line); } .unr-ui .conv-title { font-weight: 800; }
+/* settings menu inside the panel */
+.unr-ui .chat-menu { position: absolute; inset: 0; padding: 10px 12px; background: #0a1626; z-index: 2; }
+.unr-ui .chat-menu-h { font-size: 11.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--c-dim); margin: 10px 0 6px; font-weight: 700; } .unr-ui .chat-menu-h:first-child { margin-top: 0; }
+.unr-ui .chat-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 14px; }
+.unr-ui .chat-menu-none, .unr-ui .chat-menu-fine { font-size: 12.5px; color: var(--c-dim); margin: 2px 0; }
+.unr-ui .chat-menu-fine { margin-top: 12px; }
+.unr-ui .chat-seg { display: flex; gap: 6px; }
+
+/* phones: the chat never sits on the joystick or the buttons */
+.unr-ui.is-mobile .chat { left: calc(var(--sal) + 10px); right: calc(var(--sar) + 10px); width: auto; bottom: calc(var(--sab) + 236px); }
+.unr-ui.is-mobile .chat.is-collapsed { right: auto; width: calc(100vw - 190px - var(--sal) - var(--sar)); }
+.unr-ui.is-mobile .chat-panel { height: min(44vh, 330px); }
+.unr-ui.is-mobile .chat-bar { height: 38px; }
+.unr-ui.is-mobile .ui-hud.has-dlg .chat { display: none; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .unr-ui.is-mobile .chat { left: calc(var(--sal) + 246px); right: calc(var(--sar) + 224px); bottom: calc(var(--sab) + 10px); }
+  .unr-ui.is-mobile .chat.is-collapsed { right: calc(var(--sar) + 224px); width: auto; }
+  .unr-ui.is-mobile .chat-panel { height: min(68vh, 250px); }
+  .unr-ui.is-mobile .talk-hint { bottom: calc(var(--sab) + 200px); }
+  .unr-ui.is-mobile .dlg { left: calc(var(--sal) + 246px); right: calc(var(--sar) + 224px); bottom: calc(var(--sab) + 10px); width: auto; transform: none; }
+  .unr-ui .dlg-text { font-size: 14.5px; min-height: 2.6em; }
+  .unr-ui.is-mobile .dlg-card { padding: 10px 14px; }
+}
+/* typing on a phone: the sheet rides above the on-screen keyboard and the joystick pauses (it is hidden behind the keyboard anyway) */
+.unr-ui.is-mobile .chat.is-typing { left: calc(var(--sal) + 6px); right: calc(var(--sar) + 6px); width: auto; bottom: var(--kb, 0px); }
+.unr-ui.is-mobile .chat.is-typing .chat-panel { height: min(300px, calc(var(--vvh, 100vh) - 14px)); border-radius: 14px 14px 0 0; }
+@media (max-height: 520px) and (orientation: landscape) { .unr-ui.is-mobile .chat.is-typing { left: calc(var(--sal) + 6px); right: calc(var(--sar) + 6px); } .unr-ui.is-mobile .chat.is-typing .chat-panel { height: calc(var(--vvh, 100vh) - 8px); } }
+/* desktop: keep the control hint out of the chat's way */
+.unr-ui:not(.is-mobile) .ui-hud.has-chat .hud-hint { left: auto; right: calc(var(--sar) + 14px); }
+
+/* ---------- chat always on screen ----------
+   Comes with the chat switch: chat.js sets .is-always on the chat while the server says free typing is on (CHAT_ENABLED).
+   While the switch is off no rule below matches, and the chat looks and folds exactly as before. Every rule names
+   .chat.is-always, and the ones that place the chat leave the typing sheet (.is-typing, above) alone. */
+/* desktop with the MMO bar (bottom centre, about 680 px wide in either theme): the chat stays open at the bottom left beside
+   the bar on a wide screen, and above it on a narrower one, so it never covers the bar */
+.unr-ui:not(.is-mobile) .mmo-on .chat.is-always { width: min(450px, calc(50vw - 370px - var(--sal))); }
+@media (max-width: 1399px) { .unr-ui:not(.is-mobile) .mmo-on .chat.is-always { width: min(420px, calc(100vw - 28px)); bottom: calc(var(--sab) + 100px); } }
+/* phones: at rest the chat is a strip with the last three lines (one tap opens the panel); the panel stays left of the
+   Scoop / Throw column (right 18 px, 66 px wide) */
+.unr-ui.is-mobile .chat.is-always:not(.is-typing) { right: calc(var(--sar) + 98px); }
+.unr-ui.is-mobile .ui-hud .chat.is-always.is-collapsed { right: auto; width: calc(100vw - 108px - var(--sal) - var(--sar)); }
+/* the open panel is drawn over the snowball counter pill above Throw (Throw itself stays clear, right of the panel) */
+@media (orientation: portrait) { .unr-ui.is-mobile .chat.is-always:not(.is-collapsed) { z-index: 5; } }
+/* the tab row may scroll sideways and never up or down (chat.js gives it .allow-scroll while always on screen, which the
+   touch layer needs to let a finger scroll it); phones only, so a desktop tab's focus ring is never clipped */
+.unr-ui.is-mobile .chat.is-always .chat-tabs { overflow-x: auto; overflow-y: hidden; touch-action: pan-x; scrollbar-width: none; }
+.unr-ui.is-mobile .chat.is-always .chat-tabs::-webkit-scrollbar { display: none; }
+/* a phone's panel is narrow in both directions: smaller head buttons and tab padding, so three tabs fit at 390 px */
+.unr-ui.is-mobile.compact .chat.is-always .chat-ico { width: 30px; height: 30px; }
+.unr-ui.is-mobile.compact .chat.is-always .chat-tab { padding-left: 5px; padding-right: 5px; }
+/* phones in portrait with the Adventurer quick bar: the strip sits above the bar (the calm HUD has the same rule) */
+@media (orientation: portrait) { .unr-ui.is-mobile .ui-hud.has-bar .chat.is-always.is-collapsed { bottom: calc(var(--sab) + 318px); } }
+/* the strip: the chat icon, then the last lines bottom-aligned, exactly three tall (lines hidden by a block take no room) */
+.unr-ui .chat-strip { flex: 1; min-width: 0; height: 54px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.unr-ui .chat-strip .chat-line:not(.mmo-blocked-line) { display: block; flex: none; margin: 0; padding: 0; border-radius: 0; font-size: 13px; line-height: 18px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.unr-ui .chat-strip .chat-line.is-sys { font-size: 12px; }
+.unr-ui .chat-strip .chat-strip-empty { color: var(--c-dim); }
+.unr-ui .chat-strip .chat-chtag { font-size: 9.5px; padding: 0 4px; margin-right: 4px; }
+.unr-ui.is-mobile .ui-hud .chat.is-always.is-collapsed .chat-bar { width: 100%; height: auto; padding: 7px 10px; border-radius: 14px; align-items: flex-end; gap: 8px; }
+.unr-ui .chat.is-always.is-collapsed .chat-bar-ic, .unr-ui .chat.is-always.is-collapsed .chat-bar-chev { align-self: center; }
+@media (max-height: 520px) and (orientation: landscape) {
+  /* landscape: strip and panel stay left of the whole Scoop / Throw cluster (right 182..294 px, fly.css / snow.css), and
+     the strip sits above the Adventurer quick bar (bottom 56..110 px) when it shows (review of #163, Neon) */
+  .unr-ui.is-mobile .ui-hud .chat.is-always:not(.is-typing) { right: calc(var(--sar) + 302px); }
+  .unr-ui.is-mobile .ui-hud .chat.is-always.is-collapsed { right: calc(var(--sar) + 302px); width: auto; }
+  .unr-ui.is-mobile .ui-hud.has-bar .chat.is-always.is-collapsed { bottom: calc(var(--sab) + 118px); }
+  /* the open panel's top stays below the MMO quest tracker (top 112 px, up to about 60 px tall; mmo2 quest line) */
+  .unr-ui.is-mobile .chat.is-always:not(.is-typing) .chat-panel { height: min(68vh, 250px, calc(100vh - 180px - var(--sat) - var(--sab))); height: min(68dvh, 250px, calc(100dvh - 180px - var(--sat) - var(--sab))); }
+  /* the capped panel keeps room for lines on 375 px tall phones and with safe areas: a compact head and foot, the calm
+     one-liner left out (review of #163, Neon, round 2) */
+  .unr-ui.is-mobile.compact .chat.is-always .chat-head { padding: 2px 4px 0; }
+  .unr-ui.is-mobile.compact .chat.is-always .chat-tab { padding: 5px 8px 6px; }
+  .unr-ui.is-mobile.compact .chat.is-always .chat-ico { width: 30px; height: 30px; margin-bottom: 0; }
+  .unr-ui.is-mobile .chat.is-always .chat-log { padding: 4px 8px; }
+  .unr-ui.is-mobile .chat.is-always .chat-foot { padding: 4px 6px; }
+  .unr-ui.is-mobile .chat.is-always .chat-calm { display: none; }
+  .unr-ui.is-mobile.compact .chat.is-always .chat-chip { height: 32px; }
+  /* a guest's panel keeps two lines of chat in view at 375 px tall (wave 2; measured on 844x390 and 667x375): the
+     "chat is logged" note takes one row without its icon, and Sign in shares its row with the phrase buttons (its sentence left out;
+     the button says what it does) */
+  .unr-ui.is-mobile .chat.is-always .chat-notice > span:last-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .unr-ui.is-mobile .chat.is-always .chat-notice-ic { display: none; }
+  .unr-ui.is-mobile .chat.is-always .chat-foot:has(> .chat-guest:not([hidden])) { display: flex; align-items: center; gap: 8px; }
+  .unr-ui.is-mobile .chat.is-always .chat-foot:has(> .chat-guest:not([hidden])) .chat-guest { flex: none; }
+  .unr-ui.is-mobile .chat.is-always .chat-foot:has(> .chat-guest:not([hidden])) .chat-guest-t { display: none; }
+  .unr-ui.is-mobile .chat.is-always .chat-foot:has(> .chat-guest:not([hidden])) .chat-quick { flex: 1; min-width: 0; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  /* every sideways phone, not only the narrow ones: a 844 px phone with 47 px side insets has less room than a 667 px
+     one without (review of #163, Neon, wave 2). The Adventurer channel tag leaves the head so the fold button stays
+     reachable */
+  .unr-ui.is-adv.is-mobile .chat.is-always .chat-ch { display: none; }
+  /* the open panel (after a tap) widens to the touch buttons, and Scoop / Throw step aside while it is open, as they do
+     while typing (snow.css) and as the quick bar does on any phone; the fold brings them back */
+  .unr-ui.is-mobile .ui-hud .chat.is-always:not(.is-collapsed):not(.is-typing) { right: calc(var(--sar) + 176px); }
+  .unr-ui.is-mobile .ui-hud:has(.chat.is-always:not(.is-collapsed):not([hidden])) .snow-throw-wrap { display: none; }
+  .unr-ui.is-mobile .chat.is-always .chat-log .chat-time { display: none; }
+  /* where three tabs do not fit beside the two head buttons, the tab row scrolls sideways (rule above the media
+     blocks) instead of running under the buttons */
+  .unr-ui.is-mobile .chat.is-always .chat-tab { flex: none; }
+  .unr-ui.is-mobile.compact .chat.is-always .chat-tab { padding: 4px 5px 5px; }
+  /* smaller lines and a thinner note: two messages of two rows each fit the log on the shortest phone with insets
+     (812x375 with a 21 px bottom inset: 174 px of panel) */
+  .unr-ui.is-mobile .chat.is-always .chat-log { padding: 2px 8px; }
+  .unr-ui.is-mobile .chat.is-always .chat-log .chat-line { font-size: 12.5px; line-height: 1.28; padding-top: 1px; padding-bottom: 1px; }
+  .unr-ui.is-mobile .chat.is-always .chat-notice { padding: 2px 8px; font-size: 10.5px; }
+}
+@media (max-height: 520px) and (max-width: 720px) and (orientation: landscape) {
+  /* the strip of a 667 px phone is 119 px wide: without its icon the lines get the room */
+  .unr-ui.is-mobile .chat.is-always.is-collapsed .chat-bar-ic { display: none; }
+  .unr-ui.is-mobile .ui-hud .chat.is-always.is-collapsed .chat-bar { padding: 7px 8px; gap: 6px; }
+}
+
+/* ---------- sign-in and report dialogs ---------- */
+.unr-ui .modal-signin .modal-card, .unr-ui .modal-report .modal-card { width: min(420px, 100%); }
+.unr-ui.is-mobile .modal-signin, .unr-ui.is-mobile .modal-report { align-items: flex-start; padding-top: calc(var(--sat) + 18px); }
+.unr-ui .si-intro { margin: 0 0 14px; color: var(--c-silver); font-size: 14.5px; line-height: 1.5; }
+.unr-ui .si-junk { margin: -8px 0 14px; color: var(--c-silver); font-size: 14.5px; line-height: 1.5; }
+.unr-ui .si-form { display: flex; flex-direction: column; gap: 10px; }
+.unr-ui .si-label { display: block; }
+.unr-ui .si-input { width: 100%; height: 46px; padding: 0 14px; border-radius: 12px; background: #13263f; border: 1px solid var(--c-line); color: #fff; font-size: 16px; outline: 0; user-select: text; -webkit-user-select: text; }
+.unr-ui .si-input:focus { border-color: #7fb8ff; box-shadow: 0 0 0 3px rgba(45, 130, 230, .3); }
+.unr-ui .si-input.is-code { text-align: center; font-size: 28px; letter-spacing: .5em; font-variant-numeric: tabular-nums; font-weight: 700; padding-left: .5em; }
+.unr-ui .si-err { min-height: 1.3em; color: #ff9aa3; font-size: 13.5px; } .unr-ui .si-err:empty { min-height: 0; }
+.unr-ui .si-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.unr-ui .si-fine { margin: 14px 0 0; font-size: 12px; color: var(--c-dim); line-height: 1.45; }
+/* sign-in consent step: the terms of use and the privacy notice in a scroll box, the age line and the accept box */
+.unr-ui .si-consent { display: grid; gap: 10px; }
+.unr-ui .si-doc { max-height: min(38vh, 300px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--c-line); background: rgba(0, 0, 0, .25); font-size: 13px; line-height: 1.45; color: #e6ecf4; user-select: text; -webkit-user-select: text; }
+.unr-ui .si-doc .si-doc-h { margin: 12px 0 6px; font-size: 14px; } .unr-ui .si-doc h3.si-doc-h { font-size: 15.5px; } .unr-ui .si-doc .si-doc-h:first-child { margin-top: 0; }
+.unr-ui .si-doc-p, .unr-ui .si-doc-li, .unr-ui .si-doc-row { margin: 0 0 6px; }
+.unr-ui .si-doc-row { padding-left: 8px; border-left: 2px solid var(--c-line); color: var(--c-silver); }
+.unr-ui .si-checkrow { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 6px 2px; font-size: 14px; line-height: 1.35; cursor: pointer; }
+.unr-ui .si-check { flex: none; width: 22px; height: 22px; margin: 0; accent-color: #4a9cff; }
+.unr-ui .si-consent .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
+.unr-ui .btn-danger { background: #a3262f; border-color: rgba(255, 160, 160, .5); color: #fff; }
+.unr-ui .btn-danger:hover { background: #c12f3a; }
+.unr-ui .chat-del { flex-wrap: wrap; }
+.unr-ui .rp-who { margin: 0 0 8px; font-weight: 800; font-size: 16px; }
+.unr-ui .rp-quote { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid #4a9cff; background: rgba(255, 255, 255, .05); color: var(--c-silver); font-size: 13.5px; border-radius: 0 8px 8px 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.unr-ui .rp-reasons, .unr-ui .rp-what { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.unr-ui .rp-what { flex-direction: row; gap: 16px; }
+.unr-ui .rp-opt { display: flex; align-items: center; gap: 10px; padding: 7px 4px; font-size: 14.5px; cursor: pointer; }
+.unr-ui .rp-opt input { width: 18px; height: 18px; accent-color: #4a9cff; margin: 0; }
+.unr-ui .rp-note { height: 40px; margin-bottom: 8px; font-size: 14px; }
+
+/* ---------- search: alias subtitle ---------- */
+.unr-ui .search-name { display: flex; flex-direction: column; justify-content: center; }
+.unr-ui .search-main { overflow: hidden; text-overflow: ellipsis; }
+.unr-ui .search-aka { font-size: 11.5px; font-weight: 500; color: var(--c-dim); overflow: hidden; text-overflow: ellipsis; }
+
+/* the chips wrap into a second row before they reach the centred search box */
+.unr-ui:not(.compact) .hud-tl { max-width: calc(50vw - 200px); }
+.unr-ui.compact .chip-people { white-space: normal; max-width: 188px; line-height: 1.15; border-radius: 16px; }
+
+/* dialogue on phones: above the stick and the buttons, never over them */
+.unr-ui.is-mobile .dlg { left: calc(var(--sal) + 10px); right: calc(var(--sar) + 10px); width: auto; transform: none; bottom: calc(var(--sab) + 236px); }
+.unr-ui.is-mobile .dlg-head { flex-wrap: wrap; row-gap: 0; padding-right: 34px; position: relative; }
+.unr-ui.is-mobile .dlg-role { flex-basis: 100%; order: 3; }
+.unr-ui.is-mobile .dlg-x { position: absolute; right: 0; top: 0; }
+@media (max-height: 520px) and (orientation: landscape) { .unr-ui.is-mobile .dlg { left: calc(var(--sal) + 246px); right: calc(var(--sar) + 224px); bottom: calc(var(--sab) + 10px); } }
+.unr-ui .ui-hud.has-dlg .hud-hint { opacity: 0 !important; }
+
+/* tighter chat controls on phones */
+.unr-ui.compact .chat-tab { padding: 7px 8px 8px; font-size: 13px; gap: 4px; }
+.unr-ui.compact .chat-head { padding-left: 4px; }
+/* The rest of "chat always on screen" (see the block above; .is-always = the chat switch is on): the head and the open
+   panel on phones once Messages and the sign-in row exist. */
+/* three tabs (with Messages) and both icons fit the 282 px phone panel, the tabs clipped and never under the icons
+   (review of #171, Neon) */
+.unr-ui .chat.is-always .chat-tabs { overflow: hidden; }
+.unr-ui.is-mobile.compact .chat.is-always .chat-head { gap: 0; padding-right: 2px; }
+.unr-ui.is-mobile.compact .chat.is-always .chat-tabs { gap: 0; }
+.unr-ui.is-mobile.compact .chat.is-always .chat-tab { padding: 7px 5px 8px; font-size: 12px; gap: 3px; }
+.unr-ui.is-mobile.compact .chat.is-always .chat-ico { width: 30px; height: 30px; }
+/* landscape phones, open panel (a guest sees the notice, "Sign in to write" and the quick phrases): one-line notice, the
+   sign-in button beside the quick phrases in one row, and the compact tabs after the phone rules above, so two lines
+   stay readable (review of #171, Neon round 2) */
+@media (max-height: 520px) and (orientation: landscape) {
+  .unr-ui.is-mobile.compact .chat.is-always .chat-head .chat-tab { padding: 4px 5px 5px; font-size: 12px; }
+  .unr-ui.is-mobile .chat.is-always .chat-notice { padding: 2px 8px; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .unr-ui.is-mobile .chat.is-always .chat-notice > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+  .unr-ui.is-mobile .chat.is-always .chat-foot { display: flex; align-items: center; gap: 6px; }
+  .unr-ui.is-mobile .chat.is-always .chat-foot > * { min-width: 0; }
+  .unr-ui.is-mobile .chat.is-always .chat-foot > .chat-quick, .unr-ui.is-mobile .chat.is-always .chat-foot > .chat-form, .unr-ui.is-mobile .chat.is-always .chat-foot > .chat-actions { flex: 1; }
+  .unr-ui.is-mobile .chat.is-always .chat-guest-t { display: none; }
+  .unr-ui.is-mobile .chat.is-always .chat-guest { flex: none; }
+}
+.unr-ui .chat-actions .btn { padding: .34em .75em; font-size: 13px; }
+.unr-ui .chat-actions .chat-x { margin: 0; width: 32px; height: 32px; flex: none; }
+.unr-ui .chat-actions-who { max-width: 30%; }
+.unr-ui.compact .chat-actions { flex-wrap: nowrap; gap: 5px; }
+
+/* ---------- quick phrases row (guests, and everyone while typing is off) ---------- */
+.unr-ui .chat-quick { display: flex; flex-direction: column; gap: 6px; }
+.unr-ui .chat-calm { font-size: 12.5px; color: var(--c-silver); line-height: 1.3; padding: 0 2px; }
+.unr-ui .chat-quick-row { display: flex; align-items: center; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 2px 2px 3px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent); }
+.unr-ui .chat-quick-row::-webkit-scrollbar { display: none; }
+.unr-ui .chat-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--c-line); background: rgba(255, 255, 255, .08); color: #eef2f8; font-weight: 600; font-size: 13.5px; white-space: nowrap; }
+.unr-ui.is-mobile .chat-chip { height: 40px; }
+.unr-ui .chat-chip:hover { background: rgba(255, 255, 255, .16); }
+.unr-ui .chat-chip:active { background: rgba(45, 130, 230, .5); }
+.unr-ui .chat-chip.is-emote { padding-left: 11px; }
+.unr-ui .chat-chip-ic { display: flex; font-size: 16px; color: #9fd0ff; }
+.unr-ui .chat-chip-ic svg { width: 1em; height: 1em; }
+.unr-ui .chat-quick-sep { flex: none; width: 1px; height: 22px; background: var(--c-line); }
+.unr-ui .chat-line.is-phrase .chat-text { font-style: italic; color: var(--c-silver); }
+.unr-ui .chat.no-typing .chat-guest { display: none; }
+
+/* ---------- MOBA chat box (VITE_CHAT_BOX=1) ----------
+   Strictly scoped under .chat.is-moba so switch-off builds are byte-for-byte unchanged.
+   Passive at rest: recent lines float briefly with pointer pass-through then fade away;
+   Enter (or clicking the quiet corner pill) opens the sleek translucent full-history panel;
+   Enter sends and closes back to play; Esc closes cleanly without opening System menu. */
+.unr-ui.calm .calm-hud .chat.is-moba,
+.unr-ui.calm .calm-hud .chat.is-moba.is-collapsed,
+.unr-ui .ui-hud .chat.is-moba {
+  left: calc(var(--sal) + 14px);
+  bottom: calc(var(--sab) + 14px);
+  width: min(352px, calc(50vw - var(--mmo-bar-half, 368px) - var(--sal)));
+  pointer-events: none;
+}
+.unr-ui .ui-hud .chat.is-moba > .chat-feed { pointer-events: none; }
+.unr-ui .ui-hud .chat.is-moba .chat-bar { display: none !important; }
+.unr-ui .ui-hud .chat.is-moba:not(.is-active) .chat-panel { display: none !important; }
+/* Narrow desktop without MENU's compact 1-4 bar: lift cleanly above the legacy 680 px bottom bar */
+@media (max-width: 1240px) {
+  .unr-ui.calm .calm-hud.mmo-on:not(.mmo-esc-on) .chat.is-moba,
+  .unr-ui.calm .calm-hud.mmo-on:not(.mmo-esc-on) .chat.is-moba.is-collapsed,
+  .unr-ui:not(.is-mobile) .ui-hud.mmo-on:not(.mmo-esc-on) .chat.is-moba {
+    width: min(352px, calc(100vw - 28px));
+    bottom: calc(var(--sab) + 98px);
+  }
+}
+/* Desktop dialogue & Talk hint stay centered: slim 360 px chat box leaves the center clear */
+@media (min-width: 1320px) {
+  .unr-ui:not(.is-mobile) .ui-hud.has-chat:has(.chat.is-moba) .dlg {
+    left: 50%;
+    width: min(560px, calc(100vw - 32px));
+  }
+  .unr-ui:not(.is-mobile) .ui-hud.has-chat:has(.chat.is-moba) .talk-hint {
+    left: 50%;
+  }
+}
+/* Passive floating feed: airy, crisp text-shadow, pointer pass-through */
+.unr-ui .chat.is-moba .chat-feed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  max-width: 100%;
+  gap: 3px;
+  margin-bottom: 6px;
+  pointer-events: none;
+}
+.unr-ui .chat.is-moba .chat-feed[hidden] { display: none; }
+.unr-ui .chat.is-moba .chat-feed .chat-line {
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 2.5px 10px 2.5px 8px;
+  border-radius: 7px;
+  font-size: 13.5px;
+  line-height: 1.34;
+  font-weight: 500;
+  background: linear-gradient(90deg, rgba(7, 14, 24, .56) 0%, rgba(7, 14, 24, .34) 76%, rgba(7, 14, 24, 0) 100%);
+  text-shadow: 0 1px 3px rgba(4, 10, 18, .96), 0 0 8px rgba(4, 10, 18, .55);
+  transition: opacity .22s linear;
+  pointer-events: none;
+}
+.unr-ui .chat.is-moba .chat-feed .chat-line.is-pm {
+  background: linear-gradient(90deg, rgba(36, 20, 58, .66) 0%, rgba(36, 20, 58, .38) 76%, rgba(36, 20, 58, 0) 100%);
+}
+/* Quiet corner trigger pill at rest */
+.unr-ui .chat.is-moba .chat-moba-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px 0 9px;
+  border-radius: 999px;
+  background: rgba(9, 17, 30, .48);
+  border: 1px solid rgba(206, 222, 244, .18);
+  color: rgba(232, 240, 250, .86);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 12px;
+  font-weight: 600;
+  opacity: .76;
+  transition: opacity .16s ease, background .16s ease, border-color .16s ease;
+}
+.unr-ui .chat.is-moba .chat-moba-btn[hidden] { display: none; }
+.unr-ui .chat.is-moba .chat-moba-btn:hover,
+.unr-ui .chat.is-moba .chat-moba-btn:focus-visible {
+  opacity: 1;
+  background: rgba(11, 22, 38, .80);
+  border-color: rgba(154, 202, 255, .44);
+  color: #fff;
+}
+.unr-ui .chat.is-moba .chat-moba-btn.has-unread {
+  opacity: 1;
+  border-color: rgba(213, 184, 255, .65);
+}
+.unr-ui .chat.is-moba .chat-moba-btn.is-muted {
+  opacity: .92;
+  border-color: rgba(246, 201, 110, .42);
+}
+.unr-ui .chat.is-moba .chat-moba-ic { display: inline-flex; font-size: 14px; color: #9fd0ff; }
+.unr-ui .chat.is-moba .chat-moba-lbl {
+  font-size: 11px;
+  letter-spacing: .02em;
+  opacity: .84;
+}
+.unr-ui .chat.is-moba .chat-moba-muted {
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(246, 201, 110, .18);
+  color: #f6c96e;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+/* Active translucent panel (opened on Enter or trigger click) */
+@keyframes mobaChatIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.unr-ui .chat.is-moba.is-active .chat-panel {
+  display: flex;
+  flex-direction: column;
+  height: min(272px, calc(100vh - 280px));
+  border-radius: 12px;
+  background: rgba(8, 15, 26, .78);
+  border: 1px solid rgba(196, 214, 238, .22);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .07);
+  animation: mobaChatIn .14s ease-out both;
+}
+.unr-ui .chat.is-moba .chat-head {
+  padding: 2px 6px 0 8px;
+  gap: 2px;
+  background: rgba(255, 255, 255, .03);
+  border-bottom: 1px solid rgba(255, 255, 255, .10);
+}
+.unr-ui .chat.is-moba .chat-tab {
+  padding: 6px 9px 7px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+.unr-ui .chat.is-moba .chat-tab.is-active {
+  color: #f4f8ff;
+  border-bottom-color: #7ab8ff;
+}
+.unr-ui .chat.is-moba .chat-ico {
+  width: 28px;
+  height: 28px;
+  font-size: 15px;
+  margin-bottom: 1px;
+  border-radius: 7px;
+  color: rgba(214, 226, 242, .82);
+}
+.unr-ui .chat.is-moba .chat-ico:hover { background: rgba(255, 255, 255, .09); color: #fff; }
+.unr-ui .chat.is-moba .chat-mute-btn svg { width: 15px; height: 15px; }
+.unr-ui .chat.is-moba .chat-mute-btn.is-muted {
+  color: #f6c96e;
+  background: rgba(246, 201, 110, .14);
+}
+.unr-ui .chat.is-moba .chat-notice {
+  padding: 3px 10px;
+  font-size: 10.5px;
+  gap: 5px;
+  color: rgba(206, 218, 234, .68);
+  background: rgba(255, 255, 255, .025);
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+}
+.unr-ui .chat.is-moba .chat-notice-ic { font-size: 11px; opacity: .72; }
+.unr-ui .chat.is-moba .chat-log { padding: 6px 10px; }
+.unr-ui .chat.is-moba .chat-log .chat-line { font-size: 13.5px; line-height: 1.36; padding: 2px 6px; }
+.unr-ui .chat.is-moba .chat-line.is-pm { background: rgba(160, 118, 236, .10); }
+.unr-ui .chat.is-moba .chat-chtag.is-pm { color: #e2ceff; background: rgba(176, 132, 245, .22); }
+.unr-ui .chat.is-moba .chat-foot {
+  padding: 6px 8px;
+  background: rgba(0, 0, 0, .22);
+  border-top: 1px solid rgba(255, 255, 255, .09);
+}
+.unr-ui .chat.is-moba .chat-form { gap: 5px; }
+.unr-ui .chat.is-moba .chat-ch-pill {
+  flex: none;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(122, 184, 255, .34);
+  background: rgba(122, 184, 255, .15);
+  color: #cfe4ff;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  cursor: pointer;
+}
+.unr-ui .chat.is-moba .chat-ch-pill.is-near {
+  border-color: rgba(126, 206, 148, .38);
+  background: rgba(120, 200, 140, .15);
+  color: #bfe8ca;
+}
+.unr-ui .chat.is-moba .chat-ch-pill.is-messages {
+  border-color: rgba(196, 152, 255, .40);
+  background: rgba(176, 132, 245, .18);
+  color: #e2ceff;
+}
+.unr-ui .chat.is-moba .chat-input {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .14);
+}
+.unr-ui .chat.is-moba .chat-input:focus {
+  border-color: rgba(138, 192, 255, .65);
+  box-shadow: 0 0 0 2px rgba(122, 184, 255, .20);
+}
+.unr-ui .chat.is-moba .chat-send {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(122, 184, 255, .22);
+  border: 1px solid rgba(122, 184, 255, .42);
+  color: #eef5ff;
+}
+.unr-ui .chat.is-moba .chat-send:hover:not(:disabled) {
+  background: rgba(122, 184, 255, .36);
+}
+.unr-ui .chat.is-moba .chat-guest { gap: 8px; }
+.unr-ui .chat.is-moba .chat-guest-t { font-size: 12px; color: rgba(212, 224, 240, .82); }
+.unr-ui .chat.is-moba .chat-menu { background: rgba(9, 16, 28, .96); }
+/* Theme A (Carved Wood / Brass) & Adventurer tone harmony */
+.unr-ui.is-adv .chat.is-moba .chat-feed .chat-line,
+.mmo-theme-a .chat.is-moba .chat-feed .chat-line {
+  background: linear-gradient(90deg, rgba(22, 15, 8, .62) 0%, rgba(22, 15, 8, .36) 76%, rgba(22, 15, 8, 0) 100%);
+}
+.unr-ui.is-adv .chat.is-moba .chat-moba-btn,
+.mmo-theme-a .chat.is-moba .chat-moba-btn {
+  background: rgba(26, 18, 10, .64);
+  border-color: rgba(196, 154, 76, .46);
+  color: #f2e4c4;
+}
+.unr-ui.is-adv .chat.is-moba.is-active .chat-panel,
+.mmo-theme-a .chat.is-moba.is-active .chat-panel {
+  background: rgba(22, 16, 10, .86);
+  border: 1px solid rgba(196, 154, 76, .52);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .52), inset 0 1px 0 rgba(255, 226, 160, .14);
+}
+.unr-ui.is-adv .chat.is-moba .chat-tab.is-active,
+.mmo-theme-a .chat.is-moba .chat-tab.is-active {
+  color: #fff6df;
+  border-bottom-color: #e2b75c;
+}
+.unr-ui.is-adv .chat.is-moba .chat-ch-pill,
+.mmo-theme-a .chat.is-moba .chat-ch-pill {
+  background: rgba(196, 154, 76, .18);
+  border-color: rgba(226, 183, 92, .48);
+  color: #f5dfad;
+}
+.unr-ui.is-adv .chat.is-moba .chat-send,
+.mmo-theme-a .chat.is-moba .chat-send {
+  background: linear-gradient(180deg, rgba(201, 161, 79, .85), rgba(125, 91, 27, .92));
+  border-color: #e6c46a;
+  color: #1a1208;
+}
+/* Phones (portrait 390x844 and landscape 844x390 / 667x375): clear of joystick, Throw/Scoop, quest tracker & MENU 1-4 bar */
+.unr-ui.is-mobile.calm .calm-hud .chat.is-moba:not(.is-typing),
+.unr-ui.is-mobile.calm .calm-hud .chat.is-moba.is-collapsed:not(.is-typing),
+.unr-ui.is-mobile .ui-hud .chat.is-moba:not(.is-typing) {
+  left: calc(var(--sal) + 10px);
+  right: calc(var(--sar) + 98px);
+  width: auto;
+  bottom: calc(var(--sab) + 236px);
+}
+.unr-ui.is-mobile.compact .chat.is-moba .chat-head { padding: 2px 3px 0 5px; gap: 1px; }
+.unr-ui.is-mobile.compact .chat.is-moba .chat-tab { padding: 6px 6px 7px; font-size: 12px; gap: 3px; }
+.unr-ui.is-mobile.compact .chat.is-moba .chat-ico { width: 26px; height: 26px; }
+.unr-ui.is-mobile .ui-hud .chat.is-moba.is-active:not(.is-typing) { z-index: 5; }
+.unr-ui.is-mobile .ui-hud .chat.is-moba .chat-moba-btn {
+  height: 36px;
+  padding: 0 12px;
+  opacity: .88;
+}
+.unr-ui.is-mobile .ui-hud .chat.is-moba .chat-input { font-size: 16px; }
+.unr-ui.is-mobile .ui-hud .chat.is-moba.is-active:not(.is-typing) .chat-panel {
+  height: min(36vh, 260px);
+}
+.unr-ui.is-mobile .ui-hud.has-bar .chat.is-moba:not(.is-active):not(.is-typing) {
+  bottom: calc(var(--sab) + 318px);
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .unr-ui.is-mobile.calm .calm-hud .chat.is-moba:not(.is-typing),
+  .unr-ui.is-mobile.calm .calm-hud .chat.is-moba.is-collapsed:not(.is-typing),
+  .unr-ui.is-mobile .ui-hud .chat.is-moba:not(.is-typing) {
+    left: calc(var(--sal) + 246px);
+    right: calc(var(--sar) + 302px);
+    width: auto;
+    bottom: calc(var(--sab) + 10px);
+  }
+  .unr-ui.is-mobile.calm .calm-hud .chat.is-moba.is-active:not(.is-typing),
+  .unr-ui.is-mobile .ui-hud .chat.is-moba.is-active:not(.is-typing) {
+    right: calc(var(--sar) + 176px);
+  }
+  .unr-ui.is-mobile .ui-hud:has(.chat.is-moba.is-active:not([hidden])) .snow-throw-wrap { display: none; }
+  .unr-ui.is-mobile .ui-hud.has-bar .chat.is-moba:not(.is-active):not(.is-typing) {
+    bottom: calc(var(--sab) + 118px);
+  }
+  .unr-ui.is-mobile .ui-hud .chat.is-moba.is-active:not(.is-typing) .chat-panel {
+    height: min(64vh, 210px, calc(100vh - 180px - var(--sat) - var(--sab)));
+    height: min(64dvh, 210px, calc(100dvh - 180px - var(--sat) - var(--sab)));
+  }
+  .unr-ui.is-mobile .ui-hud .chat.is-moba .chat-log .chat-time,
+  .unr-ui.is-mobile .ui-hud .chat.is-moba .chat-notice-ic,
+  .unr-ui.is-mobile .ui-hud .chat.is-moba .chat-calm { display: none; }
+  .unr-ui.is-mobile .ui-hud .chat.is-moba .chat-foot:has(> .chat-guest:not([hidden])) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .unr-ui.is-mobile .ui-hud .chat.is-moba .chat-foot:has(> .chat-guest:not([hidden])) .chat-guest { flex: none; }
+  .unr-ui.is-mobile .ui-hud .chat.is-moba .chat-foot:has(> .chat-guest:not([hidden])) .chat-guest-t { display: none; }
+  .unr-ui.is-mobile .ui-hud .chat.is-moba .chat-foot:has(> .chat-guest:not([hidden])) .chat-quick { flex: 1; min-width: 0; }
+}
+
+/* "UNR verified" badge (src/ui/social/verified.js, VITE_VERIFIED=1): a small check after a player's name, everywhere */
+.vbadge { display: inline-block; width: 0.95em; height: 0.95em; min-width: 11px; min-height: 11px; margin: 0 2px 0 3px;
+  vertical-align: -0.12em; flex: none; line-height: 0; }
+.vbadge svg { display: block; width: 100%; height: 100%; }
+
+/* student gate (VITE_STUDENT_GATE=1, src/ui/social/student.js): a visitor's chip and its enroll call */
+.unr-ui .chip-visitor { gap: 8px; cursor: default; }
+.unr-ui .chip-visitor.can-enroll { cursor: pointer; }
+.unr-ui .chip-visitor[disabled] { opacity: 1; }
+.unr-ui .chip-visitor-tag { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; background: rgba(255, 255, 255, .14); color: var(--c-silver, #c8d2de); }
+.unr-ui .chip-visitor-cta { color: #9fd0ff; text-decoration: underline; text-underline-offset: 3px; }
+.unr-ui .chip-visitor-cta[hidden] { display: none; }
+.unr-ui.compact .chip-visitor { white-space: normal; max-width: min(260px, calc(100vw - 32px)); text-align: left; }
+.unr-ui.compact .chip-visitor-tag { font-size: 10px; padding: 1px 6px; }

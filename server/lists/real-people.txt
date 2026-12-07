@@ -1,0 +1,77 @@
+# Real people that ambient chat lines must never name (server/ambient/talk/voice.js). None is allowed.
+# One name per line, matched as a whole phrase, case-insensitive. A surname on its own line is refused anywhere
+# outside a place name the world gives (e.g. "Mackay Stadium" comes from {landmark}/{place}, never typed in a line).
+# Not complete: the corpus is also read in full by a reviewer. Add names, never remove them without review.
+
+# people behind campus place names (the places are fine through slots; the people are not)
+john mackay
+clarence mackay
+joe crowley
+william pennington
+e. l. wiegand
+el wiegand
+max fleischmann
+james church
+morrill
+mathewson
+lawlor
+jake lawlor
+frandsen
+palmer
+lincoln
+
+# university and system leaders, past and present
+brian sandoval
+marc johnson
+milton glick
+kevin carman
+jeff thompson
+cathy sandeen
+patricia charlton
+dale erquiaga
+
+# athletes, coaches and alumni the public knows
+colin kaepernick
+kaepernick
+chris ault
+jay norvell
+ken wilson
+steve alford
+eric musselman
+musselman
+javale mcgee
+luke babbitt
+nate wolters
+jordan caroline
+cody martin
+caleb martin
+amy schumer
+
+# Nevada and national public figures
+joe lombardo
+lombardo
+steve sisolak
+sisolak
+catherine cortez masto
+cortez masto
+jacky rosen
+mark amodei
+hillary schieve
+donald trump
+joe biden
+kamala harris
+barack obama
+elon musk
+taylor swift
+mark zuckerberg
+jeff bezos
+
+# politicians whose names are on campus buildings (the buildings are left out of chat: server/lists/chat-place-exclude.txt)
+harry reid
+william raggio
+bill raggio
+raggio
+paul laxalt
+laxalt
+robert cashell
+bob cashell

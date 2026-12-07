@@ -1,0 +1,23 @@
+/* Wave 3B STORY: the talk window of a quest giver (inside the MMO parchment window). Phone first: one line fits. */
+.mmo-win[data-win="talk"] { width: min(460px, calc(100vw - 32px)); }
+.story-talk { display: grid; gap: 10px; font-family: var(--m-head, inherit); }
+.story-talk-who { font-size: 13px; opacity: .8; }
+.story-talk-quest { font: 700 13px/1.3 var(--m-head, inherit); letter-spacing: .02em; text-transform: uppercase; opacity: .7; }
+.story-talk-line { margin: 0; min-height: 4.5em; font: 400 16px/1.5 Georgia, 'Times New Roman', serif; }
+.story-talk-reward { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 10px; border-radius: 8px;
+  border: 1px dashed var(--m-paper-line, rgba(0, 0, 0, .25)); font-size: 14px; }
+.story-talk-reward strong { color: #7a4b00; }
+.story-talk-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.story-talk-dots { display: flex; gap: 5px; margin-right: auto; }
+.story-talk-dots i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .25; }
+.story-talk-dots i.is-on { opacity: .85; }
+.story-talk-next { min-height: 44px; min-width: 112px; padding: 0 22px; border-radius: 999px; border: 1px solid #7a5a26;
+  background: #5c4219; color: #fbefd2 !important; font: 700 15px var(--m-head, inherit); cursor: pointer; }
+.story-talk-next:hover { background: #6e5020; }
+.story-talk-next.is-final { background: #a8741a; border-color: #6b4708; }
+.story-talk-next.is-final:hover { background: #b9821f; }
+.story-talk-key { flex-basis: 100%; text-align: right; font-size: 12px; opacity: .6; }
+@media (max-width: 520px) {
+  .story-talk-line { font-size: 15px; min-height: 6em; }
+  .story-talk-next { flex: 1 1 auto; }
+}

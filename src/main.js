@@ -1,0 +1,157 @@
+import { FIRST_YEAR } from './config.js'; // @first-year
+import { TITLE, CREDITS, DISCLAIMER, SNOWBALL, SOCIAL_MENU, PAINT_N, PWA, UI_CALM, BROOM, MMO, ONBOARD } from './config.js';
+import { TRAILHEAD_PLACE, paintNOn, bootPaintN } from './paintn/place.js';
+import { createUI } from './ui/index.js';
+import { Engine, LOOK_OPTIONS, DEFAULT_LOOK } from './engine/engine.js';
+import { colorwayColors } from './costume/index.js';
+import { EMOTES, EMOTE_LABELS, PHRASES, CLASSES, BANNERS, STYLES, COLORWAYS } from '../shared/protocol.js';
+import { installPhoto } from './photo/boot.js';
+import { lifeOn } from './life/switch.js';
+
+document.title = TITLE;
+const params = new URLSearchParams(location.search);
+const uiRoot = document.getElementById('ui');
+const webgl2 = hasWebGL2(); // asked once, here, before anything lazy is requested: a browser that cannot play fetches none of it (issue #181)
+const calmUI = webgl2 && (params.get('ui') === 'calm' || (UI_CALM && params.get('ui') !== 'off')) ? import('./ui/calm/index.js') : null; // src/ui/calm: lazy, fetched only while the switch is on
+
+function hasWebGL2() {
+  // a build's first script (src/gl-gate.js) has already asked, before it let the early requests start; a page without
+  // it (the dev server, or the file did not load) asks here
+  window.__unrBooted = true; // from here on a late gate script does nothing (the game requests its files itself)
+  if (typeof window.__unrWebGL2 === 'boolean') return window.__unrWebGL2;
+  try { const c = document.createElement('canvas'); return !!c.getContext('webgl2'); } catch { return false; }
+}
+
+let engine = null;
+const api = {
+  title: TITLE,
+  lookOptions: LOOK_OPTIONS,
+  defaultLook: DEFAULT_LOOK,
+  credits: [...CREDITS, DISCLAIMER],
+  disclaimer: DISCLAIMER,
+  isMobile: matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent),
+  world: null,
+  places: [],
+  onPlay(look) {
+    if (!engine) return;
+    if (look) engine.setLook(look);
+    engine.start();
+    ui.showHUD();
+  },
+  onLookChange(look, opts) { engine?.setLook(look, opts); },
+  getPlayer() { const p = engine?.ctx?.getPlayer(); return p ? { x: p.x, z: p.z, heading: p.heading, mode: p.mode } : { x: 0, z: 0, heading: 0, mode: 'walk' }; },
+  teleportToPlace(place) { engine?.teleportToPlace(place); },
+  setMode(mode) { engine?.setMode(mode); }, // 'walk' | 'bike' | 'horse'
+  setTimeOverride(h) { if (!engine) return; engine.timeOverride = h; engine.atmosphere.setTimeOverride(h); engine.events.dispatchEvent(new CustomEvent('timeoverride', { detail: { hours: h } })); },
+  setWeatherOverride(w) { engine?.atmosphere.setWeatherOverride(w); },
+  getAtmosphere() { return engine?.atmosphere?.getState() || null; },
+  input: null,
+  colorwayColors: (cls, i) => colorwayColors(cls, i), // [main, accent] for the customiser chips
+};
+
+const ui = createUI(uiRoot, api);
+const pwa = webgl2 && PWA.app ? import('./pwa/index.js').then((m) => m.initPwa(uiRoot)).catch(() => null) : null; // src/pwa: lazy, off the first frame; not even fetched while the app is off (VITE_PWA)
+
+async function boot() {
+  if (!webgl2) {
+    ui.showError(`<p><strong>This 3D campus needs WebGL 2.</strong></p><p>Your browser or device does not support it.</p>
+      <p>Try a current version of Chrome, Edge, Firefox or Safari (iOS 15+), and make sure hardware acceleration is turned on.</p>`);
+    return;
+  }
+  try {
+    const snowOn = params.has('snow') ? params.get('snow') !== '0' : SNOWBALL;
+    const snowMod = snowOn ? await import('./snow/index.js') : null;
+    snowMod?.installSnowSocketHook();
+    const bp = params.get('broom');
+    const broomOn = bp === '0' || bp === 'off' ? false : bp === '1' || bp === 'on' || bp === 'true' ? true : BROOM;
+    const flyMod = broomOn ? await import('./fly/index.js') : null;
+    const onboardParam = params.get('onboard');
+    const onboardOn = onboardParam === '1' || onboardParam === 'true' || (ONBOARD && onboardParam !== '0' && onboardParam !== 'off');
+    let preOnboardBody = null;
+    if (onboardOn) { try { preOnboardBody = localStorage.getItem('unr-real-body-v1'); } catch { /* private mode */ } }
+    const onboardUI = onboardOn ? import('./onboard/index.js') : null; // src/onboard: lazy, fetched only while VITE_ONBOARD=1 or ?onboard=1
+    engine = new Engine(document.getElementById('app'), params);
+    api.input = engine.input.api();
+    api.emotes = EMOTES; api.phrases = PHRASES; api.emoteLabels = EMOTE_LABELS;
+    api.emote = (name) => engine.doEmote(name);
+    api.phrase = (i) => engine.doPhrase(i);
+    api.talk = () => engine.talk();
+    engine.events.addEventListener('modechange', (e) => api.onModeChange?.(e.detail.mode));
+    ui.setProgress(0.01, 'Starting up');
+    await engine.load((f, label) => ui.setProgress(f, label));
+    api.world = engine.world;
+    api.net = engine.net;
+    api.progress = engine.progress;
+    api.hunt = engine.hunt?.api || null; // docs/HUNT.md client seams
+    api.events = engine.events;
+    if (SOCIAL_MENU) api.attachSocial = hud => import('./ui/social/index.js').then(m => m.install(engine, api, ui, hud));
+    api.getSettings = () => ({ ...engine.settings });
+    api.setSetting = (k, v) => engine.setSetting(k, v);
+    api.select = (t) => engine.select(t);
+    api.follow = (t) => engine.followTarget(t);
+    api.classes = CLASSES; api.banners = BANNERS; api.styles = STYLES; api.colorways = COLORWAYS;
+    // search: one row per real place. Aliases students use become `aka`; OSM duplicates (same ref, or the same
+    // name within 150 m) are merged into one row.
+    const AKA = { 'Mackay Mines': ['Mackay School of Mines'], 'John Mackay': ['John Mackay Statue'], 'Lawlor Events Center': ['Lawlor'],
+      'William N Pennington Student Achievement Center': ['Pennington Student Achievement Center', 'PSAC'],
+      'Mathewson-IGT Knowledge Center': ['Knowledge Center', 'KC'], 'Joe Crowley Student Union': ['Student Union', 'JCSU'],
+      'E. L. Wiegand Fitness Center': ['Wiegand Fitness Center', 'Fitness Center'], 'Fleischmann Planetarium': ['Planetarium'] };
+    const norm = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const merged = [];
+    for (const p of engine.world.places) {
+      const dup = merged.find((q) => (p.ref && q.ref === p.ref) || (norm(q.name) === norm(p.name) && Math.hypot(q.x - p.x, q.z - p.z) < 150));
+      if (dup) { if (norm(dup.name) !== norm(p.name)) dup.aka = [...new Set([...(dup.aka || []), p.name])]; if (!dup.ref && p.ref) dup.ref = p.ref; continue; }
+      merged.push({ ...p, aka: [...(AKA[p.name] || [])] });
+    }
+    if (paintNOn(PAINT_N, params)) merged.push(TRAILHEAD_PLACE); // night/paint-n: the trailhead on the map and in search
+    api.places = merged.sort((a, b) => a.name.localeCompare(b.name));
+    if (snowMod) {
+      const snow = snowMod.createSnowSystem(engine, api);
+      api.snow = snow.api;
+      const baseStep = engine.step.bind(engine);
+      engine.step = (dt) => { baseStep(dt); snow.update(dt); };
+    }
+    if (flyMod) {
+      const fly = flyMod.createFlySystem(engine, api);
+      api.fly = fly.api;
+      const baseStep = engine.step.bind(engine);
+      engine.step = (dt) => { baseStep(dt); fly.update(dt); };
+    }
+    engine.run(ui);
+    if (FIRST_YEAR) (await import('./year/index.js')).installYear(engine, api); // @first-year
+    if (paintNOn(PAINT_N, params)) bootPaintN(engine, ui, api); // night/paint-n: lazy chunk; must stay before the HUD is built
+    window.__engine = engine; // debugging and screenshot tooling
+    window.__ui = ui;
+    window.__photo = installPhoto(engine, api, uiRoot); // src/photo: spot links (?s=), the P key and the HUD camera button
+    if (lifeOn(params)) import('./life/index.js').then((m) => m.startLife(engine, params)).catch((e) => console.error('life', e)); // campus wildlife, lazy
+    if (MMO) await import('./mmo/index.js').then((m) => m.installMmo(engine, api, ui)).catch((e) => console.error('mmo', e)); // src/mmo: lazy, fetched only while VITE_MMO=1
+    if (import.meta.env.VITE_YEAR_LABELS === '1') await import('./year/academics/index.js').then((m) => m.installAcademics(engine, api, ui)).catch((e) => console.error('academics', e)); // wave 3 YEAR: lazy, compiled & fetched only while VITE_YEAR_LABELS=1
+    if (calmUI) await calmUI.then((m) => m.installCalm(engine, api, ui, uiRoot)).catch((e) => console.error('calm', e));
+    if (onboardUI) await onboardUI.then((m) => m.installOnboard(engine, api, ui, uiRoot, params, { preBody: preOnboardBody })).catch((e) => console.error('onboard', e));
+    if (import.meta.env.VITE_XMAS === '1') await import('./xmas/index.js').then((m) => m.installXmas(engine, api, ui, uiRoot, params)).catch((e) => console.error('xmas', e)); // @xmas
+    // real look: Play becomes usable when the player's realistic body is ready, or after 2.5 s (then it fades in)
+    await playerBodyReady(engine, 2500);
+    if (params.has('play') || params.has('cam')) {
+      // ?look=adventurer:<class>:<colourway>:<banner>  or  ?look=student  (screenshots and testing)
+      if (params.has('look')) {
+        const [, , , bn] = params.get('look').split(':');
+        engine.setLook({ ...DEFAULT_LOOK, style: 'student', cls: 'warden', colorway: 0, hat: 'none', saddle: -1, banner: bn === undefined ? -1 : Number(bn) });
+      }
+      engine.start();
+      if (params.get('hud') !== '0') ui.showHUD();
+      else uiRoot.style.display = 'none'; // clean frames for fixed-camera screenshots
+    } else {
+      ui.showTitle();
+    }
+  } catch (e) {
+    console.error(e);
+    ui.showError(`<p><strong>Something went wrong while loading.</strong></p><p>${String(e.message || e).replace(/[<>&]/g, '')}</p><p>Reload the page to try again.</p>`);
+  }
+}
+/** Resolves when the player's realistic body is on screen (real look), or after `capMs`; at once in other looks. */
+function playerBodyReady(eng, capMs) {
+  const rp = eng?.avatar?.object?.userData?.realPeople;
+  if (!rp?.ready) return Promise.resolve();
+  return Promise.race([rp.ready, new Promise((r) => setTimeout(r, capMs))]);
+}
+boot();

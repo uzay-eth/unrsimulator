@@ -1,0 +1,1108 @@
+/* First Year at Nevada screens. Uses UNR Simulator's dark-glass / UNR-blue system and adapts to Calm UI (.unr-ui.calm).
+   Phone-first at 390x844: readable text >= 16px, every interactive target >= 44px, nothing depends on hover. */
+
+/* ---------- 1. Start screen doors (mounted inside today's .title-foot) ---------- */
+.unr-ui .yr-doors {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.unr-ui .yr-door {
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.25;
+}
+.unr-ui .yr-door-title {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: .01em;
+}
+.unr-ui .yr-door-sub {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--c-silver);
+}
+.unr-ui .yr-door-year .yr-door-sub {
+  color: rgba(235, 245, 255, .92);
+}
+.unr-ui .yr-door-walk {
+  background: rgba(255, 255, 255, .09);
+  border-color: rgba(180, 196, 218, .34);
+}
+.unr-ui .yr-door-walk:hover {
+  background: rgba(255, 255, 255, .17);
+}
+.unr-ui .yr-storage-note {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 211, 122, .12);
+  border: 1px solid rgba(255, 211, 122, .35);
+  color: #ffe8b0;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.unr-ui .title-foot.yr-mounted .title-links {
+  margin-top: 6px;
+}
+.unr-ui .title-foot.yr-mounted .title-links .btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* ---------- 2. "Who are you?" card ---------- */
+.unr-ui .yr-who {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.unr-ui .yr-who-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px 10px;
+  border-bottom: 1px solid var(--c-line);
+  flex: 0 0 auto;
+}
+.unr-ui .yr-who-back {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 12px 8px 8px;
+  border-radius: 12px;
+  font-size: 16px;
+  gap: 4px;
+  flex: none;
+}
+.unr-ui .yr-who-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+}
+.unr-ui .yr-who-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 18px 12px;
+}
+.unr-ui .yr-q {
+  border-bottom: 1px solid var(--c-line);
+  padding: 8px 0;
+}
+.unr-ui .yr-q:last-child {
+  border-bottom: 0;
+}
+.unr-ui .yr-q-head {
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  font-size: 16px;
+  pointer-events: auto;
+}
+.unr-ui .yr-q-label {
+  font-weight: 700;
+  color: var(--c-text);
+  flex: 1 1 0;
+  min-width: 0;
+}
+.unr-ui .yr-q-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 0 0 auto;
+  max-width: 48%;
+  justify-content: flex-end;
+}
+.unr-ui .yr-q-val {
+  color: #9fd0ff;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.unr-ui .yr-q-chev {
+  display: inline-flex;
+  color: var(--c-silver);
+  transition: transform .15s ease;
+  flex: none;
+}
+.unr-ui .yr-q[data-open="true"] .yr-q-chev {
+  transform: rotate(180deg);
+}
+.unr-ui .yr-q-note {
+  margin: 0 0 10px;
+  color: var(--c-silver);
+  font-size: 16px;
+  line-height: 1.35;
+}
+.unr-ui .yr-q-body {
+  padding: 4px 0 8px;
+}
+.unr-ui .yr-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.unr-ui .yr-pick-chip {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(180, 196, 218, .28);
+  background: rgba(255, 255, 255, .07);
+  color: var(--c-text);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  white-space: normal;
+  transition: background .12s, border-color .12s, transform .08s;
+  pointer-events: auto;
+}
+.unr-ui .yr-pick-chip:hover {
+  background: rgba(255, 255, 255, .15);
+}
+.unr-ui .yr-pick-chip:active {
+  transform: scale(.98);
+}
+.unr-ui .yr-pick-chip[aria-checked="true"],
+.unr-ui .yr-pick-chip.is-picked {
+  background: var(--c-blue-hi);
+  border-color: #bfe0ff;
+  color: #fff;
+  font-weight: 700;
+}
+
+/* Collapsed look summary dots (zero unapproved text) */
+.unr-ui .yr-look-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.unr-ui .yr-look-dot {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, .65);
+  box-shadow: inset 0 -2px 3px rgba(0, 0, 0, .25);
+}
+
+/* Reused actual look picker hosted inside Q3 */
+.unr-ui .yr-look-host .cust-title {
+  display: none;
+}
+.unr-ui .yr-look-host .cust-head {
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+.unr-ui .yr-look-host .btn-sm {
+  min-height: 44px;
+  font-size: 16px;
+  padding: 8px 14px;
+}
+.unr-ui .yr-look-host .style-btn,
+.unr-ui .yr-look-host .choice,
+.unr-ui .yr-look-host .cust-tab,
+.unr-ui .yr-look-host .class-card {
+  min-height: 44px;
+  font-size: 16px;
+}
+.unr-ui .yr-look-host .cust-label {
+  font-size: 16px;
+}
+.unr-ui:not(.compact) .yr-look-host .cust-row {
+  grid-template-columns: 92px 1fr;
+}
+.unr-ui:not(.compact) .yr-look-host .cust-row-cls {
+  grid-template-columns: 1fr;
+}
+.unr-ui.compact .yr-look-host .cust-tabs {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  margin: 0 0 10px;
+  padding: 0;
+}
+.unr-ui.compact .yr-look-host .swatch {
+  width: 44px;
+  height: 44px;
+}
+
+.unr-ui .yr-who-foot {
+  flex: 0 0 auto;
+  padding: 12px 18px 14px;
+  border-top: 1px solid var(--c-line);
+  background: rgba(0, 0, 0, .16);
+}
+.unr-ui .yr-who-go {
+  width: 100%;
+  min-height: 50px;
+  border-radius: 16px;
+  font-size: 18px;
+  font-weight: 800;
+}
+.unr-ui .yr-who-later {
+  margin: 8px 0 0;
+  color: var(--c-silver);
+  font-size: 16px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+/* Desktop: all 3 questions expanded in the scrolling card */
+.unr-ui:not(.compact) .yr-q-head {
+  pointer-events: none;
+  min-height: 36px;
+  padding: 4px 0;
+}
+.unr-ui:not(.compact) .yr-q-val,
+.unr-ui:not(.compact) .yr-q-chev {
+  display: none;
+}
+.unr-ui:not(.compact) .yr-q-body {
+  display: block;
+}
+
+/* Phone / compact: 1 line per question until tapped */
+.unr-ui.compact .yr-q[data-open="false"] .yr-q-body {
+  display: none;
+}
+.unr-ui.compact .yr-q[data-open="true"] .yr-q-body {
+  display: block;
+}
+
+/* In-game modal wrapper for "Who are you?" after Start over */
+.unr-ui .yr-who-modal {
+  z-index: 8;
+}
+.unr-ui .yr-who-modal-card {
+  position: relative;
+  width: min(460px, 100%);
+  max-height: min(760px, calc(100dvh - 32px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 22px;
+  background: #0b1727;
+  border: 1px solid var(--c-line);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .55);
+}
+
+/* Portrait phone layout refinements (390x844) */
+@media (orientation: portrait) {
+  .unr-ui.compact .title-card.yr-card-mounted {
+    max-height: 56vh;
+    max-height: 56dvh;
+  }
+  .unr-ui.compact .title-card.yr-who-open {
+    max-height: 52vh;
+    max-height: 52dvh;
+  }
+  .unr-ui.compact .title-card.yr-who-open.yr-who-expanded {
+    max-height: 70vh;
+    max-height: 70dvh;
+  }
+  .unr-ui.compact .yr-who-head {
+    padding: 10px 14px 8px;
+  }
+  .unr-ui.compact .yr-who-body {
+    padding: 4px 14px 8px;
+  }
+  .unr-ui.compact .yr-who-foot {
+    padding: 10px 14px calc(var(--sab) + 12px);
+  }
+  .unr-ui.compact .yr-who-modal {
+    align-items: flex-end;
+    padding: calc(var(--sat) + 16px) 0 0;
+  }
+  .unr-ui.compact .yr-who-modal-card {
+    width: 100%;
+    max-height: 58dvh;
+    border-radius: 22px 22px 0 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+  }
+  .unr-ui.compact .yr-who-modal-card.yr-who-expanded {
+    max-height: 74dvh;
+  }
+}
+
+/* ---------- 3. In-game HUD layer ---------- */
+.unr-ui .yr-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.unr-ui .yr-hud-anchor {
+  position: absolute;
+  top: var(--yr-top, calc(var(--sat) + 108px));
+  left: calc(var(--sal) + 14px);
+  max-width: min(380px, calc(100vw - 28px - var(--sal) - var(--sar)));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+.unr-ui .yr-month {
+  order: 1;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--c-bg);
+  border: 1px solid var(--c-line);
+  color: var(--c-silver);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+.unr-ui .yr-chip {
+  order: 2;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 14px 8px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(159, 208, 255, .45);
+  background: var(--c-bg);
+  color: var(--c-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .32);
+  pointer-events: auto;
+  transition: background .15s, border-color .15s, transform .08s;
+}
+.unr-ui .yr-chip:hover {
+  background: rgba(24, 54, 92, .9);
+}
+.unr-ui .yr-chip:active {
+  transform: scale(.98);
+}
+.unr-ui .yr-chip.is-open {
+  border-color: #9fd0ff;
+  background: rgba(16, 42, 74, .92);
+}
+.unr-ui .yr-chip.is-done {
+  border-color: rgba(127, 191, 104, .65);
+}
+.unr-ui .yr-chip-icon {
+  display: inline-flex;
+  color: #9fd0ff;
+  flex: none;
+}
+.unr-ui .yr-chip.is-done .yr-chip-icon {
+  color: #8ee07b;
+}
+.unr-ui .yr-chip-text {
+  display: inline-flex;
+  align-items: baseline;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.unr-ui .yr-chip-mon {
+  display: none;
+  flex: none;
+  white-space: pre;
+  color: var(--c-silver);
+  font-weight: 600;
+}
+.unr-ui .yr-chip-place {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.unr-ui .yr-chip-dist {
+  flex: none;
+  white-space: pre;
+  color: #bfe0ff;
+  font-variant-numeric: tabular-nums;
+}
+.unr-ui .yr-chip-chev {
+  display: inline-flex;
+  color: var(--c-silver);
+  flex: none;
+  transition: transform .15s ease;
+}
+.unr-ui .yr-chip.is-open .yr-chip-chev {
+  transform: rotate(180deg);
+}
+.unr-ui .yr-chip-hint {
+  order: 3;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--c-bg);
+  border: 1px solid var(--c-line);
+  color: var(--c-silver);
+  font-size: 16px;
+  pointer-events: none;
+}
+
+/* Sunset wait + quick skip bar */
+.unr-ui .yr-sunset-bar {
+  order: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 16px;
+  background: rgba(11, 23, 39, .92);
+  border: 1px solid rgba(255, 211, 122, .45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .38);
+  pointer-events: auto;
+  max-width: 100%;
+}
+.unr-ui .yr-sunset-wait {
+  color: #ffe8b0;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.unr-ui .yr-sunset-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(255, 211, 122, .22);
+  border-color: rgba(255, 211, 122, .65);
+  color: #fff4d6;
+  font-size: 16px;
+  font-weight: 700;
+}
+.unr-ui .yr-sunset-btn:hover {
+  background: rgba(255, 211, 122, .34);
+}
+
+/* Checklist popover */
+.unr-ui .yr-list {
+  order: 5;
+  width: min(362px, calc(100vw - 28px - var(--sal) - var(--sar)));
+  max-height: min(460px, calc(100dvh - 150px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #0b1727;
+  border: 1px solid var(--c-line);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .52);
+  pointer-events: auto;
+}
+.unr-ui .yr-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 12px 10px 16px;
+  border-bottom: 1px solid var(--c-line);
+  flex: 0 0 auto;
+}
+.unr-ui .yr-list-kicker {
+  font-size: 16px;
+  color: #9fd0ff;
+  font-weight: 600;
+}
+.unr-ui .yr-list-title {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.unr-ui .icon-btn.yr-close-btn,
+.unr-ui .yr-close-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 18px;
+  flex: none;
+}
+.unr-ui .yr-list-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 16px 10px;
+}
+.unr-ui .yr-list-ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.unr-ui .yr-list-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.unr-ui .yr-list-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.unr-ui .yr-list-mark {
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 2px solid var(--c-line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  font-size: 14px;
+}
+.unr-ui .yr-list-item[data-state="now"] .yr-list-mark {
+  border-color: #6ab0ff;
+  background: rgba(45, 130, 230, .28);
+}
+.unr-ui .yr-list-item[data-state="done"] .yr-list-mark {
+  border-color: #7fbf68;
+  background: rgba(127, 191, 104, .25);
+  color: #aef09a;
+}
+.unr-ui .yr-list-text {
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--c-text);
+}
+.unr-ui .yr-list-item[data-state="now"] .yr-list-text {
+  font-weight: 700;
+  color: #fff;
+}
+.unr-ui .yr-list-item[data-state="done"] .yr-list-text {
+  color: var(--c-silver);
+}
+.unr-ui .yr-list-item[data-state="next"] .yr-list-text {
+  color: var(--c-silver);
+}
+.unr-ui .yr-list-sunset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding-left: 34px;
+}
+.unr-ui .yr-list-wait {
+  font-size: 16px;
+  color: #ffe8b0;
+  font-variant-numeric: tabular-nums;
+}
+.unr-ui .yr-list-skip {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(255, 211, 122, .2);
+  border-color: rgba(255, 211, 122, .6);
+  color: #fff4d6;
+  font-size: 16px;
+  font-weight: 700;
+}
+.unr-ui .yr-list-soon {
+  margin: 12px 0 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--c-line);
+  color: #bfe0ff;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.unr-ui .yr-list-foot {
+  flex: 0 0 auto;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--c-line);
+  background: rgba(0, 0, 0, .14);
+}
+.unr-ui .yr-open-year {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* Phone / compact HUD placement: chip sits above the left stick (joy-zone ends at bottom: 230px) */
+.unr-ui.compact .yr-hud-anchor {
+  top: auto;
+  bottom: calc(var(--sab) + 236px);
+  left: calc(var(--sal) + 10px);
+  right: calc(var(--sar) + 10px);
+  max-width: none;
+}
+.unr-ui.compact .yr-month {
+  display: none;
+}
+.unr-ui.compact .yr-chip-mon {
+  display: inline;
+}
+.unr-ui.compact .yr-chip {
+  order: 4;
+  padding: 8px 10px;
+  gap: 6px;
+}
+.unr-ui.compact .yr-list {
+  order: 1;
+  width: 100%;
+  max-height: calc(100dvh - 310px - var(--sat) - var(--sab));
+}
+.unr-ui.compact .yr-sunset-bar {
+  order: 2;
+  width: 100%;
+  justify-content: space-between;
+  padding: 8px 10px;
+  gap: 6px 8px;
+}
+.unr-ui.compact .yr-sunset-btn {
+  padding: 8px 12px;
+}
+.unr-ui.compact .yr-chip-hint {
+  order: 3;
+}
+
+/* Landscape short phones: stay clear of 108px joystick and right touch buttons */
+@media (max-height: 520px) and (orientation: landscape) {
+  .unr-ui.compact .yr-hud-anchor {
+    bottom: calc(var(--sab) + 140px);
+    right: auto;
+    max-width: min(360px, calc(100vw - 260px));
+  }
+  .unr-ui.compact .yr-list {
+    max-height: calc(100dvh - 205px);
+  }
+}
+
+/* ---------- 4. Chapter title card (never blocks stick) ---------- */
+.unr-ui .yr-title-card-wrap {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--sat) + 108px);
+  transform: translateX(-50%);
+  width: min(440px, calc(100vw - 28px));
+  pointer-events: none;
+}
+.unr-ui .yr-title-card {
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 14px 14px 18px 18px;
+  border-radius: 20px;
+  background: #0b1727;
+  border: 1px solid rgba(159, 208, 255, .45);
+  border-top: 3px solid var(--c-blue-hi);
+  box-shadow: 0 20px 52px rgba(0, 0, 0, .52);
+}
+.unr-ui .yr-tc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.unr-ui .yr-tc-kicker {
+  font-size: 16px;
+  font-weight: 700;
+  color: #9fd0ff;
+}
+.unr-ui .yr-tc-title {
+  margin: 2px 0 8px;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -.01em;
+}
+.unr-ui .yr-tc-body {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--c-text);
+}
+
+/* ---------- 5. Along-the-way line (4s fade, non-blocking) ---------- */
+.unr-ui .yr-say {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--sat) + 86px);
+  transform: translateX(-50%);
+  width: min(460px, calc(100vw - 28px));
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: #0b1727;
+  border: 1px solid rgba(255, 211, 122, .45);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1.38;
+  text-align: center;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity .38s ease;
+}
+.unr-ui .yr-say.is-fading {
+  opacity: 0;
+}
+
+/* Keep transient HUD text out of the caption while it is being read. */
+.unr-ui .ui-hud:has(.yr-hud:not([hidden]) .yr-say:not([hidden])) .xp-pop,
+.unr-ui.compact .ui-hud:has(.yr-hud:not([hidden]) .yr-title-card-wrap:not([hidden])) .help-hint {
+  visibility: hidden;
+}
+
+/* ---------- 6. Completion card ("That's August.") ---------- */
+.unr-ui .yr-done-wrap {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--sat) + 170px);
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 28px));
+  pointer-events: none;
+}
+.unr-ui .yr-done-card {
+  pointer-events: auto;
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: rgba(11, 23, 39, .95);
+  border: 1px solid rgba(159, 208, 255, .5);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, .55);
+}
+.unr-ui .yr-done-title {
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.unr-ui .yr-done-body {
+  margin: 0 0 14px;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--c-silver);
+}
+.unr-ui .yr-done-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.unr-ui .yr-done-actions .btn {
+  flex: 1 1 130px;
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+
+/* Portrait phone safe bands (below minimap/tools at y<=222, above chip/stick at y>=560) */
+@media (max-width: 700px) and (orientation: portrait) {
+  .unr-ui .yr-say {
+    top: calc(var(--sat) + 230px);
+  }
+  .unr-ui .yr-title-card-wrap {
+    top: calc(var(--sat) + 236px);
+  }
+  .unr-ui .yr-done-wrap {
+    top: calc(var(--sat) + 324px);
+  }
+}
+
+/* ---------- 7. Year Page modal ---------- */
+.unr-ui .yr-year-modal {
+  z-index: 8;
+}
+.unr-ui .yr-year-card {
+  font-size: 16px;
+  line-height: 1.4;
+}
+.unr-ui .yr-year-title {
+  font-size: 22px;
+}
+.unr-ui .yr-year-list {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.unr-ui .yr-year-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(180, 196, 218, .12);
+}
+.unr-ui .yr-year-row[data-status="now"] {
+  background: rgba(45, 130, 230, .18);
+  border-color: rgba(159, 208, 255, .45);
+}
+.unr-ui .yr-year-row[data-status="done"] {
+  background: rgba(127, 191, 104, .14);
+  border-color: rgba(127, 191, 104, .4);
+}
+.unr-ui .yr-year-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--c-line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  font-size: 13px;
+}
+.unr-ui .yr-year-row[data-status="now"] .yr-year-mark {
+  border-color: #6ab0ff;
+  background: rgba(45, 130, 230, .35);
+}
+.unr-ui .yr-year-row[data-status="done"] .yr-year-mark {
+  border-color: #7fbf68;
+  background: rgba(127, 191, 104, .25);
+  color: #aef09a;
+}
+.unr-ui .yr-year-text {
+  font-size: 16px;
+  line-height: 1.35;
+}
+.unr-ui .yr-year-row[data-status="soon"] .yr-year-text {
+  color: var(--c-silver);
+}
+.unr-ui .yr-year-saved {
+  margin: 0 0 14px;
+  color: var(--c-silver);
+  font-size: 16px;
+  line-height: 1.35;
+}
+.unr-ui .yr-reset-wrap {
+  padding-top: 12px;
+  border-top: 1px solid var(--c-line);
+}
+.unr-ui .yr-reset-btn {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+.unr-ui .yr-reset-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.unr-ui .yr-reset-ask {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--c-text);
+}
+.unr-ui .yr-reset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.unr-ui .yr-reset-actions .btn {
+  flex: 1 1 130px;
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+
+/* Hide touch controls while a year modal (Year page / in-game Who are you?) is open */
+.unr-ui .ui-hud.yr-has-modal .touch {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ---------- 8. Calm UI compatibility (start screen & HUD) ---------- */
+.unr-ui.calm .calm-start.yr-calm-mounted .yr-doors {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+.unr-ui.calm .calm-start.yr-calm-mounted .yr-door {
+  min-height: 56px;
+  padding: 11px 18px;
+  border-radius: 16px;
+  box-shadow: none;
+}
+.unr-ui.calm .calm-start.yr-calm-mounted .yr-door-year {
+  background: rgba(244, 247, 251, .94);
+  border-color: transparent;
+  color: #0a1422;
+}
+.unr-ui.calm .calm-start.yr-calm-mounted .yr-door-year:hover {
+  background: #fff;
+}
+.unr-ui.calm .calm-start.yr-calm-mounted .yr-door-year .yr-door-sub {
+  color: rgba(10, 20, 34, .78);
+}
+.unr-ui.calm .calm-start.yr-calm-mounted .yr-door-walk {
+  background: rgba(255, 255, 255, .1);
+  border-color: rgba(255, 255, 255, .32);
+  color: var(--k-ink, #f4f7fb);
+}
+.unr-ui.calm .calm-start.yr-calm-mounted .yr-door-walk:hover {
+  background: rgba(255, 255, 255, .17);
+  border-color: rgba(255, 255, 255, .45);
+}
+.unr-ui.calm .calm-start.yr-calm-mounted .yr-door-walk .yr-door-sub {
+  color: var(--k-dim, rgba(228, 235, 244, .74));
+}
+.unr-ui.calm .calm-start.yr-calm-mounted .yr-storage-note {
+  margin: 0;
+  text-align: left;
+}
+.unr-ui.calm .title-foot.yr-calm-foot .disclaimer {
+  margin-top: 0;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .unr-ui.calm .calm-start.yr-calm-mounted {
+    max-height: calc(100dvh - 16px - var(--sat) - var(--sab));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .unr-ui.calm .calm-start.yr-calm-mounted .yr-door {
+    min-height: 46px;
+    padding: 8px 14px;
+  }
+}
+
+/* Calm "Who are you?" card: reveal .title-col and hide calm start/fact/notes/done.
+   Specificity >= (0,6,0) beats calm.css .unr-ui.calm .calm-title:not(.calm-cust) .title-col (0,5,0)
+   regardless of stylesheet load order. */
+.unr-ui.calm .ui-title.calm-title.yr-who-active {
+  background: linear-gradient(90deg, rgba(4, 12, 24, .78) 0%, rgba(4, 12, 24, .42) 34%, rgba(4, 12, 24, 0) 60%);
+}
+.unr-ui.calm .ui-title.calm-title.yr-who-active .title-col {
+  display: flex;
+}
+.unr-ui.calm .ui-title.calm-title.yr-who-active .calm-start,
+.unr-ui.calm .ui-title.calm-title.yr-who-active .calm-fact,
+.unr-ui.calm .ui-title.calm-title.yr-who-active .calm-notes,
+.unr-ui.calm .ui-title.calm-title.yr-who-active .calm-done {
+  display: none;
+}
+@media (orientation: portrait) {
+  .unr-ui.calm.compact .ui-title.calm-title.calm-cust,
+  .unr-ui.calm.compact .ui-title.calm-title.yr-who-active {
+    justify-content: flex-end;
+  }
+  .unr-ui.calm.compact .ui-title.calm-title.yr-who-active {
+    background: linear-gradient(180deg, rgba(4, 12, 24, .18) 0%, rgba(4, 12, 24, 0) 32%, rgba(4, 12, 24, .55) 100%);
+  }
+  .unr-ui.calm.compact .ui-title.calm-title.yr-who-active .title-col {
+    display: contents;
+  }
+}
+
+/* Calm HUD desktop (1440x900): .hud-tl is empty, so anchor sits top-left,
+   clear of centered .calm-clock and top-right Menu/minimap. */
+.unr-ui.calm:not(.compact) .yr-hud-anchor {
+  top: calc(var(--sat) + var(--k-gap, 16px));
+  left: calc(var(--sal) + var(--k-gap, 16px));
+  max-width: min(380px, calc(50vw - 170px - var(--sal)));
+}
+.unr-ui.calm:not(.compact) .yr-title-card-wrap {
+  top: calc(var(--sat) + 114px);
+}
+.unr-ui.calm .yr-month,
+.unr-ui.calm .yr-chip,
+.unr-ui.calm .yr-chip-hint {
+  background: var(--k-glass, rgba(9, 15, 25, .52));
+  border-color: var(--k-line, rgba(255, 255, 255, .16));
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+}
+.unr-ui.calm .yr-chip {
+  border-color: rgba(159, 208, 255, .42);
+}
+.unr-ui.calm .yr-chip:hover {
+  background: var(--k-glass-hi, rgba(9, 15, 25, .7));
+}
+.unr-ui.calm .yr-chip.is-open {
+  background: var(--k-glass-hi, rgba(9, 15, 25, .7));
+  border-color: #9fd0ff;
+}
+.unr-ui.calm.compact .yr-chip,
+.unr-ui.calm.compact .yr-chip-hint {
+  background: rgba(9, 15, 25, .82);
+}
+
+/* Calm HUD phone (390x844): chip above stick/broom/chat; checklist clamped below minimap + place (y >= 180px);
+   steps aside while the opaque calm Menu is open on compact screens. */
+.unr-ui.calm.compact .calm-hud.calm-menu-open .yr-hud {
+  visibility: hidden;
+  pointer-events: none;
+}
+.unr-ui.calm.compact .yr-hud-anchor {
+  bottom: calc(var(--sab) + 252px);
+  justify-content: flex-end;
+}
+.unr-ui.calm.compact .yr-chip,
+.unr-ui.calm.compact .yr-sunset-bar,
+.unr-ui.calm.compact .yr-chip-hint {
+  flex: none;
+}
+.unr-ui.calm.compact .yr-list {
+  min-height: 0;
+  flex: 0 1 auto;
+  max-height: 100%;
+}
+.unr-ui.calm.is-mobile .ui-hud.has-chat .yr-hud-anchor {
+  bottom: calc(var(--sab) + 288px);
+}
+.unr-ui.calm.is-mobile .ui-hud.has-bar .yr-hud-anchor {
+  bottom: calc(var(--sab) + 314px);
+}
+@media (orientation: portrait) {
+  .unr-ui.calm.compact .yr-hud-anchor {
+    top: calc(var(--sat) + 180px);
+  }
+  /* The public broom and snowball controls stack 258 + 66 px above the bottom. */
+  .unr-ui.calm.compact .ui-hud:has(.tool-broom):has(.snow-throw-btn) .yr-hud-anchor {
+    bottom: calc(var(--sab) + 336px);
+  }
+  .unr-ui.calm.compact .ui-hud.has-bar:has(.tool-broom):has(.snow-throw-btn) .yr-hud-anchor {
+    bottom: calc(var(--sab) + 400px);
+  }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .unr-ui.calm .yr-say {
+    top: calc(var(--sat) + 192px);
+  }
+  .unr-ui.calm .yr-title-card-wrap {
+    top: calc(var(--sat) + 204px);
+  }
+  .unr-ui.calm .yr-done-wrap {
+    top: calc(var(--sat) + 272px);
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .unr-ui.calm.compact .yr-hud-anchor,
+  .unr-ui.calm.is-mobile .ui-hud.has-chat .yr-hud-anchor,
+  .unr-ui.calm.is-mobile .ui-hud.has-bar .yr-hud-anchor {
+    top: calc(var(--sat) + 64px);
+    bottom: calc(var(--sab) + 140px);
+    right: auto;
+    max-width: min(360px, calc(100vw - 260px));
+  }
+}

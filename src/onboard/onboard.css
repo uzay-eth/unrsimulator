@@ -1,0 +1,544 @@
+/* First-visit character creation & returning identity UI (src/onboard).
+   Scoped strictly under .unr-ui.onb so nothing changes when VITE_ONBOARD is off. */
+
+/* Hide calm's top-right Done button and First Year start doors during Welcome, first-visit creation, and in-game Customize. */
+.unr-ui.onb .ui-title.onb-welcome .calm-done,
+.unr-ui.onb .ui-title.onb-welcome .title-foot > .yr-doors,
+.unr-ui.onb .ui-title.onb-welcome .title-foot > .yr-storage-note,
+.unr-ui.onb .ui-title.onb-creating .calm-done,
+.unr-ui.onb .ui-title.onb-creating .title-foot > .yr-doors,
+.unr-ui.onb .ui-title.onb-creating .title-foot > .yr-storage-note,
+.unr-ui.onb .ui-title.onb-ingame-cust .calm-done,
+.unr-ui.onb .ui-title[data-onb-mode="customize"] .calm-done,
+.unr-ui.onb .ui-title[data-onb-mode="customize"] .title-foot > .yr-doors,
+.unr-ui.onb .ui-title[data-onb-mode="customize"] .title-foot > .yr-storage-note { display: none !important; }
+
+/* In-game Customize sits cleanly above HUD/MMO overlays */
+.unr-ui.onb .ui-title.onb-ingame-cust { z-index: 24; }
+.unr-ui.onb .ui-title.onb-ingame-cust .title-links,
+.unr-ui.onb .ui-title.onb-ingame-cust .disclaimer,
+.unr-ui.onb .ui-title.onb-ingame-cust .ctl-hint,
+.unr-ui.onb .ui-title.onb-ingame-cust .title-credits { display: none !important; }
+
+/* Mode visibility inside .title-card */
+.unr-ui.onb .onb-welcome-box,
+.unr-ui.onb .onb-head,
+.unr-ui.onb .onb-step2-bar,
+.unr-ui.onb .onb-foot { display: none; }
+
+.unr-ui.onb .ui-title[data-onb-mode="welcome"] .onb-welcome-box { display: grid; gap: 10px; }
+.unr-ui.onb .ui-title[data-onb-mode="welcome"] .onb-foot-welcome { display: grid; }
+.unr-ui.onb .ui-title[data-onb-mode="welcome"] .onb-identity,
+.unr-ui.onb .ui-title[data-onb-mode="welcome"] .cust-head,
+.unr-ui.onb .ui-title[data-onb-mode="welcome"] .cust-tabs,
+.unr-ui.onb .ui-title[data-onb-mode="welcome"] .cust-row,
+.unr-ui.onb .ui-title[data-onb-mode="welcome"] .ctl-hint,
+.unr-ui.onb .ui-title[data-onb-mode="welcome"] .title-credits,
+.unr-ui.onb .ui-title[data-onb-mode="welcome"] .title-foot > .btn-play { display: none !important; }
+
+.unr-ui.onb .ui-title[data-onb-mode="step1"] .onb-head { display: flex; }
+.unr-ui.onb .ui-title[data-onb-mode="step1"] .onb-foot-step1 { display: grid; }
+.unr-ui.onb .ui-title[data-onb-mode="step1"] .cust-head,
+.unr-ui.onb .ui-title[data-onb-mode="step1"] .cust-tabs,
+.unr-ui.onb .ui-title[data-onb-mode="step1"] .cust-row,
+.unr-ui.onb .ui-title[data-onb-mode="step1"] .ctl-hint,
+.unr-ui.onb .ui-title[data-onb-mode="step1"] .title-credits,
+.unr-ui.onb .ui-title[data-onb-mode="step1"] .title-foot > .btn-play { display: none !important; }
+
+.unr-ui.onb .ui-title[data-onb-mode="step2"] .onb-step2-bar { display: flex; }
+.unr-ui.onb .ui-title[data-onb-mode="step2"] .onb-foot-step2 { display: grid; }
+.unr-ui.onb .ui-title[data-onb-mode="step2"] .onb-identity,
+.unr-ui.onb .ui-title[data-onb-mode="step2"] .ctl-hint,
+.unr-ui.onb .ui-title[data-onb-mode="step2"] .title-credits,
+.unr-ui.onb .ui-title[data-onb-mode="step2"] .title-foot > .btn-play { display: none !important; }
+
+.unr-ui.onb .ui-title[data-onb-mode="customize"] .onb-foot-customize { display: grid; }
+.unr-ui.onb .ui-title[data-onb-mode="customize"] .title-foot > .btn-play { display: none !important; }
+
+/* Welcome screen typography */
+.unr-ui.onb .onb-welcome-box { padding: 4px 0 6px; }
+.unr-ui.onb .onb-welcome-title { font-size: 23px; margin: 2px 0 0; }
+.unr-ui.onb .onb-welcome-sub {
+  margin: 0; font-size: 14.5px; line-height: 1.5; color: rgba(236, 242, 250, .92);
+}
+.unr-ui.onb .onb-welcome-perks {
+  margin: 0; padding: 9px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45;
+  background: rgba(0, 51, 102, .42); border: 1px solid rgba(159, 208, 255, .32); color: #dceeff;
+}
+.unr-ui.onb .onb-welcome-perks[hidden] { display: none; }
+.unr-ui.onb .onb-welcome-visnote {
+  margin: 0; font-size: 13px; line-height: 1.45; color: var(--c-silver);
+}
+.unr-ui.onb .onb-btn-signin,
+.unr-ui.onb .onb-btn-done { min-height: 48px; }
+.unr-ui.onb .unr-outfit-dot {
+  display: inline-block; width: 12px; height: 12px; border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .55); margin-right: 6px; vertical-align: -1px;
+}
+
+/* Real Rocketbox bodies carry baked haircuts; hide the legacy hairStyle chip row once person is picked directly. */
+.unr-ui.onb .ui-title.onb-real-skin .onb-hide-hairstyle { display: none !important; }
+
+/* Header */
+.unr-ui.onb .onb-head {
+  align-items: center; justify-content: space-between; gap: 10px;
+  margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--c-line);
+}
+.unr-ui.onb .onb-eyebrow {
+  font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  color: rgba(159, 208, 255, .92);
+}
+.unr-ui.onb .onb-title {
+  margin: 2px 0 0; font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; color: #fff;
+}
+.unr-ui.onb .onb-surprise { flex: none; }
+
+/* Step 2 top bar */
+.unr-ui.onb .onb-step2-bar {
+  align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--c-line);
+}
+.unr-ui.onb .onb-back-chip { flex: none; padding: .35em .75em; }
+.unr-ui.onb .onb-step2-meta {
+  min-width: 0; display: flex; flex-direction: column; align-items: flex-end; text-align: right;
+}
+.unr-ui.onb .onb-summary {
+  font-size: 13px; font-weight: 600; color: #fff;
+  max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* Identity block (Name + 16-body picker) */
+.unr-ui.onb .onb-identity {
+  display: grid; gap: 12px;
+}
+.unr-ui.onb .ui-title[data-onb-mode="customize"] .onb-identity {
+  margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--c-line);
+}
+.unr-ui.onb .onb-field { display: grid; gap: 6px; }
+.unr-ui.onb .onb-field-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+}
+.unr-ui.onb .onb-label {
+  font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-silver);
+}
+.unr-ui.onb .onb-count {
+  font-size: 12px; color: var(--c-dim); font-variant-numeric: tabular-nums;
+}
+
+/* Name input (and inline dice inside the in-world rename modal) */
+.unr-ui.onb .onb-name-wrap {
+  display: flex; align-items: center; gap: 6px;
+}
+.unr-ui.onb .onb-name-input {
+  flex: 1 1 auto; min-width: 0; height: 44px; padding: 0 14px; border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .08);
+  color: #fff; font: 600 15px/1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  outline: none; transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.unr-ui.onb .onb-name-input::placeholder { color: rgba(228, 235, 244, .45); font-weight: 500; }
+.unr-ui.onb .onb-name-input:focus {
+  border-color: #9fd0ff; background: rgba(255, 255, 255, .12);
+  box-shadow: 0 0 0 3px rgba(45, 130, 230, .28);
+}
+.unr-ui.onb .onb-name-input[aria-invalid="true"] {
+  border-color: #f08a8a; box-shadow: 0 0 0 3px rgba(232, 80, 91, .24);
+}
+.unr-ui.onb .onb-name-dice {
+  flex: none; width: 44px; height: 44px; border-radius: 12px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .08); color: #fff;
+  cursor: pointer; transition: background .15s, border-color .15s;
+}
+.unr-ui.onb .onb-name-dice:hover { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .36); }
+.unr-ui.onb .onb-name-dice svg { width: 18px; height: 18px; }
+.unr-ui.onb .onb-name-msg {
+  min-height: 16px; font-size: 12px; line-height: 1.35; color: var(--c-dim);
+}
+.unr-ui.onb .onb-name-msg:empty { min-height: 0; display: none; }
+.unr-ui.onb .onb-name-msg.is-err { color: #ffb3b3; }
+
+/* Women / Men segmented control */
+.unr-ui.onb .onb-gender {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 3px;
+  border-radius: 12px; background: rgba(255, 255, 255, .06); border: 1px solid var(--c-line);
+}
+.unr-ui.onb .onb-gender-btn {
+  min-height: 36px; border: 0; border-radius: 9px; padding: 0 10px;
+  background: transparent; color: var(--c-silver); font-size: 13.5px; font-weight: 600;
+  transition: background .15s, color .15s;
+}
+.unr-ui.onb .onb-gender-btn:hover { color: #fff; background: rgba(255, 255, 255, .07); }
+.unr-ui.onb .onb-gender-btn[aria-selected="true"] {
+  background: var(--c-blue-hi); color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .24);
+}
+
+/* 8-person portrait grid (4x2 on both desktop and phone; loaded from stamped public/real/people/portraits.webp) */
+.unr-ui.onb .onb-bodies {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+}
+.unr-ui.onb .onb-body-card {
+  position: relative; display: block; width: 100%; aspect-ratio: 1 / 1; padding: 0; overflow: hidden;
+  border-radius: 12px; border: 2px solid rgba(255, 255, 255, .16);
+  background: rgba(16, 28, 46, .85); color: #fff; cursor: pointer;
+  transition: border-color .14s, transform .1s, box-shadow .14s;
+}
+.unr-ui.onb .onb-body-card[hidden] { display: none; }
+.unr-ui.onb .onb-body-card:hover { border-color: rgba(255, 255, 255, .48); transform: translateY(-1px); }
+.unr-ui.onb .onb-body-card:active { transform: scale(.97); }
+.unr-ui.onb .onb-body-card[aria-checked="true"] {
+  border-color: #bfe0ff;
+  box-shadow: 0 0 0 2px rgba(45, 130, 230, .75), 0 6px 16px rgba(0, 0, 0, .35);
+}
+.unr-ui.onb .onb-body-thumb {
+  display: block; width: 100%; height: 100%;
+  background-size: 400% 400%;
+  background-repeat: no-repeat;
+}
+.unr-ui.onb .onb-body-check {
+  position: absolute; top: 5px; right: 5px; width: 20px; height: 20px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #2d82e6; border: 1.5px solid #fff; color: #fff;
+  font-size: 11px; font-weight: 800; line-height: 1;
+  opacity: 0; transform: scale(.7); transition: opacity .12s, transform .12s;
+  pointer-events: none;
+}
+.unr-ui.onb .onb-body-card[aria-checked="true"] .onb-body-check {
+  opacity: 1; transform: scale(1);
+}
+
+/* Footers */
+.unr-ui.onb .onb-foot { gap: 8px; }
+.unr-ui.onb .onb-btn-quick,
+.unr-ui.onb .onb-btn-start { min-height: 48px; }
+.unr-ui.onb .onb-btn-secondary {
+  width: 100%; min-height: 44px; border-radius: 14px; font-size: 14.5px; font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, .24); background: rgba(255, 255, 255, .07); color: #fff;
+  transition: background .15s, border-color .15s;
+}
+.unr-ui.onb .onb-btn-secondary:hover { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .42); }
+
+/* Returning-visit "Playing as <name>" badge inside calm start panel */
+.unr-ui.onb .onb-returning-pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  margin: -4px auto 4px; padding: 5px 14px; border-radius: 999px;
+  background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .18);
+  font-size: 13px; color: rgba(228, 235, 244, .82);
+}
+.unr-ui.onb .onb-returning-pill[hidden] { display: none; }
+.unr-ui.onb .onb-returning-name { color: #fff; font-weight: 700; }
+
+/* Compact in-world rename modal */
+.unr-ui.onb .onb-rename-backdrop {
+  position: fixed; inset: 0; z-index: 25; pointer-events: auto;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+  background: rgba(4, 9, 18, .62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.unr-ui.onb .onb-rename-backdrop[hidden] { display: none; }
+.unr-ui.onb .onb-rename-card {
+  width: min(380px, 100%); padding: 22px 22px 18px; border-radius: 20px; display: grid; gap: 10px;
+  background: rgba(11, 20, 34, .94); border: 1px solid rgba(255, 255, 255, .18);
+  box-shadow: 0 20px 54px rgba(0, 0, 0, .5); color: #fff;
+}
+.unr-ui.onb .onb-rename-title { margin: 0; font-size: 19px; font-weight: 700; }
+.unr-ui.onb .onb-rename-sub { margin: 0; font-size: 13px; line-height: 1.45; color: var(--c-silver); }
+.unr-ui.onb .onb-rename-actions {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px;
+}
+.unr-ui.onb .onb-rename-actions .btn { min-height: 44px; border-radius: 12px; }
+
+/* Portrait phone (390x844): compact bottom sheet with full 3D avatar clearly visible above */
+@media (orientation: portrait) {
+  .unr-ui.onb.compact .ui-title.onb-creating .title-body,
+  .unr-ui.onb.compact .ui-title.onb-welcome .title-body,
+  .unr-ui.onb.compact .ui-title[data-onb-mode="customize"] .title-body { padding: 10px 14px 6px; }
+  .unr-ui.onb.compact .ui-title.onb-creating .title-foot,
+  .unr-ui.onb.compact .ui-title.onb-welcome .title-foot,
+  .unr-ui.onb.compact .ui-title[data-onb-mode="customize"] .title-foot { padding: 8px 14px calc(var(--sab) + 8px); }
+  .unr-ui.onb.compact .onb-head { margin-bottom: 5px; }
+  .unr-ui.onb.compact .onb-title { font-size: 16.5px; }
+  .unr-ui.onb.compact .onb-welcome-title { font-size: 19px; }
+  .unr-ui.onb.compact .onb-welcome-sub { font-size: 13.5px; }
+  .unr-ui.onb.compact .onb-welcome-perks,
+  .unr-ui.onb.compact .onb-welcome-visnote { font-size: 12px; }
+  .unr-ui.onb.compact .onb-identity { gap: 6px; }
+  .unr-ui.onb.compact .ui-title[data-onb-mode="customize"] .onb-identity { margin-bottom: 8px; padding-bottom: 8px; }
+  .unr-ui.onb.compact .onb-field { gap: 3px; }
+  .unr-ui.onb.compact .onb-name-input { height: 38px; font-size: 14.5px; }
+  .unr-ui.onb.compact .onb-name-dice { width: 38px; height: 38px; }
+  .unr-ui.onb.compact .onb-gender-btn { min-height: 32px; font-size: 13px; }
+  .unr-ui.onb.compact .onb-bodies {
+    grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+  }
+  .unr-ui.onb.compact .ui-title[data-onb-mode="customize"] .onb-bodies {
+    grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px;
+  }
+  .unr-ui.onb.compact .onb-body-card { border-radius: 10px; }
+  .unr-ui.onb.compact .ui-title[data-onb-mode="customize"] .onb-body-card { border-radius: 7px; }
+  .unr-ui.onb.compact .onb-body-check { top: 4px; right: 4px; width: 17px; height: 17px; font-size: 10px; }
+  .unr-ui.onb.compact .ui-title[data-onb-mode="customize"] .onb-body-check { top: 2px; right: 2px; width: 14px; height: 14px; font-size: 8px; }
+  .unr-ui.onb.compact .onb-foot-step1 {
+    grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .unr-ui.onb.compact .onb-btn-quick,
+  .unr-ui.onb.compact .onb-btn-secondary,
+  .unr-ui.onb.compact .onb-btn-start,
+  .unr-ui.onb.compact .onb-btn-signin,
+  .unr-ui.onb.compact .onb-btn-done { min-height: 44px; font-size: 14.5px; padding: 0 12px; }
+  .unr-ui.onb.compact .ui-title.onb-creating .title-links,
+  .unr-ui.onb.compact .ui-title.onb-welcome .title-links,
+  .unr-ui.onb.compact .ui-title[data-onb-mode="customize"] .title-links { display: none; }
+  .unr-ui.onb.compact .ui-title.onb-creating .disclaimer,
+  .unr-ui.onb.compact .ui-title.onb-welcome .disclaimer,
+  .unr-ui.onb.compact .ui-title[data-onb-mode="customize"] .disclaimer { margin-top: 4px; font-size: 10px; }
+}
+
+/* Landscape short screens */
+@media (max-height: 520px) {
+  .unr-ui.onb .onb-head { margin-bottom: 6px; }
+  .unr-ui.onb .onb-title { font-size: 16px; }
+  .unr-ui.onb .onb-identity { gap: 6px; }
+  .unr-ui.onb .onb-name-input { height: 36px; font-size: 14px; }
+  .unr-ui.onb .onb-name-dice { width: 36px; height: 36px; }
+  .unr-ui.onb .onb-bodies { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .unr-ui.onb .onb-body-card { border-radius: 9px; }
+  .unr-ui.onb .onb-foot-step1 { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .unr-ui.onb .onb-btn-quick,
+  .unr-ui.onb .onb-btn-secondary,
+  .unr-ui.onb .onb-btn-start { min-height: 40px; font-size: 14px; padding: 0 10px; }
+}
+
+/* ---------- Interactive first-visit tutorial (v1 #8) ---------- */
+/* While tutorial is active, suppress multi-key hint bars & redundant mobile caption so ONLY the current step is on screen. */
+.unr-ui.onb.onb-tut-active .hud-hint,
+.unr-ui.onb.onb-tut-active .help-hint,
+.unr-ui.onb.onb-tut-active .fly-hint,
+.unr-ui.onb.onb-tut-active .hud-caption {
+  display: none !important;
+  opacity: 0 !important;
+}
+/* Keep toasts, XP pops, and level-up banners cleanly below the tutorial card instead of overlapping it. */
+.unr-ui.onb.onb-tut-active .toast,
+.unr-ui.onb.onb-tut-active .xp-pop {
+  top: calc(var(--sat) + 172px) !important;
+}
+.unr-ui.onb.onb-tut-active .mmo-banner,
+.unr-ui.onb.onb-tut-active .lvlup {
+  top: max(30%, calc(var(--sat) + 190px)) !important;
+}
+
+.unr-ui.onb .onb-tut {
+  position: absolute;
+  top: calc(var(--sat) + 70px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  width: min(440px, calc(100vw - 32px));
+  padding: 11px 14px 12px;
+  border-radius: 18px;
+  background: rgba(9, 15, 25, .76);
+  backdrop-filter: blur(14px) saturate(1.25);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  border: 1px solid rgba(255, 255, 255, .18);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .38);
+  color: #f4f7fb;
+  pointer-events: auto;
+  display: grid;
+  gap: 8px;
+  transition: border-color .18s ease, opacity .18s ease;
+}
+.unr-ui.onb .onb-tut.is-done {
+  border-color: rgba(88, 214, 141, .78);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .38), 0 0 0 2px rgba(88, 214, 141, .28);
+}
+.unr-ui.onb .ui-hud.has-modal .onb-tut,
+.unr-ui.onb .ui-hud.has-dlg .onb-tut,
+.unr-ui.onb .ui-hud.yr-has-modal .onb-tut,
+.unr-ui.onb .ui-hud.calm-menu-open .onb-tut,
+.unr-ui.onb .ui-hud.mmo-has-win .onb-tut,
+.unr-ui.onb .ui-hud.chat-typing .onb-tut {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.unr-ui.onb .onb-tut-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.unr-ui.onb .onb-tut-prog {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: rgba(159, 208, 255, .92);
+}
+.unr-ui.onb .onb-tut-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+}
+.unr-ui.onb .onb-tut-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .22);
+  transition: width .16s ease, background .16s ease;
+}
+.unr-ui.onb .onb-tut-dot.is-past { background: #58d68d; }
+.unr-ui.onb .onb-tut-dot.is-cur { width: 16px; background: #9fd0ff; }
+
+.unr-ui.onb .onb-tut-skip {
+  border: 1px solid rgba(255, 255, 255, .2);
+  background: rgba(255, 255, 255, .07);
+  color: rgba(228, 235, 244, .88);
+  border-radius: 999px;
+  padding: 4px 12px;
+  min-height: 28px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .14s, color .14s, border-color .14s;
+}
+.unr-ui.onb .onb-tut-skip:hover {
+  background: rgba(255, 255, 255, .15);
+  border-color: rgba(255, 255, 255, .36);
+  color: #fff;
+}
+
+.unr-ui.onb .onb-tut-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.unr-ui.onb .onb-tut-keys {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.unr-ui.onb .onb-tut-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 8px;
+  background: rgba(244, 247, 251, .94);
+  color: #0a1422;
+  border: 1px solid #fff;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, .35);
+  font: 800 13px/1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  white-space: nowrap;
+}
+.unr-ui.onb .onb-tut-kbd.is-wide { padding: 0 10px; font-size: 12.5px; }
+.unr-ui.onb .onb-tut-touch-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(45, 130, 230, .88);
+  border: 1px solid #bfe0ff;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.unr-ui.onb .onb-tut-text {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.unr-ui.onb .onb-tut-title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #fff;
+}
+.unr-ui.onb .onb-tut-hint {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: rgba(228, 235, 244, .78);
+}
+
+.unr-ui.onb .onb-tut-check {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #2ecc71;
+  color: #062111;
+  font-size: 15px;
+  font-weight: 800;
+  opacity: 0;
+  transform: scale(.65);
+  transition: opacity .15s ease, transform .15s ease;
+}
+.unr-ui.onb .onb-tut.is-done .onb-tut-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Active phone touch button pulse */
+@keyframes onbTouchPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(159, 208, 255, .75), 0 0 0 3px rgba(45, 130, 230, .9); }
+  50% { box-shadow: 0 0 0 10px rgba(159, 208, 255, 0), 0 0 0 3px rgba(191, 224, 255, 1); }
+}
+.unr-ui.onb.onb-tut-active .onb-touch-pulse {
+  animation: onbTouchPulse 1.3s ease-in-out infinite;
+  border-color: #bfe0ff !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .unr-ui.onb.onb-tut-active .onb-touch-pulse {
+    animation: none;
+    box-shadow: 0 0 0 3px #9fd0ff;
+  }
+}
+
+/* Portrait phones (390x844): place below top HUD stack (clock/MMO/quest tracker/minimap) and clearly above avatar & touch controls */
+@media (orientation: portrait) {
+  .unr-ui.onb.compact .onb-tut {
+    top: calc(var(--sat) + 200px);
+    width: min(358px, calc(100vw - 24px));
+    padding: 9px 12px 10px;
+    gap: 6px;
+    z-index: 8;
+  }
+  .unr-ui.onb.onb-tut-active.compact .toast,
+  .unr-ui.onb.onb-tut-active.compact .xp-pop {
+    top: calc(var(--sat) + 318px) !important;
+  }
+  .unr-ui.onb.onb-tut-active.compact .mmo-banner,
+  .unr-ui.onb.onb-tut-active.compact .lvlup {
+    top: calc(var(--sat) + 356px) !important;
+  }
+  .unr-ui.onb.compact .onb-tut-skip { min-height: 44px; padding: 0 14px; }
+  .unr-ui.onb.compact .onb-tut-main { gap: 10px; }
+  .unr-ui.onb.compact .onb-tut-title { font-size: 14px; }
+  .unr-ui.onb.compact .onb-tut-hint { font-size: 12px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .unr-ui.onb.compact .onb-tut {
+    top: calc(var(--sat) + 12px);
+    width: min(360px, 50vw);
+    padding: 7px 10px 8px;
+    gap: 5px;
+  }
+  .unr-ui.onb.onb-tut-active.compact .toast,
+  .unr-ui.onb.onb-tut-active.compact .xp-pop {
+    top: calc(var(--sat) + 120px) !important;
+  }
+  .unr-ui.onb.onb-tut-active.compact .mmo-banner,
+  .unr-ui.onb.onb-tut-active.compact .lvlup {
+    top: calc(var(--sat) + 148px) !important;
+  }
+  .unr-ui.onb.compact .onb-tut-skip { min-height: 44px; padding: 0 14px; }
+}

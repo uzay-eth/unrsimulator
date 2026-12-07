@@ -1,0 +1,72 @@
+/* Paint the N (night/paint-n). Everything is under .paintn-ui or .paintn-game; nothing else is styled. */
+.paintn-ui, .paintn-game { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff; -webkit-user-select: none; user-select: none; }
+.paintn-ui { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+.paintn-ui [hidden], .paintn-game [hidden] { display: none !important; }
+
+.paintn-btn {
+  font: inherit; font-weight: 700; font-size: 15px; color: #fff; background: rgba(30, 60, 100, .85); border: 1px solid rgba(159, 208, 255, .5);
+  border-radius: 999px; padding: 11px 20px; min-height: 44px; cursor: pointer; pointer-events: auto; touch-action: manipulation;
+}
+.paintn-btn:active { transform: scale(.97); }
+.paintn-btn:focus-visible { outline: 2px solid #9fd0ff; outline-offset: 2px; }
+.paintn-primary { background: #f4f1e8; color: #10233c; border-color: #fff; }
+
+.paintn-tag {
+  position: absolute; left: 0; top: 0; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap;
+  background: rgba(9, 20, 36, .86); border: 1px solid rgba(255, 255, 255, .55); box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+}
+
+.paintn-prompt {
+  position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 128px); transform: translateX(-50%);
+  width: min(360px, calc(100vw - 32px)); box-sizing: border-box; padding: 14px 16px 16px; border-radius: 18px; text-align: center; pointer-events: auto;
+  background: rgba(9, 20, 36, .94); border: 1px solid rgba(159, 208, 255, .5); box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+  display: flex; flex-direction: column; gap: 8px; align-items: center;
+}
+.paintn-prompt-title { font-size: 17px; font-weight: 800; letter-spacing: .01em; }
+.paintn-prompt-sub { font-size: 13.5px; line-height: 1.35; color: #cfe2f7; }
+.paintn-prompt .paintn-btn { margin-top: 4px; width: 100%; }
+/* phones: the bottom corners belong to the joystick and the action buttons */
+@media (max-width: 700px) and (orientation: portrait) { .paintn-prompt { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 276px); } }
+@media (max-height: 520px) { .paintn-prompt { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 62px); width: min(330px, 46vw); padding: 10px 12px 12px; } }
+
+.paintn-climb {
+  position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); transform: translateX(-50%); display: flex; align-items: center; gap: 14px;
+  padding: 8px 8px 8px 18px; border-radius: 999px; background: rgba(9, 20, 36, .88); border: 1px solid rgba(159, 208, 255, .4); font-weight: 700; font-size: 15px; white-space: nowrap;
+}
+
+/* ---------- the painting ---------- */
+.paintn-game { position: fixed; inset: 0; z-index: 60; background: #8f7a5c; touch-action: none; overscroll-behavior: none; }
+.paintn-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+.paintn-bar {
+  position: absolute; left: 0; right: 0; top: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) calc(env(safe-area-inset-right, 0px) + 14px) 10px calc(env(safe-area-inset-left, 0px) + 14px);
+  background: linear-gradient(180deg, rgba(9, 20, 36, .9), rgba(9, 20, 36, .62)); pointer-events: none;
+}
+.paintn-head { min-width: 0; }
+.paintn-title { font-size: 17px; font-weight: 800; }
+.paintn-mode { font-size: 12.5px; color: #cfe2f7; }
+.paintn-gauges { display: flex; align-items: center; gap: 10px; flex: 1 1 250px; justify-content: flex-end; }
+.paintn-bucket { position: relative; flex: 1 1 120px; max-width: 260px; height: 26px; border-radius: 13px; overflow: hidden; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .5); }
+.paintn-bucket-fill { position: absolute; inset: 0; background: #f6f3ea; transform-origin: left center; }
+.paintn-bucket.low .paintn-bucket-fill { background: #ffc454; }
+.paintn-bucket-lab { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: #10233c; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; letter-spacing: .04em; text-transform: uppercase; }
+.paintn-clock { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 17px; min-width: 44px; text-align: center; }
+.paintn-clock.low { color: #ffc454; }
+.paintn-done { padding: 7px 16px; min-height: 40px; font-size: 14px; }
+.paintn-hint {
+  position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); transform: translateX(-50%); padding: 7px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 700;
+  background: rgba(9, 20, 36, .85); border: 1px solid rgba(255, 196, 84, .7); color: #ffe2a6; opacity: 0; transition: opacity .18s; pointer-events: none; white-space: nowrap; max-width: calc(100vw - 24px);
+}
+.paintn-hint.show { opacity: 1; }
+.paintn-card {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, calc(100vw - 36px)); box-sizing: border-box; padding: 20px 18px 18px; border-radius: 20px;
+  background: rgba(9, 20, 36, .95); border: 1px solid rgba(159, 208, 255, .5); box-shadow: 0 16px 44px rgba(0, 0, 0, .5); text-align: center; display: none; flex-direction: column; gap: 10px; align-items: center;
+  max-height: calc(100vh - 40px); overflow: auto;
+}
+.paintn-card.show { display: flex; }
+.paintn-card-title { font-size: 20px; font-weight: 800; }
+.paintn-card-text { margin: 0; font-size: 14.5px; line-height: 1.4; color: #e3eefb; }
+.paintn-card-note { margin: 0; font-size: 13.5px; line-height: 1.4; color: #ffe2a6; }
+.paintn-card-today { margin: 0; font-size: 14px; line-height: 1.4; color: #cfe2f7; font-weight: 600; }
+.paintn-big { font-size: 44px; font-weight: 800; line-height: 1; color: #f6f3ea; }
+.paintn-card .paintn-btn { margin-top: 6px; width: 100%; }

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.cache/
+pipeline/.cache/
+*.laz
+*.las
+.venv/
+__pycache__/
+.DS_Store
+server/data/

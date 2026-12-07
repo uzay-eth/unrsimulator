@@ -1,0 +1,164 @@
+/* Private-only October (month 3, "The N") styles.
+   Loaded only when October is enabled via src/year/screens/index.js (// @october).
+   Every rule is scoped to October elements or .yr-oct-on / .yr-oct-chapter.
+   The chip keeps the shared anchor flow: no fixed top offsets for October.
+   Guarantees: >= 16px text, >= 44px touch targets, visible focus rings, solid #0b1727 backing. */
+
+/* ---------- 1. Chip: whole destination names, wrapping in the anchor flow ---------- */
+.unr-ui .yr-hud.yr-oct-chapter .yr-chip {
+  border-radius: 18px;
+}
+.unr-ui .yr-hud.yr-oct-chapter .yr-chip-text {
+  display: block;
+  text-align: left;
+}
+.unr-ui .yr-hud.yr-oct-chapter .yr-chip-place {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.unr-ui .yr-hud.yr-oct-chapter .yr-chip-dist {
+  display: inline-block;
+}
+.unr-ui .yr-chip-foot {
+  display: block;
+  margin-top: 2px;
+  color: var(--c-silver);
+  font-weight: 500;
+}
+
+/* ---------- 2. Paint bar (HUD) and checklist paint button ---------- */
+.unr-ui .yr-paint-bar {
+  order: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: #0b1727;
+  border: 1px solid rgba(220, 228, 240, .55);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .42);
+  pointer-events: auto;
+  max-width: 100%;
+  font-size: 16px;
+}
+
+.unr-ui .yr-paint-btn,
+.unr-ui .yr-list-paint {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(240, 244, 250, .2);
+  border-color: rgba(240, 244, 250, .7);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.unr-ui .yr-paint-btn:hover,
+.unr-ui .yr-list-paint:hover {
+  background: rgba(240, 244, 250, .32);
+}
+
+.unr-ui .yr-paint-btn:disabled,
+.unr-ui .yr-list-paint:disabled {
+  opacity: .6;
+  cursor: progress;
+}
+
+.unr-ui .yr-list-paint-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding-left: 34px;
+}
+
+.unr-ui .yr-ride-btn {
+  order: 4;
+  background: #0b1727;
+  pointer-events: auto;
+}
+
+.unr-ui .yr-ride-btn:hover { background: #162b46; }
+
+/* ---------- 3. Start October buttons ---------- */
+.unr-ui .yr-list-oct {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.unr-ui .yr-done-actions .yr-done-oct {
+  flex: 1 0 100%;
+  font-weight: 800;
+}
+
+.unr-ui .yr-year-oct {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  flex: none;
+  margin-left: auto;
+}
+
+/* ---------- 4. Focus visibility ---------- */
+.unr-ui .yr-paint-btn:focus-visible,
+.unr-ui .yr-list-paint:focus-visible,
+.unr-ui .yr-list-oct:focus-visible,
+.unr-ui .yr-done-oct:focus-visible,
+.unr-ui .yr-year-oct:focus-visible {
+  outline: 2px solid #9fd0ff;
+  outline-offset: 2px;
+}
+
+/* ---------- 5. Compact / phone ---------- */
+.unr-ui.compact .yr-ride-btn {
+  order: 2;
+  align-self: center;
+}
+
+.unr-ui.compact .yr-oct-chapter .yr-hud-anchor:has(.yr-ride-btn:not([hidden])) .yr-chip-hint {
+  align-self: center;
+}
+
+.unr-ui.compact .yr-paint-bar {
+  order: 2;
+  width: 100%;
+  justify-content: center;
+  padding: 8px 10px;
+  flex: none;
+}
+
+@media (max-width: 700px) and (orientation: portrait) {
+  /* Leave the two navigation arrows room beside the two-line chip. */
+  .unr-ui.compact .yr-oct-chapter .yr-chip:has(.yr-chip-foot:not([hidden])) {
+    align-self: center;
+    max-width: calc(100% - 84px);
+  }
+}
+
+/* ---------- 6. Paint round result on portrait phones ----------
+   src/paintn/game.js (// @october) adds .yr-oct-docked once the round is over on a portrait phone and fits the
+   letter above the card. The card leaves the middle of the painting for the bottom edge (it stays scrollable). */
+.paintn-game.yr-oct-docked .paintn-card {
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 12px) 50%;
+  transform: translateX(-50%);
+  width: calc(100vw - 24px);
+  max-height: 46vh;
+  padding: 14px 16px;
+  gap: 6px;
+  border-radius: 18px;
+}
+.paintn-game.yr-oct-docked .paintn-card-title { font-size: 18px; }
+.paintn-game.yr-oct-docked .paintn-big { font-size: 34px; }
+.paintn-game.yr-oct-docked .paintn-card-text,
+.paintn-game.yr-oct-docked .paintn-card-note,
+.paintn-game.yr-oct-docked .paintn-card-today { font-size: 16px; line-height: 1.3; }
+.paintn-game.yr-oct-docked .paintn-card .paintn-btn { margin-top: 4px; min-height: 48px; font-size: 16px; }

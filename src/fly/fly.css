@@ -1,0 +1,153 @@
+/* Broom flight controls & HUD indicators (src/fly). Only loaded when VITE_BROOM=1 or ?broom=1. */
+
+/* Desktop bottom-center compact flight guide while flying */
+.unr-ui .fly-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sab) + 18px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--c-bg);
+  border: 1px solid rgba(159, 208, 255, .36);
+  color: var(--c-silver);
+  font-size: 12.5px;
+  font-weight: 600;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, .35);
+  pointer-events: none;
+  z-index: 4;
+}
+.unr-ui .fly-hint[hidden] { display: none; }
+.unr-ui .fly-hint kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 1px 5px;
+  margin-right: 3px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, .14);
+  border: 1px solid rgba(255, 255, 255, .24);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+.unr-ui .ui-hud.has-bar .fly-hint { bottom: calc(var(--sab) + 84px); } /* above the Adventurer quick bar (has-bar is on the HUD root) */
+.unr-ui.is-mobile .fly-hint { display: none; }
+.unr-ui.is-flying .hud-hint { display: none; }
+
+/* While flying on a broom, snowballs cannot be thrown in this version */
+.unr-ui.is-flying .snow-throw-wrap { display: none !important; }
+
+/* ---- Phone touch buttons (fit cleanly inside .touch-btns right cluster, zero overlap with joystick) ---- */
+/* Standing: the Broom toggle sits in the inner column's bottom slot, the place the Bike button had (the bike and the horse
+   are gone). Emote closes the gap one slot down, where the Horse button was. */
+.unr-ui .t-broom {
+  right: calc(var(--tj) + var(--tg));
+  bottom: 0;
+  width: var(--ts);
+  height: var(--ts);
+  font-size: 22px;
+}
+.unr-ui:not(.is-flying) .touch-btns .t-emote { bottom: calc(var(--ts) + var(--tg)); }
+.unr-ui .t-broom .touch-btn-label { font-size: 9.5px; }
+
+/* In-flight climb & dive buttons: replace Jump & Run in the right column while mounted on broom */
+.unr-ui .t-climb {
+  right: 0;
+  bottom: 0;
+  width: var(--tj);
+  height: var(--tj);
+  font-size: 28px;
+  background: rgba(18, 94, 168, .78);
+  border-color: rgba(168, 218, 255, .85);
+}
+.unr-ui .t-dive {
+  right: calc((var(--tj) - var(--tr)) / 2);
+  bottom: calc(var(--tj) + var(--tg));
+  width: var(--tr);
+  height: var(--tr);
+  font-size: 24px;
+  background: rgba(14, 48, 92, .72);
+  border-color: rgba(159, 208, 255, .65);
+}
+.unr-ui .t-climb[hidden],
+.unr-ui .t-dive[hidden] { display: none; }
+
+/* When flying on phone: swap Jump/Run for Climb/Dive, keep Broom/Dash/Emote crisp and legible */
+.unr-ui.is-flying .touch-btns .t-jump { display: none; }
+.unr-ui.is-flying .touch-btns .t-run {
+  /* Move Dash (Run) into the inner column bottom slot while flying (the slot the Broom button has on the ground) */
+  right: calc(var(--tj) + var(--tg));
+  bottom: 0;
+  width: var(--ts);
+  height: var(--ts);
+  font-size: 22px;
+}
+.unr-ui.is-flying .touch-btns .t-broom {
+  /* Broom toggle sits in the inner middle slot while flying, lit active */
+  right: calc(var(--tj) + var(--tg));
+  bottom: calc(var(--ts) + var(--tg));
+  background: rgba(45, 130, 230, .82);
+  border-color: #d6ebff;
+}
+
+.unr-ui .chip-mode.is-flying {
+  border-color: rgba(168, 218, 255, .65);
+  background: rgba(16, 56, 108, .86);
+}
+.unr-ui .tool-broom.is-on {
+  background: rgba(45, 130, 230, .82);
+  border-color: #d6ebff;
+  color: #fff;
+}
+
+/* Seam with snowball fights (src/snow) on phones: Broom now sits in the inner column (above), so without the Adventurer
+   quick bar src/snow's own bottom (190 px, or 174 px on <=340 px phones) is already 12 px clear of Run. With the
+   Adventurer quick bar (phones: bottom 256 px, 54 px tall -> top 310 px), Throw sits 8 px above the bar on taller
+   phones and fits in the open band below the bar (above Run) on very short portrait phones (<=600 px tall): at
+   <=340 px wide Run ends at 162 px so the stacked cluster sits at 170 px; at >340 px wide (e.g. 375x553 Safari with
+   toolbars, 360x580 Chrome) Run ends at 178 px so the cluster sits horizontally at 186 px (8 px above Run, 16 px below
+   the 256 px quick bar) (#165). While flying Throw is hidden anyway (above). */
+.unr-ui.compact .ui-hud.has-bar .snow-throw-wrap,
+.unr-ui.is-mobile .ui-hud.has-bar .snow-throw-wrap { bottom: calc(var(--sab) + 318px); }
+@media (max-height: 600px) and (orientation: portrait) {
+  /* Below the Adventurer quick bar (256 px) there is no room for the secondary session-tally pill or card without
+     covering the quick bar (<=340 px) or pushing the horizontal row off-screen (>340 px); hit pops still announce hits. */
+  .unr-ui.compact .ui-hud.has-bar .snow-tally-pill,
+  .unr-ui.is-mobile .ui-hud.has-bar .snow-tally-pill,
+  .unr-ui.compact .ui-hud.has-bar .snow-tally-card,
+  .unr-ui.is-mobile .ui-hud.has-bar .snow-tally-card { display: none; }
+}
+@media (max-height: 600px) and (max-width: 340px) and (orientation: portrait) {
+  .unr-ui.compact .ui-hud.has-bar .snow-throw-wrap,
+  .unr-ui.is-mobile .ui-hud.has-bar .snow-throw-wrap { bottom: calc(var(--sab) + 170px); }
+}
+@media (max-height: 600px) and (min-width: 341px) and (orientation: portrait) {
+  .unr-ui.compact .ui-hud.has-bar .snow-throw-wrap,
+  .unr-ui.is-mobile .ui-hud.has-bar .snow-throw-wrap { bottom: calc(var(--sab) + 186px); flex-direction: row; align-items: flex-end; gap: 6px; }
+}
+/* Landscape phones have no height for that (Throw would reach the minimap): Throw (58 px there) sits left of the button
+   block instead, level with its bottom row: 18 + 80 + 12 + 56 = 166 px from the right plus 10 px, ending at 234 px, inside
+   the 238 px the landscape quick bar keeps free on the right. */
+@media (max-height: 460px) and (orientation: landscape) {
+  .unr-ui.compact .ui-hud .snow-throw-wrap, .unr-ui.is-mobile .ui-hud .snow-throw-wrap,
+  .unr-ui.compact .ui-hud.has-bar .snow-throw-wrap, .unr-ui.is-mobile .ui-hud.has-bar .snow-throw-wrap { bottom: calc(var(--sab) + 26px); right: calc(var(--sar) + 176px); }
+  /* the landscape Adventurer quick bar (56..110 px from the bottom) reaches this spot on narrower phones: Throw goes above it */
+  .unr-ui.compact .ui-hud.has-bar .snow-throw-wrap, .unr-ui.is-mobile .ui-hud.has-bar .snow-throw-wrap { bottom: calc(var(--sab) + 122px); }
+}
+
+/* While flying nobody can be talked to (src/fly/index.js wraps engine.talk), so the prompt and the phone Talk button hide. */
+.unr-ui.is-flying .ui-hud .talk-hint { display: none; }
+/* Portrait phones: Throw (snowballs) owns the right-hand column (18..84 px from the right edge), and Scoop sits beside
+   it at a snow drift (up to 150 px from the right), so the Talk prompt steps left of whichever is shown. */
+@media (orientation: portrait) {
+  .unr-ui.is-mobile .ui-hud .talk-hint { right: calc(var(--sar) + 96px); }
+  .unr-ui.is-mobile .ui-hud:has(.snow-scoop-btn:not([hidden])) .talk-hint { right: calc(var(--sar) + 158px); }
+}
+/* Landscape phones: the Broom button stays in the inner column's bottom slot (the Bike button's place); Throw sits left of the block. */

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>UNR Simulator — Realm Style Proof</title>
+  <link rel="icon" href="data:," />
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #161412; overscroll-behavior: none; }
+    body { touch-action: none; -webkit-user-select: none; user-select: none; }
+    #app { position: fixed; inset: 0; }
+    #app canvas { display: block; width: 100%; height: 100%; outline: none; }
+    #labels { position: fixed; inset: 0; pointer-events: none; width: 100%; height: 100%; z-index: 10; }
+    #ui { position: fixed; inset: 0; pointer-events: none; z-index: 20; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    #realm-loading {
+      position: fixed; inset: 0; display: grid; place-items: center; z-index: 60;
+      background: rgba(18, 15, 13, 0.92); color: #efe5cf;
+      font: 600 15px/1.4 system-ui, sans-serif; letter-spacing: 0.02em;
+    }
+    #realm-switcher {
+      position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 50;
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center;
+      padding: 5px 8px; border-radius: 6px;
+      background: rgba(14, 13, 12, 0.84); border: 1px solid rgba(212, 180, 114, 0.42);
+      font: 600 11.5px/1 system-ui, sans-serif; pointer-events: auto;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+    }
+    .rs-group { display: flex; gap: 3px; padding: 0 4px; border-right: 1px solid rgba(255,255,255,0.14); }
+    .rs-group:last-child { border-right: 0; }
+    #realm-switcher a {
+      color: #d8ccb4; text-decoration: none; padding: 5px 8px; border-radius: 4px;
+      background: rgba(255,255,255,0.06); white-space: nowrap;
+    }
+    #realm-switcher a:hover { background: rgba(255,255,255,0.14); color: #fff; }
+    #realm-switcher a.on { background: #c99e4e; color: #16120c; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <canvas id="labels"></canvas>
+  <div id="ui"></div>
+  <div id="realm-switcher"></div>
+  <div id="realm-loading">Loading UNR Realm Style Proof…</div>
+  <script type="module" src="/src/realm/main.js"></script>
+</body>
+</html>
