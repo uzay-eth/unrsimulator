@@ -1,13 +1,13 @@
 # Hunt contracts (FROZEN by the lead; changes only through the lead)
 
-Brief: `docs/BRIEF-HUNT.md`. Launch contracts still hold (`docs/LAUNCH.md`, `docs/PROTOCOL.md`, `docs/SAFETY.md`).
+Launch contracts still hold (`docs/LAUNCH.md`, `docs/PROTOCOL.md`, `docs/SAFETY.md`).
 Words never used anywhere in the interface or the build: prize, money, dollars, USD, WolfBucks, Wolf Card, win, winner,
 reward (in the sense of money), gift card, raffle, contest. Season text is a server setting, empty by default.
 
 ## Ownership (one writer per path)
 | path | writer |
 |---|---|
-| `docs/HUNT.md`, `docs/BRIEF-HUNT.md`, `shared/` (incl. `shared/hunt.js`), `src/net/`, `src/engine/`, `src/main.js`, `tools/`, `RESULT-HUNT.md`, `shots/hunt/`, `docs/SIGNIN-OPTIONS.md` | lead |
+| `docs/HUNT.md`, `shared/` (incl. `shared/hunt.js`), `src/net/`, `src/engine/`, `src/main.js`, `tools/`, `docs/SIGNIN-OPTIONS.md` | lead |
 | `server/hunt/**`, hooks in `server/core/` and `server/chat/` for the hunt, `server/admin/` hunt commands, `server/ambient/sim/` (bots collecting), `server/README.md`, `docs/PROTOCOL.md` hunt section | HS (server) |
 | `src/hunt/` except `src/hunt/art.js` | lead (client hunt logic; "HC" below means the lead) |
 | `src/hunt/art.js`, `src/avatar/` (saddle cloth), `src/costume/` (new colourways) | Neon H (art) |

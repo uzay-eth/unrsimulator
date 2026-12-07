@@ -4,7 +4,8 @@
 // Enter, H, the customiser and its modals. Nothing in title.js changes; this file hides its column until Customize.
 // The camera uses the engine's own fixed-camera seam (engine.follow.fixed, as photo mode and screenshots do) and
 // shadows engine.titleCamera on the instance while the tour runs; both are put back before the game starts.
-import { h, creditInfo } from '../util.js';
+import { h, creditInfo, externalLink } from '../util.js';
+import { GITHUB_REPO_URL } from '../../../shared/links.js';
 import { FACTS } from './facts.js';
 import { TITLE_PLAY, TITLE_HELP, TITLE_ABOUT } from './title-links.js';
 import { TOUR, tourStops, tourAt, tourPose } from './tour.js';
@@ -38,7 +39,8 @@ export function createStart(engine, api, uiRoot) {
   const links = h('div', 'calm-links');
   const helpLink = h('button', 'calm-link', T_HELP); helpLink.type = 'button';
   const aboutLink = h('button', 'calm-link', T_ABOUT); aboutLink.type = 'button';
-  links.append(helpLink, aboutLink);
+  const githubLink = externalLink('Open source on GitHub', GITHUB_REPO_URL, 'calm-link calm-link-oss');
+  links.append(helpLink, aboutLink, githubLink);
   notes.append(h('div', 'calm-note', info.disclaimer), h('div', 'calm-note', info.credits.join(' · ')));
   panel.append(name, play, cust, h('p', 'calm-line', LINE), links);
 

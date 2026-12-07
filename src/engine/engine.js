@@ -550,7 +550,7 @@ export class Engine {
     return npc;
   }
   setMode(mode) { this.player?.setMode(mode); }
-  // ---- Adventurer classic controls (docs/BRIEF-M2-E.md §E2) ----
+  // ---- Adventurer classic controls (docs/ENGINE-API.md) ----
   adventurer() { return this.look?.style === 'adventurer'; }
   setSetting(key, value) {
     if (!(key in this.settings)) return;

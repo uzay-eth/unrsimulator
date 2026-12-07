@@ -335,7 +335,7 @@ the fix, they all pass. The reviewer's own scripts (`test4`–`test8`) pass on t
 
 ## 10. Launch: ambient players and the chat that moves (A2, 2026-12-01)
 
-Owner's call (docs/BRIEF-LAUNCH.md): the campus must not feel empty, and the chat keeps moving, while free text and
+Owner's call (`docs/LAUNCH.md`): the campus must not feel empty, and the chat keeps moving, while free text and
 PMs stay **off** in public. Ambient players are simulated by the server (`server/ambient/sim`, A1). Their lines are
 **written by people, not generated**: templates in `server/ambient/corpus/*.json` with slots filled from the live
 world (`server/ambient/talk`). The About panel says that some people on campus are simulated; nothing marks which.

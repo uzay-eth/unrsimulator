@@ -3,7 +3,8 @@
 // It adds, over the existing HUD and without rewriting it: the Esc system window, the person menu on every person,
 // quest scrolls at the left edge with a level-up moment, and an MMO bottom bar in two themes.
 import './mmo.css';
-import { h, cssHex } from '../ui/util.js';
+import { h, cssHex, externalLink } from '../ui/util.js';
+import { GITHUB_REPO_URL } from '../../shared/links.js';
 import { SIMULATED_LINE } from '../ui/about.js';
 import { createWindowStack } from './stack.js';
 import { createBlocks, helloParts, blockedNames, previewBlocked, lineBlocked, personKeyBlocked } from './blocks.js';
@@ -33,6 +34,7 @@ import { createActionBar } from './action-bar.js';
 import {
   MENU_ESC_ENV,
   escMenuItems,
+  buildEscSystemRow,
   escMenuHelpRows,
   fillCharacterSlot,
   patchHelpModalForMenuEsc,
@@ -123,6 +125,9 @@ export function installMmo(engine, api, ui) {
         item('Blocked people', openBlocked);
         item('Help', openHelp);
         if (hud?.el.querySelector('.calm-menu-btn')) item('All tools', () => { stack.closeAll(); bypassCalm = true; hud.el.querySelector('.calm-menu-btn').click(); bypassCalm = false; });
+        const src = externalLink('Source code (GitHub)', GITHUB_REPO_URL, 'mmo-sysbtn mmo-syslink');
+        src.dataset.item = 'source';
+        list.append(src);
         item('Back to the start screen', confirmLeave, 'is-leave');
         body.append(list);
       } }, { keepUnder: false });
@@ -199,11 +204,7 @@ export function installMmo(engine, api, ui) {
             winGrid.append(b);
           }
         } else if (it.group === 'system') {
-          // Keep exact plain text for 'All tools' so keyboard QA selectors stay compatible
-          const b = btn(it.key ? '' : it.label, run[it.id], 'mmo-sysbtn');
-          b.dataset.item = it.id;
-          if (it.key) b.append(h('span', 'mmo-syslbl', it.label), h('kbd', 'mmo-syskbd', it.key));
-          restGrid.append(b);
+          restGrid.append(buildEscSystemRow(it, { run, btn, h, externalLink }));
         } else if (it.group === 'leave') {
           const b = btn(it.label, run[it.id], 'mmo-sysbtn is-leave');
           b.dataset.item = it.id;

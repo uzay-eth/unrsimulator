@@ -1,5 +1,5 @@
 # Voice rules for ambient chat lines (server/ambient/talk/voice.js, used by the corpus check and at render time).
-# docs/LAUNCH.md "Corpus format" text rules; docs/BRIEF-LAUNCH.md task 2. Maintained by hand; changes go through review.
+# docs/LAUNCH.md "Corpus format" text rules. Maintained by hand; changes go through review.
 #
 # Format: "[section]" starts a section; every other non-empty line is one term. Terms match whole words,
 # case-insensitive; a trailing "*" matches any ending ("drunk*" = drunk, drunken); a term with spaces is a phrase.

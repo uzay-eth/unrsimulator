@@ -1,7 +1,8 @@
 // About panel: what this is, who it is not, what is simulated, privacy, data credits (licence texts and links), controls.
 // Reachable from the title screen and from the game (the info button). Plain DOM, text nodes only; links are plain navigations
 // (rel noopener noreferrer), nothing is requested until someone taps one.
-import { h, creditInfo } from './util.js';
+import { h, creditInfo, externalLink } from './util.js';
+import { GITHUB_REPO_URL, GITHUB_REPO_LABEL } from '../../shared/links.js';
 import { createModal, controlsRows } from './modal.js';
 import { createNetWatch } from './netutil.js';
 import { docEls } from './chatmodals.js';
@@ -33,7 +34,7 @@ function rich(tag, cls, parts) {
   const el = h(tag, cls);
   for (const p of parts) {
     if (typeof p === 'string') el.append(document.createTextNode(p));
-    else { const a = h('a', 'about-link', p[0]); a.href = p[1]; a.target = '_blank'; a.rel = 'noopener noreferrer'; el.append(a); }
+    else el.append(externalLink(p[0], p[1], 'about-link'));
   }
   return el;
 }
@@ -45,6 +46,10 @@ export function fillAbout(body, api, { loadTexts = () => import('./chatterms.js'
   body.append(h('p', 'about-p', 'A walkable, stylised version of the University of Nevada, Reno campus, built from public map and elevation data. Walk, run, fly a broom, and see who else is around.'));
   body.append(h('p', 'about-p about-strong', info.disclaimer));
   body.append(h('p', 'about-p', SIMULATED_LINE));
+  body.append(rich('p', 'about-p about-oss', [
+    'UNR Simulator is open source (MIT). Code, issues and contributions: ',
+    [GITHUB_REPO_LABEL, GITHUB_REPO_URL],
+  ]));
 
   body.append(h('h3', 'about-h', 'Privacy'));
   const privacy = h('p', 'about-p');

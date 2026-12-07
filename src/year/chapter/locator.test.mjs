@@ -1,6 +1,6 @@
 // node --test src/year/chapter/locator.test.mjs  (no browser; three.js only for the camera)
 // The next-place locator and edge arrow (issue #120), with boxes measured in the public build (release 20, a9fc98c5) at
-// 390x844 and 375x667 with touch, and at 1440x900 with a mouse. These boxes are from Chromium on Linux (Rise). The runs
+// 390x844 and 375x667 with touch, and at 1440x900 with a mouse. These boxes are from Chromium on a Linux CI machine. The runs
 // kept in docs/wave2/ui/locator/measured/ are from Chromium on a Mac, whose fonts make the pills with words narrower
 // (the clock 161.7 px to its right edge, not 178.1; the chapter chip 344.3, not 380; its list hint 139.1, not 150.1; the
 // chat pill 131.4, not 135.1): two real layouts of the same build. The phone list also has the "Drag to look around"

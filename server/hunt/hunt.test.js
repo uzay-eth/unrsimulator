@@ -1,4 +1,4 @@
-// The hunt on a real server: delivery, pickups and every cheat the brief names (docs/HUNT.md, docs/BRIEF-HUNT.md).
+// The hunt on a real server: delivery, pickups and anti-cheat checks (docs/HUNT.md).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { huntServer, player, signIn, walkTo, spots, fakeClock, LOOK, sleep, POLICY_MODES, modeOpts, lastPick, showsFlaggedPath } from './testkit.js';

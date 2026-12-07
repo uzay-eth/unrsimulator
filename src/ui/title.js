@@ -2,7 +2,8 @@
 // Creator v2 (Can 2026-12-07): Student/Adventurer class split, Hat (Cap/Beanie), and Broom scarf removed.
 // Women/Men person picker lives in src/onboard/create.js; here we provide Skin, Hair, Top, Bottom, Shoes,
 // the exclusive UNR-verified Nevada Navy & Silver outfit row, and Banner trim (when hunt is active).
-import { h, cssHex, creditInfo } from './util.js';
+import { h, cssHex, creditInfo, externalLink } from './util.js';
+import { GITHUB_REPO_URL } from '../../shared/links.js';
 import { ICONS } from './icons.js';
 import { getLook, commitLook, clampToUnlocks, hasUnrOutfit } from './lookstore.js';
 import { createAboutModal } from './about.js';
@@ -248,6 +249,8 @@ export function createTitle(api, { onPlay }) {
   const helpBtn = h('button', 'btn btn-ghost btn-sm title-about title-help'); helpBtn.type = 'button';
   helpBtn.innerHTML = HUNT_ICONS.help + '<span>Controls and help</span>' + (api.isMobile ? '' : '<kbd>H</kbd>');
   const links = h('div', 'title-links'); links.append(helpBtn, aboutBtn);
+  const githubLink = externalLink('Open source on GitHub', GITHUB_REPO_URL, 'btn btn-ghost btn-sm title-oss');
+  links.append(githubLink);
   foot.append(play, h('p', 'disclaimer', info.disclaimer), links);
   card.append(body, foot);
   col.append(brand, card);
@@ -280,7 +283,7 @@ export function createTitle(api, { onPlay }) {
     if (!visible || e.key !== 'Enter' || aboutModal.isOpen || helpModal.isOpen) return;
     if (root.querySelector('.modal:not([hidden])')) return;
     if (root.classList.contains('onb-welcome') || root.classList.contains('onb-ingame-cust')) return;
-    if (typing || (t && t.tagName === 'BUTTON' && t !== play)) return;
+    if (typing || (t && (t.tagName === 'BUTTON' || t.tagName === 'A') && t !== play)) return;
     e.preventDefault(); e.stopPropagation(); start();
   }, true);
 

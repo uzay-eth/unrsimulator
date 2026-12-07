@@ -1,4 +1,4 @@
-// Exploration progress (docs/BRIEF-M2-E.md item 4): experience from walking, discovering places and talking to people.
+// Exploration progress (docs/ENGINE-API.md): experience from walking, discovering places and talking to people.
 // No combat anywhere. Stored locally (localStorage); the level travels to the presence server, which clamps it.
 //
 // Several tabs of the game share what is stored. No tab ever writes its own copy over it: a save reads what is stored,

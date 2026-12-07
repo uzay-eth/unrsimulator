@@ -1,6 +1,6 @@
 // Shared between the server (Node) and the client (Vite). Plain ES module, no dependencies.
 // FROZEN 2026-12-01 01:15 PST by the lead (docs/PROTOCOL.md). Changes only through the lead.
-// Additive change 2026-12-01 02:05 PST for part E (docs/BRIEF-M2-E.md): looks (style/cls/colorway/banner), horse mode, level.
+// Additive change 2026-12-01 02:05 PST for part E (docs/PROTOCOL.md): looks (style/cls/colorway/banner), horse mode, level.
 import { studentName } from './student-names.js';
 
 export const PROTOCOL_VERSION = 1;

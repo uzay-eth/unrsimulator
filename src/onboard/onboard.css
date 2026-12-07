@@ -285,8 +285,11 @@
   .unr-ui.onb.compact .onb-btn-signin,
   .unr-ui.onb.compact .onb-btn-done { min-height: 44px; font-size: 14.5px; padding: 0 12px; }
   .unr-ui.onb.compact .ui-title.onb-creating .title-links,
-  .unr-ui.onb.compact .ui-title.onb-welcome .title-links,
   .unr-ui.onb.compact .ui-title[data-onb-mode="customize"] .title-links { display: none; }
+  .unr-ui.onb.compact .ui-title.onb-welcome .title-card { max-height: 58vh; max-height: 58dvh; }
+  .unr-ui.onb.compact .ui-title.onb-welcome .title-links { margin-top: 3px; gap: 2px 6px; }
+  .unr-ui.onb.compact .ui-title.onb-welcome .title-links .title-about,
+  .unr-ui.onb.compact .ui-title.onb-welcome .title-links .title-oss { min-height: 32px; padding: .22em .55em; font-size: 12px; }
   .unr-ui.onb.compact .ui-title.onb-creating .disclaimer,
   .unr-ui.onb.compact .ui-title.onb-welcome .disclaimer,
   .unr-ui.onb.compact .ui-title[data-onb-mode="customize"] .disclaimer { margin-top: 4px; font-size: 10px; }

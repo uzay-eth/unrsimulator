@@ -8,6 +8,7 @@ import {
   MENU_ESC_ENV,
   xpStripModel,
   escMenuItems,
+  buildEscSystemRow,
   escMenuHelpRows,
   normalizeYearSheetData,
   fillCharacterSlot,
@@ -15,6 +16,7 @@ import {
   patchAboutModalForMenuEsc,
   patchLevelChipTitle,
 } from './menu-esc.js';
+import { GITHUB_REPO_URL } from '../../shared/links.js';
 import { createActionBar } from './action-bar.js';
 import { createWindowStack } from './stack.js';
 import { fillHelp } from '../ui/help.js';
@@ -169,8 +171,12 @@ test('Esc menu houses Character, Bag, Quests, Map, empty Inventory placeholder, 
   const full = escMenuItems({ hasBag: true, hasMap: true, hasAllTools: true });
   assert.deepEqual(
     full.map((x) => x.id),
-    ['resume', 'character', 'bag', 'quests', 'map', 'inventory', 'options', 'blocked', 'help', 'tools', 'leave'],
+    ['resume', 'character', 'bag', 'quests', 'map', 'inventory', 'options', 'blocked', 'help', 'tools', 'source', 'leave'],
   );
+  const srcItem = full.find((x) => x.id === 'source');
+  assert.equal(srcItem.label, 'Source code (GitHub)');
+  assert.equal(srcItem.group, 'system');
+  assert.equal(srcItem.href, GITHUB_REPO_URL);
   const wins = full.filter((x) => x.group === 'windows');
   assert.deepEqual(wins.map((x) => [x.id, x.key || null, x.enabled, !!x.placeholder, x.slot || null]), [
     ['character', 'C', true, false, null],
@@ -183,6 +189,7 @@ test('Esc menu houses Character, Bag, Quests, Map, empty Inventory placeholder, 
   assert.equal(noHunt.find((x) => x.id === 'bag').enabled, false);
   assert.equal(noHunt.find((x) => x.id === 'inventory').placeholder, true);
   assert.equal(noHunt.some((x) => x.id === 'tools'), false);
+  assert.equal(noHunt.find((x) => x.id === 'source')?.href, GITHUB_REPO_URL);
 });
 
 test('Esc menu Help rows omit 1–4 action bar and document direct keys & touch paths (T broom, P photo, G emotes, F snow)', () => {

@@ -208,7 +208,7 @@ Deterministic from `ctx.renoNow()` and a fixed seed. No network, no model calls.
   chat panel per `docs/SAFETY.md` §Protocol (hidden completely when `api.net.features.chat/pm` are false).
 - Places have an optional `aka: string[]`; search matches `name` and `aka` and shows one row per place.
 
-# Part E additions (2026-12-01 02:05 PST; docs/BRIEF-M2-E.md)
+# Part E additions (2026-12-01 02:05 PST)
 
 Ownership: `src/costume/` → Neon C (Adventurer class outfits, colourways, pennant, horse). `src/progress/` → lead.
 Everything else as before (avatar Neon A, UI, net C1, NPC, server S1).

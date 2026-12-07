@@ -1,5 +1,5 @@
 // Adventurer look entry point for UNR Simulator (owner: Neon C). The horse mount that used to live here is gone.
-// Contract: docs/ENGINE-API.md ("Part E additions") & docs/BRIEF-M2-E.md
+// Contract: docs/ENGINE-API.md ("Part E additions")
 //   - Exports createAdventurer(ctx, look) -> { object, setLook(look), update(dt, state), height, dispose() }
 //   - Exports CLASS_PALETTES, colorwayColors
 //   - Four original classes (warden, pathfinder, sage, mender) x 4 colourways + college banner pennant

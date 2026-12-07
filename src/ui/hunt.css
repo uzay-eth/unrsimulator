@@ -68,7 +68,9 @@
 .unr-ui .icon-btn { position: relative; }
 .unr-ui .tool-dot { position: absolute; top: 3px; right: 3px; width: 10px; height: 10px; border-radius: 50%; background: #ffd37a; border: 2px solid #0a1626; box-shadow: 0 0 8px rgba(255, 211, 122, .8); }
 .unr-ui .title-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
-.unr-ui .title-links .title-about { margin: 0; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; }
+.unr-ui .title-links .title-about,
+.unr-ui .title-links .title-oss { margin: 0; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; }
+.unr-ui .title-links .title-oss { color: var(--c-silver); text-decoration: underline; text-underline-offset: 3px; border-color: transparent; cursor: pointer; touch-action: manipulation; }
 .unr-ui .title-links .title-help svg { font-size: 17px; }
 .unr-ui .title-links kbd { margin-left: 2px; }
 

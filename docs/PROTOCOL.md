@@ -121,7 +121,7 @@ Server to client: `chat {ch, id, from:{id, pid, name}, text, ts}`, `pm {id, from
 `pid` is a public account id (random, not derived from the email). Exact payloads are S2's to finalise in
 `docs/SAFETY.md` §Protocol; C1 and UI read them from there.
 
-## Part E additions (2026-12-01 02:05 PST, additive; docs/BRIEF-M2-E.md)
+## Part E additions (2026-12-01 02:05 PST, additive)
 
 - `shared/protocol.js`: `STYLES`, `CLASSES` (warden, pathfinder, sage, mender — our own names), `COLORWAYS` (4),
   `BANNERS` (the 13 UNR colleges and schools from https://www.unr.edu/about/colleges-schools, read 2026-12-01; plain
@@ -145,7 +145,7 @@ Server to client: `chat {ch, id, from:{id, pid, name}, text, ts}`, `pm {id, from
   honoured only in dev builds or for loopback/private addresses.
 - `err` close codes 4002 (banned) and 4003 stop the client from reconnecting.
 
-## Launch additions (2026-12-01, additive; docs/BRIEF-LAUNCH.md, docs/LAUNCH.md)
+## Launch additions (2026-12-01, additive; docs/LAUNCH.md)
 
 - `features` is `{chat, pm, stream}` everywhere (`welcome.features`, the `features` message, `/health`): `stream` is the
   ambient chat stream (env `AMBIENT_CHAT`, default 1). S2 message types pass the core gate when any of the three is on.

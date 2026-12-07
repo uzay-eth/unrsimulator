@@ -1,4 +1,4 @@
-// Headless screenshot with software WebGL (Rise has no GPU).
+// Headless screenshot with software WebGL (no GPU required).
 // usage: node tools/snap.mjs <url> <out.png> [WIDTHxHEIGHT] [waitMs] [--eval "js returning a promise/value"]
 // If the page sets window.__shotReady = true, the tool waits for that (up to waitMs) instead of a fixed sleep.
 // Prints page errors, failed requests and window.__stats (if the page exposes it) as JSON.

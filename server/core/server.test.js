@@ -603,7 +603,7 @@ test('S2 hooks: account displayName from onHello, hub.rename re-sends join, non-
   assert.equal(srv.hub.names.free(we.name), true, 'old name released');
 });
 
-// ---------- launch: proxy addresses and caps (docs/BRIEF-LAUNCH.md task 4) ----------
+// ---------- launch: proxy addresses and caps (docs/LAUNCH.md) ----------
 test('client address: forwarded headers only with TRUST_PROXY=1 and only from a loopback peer', async () => {
   const { clientIp } = await import('./server.js');
   const req = (peer, headers = {}) => ({ socket: { remoteAddress: peer }, headers });

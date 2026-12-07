@@ -48,6 +48,20 @@ export function noStickyFocus(btn) {
   return btn;
 }
 
+/** External link that opens in a new tab safely without triggering game click/move handlers or keeping focus. */
+export function externalLink(label, href, cls = '') {
+  const a = h('a', cls, label);
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  const stop = (e) => { e.stopPropagation(); };
+  a.addEventListener('pointerdown', stop);
+  a.addEventListener('pointerup', stop);
+  a.addEventListener('mousedown', stop);
+  a.addEventListener('click', (e) => { e.stopPropagation(); a.blur(); });
+  return a;
+}
+
 import { DISCLAIMER } from '../config.js';
 /** Credits (without the disclaimer line) and the disclaimer text. */
 export function creditInfo(api) {

@@ -1,6 +1,6 @@
 // Building and place names drawn on a 2D canvas overlay (no WebGL draw calls).
 //
-// M2 behaviour (docs/BRIEF-M2.md D3):
+// Label layout rules:
 //  - priority: landmarks > named campus buildings > other places > parking lots; nearer first inside a tier
 //  - collision avoidance by greedy placement, and labels never sit on top of the HUD (chips, search, minimap, buttons,
 //    joystick, chat): the HUD rectangles are read from the DOM once a second

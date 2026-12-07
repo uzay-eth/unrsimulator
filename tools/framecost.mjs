@@ -1,4 +1,4 @@
-// Phone frame cost (draw calls and triangles, never fps: Rise renders in software) at fixed spots on campus.
+// Phone frame cost (draw calls and triangles, never fps: software WebGL) at fixed spots on campus.
 // usage: node tools/framecost.mjs <pageBaseUrl> <label> [wsUrl] [WxH]
 //   M2 baseline: the M2 build, no server.  Launch: this build with a server running AMBIENT=1 (ambient players in view).
 // For each spot: teleport, wait for the crowd and remote players to settle, sample __stats 5 times over 5 s, keep the max.

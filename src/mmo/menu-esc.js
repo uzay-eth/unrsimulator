@@ -2,6 +2,7 @@
 // Esc-menu Help rows, and the Character page seam for YEAR (college / department / credits).
 // Pure (no top-level DOM access) so node --test can exercise every branch directly.
 import { andList, cap, personMenuWords, photoTouchPath } from '../ui/help-rows.js';
+import { GITHUB_REPO_URL } from '../../shared/links.js';
 
 /** Build switch (off by default). Enable at build time with VITE_MENU_ESC=1. */
 export const MENU_ESC_ENV = import.meta.env?.VITE_MENU_ESC === '1';
@@ -45,8 +46,23 @@ export function escMenuItems({ hasBag = false, hasMap = true, hasAllTools = fals
     { id: 'help', label: 'Help', group: 'system', key: 'H' },
   ];
   if (hasAllTools) items.push({ id: 'tools', label: 'All tools', group: 'system' });
+  items.push({ id: 'source', label: 'Source code (GitHub)', group: 'system', href: GITHUB_REPO_URL });
   items.push({ id: 'leave', label: 'Back to the start screen', group: 'leave' });
   return items;
+}
+
+/** Build one row element for a group === 'system' item in the Esc menu (button or external link). */
+export function buildEscSystemRow(it, { run, btn, h, externalLink }) {
+  if (it.href) {
+    const a = externalLink(it.label, it.href, 'mmo-sysbtn mmo-syslink');
+    a.dataset.item = it.id;
+    return a;
+  }
+  // Keep exact plain text for 'All tools' so keyboard QA selectors stay compatible
+  const b = btn(it.key ? '' : it.label, run?.[it.id], 'mmo-sysbtn');
+  b.dataset.item = it.id;
+  if (it.key) b.append(h('span', 'mmo-syslbl', it.label), h('kbd', 'mmo-syskbd', it.key));
+  return b;
 }
 
 /**

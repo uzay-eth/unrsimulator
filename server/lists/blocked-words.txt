@@ -1,6 +1,6 @@
 # Word filter for free-text chat (server/chat/filter.js). Maintained by hand; changes go through review.
 #
-# Scope (docs/BRIEF-M2.md part B): slurs, sexual content, encouragement of self-harm. General profanity is NOT
+# Scope (docs/SAFETY.md): slurs, sexual content, encouragement of self-harm. General profanity is NOT
 # listed on purpose (owner's decision, see docs/SAFETY.md). Keep the list factual and minimal: every entry here
 # masks a word in a real student's message, so false positives cost as much as misses.
 #

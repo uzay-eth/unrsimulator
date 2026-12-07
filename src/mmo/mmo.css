@@ -17,8 +17,9 @@
   --m-paper: #ead9b0; --m-paper-ink: #3a2812; --m-paper-line: #a98a52;
 }
 .mmo-layer { position: absolute; inset: 0; pointer-events: none; z-index: 30; color: var(--m-ink); font-family: var(--m-font); }
-.mmo-layer button { font: inherit; color: inherit; cursor: pointer; }
-.mmo-layer button:focus-visible { outline: 2px solid var(--m-acc); outline-offset: 2px; }
+.mmo-layer button, .mmo-layer a { font: inherit; color: inherit; cursor: pointer; }
+.mmo-layer a { text-decoration: none; }
+.mmo-layer button:focus-visible, .mmo-layer a:focus-visible { outline: 2px solid var(--m-acc); outline-offset: 2px; }
 .mmo-on .lvlup { display: none !important; } /* the MMO level-up moment replaces the old card */
 .mmo-on .hud-tl .chip-level { display: none; }
 
@@ -51,6 +52,7 @@
 /* system window */
 .mmo-syslist { display: grid; gap: 6px; }
 .mmo-sysbtn { min-height: 44px; border-radius: var(--m-rs); border: 1px solid var(--m-line); background: var(--m-btn); font-size: 15px !important; font-weight: 600; letter-spacing: .01em; }
+.mmo-sysbtn.mmo-syslink { display: flex; align-items: center; justify-content: center; box-sizing: border-box; text-decoration: none; color: inherit; }
 .mmo-sysbtn:hover { background: var(--m-btn-hi); }
 .mmo-sysbtn.is-primary { border-color: var(--m-acc); }
 .mmo-sysbtn.is-leave { margin-top: 6px; color: var(--m-warn) !important; }
@@ -460,6 +462,7 @@
 
 /* ---------- Esc menu (Character, Bag, Quests, Map, System in one window) ---------- */
 .mmo-esc-on .mmo-win[data-win="system"] { width: min(392px, calc(100vw - 32px)); }
+.unr-ui:not(.compact) .mmo-esc-on .mmo-win[data-win="system"] { max-height: min(86vh, 720px); }
 .mmo-sys-head {
   display: flex; align-items: center; gap: 12px; padding: 8px 10px;
   border-radius: var(--m-rs); border: 1px solid var(--m-line); background: rgba(0, 0, 0, .2);
@@ -521,6 +524,7 @@
   .compact .mmo-esc-on .mmo-sysgrid .mmo-sysbtn.mmo-sysinv { grid-column: auto; }
   .compact .mmo-esc-on .mmo-sysgrid .mmo-sysbtn.mmo-sysinv .mmo-sysbadge { display: none; }
   .compact .mmo-esc-on .mmo-sysrest { grid-template-columns: 1fr 1fr; gap: 4px; }
+  .compact .mmo-esc-on .mmo-sysbtn.mmo-syslink { grid-column: 1 / -1; }
   .compact .mmo-esc-on .mmo-sysbtn.is-leave { grid-column: 1 / -1; margin-top: 0; }
 }
 

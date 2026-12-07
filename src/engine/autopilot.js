@@ -1,4 +1,4 @@
-// Click/tap-to-move for the Adventurer look (docs/BRIEF-M2-E.md §E2): A* on a 2 m grid around building colliders and
+// Click/tap-to-move for the Adventurer look (docs/ENGINE-API.md): A* on a 2 m grid around building colliders and
 // water, string-pulled into straight legs, walked by feeding a virtual stick into the normal controller.
 import * as THREE from 'three';
 

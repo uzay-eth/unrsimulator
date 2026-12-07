@@ -55,6 +55,7 @@
 }
 .unr-ui.calm .calm-links { display: flex; justify-content: center; gap: 0 18px; flex-wrap: wrap; margin-top: -2px; }
 .unr-ui.calm .calm-link {
+  display: inline-flex; align-items: center; cursor: pointer; touch-action: manipulation;
   pointer-events: auto; background: none; border: 0; padding: 0; min-height: 44px; color: var(--k-dim); font-size: 13px; font-weight: 500;
   text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .4); text-underline-offset: 3px;
 }

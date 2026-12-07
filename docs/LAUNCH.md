@@ -1,12 +1,12 @@
 # Launch contracts (FROZEN 2026-12-01 10:50 PST by the lead; changes only through the lead)
 
-Brief: `docs/BRIEF-LAUNCH.md`. Earlier contracts still hold: `docs/PROTOCOL.md`, `shared/protocol.js`, `docs/ENGINE-API.md`, `docs/SAFETY.md`.
+Earlier contracts still hold: `docs/PROTOCOL.md`, `shared/protocol.js`, `docs/ENGINE-API.md`, `docs/SAFETY.md`.
 
 ## Ownership (one writer per path)
 
 | path | writer |
 |---|---|
-| `docs/LAUNCH.md`, `docs/BRIEF-LAUNCH.md`, `shared/`, `src/engine/`, `src/net/`, `src/main.js`, `src/config.js`, `index.html`, `public/` (except `public/data/`), `vite.config.js`, `package.json`, `tools/`, `RESULT-LAUNCH.md`, `shots/launch/` | lead |
+| `docs/LAUNCH.md`, `shared/`, `src/engine/`, `src/net/`, `src/main.js`, `src/config.js`, `index.html`, `public/` (except `public/data/`), `vite.config.js`, `package.json`, `tools/` | lead |
 | `server/core/`, `server/index.js`, `server/loadtest/`, `server/README.md`, `server/ambient/sim/` | A1 (ambient players, proxy, caps) |
 | `server/ambient/talk/`, `server/ambient/index.js`, `server/chat/`, `server/admin/`, `server/lists/`, `docs/SAFETY.md` | A2 (chat stream engine, reactions, moderation integration, corpus lint) |
 | `server/ambient/corpus/*.json` | corpus writers (one file each, named in their brief) |
