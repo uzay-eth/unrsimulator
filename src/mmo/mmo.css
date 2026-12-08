@@ -1,14 +1,16 @@
 /* MMO shell (src/mmo). Scoped under .mmo-on, which exists only while the MMO switch is on.
    Single flat dark theme sharing the base panel tokens from ui.css (no textures, no backdrop-filter). */
 .mmo-on {
-  --m-ink: #f4f7fb; --m-dim: rgba(228, 235, 244, .76);
-  --m-bg: var(--panel-bg, rgba(11, 18, 30, .90)); --m-bg-hi: var(--panel-bg-hi, rgba(11, 18, 30, .95));
-  --m-line: var(--panel-border, rgba(200, 214, 232, .20)); --m-acc: #8fc2ff; --m-gold: #f2cf88; --m-warn: #ffb3a3;
+  --m-ink: #f4f7fb; --m-dim: #b8c6da;
+  --m-bg: var(--panel-bg, rgba(11, 18, 30, .95)); --m-bg-hi: var(--panel-bg-hi, rgba(11, 18, 30, .98));
+  --m-line: var(--panel-border, rgba(206, 220, 238, .24)); --m-acc: #8fc2ff; --m-gold: #f2cf88; --m-warn: #ffb3a3;
   --m-r: var(--panel-radius, 10px); --m-rs: var(--panel-radius-sm, 6px);
   --m-btn: rgba(255, 255, 255, .08); --m-btn-hi: rgba(255, 255, 255, .16);
   --m-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
   --m-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; --m-head: var(--m-font); --m-xp: linear-gradient(90deg, #6fb2ff, #a7e0ff);
   --m-paper: #f3ead6; --m-paper-ink: #2f2418; --m-paper-line: #c9b48a;
+  --mmo-win-top: calc(var(--sat, 0px) + 68px);
+  --mmo-win-bottom: calc(var(--sab, 0px) + 210px);
 }
 .mmo-layer { position: absolute; inset: 0; pointer-events: none; z-index: 30; color: var(--m-ink); font-family: var(--m-font); }
 .mmo-layer button, .mmo-layer a { font: inherit; color: inherit; cursor: pointer; }
@@ -19,19 +21,37 @@
 
 /* ---------- windows ---------- */
 .mmo-win {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(360px, calc(100vw - 32px)); max-height: min(78vh, 640px);
-  display: flex; flex-direction: column; pointer-events: auto; background: var(--m-bg); color: var(--m-ink);
+  position: absolute; left: 50%; top: calc((100% + var(--mmo-win-top) - var(--mmo-win-bottom)) / 2); transform: translate(-50%, -50%);
+  width: min(360px, calc(100vw - 32px)); max-height: calc(100% - var(--mmo-win-top) - var(--mmo-win-bottom));
+  display: flex; flex-direction: column; overflow: hidden; pointer-events: auto; background: var(--m-bg-hi); color: var(--m-ink);
   border: 1px solid var(--m-line); border-radius: var(--m-r); box-shadow: var(--m-shadow);
   animation: mmo-in .16s ease-out;
 }
 .mmo-win.is-wide { width: min(520px, calc(100vw - 32px)); }
-.mmo-win + .mmo-win { transform: translate(calc(-50% + 22px), calc(-50% + 18px)); }
+.mmo-win + .mmo-win {
+  transform: translate(calc(-50% + 22px), calc(-50% + 14px));
+  max-height: calc(100% - var(--mmo-win-top) - var(--mmo-win-bottom) - 28px);
+}
+.unr-ui:not(.compact) .mmo-on .mmo-win.econ-mkt,
+.unr-ui:not(.compact) .mmo-on .mmo-win.econ-confirm {
+  top: calc((100% + var(--mmo-win-top) - var(--mmo-win-bottom)) / 2);
+  max-height: calc(100% - var(--mmo-win-top) - var(--mmo-win-bottom));
+  background: var(--m-bg-hi);
+}
+@media (orientation: portrait), (min-height: 521px) {
+  .unr-ui.compact .mmo-on .mmo-win.econ-confirm {
+    top: calc((100% + var(--mmo-win-top) - var(--mmo-win-bottom)) / 2);
+    max-height: calc(100% - var(--mmo-win-top) - var(--mmo-win-bottom));
+    background: var(--m-bg-hi);
+  }
+}
+.mmo-win.econ-inv { overflow: visible; }
 @keyframes mmo-in { from { opacity: 0; scale: .97; } }
-.mmo-win-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 10px 18px; border-bottom: 1px solid var(--m-line); }
+.mmo-win-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 12px 10px 18px; border-bottom: 1px solid var(--m-line); }
 .mmo-win-title { flex: 1; margin: 0; font: 600 17px/1.2 var(--m-head); letter-spacing: .01em; }
 .mmo-x { width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--m-line); background: var(--m-btn); font-size: 20px !important; line-height: 1; }
 .mmo-x:hover { background: var(--m-btn-hi); }
-.mmo-win-body { padding: 14px 18px 18px; overflow: auto; display: grid; gap: 10px; }
+.mmo-win-body { flex: 1 1 auto; min-height: 0; padding: 14px 18px 18px; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 10px; }
 .mmo-p { margin: 0; line-height: 1.45; font-size: 14px; }
 .mmo-small { margin: 0; font-size: 12px; color: var(--m-dim); line-height: 1.4; }
 .mmo-note { font-size: 13px; color: var(--m-dim); }
@@ -95,7 +115,7 @@
 .mmo-letter-fact { margin: 0; font-size: 13px; line-height: 1.45; font-style: italic; padding-left: 10px; border-left: 3px solid var(--m-paper-line); }
 .mmo-letter-meta .mmo-kv { border-color: var(--m-paper-line); } .mmo-letter-meta .mmo-kv span { color: inherit; opacity: .7; }
 .mmo-letter .mmo-note { color: inherit; opacity: .75; }
-.mmo-steps { margin: 0; padding-left: 20px; font-size: 14px; } .mmo-steps .is-done { text-decoration: line-through; opacity: .6; }
+.mmo-steps { margin: 0; padding-left: 20px; font-size: 14px; } .mmo-steps .is-done { text-decoration: line-through; opacity: .72; }
 .mmo-letter-acts button { min-height: 42px; padding: 0 22px; border-radius: 999px; border: 1px solid #7a5a26; background: #5c4219; color: #fbefd2 !important; font: 700 15px var(--m-head); }
 .mmo-letter-acts button:hover { background: #6e5020; }
 
@@ -111,7 +131,7 @@
 .mmo-pmenu-row { text-align: left; padding: 8px 10px; min-height: 36px; border: 0; border-radius: 8px; background: transparent; font-size: 14px !important; }
 .mmo-pmenu-row:hover, .mmo-pmenu-row:focus-visible { background: var(--m-btn-hi); }
 .mmo-pmenu-row.is-warn { color: var(--m-warn) !important; }
-.mmo-pmenu-row.is-off { color: rgba(228, 235, 244, .5) !important; cursor: default !important; }
+.mmo-pmenu-row.is-off { color: rgba(228, 235, 244, .72) !important; cursor: default !important; }
 .mmo-pmenu-row[data-row="block"] { margin-top: 4px; border-top: 1px solid var(--m-line); border-radius: 0 0 8px 8px; }
 .mmo-pmenu-why { font-size: 12px; color: var(--m-dim); padding: 0 10px 6px; line-height: 1.35; }
 
@@ -236,7 +256,6 @@
 .compact .mmo-scroll { width: 40px; height: 40px; }
 .compact .mmo-tracker { right: auto; left: calc(var(--sal, 0px) + 58px); top: calc(var(--sat, 0px) + 124px); width: min(190px, 48vw); }
 .compact .mmo-tracker .mmo-track:nth-child(n+2) { display: none; }
-.compact .mmo-win { max-height: calc(100% - 96px); }
 .compact .mmo-banner-n { font-size: 40px; }
 /* above the phone's THROW button (up to 388 px from the bottom with the broom bar), below the tracker */
 /* On a phone the invite, the pending panel and the duel panel sit just under the quest tracker (124 to 194 px) and
@@ -286,8 +305,17 @@
 .compact .mmo-on .sw-nearby { display: none; }
 
 /* ---------- phone: near-opaque flat panels; only the top window shows ---------- */
-.compact .mmo-on { --m-bg: rgba(11, 18, 30, .95); --m-bg-hi: rgba(11, 18, 30, .97); }
-.compact .mmo-win + .mmo-win { transform: translate(-50%, -50%); }
+.compact .mmo-on,
+.compact .mmo-on.mmo-esc-on {
+  --m-bg: var(--panel-bg, rgba(11, 18, 30, .95));
+  --m-bg-hi: var(--panel-bg-hi, rgba(11, 18, 30, .98));
+  --mmo-win-top: calc(var(--sat, 0px) + 68px);
+  --mmo-win-bottom: calc(var(--sab, 0px) + 20px);
+}
+.compact .mmo-win + .mmo-win {
+  transform: translate(-50%, -50%);
+  max-height: calc(100% - var(--mmo-win-top) - var(--mmo-win-bottom));
+}
 .compact .mmo-layer > section.mmo-win:not(:last-of-type) { visibility: hidden; }
 .compact .mmo-on.mmo-has-win .mmo-tracker { visibility: hidden; }
 /* the calm HUD's Menu button already opens the system window on a phone */
@@ -433,8 +461,10 @@
 }
 
 /* ---------- Esc menu (Character, Bag, Quests, Map, System in one window) ---------- */
+.unr-ui:not(.compact) .mmo-on.mmo-esc-on { --mmo-win-bottom: calc(var(--sab, 0px) + 168px); }
 .mmo-esc-on .mmo-win[data-win="system"] { width: min(392px, calc(100vw - 32px)); }
-.unr-ui:not(.compact) .mmo-esc-on .mmo-win[data-win="system"] { max-height: min(86vh, 720px); }
+.unr-ui:not(.compact) .mmo-esc-on .mmo-win[data-win="system"] .mmo-win-body { padding: 12px 16px 14px; gap: 8px; }
+.unr-ui:not(.compact) .mmo-esc-on .mmo-win[data-win="system"] .mmo-sysbtn { min-height: 40px; }
 .mmo-sys-head {
   display: flex; align-items: center; gap: 12px; padding: 8px 10px;
   border-radius: var(--m-rs); border: 1px solid var(--m-line); background: rgba(0, 0, 0, .2);
@@ -459,11 +489,11 @@
 .mmo-esc-on .mmo-sysbtn.mmo-sysinv { grid-column: 1 / -1; cursor: default; border-style: dashed; }
 .mmo-esc-on .mmo-sysbtn.mmo-sysinv:hover { background: var(--m-btn); }
 .mmo-esc-on .mmo-sysbtn svg { width: 18px; height: 18px; flex: none; opacity: .92; }
-.mmo-esc-on .mmo-sysbtn.is-off { opacity: .48; }
+.mmo-esc-on .mmo-sysbtn.is-off { opacity: 1; color: var(--m-dim); background: rgba(255, 255, 255, .04); }
 .mmo-syslbl { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mmo-sysbadge {
   flex: none; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--m-line);
-  background: rgba(0, 0, 0, .24); font: 600 10px/1.4 var(--m-font); color: var(--m-dim);
+  background: rgba(0, 0, 0, .36); font: 600 10px/1.4 var(--m-font); color: #cbd7e8;
   letter-spacing: .04em; text-transform: uppercase;
 }
 .mmo-sysrest .mmo-sysbtn { position: relative; }
@@ -471,17 +501,21 @@
 .mmo-sysrest .mmo-sysbtn .mmo-syskbd { position: absolute; right: 11px; }
 .mmo-syskbd {
   flex: none; min-width: 20px; padding: 1px 5px; border-radius: 5px;
-  border: 1px solid var(--m-line); background: rgba(0, 0, 0, .26);
+  border: 1px solid var(--m-line); background: rgba(0, 0, 0, .38);
   font: 700 10.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  color: var(--m-dim); text-align: center;
+  color: #cbd7e8; text-align: center;
 }
 .compact .mmo-syskbd, .is-mobile .mmo-syskbd { display: none; }
 
-/* Short landscape phones (e.g. 844x390): keep entire Esc menu comfortably visible with zero scrolling & 44 px touch targets */
+/* Short landscape phones (e.g. 844x390): stay below top-left clock (bottom 56 px), keep 44 px touch targets, scroll inside body */
 @media (max-height: 520px) and (orientation: landscape) {
+  .compact .mmo-on,
+  .compact .mmo-on.mmo-esc-on {
+    --mmo-win-top: calc(var(--sat, 0px) + 64px);
+    --mmo-win-bottom: calc(var(--sab, 0px) + 8px);
+  }
   .compact .mmo-esc-on .mmo-win[data-win="system"] {
     width: min(600px, calc(100vw - 32px));
-    max-height: calc(100% - 16px);
   }
   .compact .mmo-esc-on .mmo-win[data-win="system"] .mmo-win-head { padding: 5px 8px 5px 14px; }
   .compact .mmo-esc-on .mmo-win[data-win="system"] .mmo-win-body { padding: 6px 10px 8px; gap: 5px; }

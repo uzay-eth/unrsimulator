@@ -193,6 +193,172 @@ test('CSS & inline style audit: zero .mmo-theme-a/.mmo-theme-b rules and zero ba
   assert.ok(hookIdx > 0 && loadIdx > 0 && hookIdx < loadIdx, 'installSnowSocketHook() must run before engine.load()');
 });
 
+test('panel opacity, WCAG AA small-text contrast, and centered window safe-corridor layout', () => {
+  const uiCss = fs.readFileSync(path.join(SRC_DIR, 'ui/ui.css'), 'utf8');
+  const socialCss = fs.readFileSync(path.join(SRC_DIR, 'ui/social.css'), 'utf8');
+  const mmoCss = fs.readFileSync(path.join(SRC_DIR, 'mmo/mmo.css'), 'utf8');
+  const storyCss = fs.readFileSync(path.join(SRC_DIR, 'mmo/story/story.css'), 'utf8');
+  const acadCss = fs.readFileSync(path.join(SRC_DIR, 'year/academics/academics.css'), 'utf8');
+
+  // 1. --panel-bg and --panel-bg-hi must be opaque enough (>= 0.92 / >= 0.95) to stop 3D labels ghosting through
+  const parseRgba = (css, name) => {
+    const m = css.match(new RegExp(`${name}\\s*:\\s*rgba\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*([0-9.]+)\\s*\\)`));
+    assert.ok(m, `${name} must be defined as rgba(...)`);
+    return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: Number(m[4]) };
+  };
+  const bg = parseRgba(uiCss, '--panel-bg');
+  const bgHi = parseRgba(uiCss, '--panel-bg-hi');
+  assert.ok(bg.a >= 0.92 && bg.a <= 0.98, `--panel-bg alpha ${bg.a} must be in [0.92, 0.98]`);
+  assert.ok(bgHi.a >= 0.95 && bgHi.a <= 1.0, `--panel-bg-hi alpha ${bgHi.a} must be in [0.95, 1.0]`);
+
+  // 2. WCAG AA contrast (>= 4.5:1) for small grey/dim text against panel & elevated button surfaces
+  const relLum = (r, g, b) => {
+    const c = [r, g, b].map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const parseHex = (hex) => {
+    const h = hex.replace('#', '');
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  };
+  const contrast = (fg, surf) => {
+    const l1 = relLum(...fg), l2 = relLum(...surf);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+  const panelSurf = [bg.r, bg.g, bg.b];
+  // Button/card surface: rgba(255,255,255,0.08) composited over panelSurf
+  const btnSurf = panelSurf.map((c) => Math.round(c * 0.92 + 255 * 0.08));
+  const checkHex = (css, re, label) => {
+    const m = css.match(re);
+    assert.ok(m, `expected ${label} hex color`);
+    const rgb = parseHex(m[1]);
+    const crPanel = contrast(rgb, panelSurf);
+    const crBtn = contrast(rgb, btnSurf);
+    assert.ok(crPanel >= 4.5, `${label} (${m[1]}) contrast on panel is ${crPanel.toFixed(2)} (< 4.5)`);
+    assert.ok(crBtn >= 4.5, `${label} (${m[1]}) contrast on button is ${crBtn.toFixed(2)} (< 4.5)`);
+  };
+  checkHex(uiCss, /--c-dim\s*:\s*(#[0-9a-fA-F]{6})/, '--c-dim');
+  checkHex(mmoCss, /--m-dim\s*:\s*(#[0-9a-fA-F]{6})/, '--m-dim');
+  checkHex(mmoCss, /\.mmo-syskbd\s*\{[^}]*color\s*:\s*(#[0-9a-fA-F]{6})/, '.mmo-syskbd');
+  checkHex(mmoCss, /\.mmo-sysbadge\s*\{[^}]*color\s*:\s*(#[0-9a-fA-F]{6})/, '.mmo-sysbadge');
+  checkHex(acadCss, /\.yr-standing-steps\s*\{[^}]*color\s*:\s*(#[0-9a-fA-F]{6})/, '.yr-standing-steps');
+  checkHex(acadCss, /\.yr-acad-k\s*\{[^}]*color\s*:\s*(#[0-9a-fA-F]{6})/, '.yr-acad-k');
+
+  // 2b. Parchment secondary / muted text (composited ink over --m-paper) must also meet WCAG AA (>= 4.5:1)
+  const paperHex = mmoCss.match(/--m-paper\s*:\s*(#[0-9a-fA-F]{6})/);
+  const paperInkHex = mmoCss.match(/--m-paper-ink\s*:\s*(#[0-9a-fA-F]{6})/);
+  assert.ok(paperHex && paperInkHex, '--m-paper and --m-paper-ink hex tokens must be defined');
+  const paperRgb = parseHex(paperHex[1]);
+  const paperInkRgb = parseHex(paperInkHex[1]);
+  const checkParchmentOpacity = (css, re, label) => {
+    const m = css.match(re);
+    assert.ok(m, `expected ${label} opacity`);
+    const alpha = Number(m[1]);
+    const comp = paperInkRgb.map((c, i) => Math.round(c * alpha + paperRgb[i] * (1 - alpha)));
+    const cr = contrast(comp, paperRgb);
+    assert.ok(cr >= 4.5, `${label} (opacity ${alpha}) composited contrast on parchment is ${cr.toFixed(2)} (< 4.5)`);
+  };
+  checkParchmentOpacity(mmoCss, /\.mmo-steps\s+\.is-done\s*\{[^}]*opacity\s*:\s*([0-9.]+)/, '.mmo-steps .is-done');
+  checkParchmentOpacity(storyCss, /\.story-talk-key\s*\{[^}]*opacity\s*:\s*([0-9.]+)/, '.story-talk-key');
+
+  // 2b2. Parchment "Complete quest" button (.story-talk-next.is-final) must meet WCAG AA (>= 4.5:1) at rest and on hover
+  const talkInkM = storyCss.match(/\.story-talk-next\s*\{[^}]*color\s*:\s*(#[0-9a-fA-F]{6})/);
+  const talkFinalRestM = storyCss.match(/\.story-talk-next\.is-final\s*\{[^}]*background\s*:\s*(#[0-9a-fA-F]{6})/);
+  const talkFinalHoverM = storyCss.match(/\.story-talk-next\.is-final:hover\s*\{[^}]*background\s*:\s*(#[0-9a-fA-F]{6})/);
+  assert.ok(talkInkM && talkFinalRestM && talkFinalHoverM, 'expected .story-talk-next ink and .is-final rest/hover hex backgrounds');
+  for (const [state, bgHex] of [['rest', talkFinalRestM[1]], ['hover', talkFinalHoverM[1]]]) {
+    const cr = contrast(parseHex(talkInkM[1]), parseHex(bgHex));
+    assert.ok(cr >= 4.5, `.story-talk-next.is-final (${state} ${bgHex}) contrast vs ${talkInkM[1]} is ${cr.toFixed(2)} (< 4.5)`);
+  }
+
+  // 2c. Keyboard hints (.play-key, .search-key, .wheel-key) must meet WCAG AA (>= 4.5:1) against their own composited backings
+  const compositeOver = (fgRgba, bgRgb) => bgRgb.map((c, i) => Math.round(fgRgba[i] * fgRgba[3] + c * (1 - fgRgba[3])));
+  const parseRgbaLit = (str) => {
+    const m = str.match(/rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9.]+)\s*\)/);
+    return m ? [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])] : null;
+  };
+  const playKeyBlock = uiCss.match(/\.btn-play\s+\.play-key\s*\{([^}]*)\}/);
+  assert.ok(playKeyBlock, 'expected .btn-play .play-key rule');
+  const pkOpM = playKeyBlock[1].match(/opacity\s*:\s*([0-9.]+)/);
+  const pkFgM = playKeyBlock[1].match(/color\s*:\s*(#[0-9a-fA-F]{6})/);
+  const pkBgHex = playKeyBlock[1].match(/background\s*:\s*(#[0-9a-fA-F]{6})/);
+  assert.ok(pkOpM && Number(pkOpM[1]) === 1, '.btn-play .play-key must have opacity: 1');
+  assert.ok(pkFgM && pkBgHex, '.btn-play .play-key must define opaque hex color and background');
+  const btnRestM = uiCss.match(/\.btn-primary\s*\{[^}]*background\s*:\s*(#[0-9a-fA-F]{6})/);
+  const btnHoverM = uiCss.match(/\.btn-primary:hover\s*\{[^}]*background\s*:\s*(#[0-9a-fA-F]{6})/);
+  assert.ok(btnRestM && btnHoverM, 'expected .btn-primary rest and hover backgrounds');
+  for (const [state, btnHex] of [['rest', btnRestM[1]], ['hover', btnHoverM[1]]]) {
+    const cr = contrast(parseHex(pkFgM[1]), parseHex(pkBgHex[1]));
+    const crBtnBorder = contrast(parseHex(pkFgM[1]), parseHex(btnHex));
+    assert.ok(cr >= 4.5, `.play-key contrast on its backing (${state}) is ${cr.toFixed(2)} (< 4.5)`);
+    assert.ok(crBtnBorder >= 3.0, `.play-key ink vs .btn-primary ${state} is ${crBtnBorder.toFixed(2)}`);
+  }
+
+  // .search-key (kbd inside .search-field on --c-bg, composited over a bright white 3D backdrop)
+  const brightScene = [255, 255, 255];
+  const searchFieldBgM = uiCss.match(/\.unr-ui\s+\.search-field\s*\{[^}]*background\s*:\s*([^;]+)/);
+  const kbdBgM = uiCss.match(/\.unr-ui\s+kbd\s*\{[^}]*background\s*:\s*(rgba\([^)]+\))/);
+  const searchKeyBlock = uiCss.match(/\.unr-ui\s+\.search-key\s*\{([^}]*)\}/);
+  assert.ok(searchFieldBgM && kbdBgM && searchKeyBlock, 'expected .search-field, .unr-ui kbd, and .search-key rules');
+  const resolveSurfRgba = (expr) => {
+    const t = expr.trim();
+    if (t === 'var(--c-bg)' || t === 'var(--panel-bg)') return [bg.r, bg.g, bg.b, bg.a];
+    if (t === 'var(--panel-bg-hi)') return [bgHi.r, bgHi.g, bgHi.b, bgHi.a];
+    const lit = parseRgbaLit(t);
+    assert.ok(lit, `expected rgba/var surface, got ${t}`);
+    return lit;
+  };
+  const searchFieldSurf = compositeOver(resolveSurfRgba(searchFieldBgM[1]), brightScene);
+  const skOpM = searchKeyBlock[1].match(/opacity\s*:\s*([0-9.]+)/);
+  const skColM = searchKeyBlock[1].match(/color\s*:\s*(#[0-9a-fA-F]{6}|var\(--c-dim\))/);
+  assert.ok(skOpM && skColM, '.search-key must specify opacity and color');
+  const skOp = Number(skOpM[1]);
+  const skFgRgb = skColM[1] === 'var(--c-dim)' ? parseHex(uiCss.match(/--c-dim\s*:\s*(#[0-9a-fA-F]{6})/)[1]) : parseHex(skColM[1]);
+  const kbdSurf = compositeOver(parseRgbaLit(kbdBgM[1]), searchFieldSurf);
+  const skFgComp = compositeOver([...skFgRgb, skOp], kbdSurf);
+  const skCr = contrast(skFgComp, kbdSurf);
+  assert.ok(skCr >= 4.5, `.search-key composited contrast over bright scene is ${skCr.toFixed(2)} (< 4.5)`);
+
+  // .wheel-key (kbd inside .wheel-item inside .wheel-card, composited over a bright white 3D backdrop)
+  const wheelCardBgM = socialCss.match(/\.unr-ui\s+\.wheel-card\s*\{[^}]*background\s*:\s*([^;]+)/);
+  const wheelKeyBlock = socialCss.match(/\.unr-ui\s+\.wheel-key\s*\{([^}]*)\}/);
+  const wheelItemBgM = socialCss.match(/\.unr-ui\s+\.wheel-item\s*\{[^}]*background\s*:\s*(rgba\([^)]+\))/);
+  const wheelHoverBgM = socialCss.match(/\.unr-ui\s+\.wheel-item:hover[^{]*\{[^}]*background\s*:\s*(rgba\([^)]+\))/);
+  assert.ok(wheelCardBgM && wheelKeyBlock && wheelItemBgM && wheelHoverBgM, 'expected .wheel-card, .wheel-key, and .wheel-item rest/hover backgrounds');
+  const wheelCardSurf = compositeOver(resolveSurfRgba(wheelCardBgM[1]), brightScene);
+  const wkOpM = wheelKeyBlock[1].match(/opacity\s*:\s*([0-9.]+)/);
+  const wkFgM = wheelKeyBlock[1].match(/color\s*:\s*(#[0-9a-fA-F]{6})/);
+  const wkBgRgba = parseRgbaLit(wheelKeyBlock[1]);
+  assert.ok(wkOpM && wkFgM && wkBgRgba, '.wheel-key must specify opacity, hex color, and rgba background');
+  const wkOp = Number(wkOpM[1]);
+  const wkFgRgb = parseHex(wkFgM[1]);
+  for (const [state, itemRgba] of [['rest', parseRgbaLit(wheelItemBgM[1])], ['hover', parseRgbaLit(wheelHoverBgM[1])]]) {
+    const itemSurf = compositeOver(itemRgba, wheelCardSurf);
+    const keySurf = compositeOver(wkBgRgba, itemSurf);
+    const fgComp = compositeOver([...wkFgRgb, wkOp], keySurf);
+    const cr = contrast(fgComp, keySurf);
+    assert.ok(cr >= 4.5, `.wheel-key (${state}) composited contrast over bright scene is ${cr.toFixed(2)} (< 4.5)`);
+  }
+
+  // 3. Centered windows must fit within the top/bottom safe corridor above .hud-hint and scroll internally
+  assert.match(mmoCss, /\.mmo-win\s*\{[^}]*top:\s*calc\(\(100%\s*\+\s*var\(--mmo-win-top\)\s*-\s*var\(--mmo-win-bottom\)\)\s*\/\s*2\)/);
+  assert.match(mmoCss, /\.mmo-win\s*\{[^}]*max-height:\s*calc\(100%\s*-\s*var\(--mmo-win-top\)\s*-\s*var\(--mmo-win-bottom\)\)/);
+  assert.match(mmoCss, /\.mmo-win-body\s*\{[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto/);
+  assert.doesNotMatch(mmoCss, /\.mmo-win\[data-win="system"\]\s*\{\s*max-height:\s*min\(86vh/);
+  // Desktop market & confirm windows + portrait phone confirm windows obey the safe corridor without touching src/econ/
+  assert.match(mmoCss, /\.unr-ui:not\(\.compact\)\s+\.mmo-on\s+\.mmo-win\.econ-mkt,\s*\.unr-ui:not\(\.compact\)\s+\.mmo-on\s+\.mmo-win\.econ-confirm\s*\{[^}]*max-height:\s*calc\(100%\s*-\s*var\(--mmo-win-top\)\s*-\s*var\(--mmo-win-bottom\)\)/);
+  assert.match(mmoCss, /@media\s*\(orientation:\s*portrait\),\s*\(min-height:\s*521px\)\s*\{\s*\.unr-ui\.compact\s+\.mmo-on\s+\.mmo-win\.econ-confirm\s*\{[^}]*top:\s*calc\(\(100%\s*\+\s*var\(--mmo-win-top\)\s*-\s*var\(--mmo-win-bottom\)\)\s*\/\s*2\)/);
+  // Inventory window keeps overflow: visible so item tooltips (.econ-tip) aren't clipped at the left edge
+  assert.match(mmoCss, /\.mmo-win\.econ-inv\s*\{\s*overflow:\s*visible;\s*\}/);
+  // Landscape phones must reserve >= 64 px top clearance for .calm-clock (bottom 56 px) and not override system window max-height
+  const landTop = mmoCss.match(/@media\s*\(max-height:\s*520px\)\s*and\s*\(orientation:\s*landscape\)\s*\{[\s\S]*?--mmo-win-top:\s*calc\(var\(--sat,\s*0px\)\s*\+\s*(\d+)px\)/);
+  assert.ok(landTop && Number(landTop[1]) >= 64, `landscape --mmo-win-top must clear clock (>= 64 px), got ${landTop?.[1]}`);
+  const landSys = mmoCss.match(/@media\s*\(max-height:\s*520px\)\s*and\s*\(orientation:\s*landscape\)\s*\{[\s\S]*?\.compact\s+\.mmo-esc-on\s+\.mmo-win\[data-win="system"\]\s*\{([^}]*)\}/);
+  assert.ok(landSys && !/max-height\s*:/.test(landSys[1]), 'landscape system window must inherit corridor max-height instead of overriding it');
+});
+
 test('installMmo: ignores stored theme="a" silently, never applies .mmo-theme-a/.mmo-theme-b, and omits theme picker from Options', async () => {
   const prevDoc = globalThis.document;
   const prevWin = globalThis.window;

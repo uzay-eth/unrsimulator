@@ -11,14 +11,19 @@
 //                                      Visitor chip in .hud-tl); --vp=, --shell=, --scene= narrow it further
 //
 // Matrix: 1440x900, 1024x768, 390x844, 375x667, 360x740, 844x390, 844x390 with 47 px safe areas left and right,
-// 667x375; glass (.mmo-theme-b) and wood (.mmo-theme-a); every panel in harness.js PANELS; for the overlap pass every
+// 667x375; the MMO shell's one flat theme; every panel in harness.js PANELS; for the overlap pass every
 // neighbour in NEIGHBOURS in every state (harness.js STATES), with the MMO shell (the public build) and without it.
 // Then the generated grid (--no-grid skips it, --grid-only runs it alone): its widths are both sides of every @media
 // width breakpoint in src/**/*.css (read now, so a new breakpoint is in the next run), each at a portrait and a
 // landscape height, plus both sides of every height breakpoint at 844 and 1280 wide, plus 800x1280, 680x900 and
 // 1280x720; each with calm on and off, the MMO shell on and off, the chat box (moba) and the always-on chat, and a touch
 // device (isMobile: .is-mobile, the touch controls, notched insets) or not; compact as src/ui/index.js sets it; every
-// scene (harness.js SCENES) over the ECON states. --jobs=N pages at once (default 4).
+// scene (harness.js SCENES) over the ECON states; and in each grid shell the windows pass (harness.js windows: the Bag,
+// against the round map's column, the snowball cluster and on a touch device the touch controls, and on a desktop
+// against the key list too; the Character window is src/mmo's). --jobs=N pages at once
+// (default 4).
+//   node tools/econ-fit.mjs --windows  the windows pass alone, over the whole grid (--vp=, --shell= narrow it); with
+//                                      --wprobe also every box it measured
 // Needs the playwright devDependency and its Chromium (npx playwright install chromium). Not part of npm test.
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +38,7 @@ const TABLE = parseTable(readFileSync(join(ROOT, 'tools/econ-fit/calibration.txt
 const CSS = [
   'src/ui/ui.css', 'src/ui/social.css', 'src/ui/adventurer.css', 'src/ui/hunt.css', 'src/ui/calm/calm.css', 'src/year/academics/academics.css', 'src/year/academics/advisor/advisor.css', 'src/mmo/mmo.css',
   'src/mmo/guide/guide.css', 'src/mmo/guide/guide-quest.css', 'src/mmo/guide/guide-pin.css', 'src/econ/econ.css', 'src/econ/market.css', 'src/xmas/xmas.css',
+  'src/snow/snow.css',
 ];
 const VIEWPORTS = [
   { name: '1440x900', width: 1440, height: 900, compact: false },
@@ -44,7 +50,7 @@ const VIEWPORTS = [
   { name: '844x390-notched', width: 844, height: 390, compact: true, sal: 47, sar: 47 },
   { name: '667x375', width: 667, height: 375, compact: true },
 ];
-const THEMES = ['glass', 'wood'];
+const THEMES = ['glass'];
 
 // ---- the generated grid
 function cssFiles(dir) {
@@ -112,7 +118,9 @@ const onlyVp = (args.find((a) => a.startsWith('--vp=')) || '--vp=').slice(5).spl
 // @supports not (container-type) fallbacks applied)
 const noCq = args.includes('--no-cq');
 const noGrid = args.includes('--no-grid');
-const gridOnly = args.includes('--grid-only');
+const windowsOnly = args.includes('--windows');
+const gridOnly = args.includes('--grid-only') || windowsOnly;
+const wprobe = args.includes('--wprobe');
 const jobs = Math.max(1, Number((args.find((a) => a.startsWith('--jobs=')) || '--jobs=4').slice(7)) || 4);
 // --shell=calm,no-mmo,...: grid shells whose tag has every word
 const onlyShell = (args.find((a) => a.startsWith('--shell=')) || '--shell=').slice(8).split(',').filter(Boolean);
@@ -143,9 +151,12 @@ function dropContainerQueries(text) {
 // the harness draws the real markup and a change to it is in the next run
 const HUD_HINT = /hint\.innerHTML = '([^']+)';/.exec(readFileSync(join(ROOT, 'src/ui/hud.js'), 'utf8'))?.[1];
 if (!HUD_HINT || !HUD_HINT.includes('<kbd>')) throw new Error('econ-fit: the key list markup was not found in src/ui/hud.js');
+// the broom's key, which src/fly/ui.js puts in the list after Space jump (VITE_BROOM=1 in the public build)
+const BROOM_HINT = /addedHintSpan\.innerHTML = '([^']+)';/.exec(readFileSync(join(ROOT, 'src/fly/ui.js'), 'utf8'))?.[1];
+if (!BROOM_HINT || !BROOM_HINT.includes('<kbd>')) throw new Error('econ-fit: the broom key markup was not found in src/fly/ui.js');
 const bundle = await build({
   entryPoints: [join(ROOT, 'tools/econ-fit/harness.js')], bundle: true, format: 'iife', write: false, platform: 'browser',
-  target: 'es2022', define: { 'import.meta.env': '{}', __HUD_HINT_HTML__: JSON.stringify(HUD_HINT) }, logLevel: 'error',
+  target: 'es2022', define: { 'import.meta.env': '{}', __HUD_HINT_HTML__: JSON.stringify(HUD_HINT), __BROOM_HINT_HTML__: JSON.stringify(BROOM_HINT) }, logLevel: 'error',
 });
 const js = bundle.outputFiles[0].text;
 // animations and transitions off: every box is measured where it settles
@@ -293,7 +304,7 @@ try {
         tasks.push({ vp, o: { ...o, table: TABLE.filter((r) => r.reg === reg && r.width === bk), dock: onlyDock }, tag });
       }
     }
-    let shellsRun = 0, statesRun = 0;
+    let shellsRun = 0, statesRun = 0, windowsRun = 0;
     const total = tasks.length;
     const worker = async () => {
       const ctx = await browser.newContext({ viewport: { width: 800, height: 600 } });
@@ -305,6 +316,14 @@ try {
         await page.setViewportSize({ width: t.vp.width, height: t.vp.height });
         shellsRun++;
         if (shellsRun % 100 === 0) process.stderr.write(`grid: ${shellsRun} of ${total} shells, ${failures.length} failures so far\n`);
+        {
+          let res;
+          try { res = await page.evaluate((opts) => window.econFit.windows(opts), t.o); } catch (e) { res = { ran: 1, out: [{ kind: 'error', sel: 'windows ' + String(e.message).split('\n')[0], px: 0 }], boxes: [] }; }
+          checks++; windowsRun += res.ran;
+          for (const f of res.out) failures.push(`grid ${t.vp.name} ${t.tag} windows ${f.sel} ${f.kind} ${f.px}px [${f.box}]`);
+          if (wprobe) for (const b of res.boxes) console.log(`wprobe ${t.vp.name} ${t.tag} ${b}`);
+        }
+        if (windowsOnly) continue;
         for (const sc of scenes) {
           if (onlyScene.length && !onlyScene.includes(sc)) continue;
           let res;
@@ -318,13 +337,13 @@ try {
       await ctx.close();
     };
     await Promise.all(Array.from({ length: jobs }, worker));
-    gridInfo = { viewports: g.list.length, widths: g.widths.length, heights: g.heights.length, shellsRun, statesRun };
+    gridInfo = { viewports: g.list.length, widths: g.widths.length, heights: g.heights.length, shellsRun, statesRun, windowsRun };
   }
 } finally {
   await browser.close();
 }
 for (const f of failures) console.log(f);
-const gridLine = gridInfo ? `; grid: ${gridInfo.viewports} viewports (both sides of ${gridInfo.widths} width and ${gridInfo.heights} height breakpoint values), ${gridInfo.shellsRun} shells, ${gridInfo.statesRun} states, ${folds.length} fold${folds.length === 1 ? '' : 's'} (a part out of a slot too short for it)` : '';
+const gridLine = gridInfo ? `; grid: ${gridInfo.viewports} viewports (both sides of ${gridInfo.widths} width and ${gridInfo.heights} height breakpoint values), ${gridInfo.shellsRun} shells, ${gridInfo.statesRun} states, ${gridInfo.windowsRun} window cases, ${folds.length} fold${folds.length === 1 ? '' : 's'} (a part out of a slot too short for it)` : '';
 if (args.includes('--folds')) for (const f of folds) console.log(f);
 console.log(`econ-fit${noCq ? ' (no container queries)' : ''}: ${checks} checks over ${VIEWPORTS.length} viewports x ${THEMES.length} themes${gridLine}, ${failures.length} failure${failures.length === 1 ? '' : 's'}`);
 process.exit(failures.length ? 1 : 0);

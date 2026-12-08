@@ -51,6 +51,25 @@ export function escMenuItems({ hasBag = false, hasMap = true, hasAllTools = fals
   return items;
 }
 
+/**
+ * The Esc menu with ECON on (VITE_ECON=1 and the server's ECON active): the Bag entry opens the ECON inventory (the
+ * Bag button and the I key do too: src/ui/hud.js openBag), so the empty Inventory placeholder goes and one entry is
+ * left. In its place, while a treasure hunt is on (hunt: src/ui/huntutil.js huntActive), Collection: the hunt's own
+ * window (Things, Sets, Looks and its Standing), whose way in was the Bag's Finds tab before the Bag became ECON's one
+ * grid. No key. src/mmo/index.js calls this only inside its VITE_ECON fold, so a build with ECON off carries none of it.
+ */
+export function escMenuEconItems(items, { hunt = false } = {}) {
+  const out = [];
+  for (const it of items) {
+    if (it.id === 'inventory' && it.placeholder) {
+      if (hunt) out.push({ id: 'collection', label: 'Collection', group: 'windows', icon: 'inventory', enabled: true });
+      continue;
+    }
+    out.push(it);
+  }
+  return out;
+}
+
 /** Build one row element for a group === 'system' item in the Esc menu (button or external link). */
 export function buildEscSystemRow(it, { run, btn, h, externalLink }) {
   if (it.href) {

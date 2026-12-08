@@ -15,7 +15,7 @@ function setup() {
   const layers = createLayers({ api: {}, doc: k.doc, win: k.win });
   const inv = createInventory({
     client: k.client, layers, toast: k.toast, doc: k.doc, win: k.win, setTimer: k.setTimer, clearTimer: k.clearTimer,
-    vibrate() {}, reducedMotion: () => false, autoFocus: () => true, findsOn: () => false, openFinds() {},
+    vibrate() {}, reducedMotion: () => false, autoFocus: () => true,
   });
   return { ...k, inv, tip: () => inv._.tip, slot: (i) => inv._.slotEls[i] };
 }

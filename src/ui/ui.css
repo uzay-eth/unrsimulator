@@ -10,9 +10,9 @@ html.unr-cam-look * {
   cursor: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAwUlEQVR4nO2WzQmAMAyFe3QIB3AgT87pDI7gFF49VyoIJfQnTV9aDw3koJD3vsYUY8yIEYWxzJNNpbrxfazJhINwjVVAYuax9kMhQqI5QUlNEoAKtajFCNRq+MU1gyTS4ZJz7r+oCxzqz9Re+5tcCAgANc9BqABQU/+5GoAD2B1A9RNIIKBDWAoBv4bIUDt9qbn4f9DN3PiDdm6WvsvVQHcCB+Cy+UJCAUIgTVYyCpDbD6FLaazVqYQYUwi46Ig/xQPY1n+idEavOQAAAABJRU5ErkJggg==") 16 16, move !important;
 }
 .unr-ui {
-  --panel-bg: rgba(11, 18, 30, .90);
-  --panel-bg-hi: rgba(11, 18, 30, .95);
-  --panel-border: rgba(200, 214, 232, .20);
+  --panel-bg: rgba(11, 18, 30, .95);
+  --panel-bg-hi: rgba(11, 18, 30, .98);
+  --panel-border: rgba(206, 220, 238, .24);
   --panel-radius: 10px;
   --panel-radius-sm: 6px;
   --panel-shadow: 0 4px 12px rgba(0, 0, 0, .28);
@@ -21,7 +21,7 @@ html.unr-cam-look * {
   --c-panel: rgba(255, 255, 255, .06);
   --c-line: var(--panel-border);
   --c-text: #eef2f8;
-  --c-dim: #a8b4c6;
+  --c-dim: #b8c6da;
   --c-blue: #0f4c8a;
   --c-blue-hi: #2d82e6;
   --c-blue-deep: #003366;
@@ -50,13 +50,13 @@ html.unr-cam-look * {
 .unr-ui kbd {
   display: inline-block; min-width: 1.6em; padding: .08em .45em; margin: 0 .12em;
   font: 600 .82em/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: center;
-  color: var(--c-text); background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .22); border-bottom-width: 2px; border-radius: 6px;
+  color: #f4f7fb; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .26); border-bottom-width: 2px; border-radius: 6px;
 }
 .unr-ui svg { display: block; width: 1.25em; height: 1.25em; flex: none; }
 .unr-ui :focus-visible { outline: 2px solid #8cc0ff; outline-offset: 2px; }
 .unr-ui input:focus-visible { outline: none; }
 .unr-ui ::-webkit-scrollbar { width: 8px; height: 8px; }
-.unr-ui ::-webkit-scrollbar-thumb { background: rgba(200, 210, 225, .25); border-radius: 8px; }
+.unr-ui ::-webkit-scrollbar-thumb { background: rgba(200, 216, 236, .40); border-radius: 8px; }
 
 /* ---------- shared controls ---------- */
 .unr-ui .btn {
@@ -181,7 +181,7 @@ html.unr-cam-look * {
 .unr-ui .title-credits { margin: 10px 0 4px; font-size: 11.5px; line-height: 1.5; color: var(--c-dim); }
 .unr-ui .title-foot { padding: 12px 22px 16px; border-top: 1px solid var(--c-line); background: rgba(0, 0, 0, .12); }
 .unr-ui .btn-play { width: 100%; padding: .78em 1em; font-size: 20px; font-weight: 800; letter-spacing: .03em; border-radius: 16px; }
-.unr-ui .btn-play .play-key { margin-left: .6em; opacity: .75; font-size: .5em; background: rgba(255, 255, 255, .18); }
+.unr-ui .btn-play .play-key { margin-left: .6em; opacity: 1; font-size: .5em; color: #f4f7fb; background: #0b121e; border-color: rgba(206, 220, 238, .4); }
 .unr-ui .disclaimer { margin: 10px 0 0; font-size: 11.5px; line-height: 1.4; color: var(--c-dim); text-align: center; }
 .unr-ui .title-about { display: block; margin: 8px auto 0; color: var(--c-silver); text-decoration: underline; text-underline-offset: 3px; border-color: transparent; }
 
@@ -290,7 +290,7 @@ html.unr-cam-look * {
 .unr-ui .search-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: 0; outline: 0; color: var(--c-text); font-size: 15px; -webkit-appearance: none; appearance: none; user-select: text; -webkit-user-select: text; }
 .unr-ui .search-input::placeholder { color: var(--c-dim); }
 .unr-ui .search-input::-webkit-search-cancel-button { -webkit-appearance: none; }
-.unr-ui .search-key { opacity: .8; } .unr-ui .search.is-focused .search-key { display: none; }
+.unr-ui .search-key { opacity: 1; color: var(--c-dim); } .unr-ui .search.is-focused .search-key { display: none; }
 .unr-ui .search-list { list-style: none; margin: 0; padding: 0; }
 .unr-ui .search-item { display: flex; align-items: center; gap: 10px; padding: 9px 14px; cursor: pointer; border-radius: 10px; }
 .unr-ui .search-item.is-active { background: rgba(45, 130, 230, .35); }
@@ -318,7 +318,7 @@ html.unr-cam-look * {
 .unr-ui.compact .hud-caption { font-size: 20px; bottom: calc(var(--sab) + 30% + var(--cap-lift, 0px)); }
 .unr-ui .hud-hint {
   position: absolute; left: calc(var(--sal) + 14px); bottom: calc(var(--sab) + 14px); display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 8px 14px; border-radius: var(--r); max-width: 70vw;
-  background: var(--c-bg); border: 1px solid var(--c-line); font-size: 13px; color: var(--c-silver); opacity: 0; transition: opacity .8s; pointer-events: none;
+  background: var(--c-bg); border: 1px solid var(--c-line); font-size: 13px; color: #d6e0ee; opacity: 0; transition: opacity .8s; pointer-events: none;
 }
 .unr-ui .hud-hint.show { opacity: 1; }
 

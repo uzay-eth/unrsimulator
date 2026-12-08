@@ -29,6 +29,33 @@ export function questNoteShowing(doc = globalThis.document) {
 }
 
 /**
+ * "Loading campus details…" while it is drawn (src/ui/hud.js .real-loading-status: shown while src/real/skin.js sets
+ * .is-streaming-campus on the .unr-ui root, and while calm's corner layout has room for it, so not .is-noroom). It is a
+ * transient card that stands in or at the end of the ECON column on several shells (a phone's corner column; a desktop
+ * without calm, src/ui/ui.css, the bottom-right corner where a short window's column ends), so on every shell the
+ * study tasks, their dialogue and the Joe prompt wait while it shows. Classes and the DOM only, never its box.
+ *
+ * The wait is bounded: the chip goes when src/real/core/loader.js drains its queue (its finally, also after a failed
+ * load), but a load that never settles (a fetch with no timeout) would keep it up for good, and the study tasks and the
+ * Joe prompt with it. So after LOADING_WAIT_MS of one unbroken showing the chip no longer counts as busy and they come
+ * back; the next time it goes and shows again, the wait starts over. `now` (ms) is for the tests.
+ */
+export const LOADING_WAIT_MS = 20000;
+const loadingSince = new WeakMap(); // .unr-ui root -> when this showing of the chip was first seen
+export function loadingShowing(doc = globalThis.document, now = Date.now()) {
+  const roots = doc?.matches?.('.unr-ui') ? [doc] : [...(doc?.querySelectorAll?.('.unr-ui') || [])];
+  let busy = false;
+  for (const r of roots) {
+    const drawn = r.classList.contains('is-streaming-campus')
+      && [...r.querySelectorAll('.real-loading-status')].some((n) => !n.hidden && !n.classList.contains('is-noroom'));
+    if (!drawn) { loadingSince.delete(r); continue; }
+    if (!loadingSince.has(r)) loadingSince.set(r, now);
+    if (now - loadingSince.get(r) < LOADING_WAIT_MS) busy = true;
+  }
+  return busy;
+}
+
+/**
  * The one "busy" check for the study-tasks dock, its Next dialogue and the Joe prompt: another HUD card has the spot
  * they would use, so they step aside and come back once it is gone. Classes and the DOM only, never a box:
  *   - the guide's "Active quest" note (questNoteShowing above);
@@ -38,16 +65,19 @@ export function questNoteShowing(doc = globalThis.document) {
  *     prompt can show at Level 1 at the Joe and would paint over it);
  *   - the snowball duel panel, its end card and the duel invite (src/mmo/index.js .mmo-duel and .mmo-duel-end, the
  *     end card up to 6 s; src/mmo/ui.js inviteToast .mmo-invite: each in the DOM only while it shows) and the
- *     flight's "Land" bar (.mmo-land, shown while not [hidden]), all z 30 in .mmo-layer.
+ *     flight's "Land" bar (.mmo-land, shown while not [hidden]), all z 30 in .mmo-layer;
+ *   - the "Loading campus details…" chip while it is drawn, on every shell, for at most LOADING_WAIT_MS of one
+ *     showing (loadingShowing above).
  * The guide's map-pin card (.mmo-pin-card) is not here: clicking a study task sets a pin, so hiding the dock for it
  * would be wrong. It takes the quest tracker's slot, and dock.js places the dock around it as around the tracker.
  * `doc` may be the document or the .unr-ui root itself (market-install.js scopes to it).
  */
-export function hudBusy(doc = globalThis.document) {
+export function hudBusy(doc = globalThis.document, now = Date.now()) {
   const all = (sel) => [...(doc?.querySelectorAll?.(sel) || [])];
   const shown = (sel) => all(sel).some((n) => !n.hidden);
   if (questNoteShowing(doc) || shown('.mmo-qdone')) return true;
   if (shown('.mmo-duel') || shown('.mmo-duel-end') || shown('.mmo-invite') || shown('.mmo-land')) return true;
+  if (loadingShowing(doc, now)) return true;
   return !!doc?.matches?.('.unr-ui.onb-tut-active') || all('.unr-ui.onb-tut-active').length > 0;
 }
 

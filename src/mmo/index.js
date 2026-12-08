@@ -34,6 +34,7 @@ import { createActionBar } from './action-bar.js';
 import {
   MENU_ESC_ENV,
   escMenuItems,
+  escMenuEconItems,
   buildEscSystemRow,
   escMenuHelpRows,
   fillCharacterSlot,
@@ -178,7 +179,11 @@ export function installMmo(engine, api, ui) {
       const list = h('div', 'mmo-syslist');
       const winGrid = h('div', 'mmo-sysgrid');
       const restGrid = h('div', 'mmo-sysrest');
-      for (const it of items) {
+      // VITE_ECON=1 with ECON on: Bag (I) opens the ECON inventory, the placeholder goes, and while a hunt is on
+      // Collection opens the hunt's own window (src/ui/hud.js openHuntBag: Things, Sets, Looks, Standing). Written
+      // without ?. on the switch so a build with ECON off folds both back to main's
+      if (import.meta.env.VITE_ECON === '1' && api.econ?.active) run.collection = () => { stack.closeAll(); hud?.openHuntBag?.(); };
+      for (const it of (import.meta.env.VITE_ECON === '1' && api.econ?.active ? escMenuEconItems(items, { hunt: huntActive(api) }) : items)) {
         if (it.group === 'primary') {
           const b = btn(it.label, run[it.id], 'mmo-sysbtn is-primary');
           b.dataset.item = it.id;

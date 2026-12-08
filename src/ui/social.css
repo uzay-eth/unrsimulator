@@ -42,7 +42,7 @@
 .unr-ui .wheel-item:hover, .unr-ui .wheel-item:focus-visible { background: rgba(45, 130, 230, .45); border-color: #bfe0ff; scale: 1.08; }
 .unr-ui .wheel-ic { font-size: 26px; display: flex; color: #cfe4ff; } .unr-ui .wheel-ic svg { width: 1em; height: 1em; }
 .unr-ui .wheel-lb { font-size: 12px; font-weight: 700; }
-.unr-ui .wheel-key { position: absolute; top: 2px; right: 4px; min-width: 0; padding: 0 .4em; font-size: 10px; opacity: .7; }
+.unr-ui .wheel-key { position: absolute; top: 2px; right: 4px; min-width: 0; padding: 0 .4em; font-size: 10px; opacity: 1; color: #f4f7fb; background: rgba(11, 18, 30, .88); }
 .unr-ui .wheel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .unr-ui .phrase-btn {
   min-height: 46px; padding: 8px 12px; border-radius: 14px; background: rgba(255, 255, 255, .07); border: 1px solid var(--c-line); text-align: left; font-weight: 600; font-size: 14px; line-height: 1.25;
@@ -157,7 +157,7 @@
 .unr-ui .chat-line.is-tap { cursor: pointer; } .unr-ui .chat-line.is-tap:hover { background: rgba(255, 255, 255, .06); }
 .unr-ui .chat-line.is-selected { background: rgba(45, 130, 230, .28); }
 .unr-ui .chat-line.is-sys { color: #f5d98f; font-style: italic; font-size: 12.5px; }
-.unr-ui .chat-time { font-size: 10.5px; color: rgba(168, 180, 198, .75); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.unr-ui .chat-time { font-size: 10.5px; color: var(--c-dim); margin-right: 6px; font-variant-numeric: tabular-nums; }
 .unr-ui .chat-name { font-weight: 800; }
 .unr-ui .chat-chtag { display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 6px; font-size: 10px; line-height: 1.5; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; vertical-align: 1px; color: #bfe3c8; background: rgba(120, 200, 140, .16); }
 .unr-ui .chat-colon { color: var(--c-dim); }
@@ -517,8 +517,8 @@
   flex-direction: column;
   height: min(272px, calc(100vh - 280px));
   border-radius: var(--panel-radius, 10px);
-  background: var(--panel-bg-hi, rgba(11, 18, 30, .94));
-  border: 1px solid var(--panel-border, rgba(200, 214, 232, .20));
+  background: var(--panel-bg-hi, rgba(11, 18, 30, .97));
+  border: 1px solid var(--panel-border, rgba(206, 220, 238, .24));
   box-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
   animation: mobaChatIn .14s ease-out both;
 }
@@ -556,11 +556,11 @@
   padding: 3px 10px;
   font-size: 10.5px;
   gap: 5px;
-  color: rgba(206, 218, 234, .68);
+  color: var(--c-dim);
   background: rgba(255, 255, 255, .025);
   border-bottom: 1px solid rgba(255, 255, 255, .06);
 }
-.unr-ui .chat.is-moba .chat-notice-ic { font-size: 11px; opacity: .72; }
+.unr-ui .chat.is-moba .chat-notice-ic { font-size: 11px; opacity: .9; }
 .unr-ui .chat.is-moba .chat-log { padding: 6px 10px; }
 .unr-ui .chat.is-moba .chat-log .chat-line { font-size: 13.5px; line-height: 1.36; padding: 2px 6px; }
 .unr-ui .chat.is-moba .chat-line.is-pm { background: rgba(160, 118, 236, .10); }
@@ -618,7 +618,7 @@
   background: rgba(122, 184, 255, .36);
 }
 .unr-ui .chat.is-moba .chat-guest { gap: 8px; }
-.unr-ui .chat.is-moba .chat-guest-t { font-size: 12px; color: rgba(212, 224, 240, .82); }
+.unr-ui .chat.is-moba .chat-guest-t { font-size: 12px; color: #cbd7e8; }
 .unr-ui .chat.is-moba .chat-menu { background: rgba(9, 16, 28, .96); }
 /* Phones (portrait 390x844 and landscape 844x390 / 667x375): clear of joystick, Throw/Scoop, quest tracker & MENU 1-4 bar */
 .unr-ui.is-mobile.calm .calm-hud .chat.is-moba:not(.is-typing),

@@ -6,8 +6,9 @@
 // econ_state. While that window or a class mini-game shows (layers.js modalShowing), no ECON window opens, open ones
 // close, and the dock, the task dialogue and the Market prompt step aside.
 import { courseById } from '../../shared/academics.js';
-import { money } from './money.js';
-import { huntActive } from '../ui/huntutil.js';
+import { money, moneyName } from './money.js';
+import { openSignupOn } from '../ui/social/student.js';
+import { huntFinds, watchFinds } from './finds.js';
 import { createEconClient } from './client.js';
 import { createLayers } from './layers.js';
 import { createInventory } from './inventory.js';
@@ -87,10 +88,21 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
   }
   const reducedMotion = () => { try { return !!win.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 
+  // A visitor's Bag: the state shown is a guest holder's (YEAR's holderKind 'guest'; the client shows a state only while
+  // the link's auth agrees, so no account is signed in) and this server has sign-in. A guest's progress is not saved,
+  // and a sign-up carries its Wolf Bucks and items into the new account (the server's first merge into an account).
+  // The words follow the game's other sign-up lines (src/ui/social/student.js, src/onboard/create.js).
+  const visitorNote = () => {
+    if (!net?.features?.auth || net?.auth?.account) return null;
+    if (year?.getState?.()?.holderKind !== 'guest') return null;
+    return openSignupOn(net)
+      ? `Visitors have no saved progress: sign up with any email to keep your ${moneyName} and items.`
+      : `Visitors have no saved progress: sign in with your UNR e-mail to keep your ${moneyName} and items.`;
+  };
   const inv = createInventory({
-    client, layers, toast, reducedMotion,
-    findsOn: () => huntActive(api),
-    openFinds: () => ui?.hud?.openHuntBag?.(),
+    client, layers, toast, reducedMotion, visitorNote,
+    // the hunt's finds in the Bag's one grid (finds.js): shown, never acted on
+    finds: () => huntFinds(api),
     autoFocus: () => !api.isMobile,
     doc, win,
     ...(timers || {}),
@@ -192,10 +204,12 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
     }));
   }
 
+  const finds = watchFinds(api, inv); // the finds follow the hunt live
   const prevUpdate = ui?.update;
   if (typeof prevUpdate === 'function') {
     ui.update = function (dt) {
       prevUpdate.call(this, dt);
+      finds.tick(dt);
       layers.sweep();
       dock.update(Number.isFinite(dt) ? dt : 0.016);
       market?.update(Number.isFinite(dt) ? dt : 0.016);
@@ -206,7 +220,8 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
     version: 1,
     get active() { return client.active; },
     get state() { return client.state; },
-    /** The I key / Bag button (src/ui/hud.js openBag): opens or closes the Inventory window. */
+    /** The I key / Bag button (src/ui/hud.js openBag): opens or closes the Inventory window. A tab hud.js may pass is
+     * not ECON's: the Bag is one grid (the hunt's finds after the slots). */
     toggleInventory() { if (!client.active || (layers.blocked && !inv.isOpen)) return false; ui?.closeMap?.(); inv.toggle(); return true; },
     openInventory() { if (!client.active || layers.blocked) return false; if (!inv.isOpen) { ui?.closeMap?.(); inv.open(); } return true; },
     closeInventory: () => inv.close(),

@@ -1,5 +1,7 @@
-// The Inventory window (spec section 11): page tabs I / II, a 5x9 grid, a Pending strip, the money (Wolf Bucks) and Sort, and the tabs
-// Inventory | Finds (Finds = the hunt bag of src/ui/bag.js, unchanged). Desktop: right-click uses, left-drag moves,
+// The Inventory window (spec section 11): page tabs I / II, a 5x9 grid, a Pending strip, the money (Wolf Bucks) and Sort.
+// One grid: after the page's slots come the campus hunt's finds (api.hunt, read through src/ui/huntutil.js by install.js),
+// in the same slot look; they hold no ECON slot, no ECON action ever names one, and a tooltip or a tap says what each is
+// for (a quest that asks for it, the Everything look). Desktop: right-click uses, left-drag moves,
 // a drop on the same kind merges, Shift+drag splits, arrows / Enter / Delete on the keyboard. Phone (a finger): a long
 // press of 450 ms uses (a ring fills under the finger), a tap selects and shows Use / Destroy; no drag, Sort instead.
 // CI3-1: every item action carries the id of the item the player sees in that slot. One lookup (itemOf / heldItem)
@@ -7,7 +9,9 @@
 // the action bar's Use / Move in / Destroy, Enter / Delete, a drag (its item and the slot it lands on) and the Pending
 // strip. It returns the painted item only while it is the stored one: a slot whose chest lid still animates (it shows
 // the chest, while the slot already holds what came out) is inert, and so is any slot whose painting differs from the
-// state. Nothing is sent and nothing is queued then. (A double click has no handler: two clicks select.)
+// state. Nothing is sent and nothing is queued then. (A double click has no handler: two clicks select.) A find's tile
+// has no slot number (no data-econ-slot) and none of those handlers: it is inert to all of them, and a drop on it lands
+// nowhere.
 import { h } from '../ui/util.js';
 import { SLOTS_PER_PAGE, BAG_COLS, BAG_ROWS, MAX_PAGES } from '../../shared/econ.js';
 import { fillMoney, money, moneyName } from './money.js';
@@ -46,9 +50,12 @@ export function openedText(opened) {
 }
 
 export function createInventory({
-  client, layers, toast = () => {}, openFinds = () => {}, findsOn = () => false, reducedMotion = () => false,
+  client, layers, toast = () => {}, reducedMotion = () => false,
+  // the hunt's finds to show after the slots: [{ id, name, n, tier, icon (svg), reason, where }] (install.js)
+  finds = () => [],
   vibrate = (ms) => { try { globalThis.navigator?.vibrate?.(ms); } catch {} },
   doc = document, win = window, setTimer = setTimeout, clearTimer = clearTimeout, autoFocus = () => true,
+  visitorNote = () => null,
 } = {}) {
   let page = 0;
   let focus = 0;
@@ -69,21 +76,11 @@ export function createInventory({
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', 'Inventory');
   const head = h('header', 'mmo-win-head econ-inv-head');
-  const tabs = h('div', 'econ-tabs');
-  tabs.setAttribute('role', 'tablist');
-  const tabInv = h('button', 'econ-tab is-on', 'Inventory');
-  tabInv.type = 'button';
-  tabInv.setAttribute('role', 'tab');
-  tabInv.setAttribute('aria-selected', 'true');
-  const tabFinds = h('button', 'econ-tab', 'Finds');
-  tabFinds.type = 'button';
-  tabFinds.setAttribute('role', 'tab');
-  tabFinds.setAttribute('aria-selected', 'false');
-  tabs.append(tabInv, tabFinds);
+  const title = h('h2', 'mmo-win-title econ-inv-title', 'Inventory');
   const x = h('button', 'mmo-x', '×');
   x.type = 'button';
   x.setAttribute('aria-label', 'Close Inventory');
-  head.append(tabs, x);
+  head.append(title, x);
 
   const body = h('div', 'mmo-win-body econ-inv-body allow-scroll');
   const pendWrap = h('div', 'econ-pending');
@@ -152,7 +149,11 @@ export function createInventory({
   foot.append(silver, sortBtn);
 
   const empty = h('p', 'econ-empty', 'Connecting to the campus server…');
-  body.append(pendWrap, joe, pages, grid, act, empty);
+  // a visitor's Bag (install.js visitorNote: a guest holder, sign-in available): one line on keeping it by signing up,
+  // over the slots, so it shows without scrolling the body (a phone's sheet shows about six rows of them)
+  const visitor = h('p', 'econ-visitor-note');
+  visitor.hidden = true;
+  body.append(pendWrap, joe, pages, visitor, grid, act, empty);
 
   const tip = h('div', 'econ-tip');
   tip.hidden = true;
@@ -163,16 +164,14 @@ export function createInventory({
   el.append(head, body, foot, tip, ring);
 
   x.addEventListener('click', () => close());
-  tabFinds.addEventListener('click', () => {
-    if (!findsOn()) { toast('Finds show while a treasure hunt is on.'); return; }
-    close();
-    openFinds();
-  });
 
   // keyboard: arrows move focus, Enter uses, Delete asks to destroy (Esc is the layer stack's)
   grid.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key;
+    // on a find's tile Enter and Delete are not the focused slot's: a find has no action (the button's own Enter shows
+    // its words)
+    if ((k === 'Enter' || k === 'Delete' || k === 'Backspace') && e.target?.closest?.('[data-find]')) return;
     if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') {
       setFocus(moveFocus(focus, k), true);
     } else if (k === 'Enter') {
@@ -202,7 +201,7 @@ export function createInventory({
       vibrate(15);
       useItem(it);
     },
-    onTap: (target) => select(target),
+    onTap: (target) => { select(target); keepAboveAct(target.el); },
   });
 
   function wireSlot(s, targetOf) {
@@ -221,7 +220,7 @@ export function createInventory({
         const t = targetOf();
         const it = itemOf(t);
         if (!it) { press.cancel(); select(t); return; }
-        press.down(e.pointerId, e.clientX, e.clientY, { ...t, id: it.id, slot: it.place === 'bag' ? it.slot : null });
+        press.down(e.pointerId, e.clientX, e.clientY, { ...t, id: it.id, slot: it.place === 'bag' ? it.slot : null, el: s });
         return;
       }
       if (e.button !== 0) return;
@@ -259,6 +258,7 @@ export function createInventory({
       if (t.place === 'pending') { const it = itemOf(t); if (it) useItem(it); return; }
       setFocus(t.index, false);
       select(t);
+      keepAboveAct(s);
     });
     s.addEventListener('focus', () => {
       const t = targetOf();
@@ -363,7 +363,15 @@ export function createInventory({
     return it;
   }
   const selectedItem = () => heldItem(selected);
+  // the action bar is sticky at the foot of the body: a tile chosen in the bottom row (the finds are always there) would
+  // sit under it, so the body scrolls just enough to keep the chosen tile in sight above the bar
+  function keepAboveAct(s) {
+    if (!s || act.hidden || typeof s.getBoundingClientRect !== 'function' || typeof act.getBoundingClientRect !== 'function') return;
+    const over = s.getBoundingClientRect().bottom + 6 - act.getBoundingClientRect().top;
+    if (over > 0) body.scrollTop = (Number(body.scrollTop) || 0) + Math.ceil(over);
+  }
   function select(t) {
+    findSel = null;
     const it = itemOf(t);
     if (!it) { selected = null; renderAct(); return; }
     selected = it.place === 'pending' ? { place: 'pending', id: it.id } : { place: 'bag', id: it.id, slot: it.slot };
@@ -420,6 +428,68 @@ export function createInventory({
     }
   }
   function hideTip() { tip.hidden = true; }
+  function placeTip(anchor) {
+    const r = anchor?.getBoundingClientRect?.(), f = el.getBoundingClientRect?.();
+    if (r && f) {
+      tip.style.left = Math.round(r.left - f.left + r.width / 2) + 'px';
+      tip.style.top = Math.round(r.top - f.top) + 'px';
+    }
+  }
+  function showFindTip(f, anchor) {
+    if (!f) { hideTip(); return; }
+    tip.replaceChildren();
+    tip.style.setProperty('--econ-c', findColor(f));
+    tip.append(h('strong', 'econ-tip-name', f.n > 1 ? `${f.name} ×${f.n}` : f.name));
+    if (f.reason) tip.append(h('span', 'econ-tip-does', f.reason));
+    tip.append(h('small', 'econ-tip-find', `Campus find · ${f.where || 'Found on campus'}`));
+    tip.hidden = false;
+    placeTip(anchor);
+  }
+
+  // ---- the hunt's finds: after the slots, in the same grid; shown, never acted on
+  let findEls = [];
+  let findList = [];
+  let findsKey = '';
+  let findSel = null; // the id of the find whose words the action bar shows (a tap or a click)
+  const findColor = (f) => (f.tier === 'rare' ? '#f2cf88' : '#9fd8ff');
+  const readFinds = () => { try { const l = finds(); return Array.isArray(l) ? l.filter((f) => f && f.id && f.n > 0) : []; } catch { return []; } };
+  const keyOf = (l) => JSON.stringify(l.map((f) => [f.id, f.n, f.reason || '', f.where || '']));
+  function renderFinds(list = readFinds()) {
+    findList = list;
+    findsKey = keyOf(list);
+    for (const f of findEls) f.remove();
+    findEls = [];
+    if (findSel && !list.some((f) => f.id === findSel)) findSel = null;
+    for (const f of list) {
+      const s = h('button', 'econ-slot is-find');
+      s.type = 'button';
+      s.tabIndex = -1;
+      s.setAttribute('role', 'gridcell');
+      s.setAttribute('data-find', f.id);
+      s.style.setProperty('--econ-c', findColor(f));
+      const ico = h('span', 'econ-ico');
+      ico.innerHTML = f.icon || '';
+      s.append(ico);
+      if (f.n > 1) s.append(h('span', 'econ-qty', String(f.n)));
+      s.setAttribute('aria-label', `${f.name}${f.n > 1 ? ' ×' + f.n : ''}. ${f.reason ? f.reason + '. ' : ''}Campus find.`);
+      if (f.id === findSel) s.classList.add('is-sel');
+      s.addEventListener('contextmenu', (e) => e.preventDefault()); // nothing to use
+      s.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' || drag?.active) return; showFindTip(f, s); });
+      s.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') hideTip(); });
+      s.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || e.pointerType === 'pen') { lastTouch = now(); hideTip(); } });
+      s.addEventListener('focus', () => showFindTip(f, s));
+      s.addEventListener('blur', () => hideTip());
+      s.addEventListener('click', () => { selected = null; findSel = f.id; renderAct(); keepAboveAct(s); });
+      findEls.push(s);
+      grid.append(s);
+    }
+  }
+  /** The finds changed (a pickup, a quest's count, the hunt starting or ending): repaint them only when they differ. */
+  function refreshFinds() {
+    if (!opened || !client.state) return;
+    const l = readFinds();
+    if (keyOf(l) !== findsKey) { renderFinds(l); renderAct(); }
+  }
   function showRing(cx, cy) {
     const f = el.getBoundingClientRect?.();
     ring.style.left = Math.round(cx - (f?.left || 0)) + 'px';
@@ -593,6 +663,16 @@ export function createInventory({
   function renderAct() {
     const it = selectedItem();
     for (const s of slotEls) s.classList.remove('is-sel');
+    for (const s of findEls) s.classList.toggle('is-sel', !it && s.getAttribute('data-find') === findSel);
+    const find = !it && findSel ? findList.find((f) => f.id === findSel) : null;
+    actUse.hidden = actDestroy.hidden = !!find;
+    if (find) {
+      // a find: its words only, no Use and no Destroy (no ECON action ever names one)
+      actName.textContent = find.n > 1 ? `${find.name} ×${find.n}` : find.name;
+      actDoes.textContent = [find.reason, 'Campus find'].filter(Boolean).join(' · ');
+      act.hidden = false;
+      return;
+    }
     if (!it) { act.hidden = true; return; }
     if (it.place === 'bag') {
       const i = it.slot - page * SLOTS_PER_PAGE;
@@ -611,6 +691,9 @@ export function createInventory({
     // no state: the socket is down, or another holder's state has not come yet (client.js resetIdentity)
     if (!st) empty.textContent = client.connected ? NO_STATE_TEXT : 'Connecting to the campus server…';
     grid.hidden = pages.hidden = foot.hidden = !st;
+    const note = st ? visitorNote() : null;
+    visitor.hidden = !note;
+    visitor.textContent = note || '';
     if (!st) {
       // nothing of a previous holder stays in the DOM either (hidden or not): the Joe counter, the pending strip, the
       // slots and the money are emptied
@@ -618,11 +701,13 @@ export function createInventory({
       press.cancel(); selected = null; // nothing is pressed or selected without a state
       joe.replaceChildren(); pendStrip.replaceChildren(); pend = []; cells = new Array(SLOTS_PER_PAGE).fill(null);
       slotEls.forEach((s) => paintSlot(s, null));
+      findSel = null; renderFinds([]);
       silver.replaceChildren(); silver.removeAttribute('aria-label');
       return;
     }
     renderJoe(st);
     const tabsModel = pageTabs(st);
+    const next = nextPage(st);
     if (!tabsModel[page] || tabsModel[page].locked) page = 0;
     pageBtns.forEach((b, i) => { b.hidden = i >= tabsModel.length; }); // page III only once the server grants it
     for (const t of tabsModel) {
@@ -633,13 +718,17 @@ export function createInventory({
       b.classList.toggle('is-locked', t.locked);
       b.setAttribute('aria-selected', String(t.page === page));
       if (t.locked) {
-        b.append(h('span', 'econ-lock', ''), h('small', 'econ-page-price', money(t.price)));
-        b.setAttribute('aria-label', `Page ${t.label}: locked, ${money(t.price)}`);
+        // a price, never a balance: named for what it buys, in the dim ink of a label (econ.css), no coin and no gold;
+        // the money the player owns is only the footer's .econ-silver
+        const what = t.page === next?.page ? 'Next page' : `Page ${t.label}`;
+        b.append(h('span', 'econ-lock', ''), h('small', 'econ-page-price', `${what}: ${money(t.price)}`));
+        b.setAttribute('aria-label', `Page ${t.label}: locked. ${what === 'Next page' ? 'The next page costs' : 'It costs'} ${money(t.price)}`);
       } else b.setAttribute('aria-label', `Page ${t.label}`);
     }
     grid.setAttribute('aria-label', `Inventory page ${tabsModel[page].label}`);
     cells = gridCells(st, page);
     slotEls.forEach((s, i) => paintSlot(s, cells[i]));
+    renderFinds();
     pend = pendingItems(st);
     // a press or a selection whose item is gone or has moved ends here: a hold in progress never lands on what now
     // sits in its slot, and Use / Destroy never act on it
@@ -692,7 +781,7 @@ export function createInventory({
     if (opened || layers.blocked) return; // the Declare window or a class mini-game is up (layers.js modalShowing)
     opened = true;
     render();
-    layers.open(el, 'econ-inventory', () => { opened = false; selected = null; hideTip(); press.cancel(); endDrag(); });
+    layers.open(el, 'econ-inventory', () => { opened = false; selected = null; findSel = null; hideTip(); press.cancel(); endDrag(); });
     tipArmed = false; park = null;
     // the focus the Bag takes on open shows no tooltip (it would cover the tabs and the money); an arrow key's does
     quietFocus = true;
@@ -718,6 +807,7 @@ export function createInventory({
     hideTip();
     hideRing();
     selected = null;
+    findSel = null;
     page = 0;
     focus = 0;
     syncTabIndex();
@@ -735,11 +825,12 @@ export function createInventory({
     close,
     toggle() { if (opened) close(); else open(); },
     render() { if (opened) render(); },
+    refreshFinds,
     onUseResult,
     drop,
     destroyDialog,
     buyPageDialog,
-    _: { joe, slotEls, pageBtns, pendStrip, act, actUse, actDestroy, tip, ring, tabFinds, sortBtn, silver, press, grid, render, select: (i) => select({ place: 'bag', index: i }) },
+    _: { joe, slotEls, pageBtns, pendStrip, act, actUse, actDestroy, tip, ring, title, sortBtn, silver, press, grid, render, get findEls() { return findEls; }, select: (i) => select({ place: 'bag', index: i }) },
     dispose() { close(); endDrag(); press.cancel(); stopOpening(); offHolder?.(); },
   };
 }

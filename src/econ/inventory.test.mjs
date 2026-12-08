@@ -18,7 +18,6 @@ function setup(state, opts = {}) {
   const inv = createInventory({
     client: k.client, layers, toast: k.toast, doc: k.doc, win: k.win, setTimer: k.setTimer, clearTimer: k.clearTimer,
     vibrate: (ms) => vibes.push(ms), reducedMotion: () => !!opts.reduced, autoFocus: () => false,
-    findsOn: () => !!opts.finds, openFinds: () => k.toasts.push('FINDS'),
   });
   k.client.on('state', () => inv.render());
   k.client.on('result', (r) => { if (r.action?.t === 'econ_use') inv.onUseResult(r); });
@@ -325,17 +324,10 @@ test('the chest lid plays its full 600 ms although the econ_state that follows r
   assert.deepEqual(t.toasts, ['Opened Book Chest: 1× CSE Skill Book']);
 });
 
-test('tabs: Finds opens the hunt bag only while a hunt is on', () => {
-  const t = setup(BASE);
-  t.inv._.tabFinds.click();
-  assert.deepEqual(t.toasts, ['Finds show while a treasure hunt is on.']);
-  assert.ok(t.inv.isOpen);
-  const f = setup(BASE, { finds: true });
-  f.inv._.tabFinds.click();
-  assert.equal(f.inv.isOpen, false);
-  assert.deepEqual(f.toasts, ['FINDS']);
-  // Sort
-  f.inv.open();
+test('one grid: the head has the title and no tabs; Sort sends econ_sort', () => {
+  const f = setup(BASE);
+  assert.equal(f.inv._.title.textContent, 'Inventory');
+  assert.equal(f.inv.el.querySelector('.econ-tabs'), null);
   f.inv._.sortBtn.click();
   assert.equal(f.net.last().t, 'econ_sort');
 });

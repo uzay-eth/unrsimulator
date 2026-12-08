@@ -22,7 +22,7 @@ const ITEMS = [
 function setup(state) {
   const k = ready({ state });
   const layers = createLayers({ api: {}, doc: k.doc, win: k.win });
-  const inv = createInventory({ client: k.client, layers, toast: k.toast, doc: k.doc, win: k.win, setTimer: k.setTimer, clearTimer: k.clearTimer, autoFocus: () => false, findsOn: () => false, openFinds() {} });
+  const inv = createInventory({ client: k.client, layers, toast: k.toast, doc: k.doc, win: k.win, setTimer: k.setTimer, clearTimer: k.clearTimer, autoFocus: () => false });
   k.client.on('state', () => inv.render());
   inv.open();
   return { ...k, inv, joe: inv._.joe };

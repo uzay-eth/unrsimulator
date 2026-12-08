@@ -3,16 +3,16 @@
    Panels are translucent and sit at the edges; nothing stays over the middle of the view. */
 .unr-ui.calm {
   --k-ink: #f4f7fb;
-  --k-dim: rgba(228, 235, 244, .76);
-  --k-glass: var(--panel-bg, rgba(11, 18, 30, .90));
-  --k-glass-hi: var(--panel-bg-hi, rgba(11, 18, 30, .95));
-  --k-line: var(--panel-border, rgba(200, 214, 232, .20));
+  --k-dim: #b8c6da;
+  --k-glass: var(--panel-bg, rgba(11, 18, 30, .95));
+  --k-glass-hi: var(--panel-bg-hi, rgba(11, 18, 30, .97));
+  --k-line: var(--panel-border, rgba(206, 220, 238, .24));
   --k-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
   --k-text-shadow: 0 1px 2px rgba(0, 0, 0, .65);
   --k-gap: 16px;
   --mm: 148px;
 }
-.unr-ui.calm.compact { --mm: 112px; --k-gap: 12px; --k-glass: var(--panel-bg-hi, rgba(11, 18, 30, .94)); }
+.unr-ui.calm.compact { --mm: 112px; --k-gap: 12px; --k-glass: var(--panel-bg-hi, rgba(11, 18, 30, .97)); }
 
 /* ---------- start screen ---------- */
 .unr-ui.calm .ui-title.calm-title { background: linear-gradient(180deg, rgba(4, 9, 18, 0) 50%, rgba(4, 9, 18, .42) 100%); }
@@ -120,7 +120,7 @@
 .unr-ui.calm .calm-hud.calm-menu-open .touch, .unr-ui.calm.compact .calm-hud.calm-menu-open .chat { display: none; }
 .unr-ui.calm .calm-hud.calm-menu-open .sw-dock { visibility: hidden; } /* the people menu's own button sits under the list */
 .unr-ui.calm:not(.compact) .calm-hud .sw-dock { top: calc(var(--sat) + var(--k-gap) + 52px); } /* the people menu sits under the clock, not against it */
-.unr-ui.calm.compact .calm-hud { --k-glass-hi: rgba(9, 15, 25, .86); }
+.unr-ui.calm.compact .calm-hud { --k-glass-hi: var(--panel-bg-hi, rgba(11, 18, 30, .97)); }
 .unr-ui.calm .calm-hud.calm-menu-open .calm-menu-head {
   display: flex; flex-wrap: wrap; gap: 6px; align-self: flex-end; width: 236px; padding: 10px 10px 8px; margin-bottom: -8px;
   background: var(--k-glass-hi); border: 1px solid var(--k-line); border-bottom: 0; border-radius: 16px 16px 0 0; pointer-events: auto;

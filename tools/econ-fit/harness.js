@@ -12,7 +12,8 @@
 // not in the DOM.
 import { installEcon } from '../../src/econ/install.js';
 import { createActionBar } from '../../src/mmo/action-bar.js';
-import { planCorner } from '../../src/ui/calm/corner.js';
+import { planCorner, planDesktopLoad } from '../../src/ui/calm/corner.js';
+import { createSnowUI } from '../../src/snow/ui.js';
 import * as studentGate from '../../src/ui/social/student.js';
 import { fakeNet, fakeYear, econState, item } from '../../src/econ/testkit.mjs';
 import { MAX_SILVER, TASK_POOLS } from '../../shared/econ.js';
@@ -166,12 +167,17 @@ function coreHud(hud, { isMobile }) {
   hud.append(tl, tc, tr);
 }
 /**
- * The key list (src/ui/hud.js .hud-hint, desktop only): shown for 16 s of a first visit and on H. Its markup is
- * hud.js's own (tools/econ-fit.mjs reads it from the source into __HUD_HINT_HTML__: the <kbd> keys, the <b> words).
+ * The key list (src/ui/hud.js .hud-hint, desktop only): shown for 16 s of a first visit and on H (calm: its first
+ * minute, and H). Its markup is hud.js's own (tools/econ-fit.mjs reads it from the source into __HUD_HINT_HTML__: the
+ * <kbd> keys, the <b> words) with the broom's key after Space jump, as src/fly/ui.js inserts it (__BROOM_HINT_HTML__);
+ * the snowball cluster (src/snow/ui.js, where it is mounted) appends its two keys, as in the public build.
  */
 function keyList(hud) {
   const hint = el('div', 'hud-hint');
   hint.innerHTML = __HUD_HINT_HTML__; // eslint-disable-line no-undef
+  const broom = el('span'); broom.innerHTML = __BROOM_HINT_HTML__; // eslint-disable-line no-undef
+  const jump = [...hint.querySelectorAll('span')].find((n) => n.textContent.includes('jump'));
+  hint.insertBefore(broom, jump ? jump.nextSibling : null);
   hud.append(hint);
   return hint;
 }
@@ -187,7 +193,7 @@ function shell({ compact, isMobile = compact, calm = true, chat = 'moba', theme,
   document.body.replaceChildren();
   // the HUD root's classes as src/ui/hud.js toggles them: .has-bar while the Adventurer quick bar shows (refreshAdv),
   // .has-chat while the chat is visible (update: chat.isVisible; the chat shows in every state here)
-  const root = el('div', 'unr-ui' + (calm ? ' calm' : '') + (mmo ? ' mmo-esc-root' : '') + (compact ? ' compact' : '') + (isMobile ? ' is-mobile' : ''));
+  const root = el('div', 'unr-ui' + (calm ? ' calm' : '') + (mmo ? ' mmo-root mmo-esc-root' : '') + (compact ? ' compact' : '') + (isMobile ? ' is-mobile' : ''));
   root.id = 'ui';
   for (const [k, v] of [['--sal', sal], ['--sar', sar], ['--sat', sat], ['--sab', sab]]) root.style.setProperty(k, v + 'px');
   const hud = el('div', `ui-hud${calm ? ' calm-hud' : ''}${bar ? ' has-bar' : ''} has-chat${mmo ? ` mmo-on mmo-esc-on mmo-guide-v3 ${theme === 'wood' ? 'mmo-theme-a' : 'mmo-theme-b'}` : ''}`);
@@ -241,10 +247,30 @@ function statics({ hud }) {
 // the Help chip measured in full, the round map and place name, the tracker, the controls)
 const FLOORS = '.touch-btn, .joy-base, .snow-carry-row, .snow-throw-btn, .snow-scoop-btn, .snow-tally-pill, .snow-tally-card, .qbar, .chat, .talk-hint, .tgt';
 function layoutCalm({ root, hud }) {
-  for (const n of ['--calm-tl-top', '--calm-help-top', '--calm-help-left', '--calm-col-bottom']) hud.style.removeProperty(n);
-  if (!root.classList.contains('compact') || !root.classList.contains('calm')) return;
+  for (const n of ['--calm-tl-top', '--calm-help-top', '--calm-help-left', '--calm-col-bottom', '--calm-load-top']) hud.style.removeProperty(n);
+  if (!root.classList.contains('calm')) return;
   const drawn = (n) => n && !n.hidden && n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden' && Number(getComputedStyle(n).opacity) !== 0;
   const rect = (n) => { if (!n || n.hidden || !n.getClientRects().length) return null; const r = n.getBoundingClientRect(); return r.height > 0 ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom, h: n.offsetHeight, w: n.offsetWidth } : null; };
+  // the loading chip while the campus streams (src/real/skin.js .is-streaming-campus): measured in full (its is-noroom
+  // lifted for the read), placed as hud.js layoutCorner does, on a phone by planCorner, on a desktop by planDesktopLoad
+  const ld = hud.querySelector('.real-loading-status');
+  const full = (n) => { const had = n.classList.contains('is-noroom'); n.classList.remove('is-noroom'); const r = rect(n); if (had) n.classList.add('is-noroom'); return r; };
+  const lb = ld && !ld.hidden && root.classList.contains('is-streaming-campus') ? full(ld) : null;
+  const placeLoad = (top, hidden) => {
+    if (top != null) hud.style.setProperty('--calm-load-top', Math.round(top) + 'px');
+    ld?.classList.toggle('is-noroom', !!hidden);
+    hud.classList.toggle('calm-load-placed', top != null);
+  };
+  if (!root.classList.contains('compact')) {
+    let right = null;
+    for (const n of [hud.querySelector('.hud-tr .minimap'), hud.querySelector('.calm-place')]) { const r = rect(n); if (r) right = Math.max(right ?? -Infinity, r.bottom); }
+    if (lb && right != null) {
+      const obstacles = [...hud.querySelectorAll(FLOORS + ', .hud-hint, .help-hint')].filter(drawn).map(rect).filter(Boolean);
+      const p = planDesktopLoad({ gap: 8, top: right, load: lb, obstacles });
+      placeLoad(p.loadTop, p.loadHidden);
+    } else placeLoad(null, false);
+    return;
+  }
   const help = hud.querySelector('.help-hint.is-chip');
   let hb = null;
   if (help && !help.hidden) { help.classList.remove('is-noroom', 'is-icon'); const m = rect(help); if (m) hb = { h: m.h, w: m.w, iconW: m.h }; }
@@ -261,8 +287,9 @@ function layoutCalm({ root, hud }) {
   // the Visitor chip in .hud-tl (#358, main f5f7d558: calm stacks it under the clock and the MMO bar, --calm-tl-top, and
   // its column bottom passes it; a planCorner without the visitor box leaves it at the ui.css place)
   const vis = hud.querySelector('.hud-tl .chip-visitor');
-  const p = planCorner({ gap: 8, clock: rect(hud.querySelector('.calm-clock')), bar: drawn(bar) ? rect(bar) : null, visitor: drawn(vis) ? rect(vis) : null, load: null, help: hb,
+  const p = planCorner({ gap: 8, clock: rect(hud.querySelector('.calm-clock')), bar: drawn(bar) ? rect(bar) : null, visitor: drawn(vis) ? rect(vis) : null, load: lb, help: hb,
     need: Infinity, menuLeft: menu ? menu.left : Infinity, right, tracker, floors });
+  placeLoad(p.loadTop, p.loadHidden);
   if (p.visitorTop != null) hud.style.setProperty('--calm-tl-top', Math.round(p.visitorTop) + 'px');
   if (p.helpTop != null) hud.style.setProperty('--calm-help-top', Math.round(p.helpTop) + 'px');
   if (p.helpLeft != null) hud.style.setProperty('--calm-help-left', Math.round(p.helpLeft) + 'px');
@@ -385,6 +412,20 @@ const confirm = () => [...document.querySelectorAll('.econ-confirm')].filter((n)
 const PANELS = {
   async inventory(o) { await boot(o); current.econ.toggleInventory(); return [current.econ._.inv.el]; },
   async 'inventory-no-market'(o) { await boot(o, { market: false, atJoe: false }); current.econ.toggleInventory(); return [current.econ._.inv.el]; },
+  // a visitor's Bag (sign-in on, open sign-up as in the public build): the line on keeping it by signing up
+  async 'inventory-visitor'(o) {
+    await boot(o);
+    studentGate._setOpenSignupForTests(true);
+    current.net.features = { ...(current.net.features || {}), auth: true, openSignup: true };
+    current.net.auth.account = null;
+    // (the test YEAR's holder is a guest from the start: a holder change here would drop the shown state until the
+    // next one, as src/econ/client.js does)
+    if (current.year.getState().holderKind !== 'guest') throw new Error('inventory-visitor: the holder is not a guest');
+    current.econ.toggleInventory();
+    const line = current.econ._.inv.el.querySelector('.econ-visitor-note');
+    if (!line || line.hidden || !line.textContent) throw new Error('inventory-visitor: the visitor line is not shown');
+    return [current.econ._.inv.el];
+  },
   async 'inventory-one'(o) { await boot(o, { silver: 1 }); current.econ.toggleInventory(); return [current.econ._.inv.el]; },
   async 'inventory-page2'(o) {
     await boot(o, { pages: 2 }); current.econ.toggleInventory();
@@ -517,6 +558,25 @@ const NEIGHBOURS = {
   'talk-hint': {
     mount({ hud }) { const t = hud.querySelector('.talk-hint'); t.hidden = false; return [t.querySelector('.talk-hint-text'), t.querySelector('.talk-btn')]; },
   },
+  // "Loading campus details…" while the campus streams (src/ui/hud.js .real-loading-status in .hud-tl, drawn while
+  // src/real/skin.js sets .is-streaming-campus on the root; calm places it, layoutCalm here as hud.js does)
+  // On every shell it is busy (src/econ/layers.js loadingShowing): the study tasks, their dialogue and the Joe prompt
+  // wait while it is drawn (not while calm keeps it out, is-noroom); without calm a desktop has it at the bottom-right
+  // corner, where a short window's column ends. It has no rows in the calibration table (noTable), so the strict room
+  // rule does not count it.
+  loading: {
+    busy: (ctx, [chip]) => visible(chip),
+    noTable: true,
+    mount({ root, hud }) {
+      let tl = hud.querySelector('.hud-tl');
+      if (!tl) { tl = el('div', 'hud-tl'); hud.prepend(tl); }
+      let chip = tl.querySelector('.real-loading-status');
+      if (!chip) { chip = el('small', 'real-loading-status', 'Loading campus details…'); tl.append(chip); }
+      chip.hidden = false;
+      root.classList.add('is-streaming-campus');
+      return [chip];
+    },
+  },
   // the first-visit "Press H for help" pill / Help chip (#346: src/ui/help.js createHelpHint markup; on a phone calm's
   // planCorner places it, as an icon or not at all where there is no room)
   'help-hint': {
@@ -605,6 +665,7 @@ const SCENES = {
   modal: { nbs: ['modal'] },
   'adv-dialogue': { nbs: ['adv-dialogue'] },
   qnote: { nbs: ['mmo-qnote'], mmo: true },
+  loading: { nbs: ['loading'], help: true },
   // the same neighbours after the Help pill's 14 s: the slot's top must clear them on its own, not only under the pill
   'adv/no-help': { nbs: ['adv-tracker'], dock: ['undeclared'] },
   'adv+tracker/no-help': { nbs: ['adv-tracker', 'mmo-tracker'], mmo: true, dock: ['undeclared'] },
@@ -1029,7 +1090,8 @@ window.econFit = {
       for (const f of overlaps([dock.el, market.prompt], [dock.dlg], 'econ-task-dlg')) add(f);
       for (const f of overlaps([market.prompt], [dock.el], 'econ-dock')) add(f);
       // what must show, and what must give way (the fixed order): shown there, it is a failure even where nothing is under it
-      checkParts(parts, expected(o, st, { busy: !!nb.busy, gift: !!nb.gift, above: !!nb.above, bldg: !!nb.bldg, talk: name === 'talk-hint' }, { hud, dock }), add, `with ${name}`);
+      const nbBusy = typeof nb.busy === 'function' ? nb.busy({ compact: o.compact }, others) : !!nb.busy;
+      checkParts(parts, expected(o, st, { busy: nbBusy, gift: !!nb.gift, above: !!nb.above, bldg: !!nb.bldg, talk: name === 'talk-hint' }, { hud, dock }), add, `with ${name}`);
     }
     return out;
   },
@@ -1126,16 +1188,106 @@ async function dlgAt(o, longPlace, longText) {
     };
   }
 }
+// ---- the windows pass: an open Bag beside the right-hand HUD column and the
+// snowball cluster (tools/econ-fit.mjs, over the generated grid). The snow cluster is the real src/snow/ui.js at its
+// widest (three snowballs carried, at a pile: the Scoop button and its hint, the tally pill with the longest title). With the MMO
+// shell the Bag goes on a stand-in of its window stack (src/mmo/index.js: in .mmo-layer, .mmo-has-win on the HUD
+// while one is open); without it the Bag is on ECON's own stack (src/econ/layers.js: on the HUD root).
+const SNOW_SNAP = { optIn: true, seasonActive: true, carry: 3, maxCarry: 5, nearPile: { stock: 4 }, gathering: false, armed: false, gatherProgress: 0,
+  tally: { title: 'Abominable Thrower', hits: 128, streak: 12, bestStreak: 12, thrown: 140, gathered: 150, campusHits: 0, targetHits: 0, timesHit: 0 } };
+function snowCluster({ hud, isMobile, mmo }) {
+  // throw2: VITE_THROW2=1 in the public build (its Throw key's longer line in the key list)
+  return createSnowUI({ api: { isMobile, mmo: mmo ? {} : null, input: { setLook() {} } }, snowApi: { optIn: true, seasonActive: true, carryCount: 3 },
+    hudRoot: hud, settingsBody: null, throw2: true, onSubscribe: (fn) => { fn(SNOW_SNAP, null); return () => {}; } });
+}
+function mmoStack({ hud, layer }) {
+  const open = new Map();
+  const sync = () => hud.classList.toggle('mmo-has-win', open.size > 0);
+  return {
+    open(win, { id, onClose } = {}) { open.set(id, { win, onClose }); layer.append(win); sync(); },
+    close(id) { const w = open.get(id); if (!w) return false; open.delete(id); w.win.remove(); sync(); w.onClose?.(); return true; },
+  };
+}
+// what an open window must leave uncovered: the round map and its place name, the calm Menu button, the core HUD's tool
+// buttons, the snowball cluster's buttons and lines, the ECON column (the study tasks, their dialogue, the prompt) and
+// the loading chip while the campus streams; on a touch device also the joystick and the touch buttons (the Bag ends
+// above them, or stands between them in landscape)
+const WIN_CLEAR = '.hud-tr .minimap, .calm-place, .calm-menu-btn, .hud-tools > .icon-btn, .snow-throw-btn, .snow-scoop-btn, .snow-carry-row, .snow-pile-hint, .snow-tally-pill, .econ-col > *, .real-loading-status';
+const meet = (a, b) => { const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); return w > 0.5 && h > 0.5 ? { w, h } : null; };
+const bx = (b) => `${r1(b.left)},${r1(b.top)} ${r1(b.width)}x${r1(b.height)}`;
+
 Object.assign(window.econFit, {
+  /**
+   * The windows pass in one grid shell. Fails: the Bag off the screen; the Bag over the round map, the place name, the
+   * Menu button, a tool button, the snowball cluster or (on a touch device) the touch controls (each drawn: a part the
+   * open window hides is fine). With the key list on (desktop: the first minute of a first visit, and H) the Bag over it
+   * fails too. The Character window (its shell and its place) is the MMO shell's (src/mmo), not checked here. Returns { ran, out, boxes } (boxes: what was measured, for --wprobe).
+   */
+  async windows(o) {
+    const isMobile = o.isMobile ?? o.compact;
+    const base = [['bag']];
+    const out = [], boxes = [];
+    // the states: away at the Joe (the study tasks and the Market prompt), at a task's place (its dialogue), away while
+    // the campus streams (the loading chip), and on a desktop away with the key list on
+    const states = [{ place: 'away', dock: 'open', atJoe: true, cases: base }, { place: 'task', dock: 'open', atJoe: false, cases: base },
+      { place: 'away', dock: 'open', atJoe: true, loading: true, cases: base }];
+    if (!isMobile) states.push({ place: 'away', dock: 'open', atJoe: true, keys: true, cases: base });
+    let ran = 0;
+    for (const st of states) for (const c of st.cases) {
+      ran++;
+      await boot(o, st);
+      if (st.loading) NEIGHBOURS.loading.mount(current);
+      if (st.keys) { if (o.calm === false) current.hud.querySelector('.hud-hint')?.classList.add('show'); else current.hud.classList.add('calm-hints'); }
+      const { hud, layer } = current;
+      if (layer) current.api.mmo = { windows: mmoStack(current) };
+      snowCluster({ hud, isMobile, mmo: !!layer });
+      layoutCalm(current);
+      const wins = [];
+      for (const w of c) {
+        current.econ.toggleInventory(); wins.push(['bag', current.econ._.inv.el]);
+      }
+      if (layer && !wins.every(([, w]) => w.parentElement === layer)) throw new Error('a window is not on the MMO stack');
+      layoutCalm(current);
+      await tick(2);
+      const tag = `${st.place}${st.atJoe ? ' joe' : ''}${st.loading ? ' loading' : ''}${st.keys ? ' keys' : ''} ${c.join('+')} `;
+      const vw = innerWidth, vh = innerHeight;
+      const obs = [...hud.querySelectorAll(WIN_CLEAR + (st.keys ? ', .hud-hint' : '') + (isMobile ? ', .touch-btn, .joy-base' : ''))].map((n) => [n, box(n)]).filter(([, b]) => b);
+      // (compact: the list waits while a window is open, src/econ/econ.css)
+      if (st.keys && !o.compact && !obs.some(([n]) => n.classList.contains('hud-hint'))) out.push({ kind: 'not-shown', sel: tag + 'the key list', px: 0, box: '' });
+      // with a window open econ.css keeps the list to its room's rows (an upper bound for other engines and zoom); in
+      // Chromium the rows fit, so nothing of it is cut off here
+      const keysEl = st.keys && !o.compact ? hud.querySelector('.hud-hint') : null;
+      if (keysEl && keysEl.scrollHeight > keysEl.clientHeight + 0.5) out.push({ kind: 'cut', sel: tag + 'the key list (clamped)', px: r1(keysEl.scrollHeight - keysEl.clientHeight), box: bx(keysEl.getBoundingClientRect()) });
+      const wb = wins.map(([name, w]) => [name, w, box(w)]);
+      boxes.push(tag + wb.map(([n, , b]) => `${n} ${b ? bx(b) : '(not drawn)'}`).join('; ') + ' | ' + obs.map(([n, b]) => `${[...n.classList][0]} ${bx(b)}`).join('; '));
+      for (const [name, w, b] of wb) {
+        // on a phone only the top window shows (src/mmo/mmo.css: the ones under it wait, hidden)
+        if (!b && o.compact && layer && w !== layer.querySelector(':scope > section.mmo-win:last-of-type')) continue;
+        if (!b) { out.push({ kind: 'not-shown', sel: tag + name, px: 0, box: '' }); continue; }
+        const r = w.getBoundingClientRect();
+        if (r.left < -0.5 || r.top < -0.5 || r.right > vw + 0.5 || r.bottom > vh + 0.5) out.push({ kind: 'off-screen', sel: tag + name, px: r1(Math.max(-r.left, -r.top, r.right - vw, r.bottom - vh)), box: bx(r) });
+        for (const [n, ob] of obs) {
+          const m = meet(b, ob);
+          if (m) out.push({ kind: 'covers', sel: `${tag}${name} over ${desc(n)}`, px: r1(Math.min(m.w, m.h)), box: `${bx(b)} / ${bx(ob)}` });
+        }
+        const bodyEl = w.querySelector(':scope > .mmo-win-body, :scope > .econ-inv-body');
+        const head = w.querySelector(':scope > .mmo-win-head');
+        if (head && bodyEl?.contains(head)) out.push({ kind: 'cut', sel: `${tag}${name} head scrolls`, px: 0, box: '' });
+      }
+    }
+    return { ran, out, boxes };
+  },
   /** One scene of the generated matrix in every state it applies to (tools/econ-fit.mjs --grid). */
   async grid(sceneName, o) {
     const sc = SCENES[sceneName];
     const isMobile = o.isMobile ?? o.compact;
     if ((sc.mmo && !o.mmo) || (sc.desktop && isMobile)) return { ran: 0, out: [] };
     const nbs = sc.nbs.map((n) => [n, NEIGHBOURS[n]]);
-    const busy = nbs.some(([, n]) => n.busy), gift = nbs.some(([, n]) => n.gift), bldg = nbs.some(([, n]) => n.bldg);
+    // busy: a neighbour that owns the moment; a function decides it per state, once mounted and laid out (the loading
+    // chip on a phone, while drawn)
+    const staticBusy = nbs.some(([, n]) => n.busy === true), gift = nbs.some(([, n]) => n.gift), bldg = nbs.some(([, n]) => n.bldg);
     const anyAbove = nbs.some(([, n]) => n.above);
-    const states = (busy ? BUSY_STATES : GRID_STATES).filter((st) => (!sc.dock || sc.dock.includes(st.dock)) && (!o.dock || st.dock === o.dock));
+    const states = (staticBusy ? BUSY_STATES : GRID_STATES).filter((st) => (!sc.dock || sc.dock.includes(st.dock)) && (!o.dock || st.dock === o.dock));
     const out = [], folds = [];
     for (const st of states) {
       await boot(o, st);
@@ -1145,6 +1297,7 @@ Object.assign(window.econFit, {
       if (sc.help) NEIGHBOURS['help-hint'].mount(ctx);
       if (sc.keys) { if (o.calm === false) hud.querySelector('.hud-hint')?.classList.add('show'); else hud.classList.add('calm-hints'); }
       layoutCalm(current);
+      const busy = staticBusy || mounted.some(([, nb, els]) => typeof nb.busy === 'function' && nb.busy(ctx, els));
       await tick(3);
       const { dock, market } = current.econ._;
       const parts = [dock.el, dock.dlg, market.prompt];
@@ -1167,7 +1320,7 @@ Object.assign(window.econFit, {
       for (const f of overlaps(parts, [...statics(current), ...help], sceneName + ' worst')) addF(f);
       for (const [n, nb, els] of mounted) for (const f of overlaps(parts, els, n + ' worst', { above: !!nb.above })) addF(f);
       // (read again: the worst-case content puts new nodes in, the chat's passive lines)
-      if (!busy) strictRoom(parts, exp, [...statics(current), ...hud.querySelectorAll('.help-hint'), ...mounted.filter(([, nb]) => !nb.above).flatMap(([, , els]) => els)], addF, sceneName + ' worst', o);
+      if (!busy) strictRoom(parts, exp, [...statics(current), ...hud.querySelectorAll('.help-hint'), ...mounted.filter(([, nb]) => !nb.above && !nb.noTable).flatMap(([, , els]) => els)], addF, sceneName + ' worst', o);
       restore();
     }
     return { ran: states.length, out, folds };

@@ -189,7 +189,7 @@ test('landscape phone: a confirm (Destroy, page) stays clear of the joystick zon
   const get = (p) => cascade(dlg, rules, p, { media: landscape });
   assert.equal(get('transform'), 'none', 'not centred on the screen (and no .mmo-win + .mmo-win offset)');
   assert.equal(get('top'), 'auto');
-  const base = R.find((r) => !r.media && r.sel.startsWith('.econ-inv, .econ-confirm'));
+  const base = R.find((r) => !r.media && r.sel.startsWith('.econ-inv, .econ-confirm') && /--econ-joy:/.test(r.body)); // the touch controls' zones
   for (const [vw, vh, sal, sar, sab, sat] of [[844, 390, 0, 0, 0, 0], [844, 390, 47, 47, 21, 0], [667, 375, 0, 0, 0, 0]]) {
     const vars = { '--sal': sal + 'px', '--sar': sar + 'px', '--sab': sab + 'px', '--sat': sat + 'px',
       '--econ-joy': decl(base.body, '--econ-joy'), '--econ-btn-col': decl(base.body, '--econ-btn-col') };

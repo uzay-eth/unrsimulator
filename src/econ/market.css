@@ -1,20 +1,17 @@
-/* ECON Market (src/econ/market*.js; VITE_ECON_MARKET=1 builds only). Tokens come from econ.css (--e-*, which take the
-   MMO's two tones: calm glass by default, carved wood under .mmo-theme-a), so the window matches the inventory.
+/* ECON Market (src/econ/market*.js; VITE_ECON_MARKET=1 builds only). Tokens are econ.css's (--e-*: the shared
+   panel tokens of src/ui/ui.css, read and never defined), so the window matches the inventory.
    Phone layout uses the inventory sheet's variables (econ.css), with the same values:
      --econ-ctl-bottom  the touch-control zone at the bottom (236 px + safe area) a sheet must stay above
      --econ-joy         the joystick zone on the left (230 px + safe area)
      --econ-btn-col     the action-button column on the right (176 px + safe area) a side panel must not cover */
 .econ-mkt, .econ-mkt-dlg, .econ-mkt-prompt {
-  --e-ink: var(--m-ink, #f4f7fb); --e-dim: var(--m-dim, rgba(228, 235, 244, .72)); --e-bg: var(--m-bg, rgba(10, 16, 26, .78));
-  --e-line: var(--m-line, rgba(255, 255, 255, .17)); --e-acc: var(--m-acc, #8fc2ff); --e-gold: var(--m-gold, #f2cf88);
+  --e-ink: var(--m-ink, #f4f7fb); --e-dim: var(--m-dim, rgba(228, 235, 244, .72)); --e-bg: var(--panel-bg, rgba(11, 18, 30, .95));
+  --e-bg-hi: var(--panel-bg-hi, rgba(11, 18, 30, .98)); --e-line: var(--panel-border, rgba(206, 220, 238, .24)); --e-acc: var(--m-acc, #8fc2ff); --e-gold: var(--m-gold, #f2cf88);
   --e-warn: var(--m-warn, #ffb3a3); --e-btn: var(--m-btn, rgba(255, 255, 255, .08)); --e-btn-hi: var(--m-btn-hi, rgba(255, 255, 255, .16));
-  --e-r: var(--m-r, 16px); --e-rs: var(--m-rs, 10px); --e-font: var(--m-font, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
-  --e-head: var(--m-head, var(--e-font)); --e-shadow: var(--m-shadow, 0 12px 36px rgba(0, 0, 0, .38));
+  --e-r: var(--panel-radius, 10px); --e-rs: var(--panel-radius-sm, 6px); --e-font: var(--m-font, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  --e-head: var(--m-head, var(--e-font)); --e-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
   --e-row: rgba(255, 255, 255, .045); --e-row-hi: rgba(255, 255, 255, .09); --e-good: #9fe0a8; --e-chip-on: color-mix(in srgb, var(--e-acc) 22%, transparent);
   --econ-ctl-bottom: calc(var(--sab, 0px) + 236px); --econ-btn-col: calc(var(--sar, 0px) + 176px); --econ-joy: calc(var(--sal, 0px) + 230px);
-}
-.mmo-theme-a .econ-mkt, .mmo-theme-a .econ-mkt-dlg, .mmo-theme-a .econ-mkt-prompt {
-  --e-row: rgba(20, 13, 7, .45); --e-row-hi: rgba(60, 40, 20, .55); --e-good: #b9d98a; --e-chip-on: rgba(240, 196, 106, .22);
 }
 
 /* ---------- desktop: a wide window in the centre (the inventory keeps the right side) ---------- */
@@ -22,7 +19,7 @@
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 32px)); max-height: min(84vh, 720px);
   display: flex; flex-direction: column; pointer-events: auto; color: var(--e-ink); font-family: var(--e-font);
   background: var(--e-bg); border: 1px solid var(--e-line); border-radius: var(--e-r); box-shadow: var(--e-shadow);
-  backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); z-index: 31;
+  z-index: 31;
   -webkit-touch-callout: none;
 }
 /* on the MMO stack (.mmo-layer) paint order is DOM order, the stack's own order: a window opened after the market
@@ -113,7 +110,6 @@
 /* inventory: the Market board beside Joe's (bookstore counter and campus store), only at the Joe */
 .econ-mkt-joe { display: flex; align-items: center; gap: 8px; margin: -2px 0 10px; padding: 8px 10px; border: 1px solid var(--e-line);
   border-left: 3px solid var(--e-gold); border-radius: var(--e-rs); background: rgba(255, 255, 255, .04); }
-.mmo-theme-a .econ-mkt-joe { background: rgba(22, 16, 10, .55); }
 .econ-mkt-joe-t { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .econ-mkt-joe-t strong { font: 600 13.5px/1.2 var(--e-head); }
 .econ-mkt-joe-t small { color: var(--e-dim); font-size: 11.5px; }
@@ -124,7 +120,7 @@
 .econ-mkt-prompt {
   position: relative; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; min-width: 0; pointer-events: auto;
   color: var(--e-ink); font-family: var(--e-font); background: var(--e-bg); border: 1px solid var(--e-line); border-left: 4px solid var(--e-gold);
-  border-radius: var(--e-rs); box-shadow: var(--e-shadow); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border-radius: var(--e-rs); box-shadow: var(--e-shadow);
   animation: econ-mkt-in .2s ease-out;
 }
 .econ-mkt-prompt-t { display: grid; gap: 1px; min-width: 0; flex: 1 1 auto; }
@@ -132,9 +128,6 @@
 .econ-mkt-prompt-t small { color: var(--e-dim); font-size: 11.5px; }
 .econ-mkt-prompt-btn { flex: none; }
 @keyframes econ-mkt-in { from { opacity: 0; } }
-.mmo-theme-a .econ-mkt.mmo-win, .mmo-theme-a .econ-mkt-dlg.mmo-win, .mmo-theme-a .econ-mkt-prompt { border: 2px solid #8d6a33; }
-.mmo-theme-a .econ-mkt .mmo-win-head { background: linear-gradient(180deg, rgba(255, 220, 150, .1), rgba(0, 0, 0, 0)); }
-.mmo-theme-a .econ-mkt-prompt { border-left: 4px solid var(--e-gold); }
 
 @media (prefers-reduced-motion: reduce) {
   .econ-mkt.mmo-win, .econ-mkt-dlg.mmo-win, .econ-mkt-prompt { animation: none; }
@@ -144,7 +137,7 @@
 .compact .econ-mkt.mmo-win, .compact .mmo-win + .econ-mkt.mmo-win {
   left: calc(var(--sal, 0px) + 8px); right: calc(var(--sar, 0px) + 8px); top: auto; bottom: var(--econ-ctl-bottom); transform: none; width: auto;
   max-height: calc(100vh - var(--econ-ctl-bottom) - var(--sat, 0px) - 56px); max-height: calc(100dvh - var(--econ-ctl-bottom) - var(--sat, 0px) - 56px);
-  border-radius: var(--e-r); backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--m-bg-hi, rgba(10, 16, 26, .92));
+  border-radius: var(--e-r); background: var(--e-bg-hi);
 }
 .compact .econ-mkt .econ-btn, .compact .econ-mkt-dlg .econ-btn { min-height: 40px; padding: 9px 14px; }
 .compact .econ-chip { min-height: 36px; padding: 8px 12px; }

@@ -248,7 +248,7 @@ test('landscape phone: the buy and cancel dialogs stand between the joystick zon
   const landscape = (m) => m.includes('orientation: landscape') && m.includes('max-height: 520px');
   const get = (el, p) => cascade(el, ALL, p, { media: landscape });
   const cancel = t.el('section'); cancel.className = 'mmo-win econ-confirm econ-mkt-dlg'; t.layer.append(cancel); // as market.js builds it
-  const base = cssRules(readCss('./econ.css')).find((r) => !r.media && r.sel.startsWith('.econ-inv, .econ-confirm'));
+  const base = cssRules(readCss('./econ.css')).find((r) => !r.media && r.sel.startsWith('.econ-inv, .econ-confirm') && /--econ-joy:/.test(r.body)); // the touch controls' zones
   for (const dlg of [t.dlg, cancel]) {
     assert.equal(get(dlg, 'transform'), 'none', 'not centred, and no .mmo-win + .mmo-win offset');
     assert.equal(get(dlg, 'top'), 'auto');
