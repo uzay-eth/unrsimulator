@@ -33,7 +33,11 @@ test('exact order: a right-click on a slot whose chest lid still animates reads 
   });
   try {
     net.recv({ t: 'econ_cfg', on: true, market: false });
-    const refresh = () => net.recv(econState(store.stateOf(holder)));
+    // the state as the server sends it (server/econ/index.js): with the books fields the Read dialog reads
+    const refresh = () => {
+      const es = store.stateOf(holder);
+      net.recv(econState({ ...es, booksPerCourse: 20, progress: es.progress, courses: store.courseBars(holder), guide: { done: es.guideDone } }));
+    };
     refresh();
     assert.ok(econ.openInventory());
     const slot = hud.querySelector('[data-econ-slot="0"]');
@@ -44,7 +48,7 @@ test('exact order: a right-click on a slot whose chest lid still animates reads 
     assert.equal(open.itemId, chest.id);
     const need = computeNeed({ enrolled: [{ deptId: 'nursing', sessionsLeft: 4 }] });
     const result = store.openContainer(holder, open.itemId, need);
-    assert.deepEqual(result.opened, [{ kind: 'book.nursing', qty: 1 }]);
+    assert.deepEqual(result.opened, [{ kind: 'book.nursing', qty: 2 }]);
     net.recv({ t: 'econ_result', req: open.req, ...result }); // server/econ/index.js act(): the result, then the state
     refresh();
     dom.advance(100);
@@ -58,12 +62,18 @@ test('exact order: a right-click on a slot whose chest lid still animates reads 
     const after = store.stateOf(holder);
     assert.ok(after.items.some((it) => it.id === book.id), 'the book is not read');
     assert.equal(after.passes.nursing || 0, 0, 'no pass the player did not ask for');
-    // the lid ends: the slot shows the book, and a right-click now acts on what the player sees there
+    // the lid ends: the slot shows the book, and a right-click now acts on what the player sees there: the Read
+    // dialog for that book, whose Read sends the read for it
     dom.advance(OPEN_ANIM_MS);
     assert.equal(slot.getAttribute('data-kind'), 'book.nursing');
     fire(slot, 'contextmenu');
-    assert.equal(net.last().t, 'econ_use');
+    assert.equal(net.sent.length, sent, 'the dialog asks first');
+    const go = hud.querySelector('[data-win="econ-read"] .econ-read-go');
+    assert.ok(go, 'the Read dialog is up with its Read button');
+    fire(go, 'click');
+    assert.equal(net.last().t, 'econ_read');
     assert.equal(net.last().itemId, book.id);
+    assert.equal(net.last().courseId, 'nursing-1');
   } finally {
     econ.dispose();
     yearStore.close();

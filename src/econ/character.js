@@ -2,8 +2,10 @@
 // Registered through api.mmo.character.registerSection when MENU's API exists; otherwise the same fallback YEAR uses
 // (src/year/academics/character-slot.js): a section injected into [data-win="character"] .mmo-win-body.
 import { h } from '../ui/util.js';
-import { itemInfo, planModel, wornBySlot, WEAR_SLOTS } from './model.js';
+import { BOOK_LOOP_TEXT } from '../../shared/econ.js';
+import { coursesModel, itemInfo, planModel, wornBySlot, WEAR_SLOTS } from './model.js';
 import { iconFor } from './inventory.js';
+import { bookBar } from './books.js';
 
 export function renderWear(container, { state, onUnwear }) {
   container.replaceChildren();
@@ -38,13 +40,54 @@ export function renderWear(container, { state, onUnwear }) {
   container.append(wrap);
 }
 
+/** A player with no major: the rule, then a bar per course the server lists, then the courses passed. */
+function renderCourses(container, m) {
+  const wrap = h('div', 'econ-plan is-courses');
+  wrap.append(h('div', 'econ-sec-title econ-plan-head', m.header));
+  wrap.append(h('p', 'econ-plan-loop', BOOK_LOOP_TEXT));
+  const blk = h('div', 'econ-blk');
+  for (const r of m.rows) {
+    const row = h('div', 'econ-course is-books' + (r.target ? '' : ' is-dim'));
+    row.setAttribute('data-course', r.courseId);
+    const t = h('div', 'econ-course-t');
+    t.append(h('strong', '', r.code), h('span', '', r.title));
+    if (r.reason) t.append(h('small', 'econ-course-why', r.reason));
+    row.append(t, booksSide(r));
+    blk.append(row);
+  }
+  for (const r of m.passed) {
+    const row = h('div', 'econ-course is-done');
+    row.setAttribute('data-course', r.courseId);
+    const t = h('div', 'econ-course-t');
+    t.append(h('strong', '', r.code), h('span', '', r.title));
+    const side = h('div', 'econ-course-s');
+    side.append(h('span', 'econ-tag is-done', 'Passed'));
+    row.append(t, side);
+    blk.append(row);
+  }
+  wrap.append(blk);
+  container.append(wrap);
+  return m;
+}
+
+/** "Books read 7 / 20" with its bar. */
+function booksSide(r) {
+  const side = h('div', 'econ-course-s econ-course-books');
+  side.append(h('small', 'econ-course-info', `Books read ${r.books} / ${r.per}`), bookBar(r.books, r.per, `${r.code}: books read`));
+  return side;
+}
+
 export function renderPlan(container, { year, state, onEnrol, onDrop }) {
   container.replaceChildren();
   const m = planModel(year, state);
-  if (!m) return null;
+  if (!m) {
+    const cm = year?.department ? null : coursesModel(year, state);
+    return cm ? renderCourses(container, cm) : null;
+  }
   const wrap = h('div', 'econ-plan');
   const head = h('div', 'econ-sec-title econ-plan-head', m.header);
   wrap.append(head);
+  if (m.hasBooks) wrap.append(h('p', 'econ-plan-loop', BOOK_LOOP_TEXT));
   const bar = h('div', 'econ-plan-bar');
   bar.setAttribute('role', 'progressbar');
   bar.setAttribute('aria-label', 'Plan courses');
@@ -70,6 +113,12 @@ export function renderPlan(container, { year, state, onEnrol, onDrop }) {
     for (const r of m.electivesEnrolled) blk.append(courseRow(r, { onEnrol, onDrop }));
     wrap.append(blk);
   }
+  if (m.otherBooks.length) {
+    const blk = h('div', 'econ-blk');
+    blk.append(h('div', 'econ-blk-head', 'Other courses with books read'));
+    for (const r of m.otherBooks) blk.append(courseRow(r, { onEnrol, onDrop }));
+    wrap.append(blk);
+  }
   if (m.electiveNeed > 0) {
     const doneEl = Math.min(m.electiveNeed, m.electives.length);
     wrap.append(h('small', 'econ-plan-el', `Electives: ${doneEl} of ${m.electiveNeed} courses (${doneEl * 3} / ${m.electiveNeed * 3} cr toward ${m.creditsTarget} cr)`));
@@ -81,17 +130,19 @@ export function renderPlan(container, { year, state, onEnrol, onDrop }) {
 }
 
 function courseRow(r, { onEnrol, onDrop }) {
-  const row = h('div', 'econ-course is-' + r.status);
+  const row = h('div', 'econ-course is-' + r.status + (r.dim ? ' is-books is-dim' : r.status === 'enrolled' && r.books != null ? ' is-books' : ''));
   row.setAttribute('data-course', r.courseId);
   const t = h('div', 'econ-course-t');
   t.append(h('strong', '', r.code), h('span', '', r.title));
+  if (r.dim) t.append(h('small', 'econ-course-why', r.dim));
   row.append(t);
+  // a course with books read and no book to take now: its bar, dimmed (the Enrol button stays under it)
+  if (r.dim) row.append(booksSide(r));
   const side = h('div', 'econ-course-s');
-  if (r.status === 'done') side.append(h('span', 'econ-tag is-done', 'Done'));
-  else if (r.status === 'elective') side.append(h('span', 'econ-tag', 'Elective'));
+  if (r.status === 'done') side.append(h('span', 'econ-tag is-done', 'Passed'));
+  else if (r.status === 'elective') side.append(h('span', 'econ-tag', 'Passed · elective'));
   else if (r.status === 'enrolled') {
-    const info = r.grandfathered ? 'No pass needed' : `${r.sessionsLeft} session${r.sessionsLeft === 1 ? '' : 's'} left · ${r.passes} pass${r.passes === 1 ? '' : 'es'}`;
-    side.append(h('small', 'econ-course-info', info));
+    if (r.books != null) row.append(booksSide(r));
     const b = h('button', 'econ-btn econ-drop', 'Drop');
     b.type = 'button';
     b.addEventListener('click', () => onDrop?.(r.courseId));
@@ -103,7 +154,7 @@ function courseRow(r, { onEnrol, onDrop }) {
     else {
       b.disabled = true;
       b.title = r.reason;
-      side.append(h('small', 'econ-course-why', r.reason));
+      if (!r.dim) side.append(h('small', 'econ-course-why', r.reason));
     }
     side.append(b);
   }

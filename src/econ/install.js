@@ -6,15 +6,19 @@
 // econ_state. While that window or a class mini-game shows (layers.js modalShowing), no ECON window opens, open ones
 // close, and the dock, the task dialogue and the Market prompt step aside.
 import { courseById } from '../../shared/academics.js';
+import { LESSON_BOOKS, OWNER_ANSWERS } from '../../shared/econ.js';
+import { guideToPlace } from '../year/academics/declare-ui.js';
 import { money, moneyName } from './money.js';
 import { openSignupOn } from '../ui/social/student.js';
 import { huntFinds, watchFinds } from './finds.js';
 import { createEconClient } from './client.js';
-import { createLayers } from './layers.js';
-import { createInventory } from './inventory.js';
+import { createLayers, hudBusy } from './layers.js';
+import { createInventory, WAIT_TEXT } from './inventory.js';
+import { bookHint, createReader, lessonBooksText, readResultText, yearView } from './books.js';
+import { createGuide } from './guide.js';
 import { mountCharacterSections, renderPlan, renderWear } from './character.js';
 import { createDock } from './dock.js';
-import { errorText } from './errors.js';
+import { errorText, ERROR_TEXT } from './errors.js';
 import { courseCode, itemInfo, pageLabel } from './model.js';
 
 /**
@@ -43,7 +47,7 @@ export function okText(action, meta = null, res = null, opts = null) {
       const c = courseById(action.courseId, cOpts);
       return `Enrolled in ${courseCode(action.courseId, cOpts)}${c ? ' (' + c.title + ')' : ''}.`;
     }
-    case 'econ_unenrol': return `Dropped ${courseCode(action.courseId, cOpts)}. Sessions you earned are kept.`;
+    case 'econ_unenrol': return `Dropped ${courseCode(action.courseId, cOpts)}. Books you read for it are kept.`;
     case 'econ_page_buy': return Number.isInteger(meta?.page) ? `Inventory page ${pageLabel(meta.page)} unlocked.` : 'Inventory page unlocked.';
     case 'econ_destroy': return 'Destroyed.';
     case 'econ_unwear': return 'Taken off.';
@@ -99,8 +103,25 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
       ? `Visitors have no saved progress: sign up with any email to keep your ${moneyName} and items.`
       : `Visitors have no saved progress: sign in with your UNR e-mail to keep your ${moneyName} and items.`;
   };
+  const catalogOpts = () => ({ credits120: !!year?.credits120Active });
+  const guardOnline = () => { if (client.canAct) return true; toast('Not connected to the campus server right now.'); return false; };
+  const sent = (req, key) => { if (req == null && client.canAct && client.isBusy?.(key) && client.waiting) toast(WAIT_TEXT); return req; };
+  // the bookstore counter in the Joe, where a book with no course can be sold: the guide pin (no map marker of ECON's)
+  const JOE_PIN = 'econ-joe';
+  const showJoe = () => {
+    // the counter's own map place (src/main.js, ECON builds), else the Joe itself
+    const w = engine.world || api.world;
+    const title = 'Sell Skill Books at the bookstore counter';
+    const res = guideToPlace(api, ui, w, { id: JOE_PIN, place: 'Bookstore counter', title }) || guideToPlace(api, ui, w, { id: JOE_PIN, place: OWNER_ANSWERS.marketPlace, title });
+    if (!res) toast(`${OWNER_ANSWERS.marketPlace} is not on the map yet.`);
+    return res;
+  };
+  const reader = createReader({ client, layers, year, toast, autoFocus: () => !api.isMobile, guardOnline, sent, onShowJoe: showJoe });
   const inv = createInventory({
     client, layers, toast, reducedMotion, visitorNote,
+    readBook: (it, recheck) => reader.open(it, recheck),
+    bookHint: (it) => bookHint(client.state, yearView(year), it),
+    catalogOpts,
     // the hunt's finds in the Bag's one grid (finds.js): shown, never acted on
     finds: () => huntFinds(api),
     autoFocus: () => !api.isMobile,
@@ -140,6 +161,20 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
   // the dialogue, the Joe prompt and the dock card decide in turn within one frame (each may give way to the one
   // before it on a phone): a change in one re-decides the next at once
   const dock = createDock({ api, ui, engine, client, year, toast, doc, win, onDlg: () => market?.refresh?.() });
+
+  // the first-time books guide (guide.js): in the ECON column under the task dialogue, or at the top of the open Bag
+  const guideHud = doc.createElement('div');
+  guideHud.className = 'econ-guide-host is-hud';
+  guideHud.hidden = true;
+  dock.col.insertBefore(guideHud, dock.el);
+  const guide = createGuide({
+    client, year,
+    hosts: { hud: guideHud, bag: inv.guideHost },
+    bagOpen: () => inv.isOpen,
+    openBag: () => publicApi.openInventory(),
+    // the HUD card gives way to a modal, a busy HUD card and the task dialogue (the order of layers.js)
+    hidden: () => !client.active || layers.blocked || hudBusy(doc) || !dock.dlg.hidden,
+  });
 
   // the Market chunk: fetched once the server says the market is on (or read-only), never before
   let market = null;
@@ -184,11 +219,21 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
         return;
       }
       if (res.action?.t === 'econ_use') { inv.onUseResult(res); return; }
+      // a read: the bar as it is now, and "Course passed: +3 credits" for a course it passed (the server's answer)
+      if (res.action?.t === 'econ_read') { toast(readResultText(res, catalogOpts())); return; }
+      if (res.action?.t === 'econ_guide_done') return;
       toast(okText(res.action, res.meta, res, { credits120: !!year?.credits120Active }));
     }),
     // a counted class session gave a Book Chest (v3 D3): told once, when econ_state.lastSessionChest rises (client.js
     // takes the first value after a connect, a reconnect or a holder change as the baseline, so none of those toasts)
     client.on('session_chest', () => toast(SESSION_CHEST_TEXT)),
+    // a lesson gave Skill Books: told once, when econ_state.lastLessonBooks changes (the first one after a connect, a
+    // reconnect or a holder change is the baseline: a grant made while away shows only in the bar)
+    client.on('lesson_books', (g) => toast(lessonBooksText(g, catalogOpts(), LESSON_BOOKS))),
+    // another holder: a way to the Joe shown for the last one goes too
+    client.on('holder', () => {
+      try { if (String(api?.guide?.getPin?.()?.id || '') === 'quest:' + JOE_PIN) api.guide.clearPin?.(); } catch {}
+    }),
   ];
   // the Declare window or a class mini-game came up: ECON's windows close and the dock / prompt step aside at once
   // (the 4 Hz update below catches anything else). YEAR's own listeners show those modals first (installed earlier);
@@ -201,10 +246,13 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
     offs.push(year.on('error', (m) => {
       if (!client.active || !m) return;
       if (m.code === 'needs_pass' || m.code === 'not_enrolled') toast(errorText(m.code, { ...m, credits120: !!year?.credits120Active }));
+      // the course's lessons are all counted: the rest comes from reading (YEAR has no sentence for this code)
+      else if (m.code === 'lessons_done') toast(ERROR_TEXT.lessons_done);
     }));
   }
 
   const finds = watchFinds(api, inv); // the finds follow the hunt live
+  let guideAcc = 0;
   const prevUpdate = ui?.update;
   if (typeof prevUpdate === 'function') {
     ui.update = function (dt) {
@@ -212,6 +260,8 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
       finds.tick(dt);
       layers.sweep();
       dock.update(Number.isFinite(dt) ? dt : 0.016);
+      guideAcc += Number.isFinite(dt) ? dt : 0.016;
+      if (guideAcc >= 0.25) { guideAcc = 0; guide.render(); }
       market?.update(Number.isFinite(dt) ? dt : 0.016);
     };
   }
@@ -234,12 +284,14 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
     /** The Level-5 Declare window or a class mini-game shows: ECON opens nothing now. */
     get blocked() { return layers.blocked; },
     itemInfo,
-    _: { client, inv, dock, sections, layers, get market() { return market; } },
+    _: { client, inv, dock, sections, layers, reader, guide, get market() { return market; } },
     dispose() {
       disposed = true;
       market?.dispose();
       for (const off of offs) { try { off?.(); } catch {} }
       if (ui && ui.update !== prevUpdate) ui.update = prevUpdate;
+      guide.dispose();
+      reader.dispose();
       inv.dispose();
       dock.dispose();
       sections.dispose();

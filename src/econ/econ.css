@@ -3,7 +3,7 @@
    .unr-ui --panel-*), read here and never defined; the fallbacks are their values, for what ECON puts outside .unr-ui
    (the drag ghost on the page body). No textures, nothing blurred behind a panel. Ink and accent colours read the
    MMO shell's tokens (--m-*) with a fallback for a HUD without it. */
-.econ-inv, .econ-confirm, .econ-dock, .econ-task-dlg, .econ-ghost, .econ-plan-host, .econ-wear-host {
+.econ-inv, .econ-confirm, .econ-dock, .econ-task-dlg, .econ-ghost, .econ-plan-host, .econ-wear-host, .econ-guide-host {
   --e-ink: var(--m-ink, #f4f7fb); --e-dim: var(--m-dim, rgba(228, 235, 244, .72)); --e-bg: var(--panel-bg, rgba(11, 18, 30, .95));
   --e-bg-hi: var(--panel-bg-hi, rgba(11, 18, 30, .98)); --e-line: var(--panel-border, rgba(206, 220, 238, .24)); --e-acc: var(--m-acc, #8fc2ff); --e-gold: var(--m-gold, #f2cf88);
   --e-warn: var(--m-warn, #ffb3a3); --e-btn: var(--m-btn, rgba(255, 255, 255, .08)); --e-btn-hi: var(--m-btn-hi, rgba(255, 255, 255, .16));
@@ -66,11 +66,12 @@
 .econ-grid { display: grid; grid-template-columns: repeat(var(--econ-cols, 5), var(--e-slot)); gap: var(--e-gap); justify-content: center; }
 .econ-slot {
   position: relative; width: var(--e-slot); height: var(--e-slot); padding: 0; display: grid; place-items: center;
-  background: rgba(255, 255, 255, .05); border: 1px solid var(--e-line); border-radius: calc(var(--e-rs) - 2px);
+  background: color-mix(in srgb, var(--e-bg-hi) 95%, #fff); border: 1px solid var(--e-line); border-radius: calc(var(--e-rs) - 2px);
   color: var(--econ-c, var(--e-ink)); cursor: pointer; touch-action: pan-y; -webkit-touch-callout: none;
 }
-.econ-slot.is-empty { cursor: default; background: rgba(255, 255, 255, .025); }
-.econ-slot:not(.is-empty):hover { background: rgba(255, 255, 255, .11); }
+/* a slot is the panel's own colour (--panel-bg-hi) lifted a touch, one flat fill: the scene never shows through it */
+.econ-slot.is-empty { cursor: default; background: color-mix(in srgb, var(--e-bg-hi) 97.5%, #fff); }
+.econ-slot:not(.is-empty):hover { background: color-mix(in srgb, var(--e-bg-hi) 89%, #fff); }
 .econ-slot.is-sel { border-color: var(--e-acc); box-shadow: 0 0 0 2px color-mix(in srgb, var(--e-acc) 50%, transparent); }
 .econ-slot.is-bound::after { content: ''; position: absolute; left: 4px; top: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--e-dim); }
 .econ-ico { width: 70%; height: 70%; display: block; pointer-events: none; }
@@ -730,3 +731,45 @@ body.econ-dragging .econ-wear-slot:not(.is-later) { border-color: var(--e-acc); 
 @media (min-height: 521px) and (max-width: 520px), (orientation: portrait) and (max-width: 520px) {
   .unr-ui.compact:not(.is-mobile):has(.xmas-prompt:not([hidden])) .ui-hud:not(.has-dlg, .has-modal, .chat-typing, .mmo-has-win, .yr-has-modal) .econ-col { --econ-floor4: calc(var(--sab, 0px) + 294px); }
 }
+
+/* ---------- Skill Books count toward courses: bars, the Read dialog, the guide, the Bag's rule of books ----------
+   Every part here wraps inside the box it stands in (min-width 0, wrapping text); nothing is placed by measuring. */
+.econ-bookbar { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .12); overflow: hidden; min-width: 0; }
+.econ-bookbar i { display: block; height: 100%; background: var(--m-xp, linear-gradient(90deg, #6fb2ff, #a7e0ff)); }
+.econ-plan-loop { margin: 0 0 8px; color: var(--e-dim); font-size: 11.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.econ-course.is-books { display: grid; grid-template-columns: minmax(0, 1fr) minmax(84px, 112px) auto; align-items: center; column-gap: 8px; }
+.econ-course.is-books .econ-course-s:empty { display: none; }
+.econ-course-books { display: grid; gap: 3px; min-width: 0; }
+.econ-course-books .econ-course-info { text-align: left; max-width: none; white-space: nowrap; }
+.econ-course-t .econ-course-why { text-align: left; max-width: none; }
+.econ-course.is-dim { opacity: .62; }
+.econ-course.is-dim .econ-bookbar i { background: var(--e-dim); }
+/* the Read dialog: the course line and its bar after this book; several courses are a radio list */
+.econ-read-t, .econ-read-opt-t { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.econ-read-line { font: 600 14px/1.3 var(--e-head); }
+.econ-read-title { color: var(--e-dim); font-size: 12px; }
+.econ-read-opts { display: grid; gap: 6px; max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; }
+.econ-read-opt { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; padding: 8px 10px; border: 1px solid var(--e-line); border-radius: var(--e-rs); cursor: pointer; }
+.econ-read-opt:has(input:checked) { border-color: var(--e-acc); background: rgba(143, 194, 255, .08); }
+.econ-read-opt input { margin: 3px 0 0; accent-color: var(--e-acc); }
+.econ-confirm-acts { flex-wrap: wrap; }
+/* the first-time guide: a card in the ECON column (whole, or not seen: the column clips), or a block atop the Bag */
+.econ-guide-host[hidden] { display: none; }
+.econ-guide {
+  display: grid; gap: 4px; padding: 10px 12px; color: var(--e-ink); font-family: var(--e-font); min-width: 0; overflow-wrap: anywhere;
+  background: var(--e-bg); border: 1px solid var(--e-line); border-left: 3px solid var(--e-gold); border-radius: var(--e-rs); box-shadow: var(--e-shadow);
+}
+.econ-guide.is-in-bag { box-shadow: none; background: rgba(242, 207, 136, .07); }
+.econ-guide-k { color: var(--e-gold); font-size: 11px; }
+.econ-guide-t { font: 600 13.5px/1.3 var(--e-head); }
+.econ-guide-line { font-size: 12.5px; font-weight: 600; }
+.econ-guide-p { margin: 0; color: var(--e-dim); font-size: 12px; line-height: 1.35; }
+.econ-guide-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 2px; }
+.econ-guide-acts .econ-btn { min-height: 30px; padding: 5px 12px; font-size: 12.5px; }
+/* the Bag: the rule of books when it is empty, the footer "?", the tooltip's lines */
+.econ-bag-hint { margin: 0; color: var(--e-dim); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.econ-bag-hint[hidden] { display: none; }
+.econ-help { min-width: 34px; padding-left: 0; padding-right: 0; font-weight: 700; }
+.econ-tip-where { color: #ffe2a6; }
+.econ-tip-loop { color: var(--e-dim); }
+.compact .econ-guide-acts .econ-btn { min-height: 40px; }

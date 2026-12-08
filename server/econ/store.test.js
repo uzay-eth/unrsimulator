@@ -1742,7 +1742,7 @@ test('paid status (c): a paid guest that spent everything still carries (its gra
   for (const it of c.items(g)) assert.equal(c.econ.destroy(g, it.id, it.qty).ok, true);
   // Spent on nothing that lasts (a bought page would carry, below): an admin takes the Wolf Bucks.
   assert.equal(adjust(c.year, c.econ, g, { silver: -c.econ.stateOf(g).silver }, 'test: spent', c.now()).ok, true);
-  assert.deepEqual({ ...c.econ.stateOf(g), rev: 0 }, { rev: 0, silver: 0, pages: 1, items: [], passes: {}, enrol: [], tasksDone: 0 });
+  assert.deepEqual({ ...c.econ.stateOf(g), rev: 0 }, { rev: 0, silver: 0, pages: 1, items: [], passes: {}, enrol: [], tasksDone: 0, progress: {}, guideDone: false });
   // The account's own completion and starter, before the merge (every completion inside YEAR's merge is the
   // merge's), paid; the empty guest blocks nothing.
   const paid = c.econ.courseReward(acc, 'econ-1');

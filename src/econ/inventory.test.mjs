@@ -1,6 +1,8 @@
 // Inventory window: grid from state, right-click / long-press use, tap action row, drag / merge / split, keyboard,
 // page II lock, chest opening toast.
 import test from 'node:test';
+import { BOOK_LOOP_TEXT } from '../../shared/econ.js';
+const LOOP = '. ' + BOOK_LOOP_TEXT; // the chest result card ends with the rule of books
 import assert from 'node:assert/strict';
 import { createInventory, OPEN_ANIM_MS, openedText } from './inventory.js';
 import { createLayers } from './layers.js';
@@ -182,7 +184,7 @@ test('phone: a tap selects and shows the action row (Use / Destroy); Destroy ask
   assert.equal(t.net.of('econ_use').length, 0, 'a tap does not use');
   assert.equal(t.inv._.act.hidden, false);
   assert.match(t.inv._.act.textContent, /Nursing Skill Book ×5/);
-  assert.match(t.inv._.act.textContent, /Read: \+1 Nursing class pass/);
+  assert.match(t.inv._.act.textContent, /Read: \+1 book read for a Nursing course/);
   assert.equal(t.inv._.actUse.textContent, 'Read');
   assert.ok(t.slot(3).classList.contains('is-sel'));
   t.inv._.actUse.click();
@@ -295,7 +297,7 @@ test('opening a chest: lid animation for 600 ms, then a toast lists what came ou
   assert.ok(t.slot(0).classList.contains('is-opening'));
   assert.deepEqual(t.toasts, []);
   t.advance(OPEN_ANIM_MS);
-  assert.deepEqual(t.toasts, ['Opened Book Chest: 2× Nursing Skill Book, 1× English Skill Book']);
+  assert.deepEqual(t.toasts, ['Opened Book Chest: 2× Nursing Skill Book, 1× English Skill Book' + LOOP]);
   assert.ok(!t.slot(0).classList.contains('is-opening'));
   assert.equal(openedText([{ kind: 'wear.top.tahoe-ember', qty: 1 }]), '1× Tahoe Ember Coat');
 
@@ -303,7 +305,7 @@ test('opening a chest: lid animation for 600 ms, then a toast lists what came ou
   const req2 = r.client.use(11, { slot: 0, kind: 'chest.book' });
   r.net.recv({ t: 'econ_result', req: req2, ok: true, opened: [{ kind: 'book.cse', qty: 1 }] });
   assert.ok(!r.slot(0).classList.contains('is-opening'));
-  assert.deepEqual(r.toasts, ['Opened Book Chest: 1× CSE Skill Book']);
+  assert.deepEqual(r.toasts, ['Opened Book Chest: 1× CSE Skill Book' + LOOP]);
 });
 
 test('the chest lid plays its full 600 ms although the econ_state that follows repaints the grid', () => {
@@ -321,7 +323,7 @@ test('the chest lid plays its full 600 ms although the econ_state that follows r
   t.advance(1);
   assert.ok(!t.slot(0).classList.contains('is-opening'));
   assert.equal(t.slot(0).querySelector('.econ-qty'), null, 'then repainted from the new state (one chest: no count)');
-  assert.deepEqual(t.toasts, ['Opened Book Chest: 1× CSE Skill Book']);
+  assert.deepEqual(t.toasts, ['Opened Book Chest: 1× CSE Skill Book' + LOOP]);
 });
 
 test('one grid: the head has the title and no tabs; Sort sends econ_sort', () => {

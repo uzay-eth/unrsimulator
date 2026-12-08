@@ -127,7 +127,9 @@ test('no ECON HUD part is placed by script: the column, the card, the dialogue a
       assert.equal(dock.el.parentNode, dock.col, 'the card is in the column');
       if (!prompt.hidden) {
         assert.equal(prompt.parentNode, dock.col, 'the prompt is in the column');
-        assert.deepEqual([...dock.col.children], [dock.dlg, dock.el, prompt], 'under the card');
+        // the books guide's HUD place stands between the dialogue and the card (install.js); compared by identity
+        const kids = [...dock.col.children], guideHud = dock.col.querySelector('.econ-guide-host');
+        assert.ok(guideHud && kids.length === 4 && kids[0] === dock.dlg && kids[1] === guideHud && kids[2] === dock.el && kids[3] === prompt, 'under the card');
       }
       assert.equal(dock.col.parentNode, t.hud, 'the column is in .ui-hud');
       assert.equal(dock.dlg.parentNode, dock.col, 'the dialogue is the slot\'s first part');
@@ -184,7 +186,8 @@ for (const o of [...ORIENT, NARROW_DESK]) {
     assert.equal(dockGivesWay({ doc: t.doc, win: t.win, compact: o.compact }), false);
     assert.deepEqual(t.shown(), { dock: true, dlg: false, prompt: true }, 'both: one column, the prompt under the card');
     assert.equal(t.prompt.parentNode, t.dock.col);
-    assert.deepEqual([...t.dock.col.children], [t.dock.dlg, t.dock.el, t.prompt]);
+    const kids = [...t.dock.col.children], guideHud = t.dock.col.querySelector('.econ-guide-host');
+    assert.ok(guideHud && kids.length === 4 && kids[0] === t.dock.dlg && kids[1] === guideHud && kids[2] === t.dock.el && kids[3] === t.prompt, 'dialogue, guide, card, prompt');
     // and walks on: the prompt goes, the card stays
     t.atJoe(false);
     t.tick();

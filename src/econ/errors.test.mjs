@@ -30,7 +30,7 @@ test('every protocol error code has its own plain-English text', () => {
   assert.match(errorText('prereq_required', { courseId: 'cse-3', credits120: false }), /Finish CSE 2/);
   assert.match(errorText('prereq_required', { courseId: 'cse-3', credits120: true }), /Finish CS 302/);
   assert.match(errorText('prereq_required', { courseId: 'cse-3' }), DEFAULT_CREDITS_120 ? /Finish CS 302/ : /Finish CSE 2/);
-  assert.match(errorText('no_use', { reason: 'enough_passes' }), /enough passes/);
+  assert.match(errorText('no_use', { reason: 'enough_passes' }), /enough of these books/);
   assert.equal(errorText('something_new'), ERROR_TEXT.internal);
 });
 

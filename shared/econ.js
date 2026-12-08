@@ -1,7 +1,7 @@
 // Shared economy catalogue, chest rolls, market integer math, and study-task pools.
 // Plain data and pure functions. Every random choice takes an injected rng(n) → integer in [0, n).
 // No Math.random. Money amounts are integers (Wolf Bucks; internal keys keep the name `silver`).
-import { DEPARTMENTS, DEPARTMENT_IDS, COURSES, courseById, renoDayKey } from './academics.js';
+import { BOOKS_PER_COURSE, DEPARTMENTS, DEPARTMENT_IDS, COURSES, courseById, departmentById, renoDayKey } from './academics.js';
 
 // COURSES / DEPARTMENTS are the academic catalogue skill books sit on. Books are per department (one kind covers
 // every course of that department), so the roll functions do not read courses. Every count here comes from the
@@ -45,8 +45,16 @@ export const TASK_MIN_GAP_MS = 20000;
 /** Task claims per Reno day that also pay TASK_REWARD.silver and .xp; every claim pays the chest (spec D2). */
 export const TASK_BONUS_PER_DAY = 3;
 export const TASK_REWARD = Object.freeze({ chests: 1, silver: 25, xp: 20 });
-/** Every counted class session of a declared holder (spec D3). */
+/**
+ * @deprecated The session Book Chest is gone: a counted lesson gives LESSON_BOOKS instead. Kept for older callers; the
+ * server grants no session chest.
+ */
 export const SESSION_CHEST = Object.freeze({ chests: 1 });
+/** Bound Skill Books of the course's department that every counted lesson gives (any holder, declared or not). */
+export const LESSON_BOOKS = 3;
+/** The rule in one sentence, shown wherever books appear. */
+export const BOOK_LOOP_TEXT = 'Study tasks and lessons give Book Chests and Skill Books. Read a Skill Book and it counts for your course in that department. 20 books read = course passed (+3 credits).';
+export { BOOKS_PER_COURSE };
 export const COURSE_REWARD = Object.freeze({ silver: 100, boxes: 1 });
 export const STARTER_GRANT = Object.freeze({ chests: 2, silver: 100 });
 export const WELCOME_SILVER = 100;
@@ -191,12 +199,14 @@ export function wearItems(rarity) {
   return WEAR_BY_RARITY[rarity] || [];
 }
 
+/** Books per Book Chest: 2, 3 or 4 at 30/40/30 (mean 3.0). */
 export const BOOK_COUNT_WEIGHTS = Object.freeze([
-  Object.freeze([1, 55]),
   Object.freeze([2, 30]),
-  Object.freeze([3, 15]),
+  Object.freeze([3, 40]),
+  Object.freeze([4, 30]),
 ]);
-export const NEED_SHARE_PERMILLE = 500;
+/** Share of a chest's picks drawn from the need list (per mille). */
+export const NEED_SHARE_PERMILLE = 800;
 export const CLOTHING_BONUS = Object.freeze({ rarePer10000: 50, uncommonPer10000: 400 });
 export const BOX_RARITY_WEIGHTS = Object.freeze([
   Object.freeze(['common', 70]),
@@ -234,6 +244,7 @@ function heldCount(map, deptId) {
 }
 
 /**
+ * @deprecated The class-pass need rule (the dormant book gate); the server uses bookNeed().
  * Need weights are sessions still short of passes and books, per department.
  * Pity fires when the holder has nothing they can use for a course they could attend now.
  * `enrolled[].attendable` is the server's answer from YEAR's read-only start check (spec D4); ECON keeps no copy of
@@ -275,6 +286,73 @@ export function computeNeed({ enrolled, passes, books } = {}) {
     pity = fillPity(open);
   }
   return { need, pity };
+}
+
+/**
+ * Need and pity for the books-pass-courses rule. `courses` are the holder's read targets ({ deptId, books }: books read
+ * for that course); `books` is {deptId: held}. A department's room is BOOKS_PER_COURSE minus the most-read target of
+ * it that still has room (a department with several targets counts once). A department's pull is
+ * max(room, BOOKS_PER_COURSE + 1 − room): a fresh course and a nearly finished one weigh the most, so the last few books
+ * of a course are not drowned out by newer courses. Need weight = pull − books of the department held, and 0 once the
+ * books held cover the room. Pity: when no department with room has a book held, the first pick comes from those
+ * departments (weight = pull).
+ * @returns {{ need: Record<string, number>, pity: Record<string, number> | null }}
+ */
+export function bookNeed({ courses, books } = {}) {
+  const roomByDept = new Map();
+  for (const c of Array.isArray(courses) ? courses : []) {
+    if (!c || typeof c.deptId !== 'string' || !c.deptId) continue;
+    const room = BOOKS_PER_COURSE - Math.min(BOOKS_PER_COURSE, asCount(c.books));
+    if (room <= 0) continue;
+    const prev = roomByDept.get(c.deptId);
+    if (prev === undefined || room < prev) roomByDept.set(c.deptId, room);
+  }
+  const pull = (room) => Math.max(room, BOOKS_PER_COURSE + 1 - room);
+  const need = {};
+  for (const [deptId, room] of roomByDept) {
+    const held = heldCount(books, deptId);
+    if (held < room) need[deptId] = pull(room) - held;
+  }
+  let pity = null;
+  if (roomByDept.size > 0 && ![...roomByDept.keys()].some((d) => heldCount(books, d) > 0)) {
+    pity = {};
+    for (const [deptId, room] of roomByDept) pity[deptId] = pull(room);
+  }
+  return { need, pity };
+}
+
+/**
+ * The courses a Skill Book of `deptId` can be read for, in default-pick order (most books read, then lowest tier, then
+ * course id). `list` is the department's catalogue (coursesForDepartment with the server's catalogue switch);
+ * `completed` the finished course ids; `progress` {courseId: books read}. Declared holders read only for an enrolled
+ * course (`enrolled`: course ids); undeclared holders for any unlocked course of the department (unfinished, its
+ * prerequisite finished). Each entry: { courseId, tier, books, full } (full: BOOKS_PER_COURSE reached).
+ */
+export function bookTargets({ list, declared, enrolled, completed, progress } = {}) {
+  const done = completed instanceof Set ? completed : new Set(Array.isArray(completed) ? completed : []);
+  const enrolledSet = new Set(Array.isArray(enrolled) ? enrolled : []);
+  const out = [];
+  for (const c of Array.isArray(list) ? list : []) {
+    if (!c || done.has(c.id)) continue;
+    if (c.prereq && !done.has(c.prereq)) continue;
+    if (declared && !enrolledSet.has(c.id)) continue;
+    const books = Math.min(BOOKS_PER_COURSE, asCount(progress?.[c.id]));
+    out.push({ courseId: c.id, tier: Number(c.tier) || 0, books, full: books >= BOOKS_PER_COURSE });
+  }
+  out.sort((a, b) => b.books - a.books || a.tier - b.tier || (a.courseId < b.courseId ? -1 : a.courseId > b.courseId ? 1 : 0));
+  return out;
+}
+
+/** The server's default target among bookTargets() entries: the first that is not full, or null. */
+export function defaultBookTarget(targets) {
+  return (Array.isArray(targets) ? targets : []).find((t) => t && !t.full) || null;
+}
+
+/** The answer text for a book with no course to read it for (`no_course`). */
+export function noCourseText(deptId) {
+  const dept = departmentById(deptId);
+  const name = dept ? dept.name : 'matching';
+  return `Enrol in a ${name} course to read this, or sell it at the bookstore counter in the Joe.`;
 }
 
 function weightPairs(weights) {
@@ -333,6 +411,7 @@ export function rollClothingBox({ rng }) {
   return [{ id: pool[rng(pool.length)].id, qty: 1 }];
 }
 
+/** @deprecated The class-pass read rule (the dormant book gate). Books now count for courses (bookTargets). */
 export function canRead({ enrolled, grandfathered, sessionsLeft, passes } = {}) {
   if (!enrolled) return { ok: false, reason: 'not_enrolled' };
   if (grandfathered) return { ok: false, reason: 'grandfathered' };

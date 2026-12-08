@@ -40,7 +40,11 @@ test('differential: the fixed histories (seed 31488, the market, faults at every
     'live join fault: a read before the transaction, not joined', 'live join fault: no read left to fail, joined',
     "live midnight at Joe's", "live midnight at Joe's: pushed", "live midnight at Joe's: a new week",
     'live claim too soon after a setback'];
-  for (const k of [...r24, ...r25]) assert.ok(stats[k] > 0, `no fixed history reached: ${k}`);
+  // Books that pass courses: the launch pass, a read that completes a course, a merge whose summed books complete one.
+  const books = ['live books launch pass', 'live read completed a course', 'live merge completed a course on summed books',
+    'live read', 'offline read completed a course', 'live pass converted to books', 'live pass refunded as books',
+    'live lesson enrolled its course', 'live lesson did not enrol: load_full'];
+  for (const k of [...r24, ...r25, ...books]) assert.ok(stats[k] > 0, `no fixed history reached: ${k}`);
 });
 
 test(`differential: ${HISTORIES} generated histories (seeds ${SEED0}..${SEED0 + HISTORIES - 1}${FULL ? ', ECON_DIFF_FULL=1' : ', the default sample'}) agree down every path variant and match the exact oracle`, async (t) => {

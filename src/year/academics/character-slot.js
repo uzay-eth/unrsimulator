@@ -12,6 +12,7 @@ import {
   STANDINGS, courseById, departmentById, formatCourseLabel, hexColor,
 } from '../../../shared/academics.js';
 import { canEnroll, enrollFor } from './declare-gate.js';
+import { ECON_BUILD } from '../../econ/build-flag.js';
 
 export function mountCharacterSlot({ api, client, openDepartments, guideToAdvisor }) {
   const mountedContainers = new Set();
@@ -129,7 +130,8 @@ export function mountCharacterSlot({ api, client, openDepartments, guideToAdviso
     const commonReq = inProgress.length > 0 && inProgress.every((x) => x.req === inProgress[0].req)
       ? inProgress[0].req
       : null;
-    if (inProgress.length > 0) {
+    // ECON builds: ECON's degree plan section shows each course's books-read bar, so YEAR's session list steps aside
+    if (!(ECON_BUILD && econPlanActive) && inProgress.length > 0) {
       const progBox = h('div', 'yr-inprog');
       const reqTag = commonReq ? `${commonReq}/${commonReq} + quest done` : 'sessions + quest done';
       progBox.append(h('div', 'yr-inprog-title', `In-progress courses (+${COURSE_CREDITS} credits when ${reqTag})`));
@@ -154,7 +156,9 @@ export function mountCharacterSlot({ api, client, openDepartments, guideToAdviso
     let noteText = visitor ? vTitle : data.note;
     if (!visitor && data.credits === 0 && inProgress.length > 0 && dept) {
       const reqLabel = commonReq ? `${commonReq}/${commonReq} sessions` : 'all required sessions';
-      noteText = `Each class session grants +${SERVER_XP_RULES.sessionXp} XP. Credits (+${COURSE_CREDITS} cr per course) are awarded once a course reaches ${reqLabel} plus its linked campus quest.`;
+      noteText = ECON_BUILD && api?.econ?.active
+        ? `Each class session grants +${SERVER_XP_RULES.sessionXp} XP and Skill Books. Credits (+${COURSE_CREDITS} cr per course) come at ${api.econ.state?.booksPerCourse || 20} books read for the course.`
+        : `Each class session grants +${SERVER_XP_RULES.sessionXp} XP. Credits (+${COURSE_CREDITS} cr per course) are awarded once a course reaches ${reqLabel} plus its linked campus quest.`;
     } else if (!visitor && client.advisorActive) {
       if (!dept && data.canDeclare) {
         noteText = 'Level 5 reached — visit your Academic Advisor at the Pennington Student Achievement Center to declare your major.';
@@ -167,6 +171,12 @@ export function mountCharacterSlot({ api, client, openDepartments, guideToAdviso
             : `Senior standing reached (90+ credits) — earn ${data.creditsToNext} more credit${data.creditsToNext === 1 ? '' : 's'} to reach Graduation.`)
           : 'Senior standing reached (90+ credits). Visit your Academic Advisor at the Pennington Student Achievement Center to switch majors anytime.';
       }
+    }
+    if (ECON_BUILD && api?.econ?.active && !visitor && noteText === data.note) {
+      // ECON builds: a course passes at its books read, not at sessions and a linked quest (the same values as data.note)
+      const per = api.econ.state?.booksPerCourse || 20;
+      if (dept && data.nextStanding) noteText = `Complete department courses (${per} Skill Books read = +${COURSE_CREDITS} cr each) for ${data.creditsToNext} more credit${data.creditsToNext === 1 ? '' : 's'} to reach ${data.nextStanding}.`;
+      else if (!dept && !data.canDeclare) noteText = `Complete department courses (${per} Skill Books read = +${COURSE_CREDITS} cr once each). Reach Level ${data.declareMinLevel} to declare a department.`;
     }
     wrap.append(h('p', 'yr-acad-note', noteText));
 

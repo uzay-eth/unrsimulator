@@ -11,6 +11,7 @@ import {
   QUEST_REWARDS, SERVER_XP_RULES, SESSIONS_PER_COURSE, activeCourseForDepartment, courseById,
   departmentById, evaluateDegreePlan, formatCourseLabel, formatDeclareLockLabel, hexColor,
 } from '../../../shared/academics.js';
+import { ECON_BUILD } from '../../econ/build-flag.js';
 
 const PROXIMITY_PAD_M = 18;
 
@@ -321,7 +322,9 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
         const qName = infoCourse.quest?.title || c.questId;
         const qStatus = infoCourse.questDone ? 'Quest done ✓' : `Quest: ${qName}`;
         const dayHint = infoCourse.doneToday && infoCourse.sessionsDone < infoCourse.sessionsRequired ? ' · done today (return tomorrow)' : '';
-        courseLine.textContent = `${cLabel} · ${infoCourse.sessionsDone}/${infoCourse.sessionsRequired} sessions${dayHint} · ${qStatus} (+${c.credits} cr at ${infoCourse.sessionsRequired}/${infoCourse.sessionsRequired})`;
+        courseLine.textContent = ECON_BUILD && api?.econ?.active
+          ? `${cLabel} · ${infoCourse.sessionsDone}/${infoCourse.sessionsRequired} sessions${dayHint} · +${c.credits} cr at ${api.econ.state?.booksPerCourse || 20} Skill Books read`
+          : `${cLabel} · ${infoCourse.sessionsDone}/${infoCourse.sessionsRequired} sessions${dayHint} · ${qStatus} (+${c.credits} cr at ${infoCourse.sessionsRequired}/${infoCourse.sessionsRequired})`;
       }
       banner.append(courseLine);
     }
@@ -332,13 +335,18 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
     if (infoCourse && !infoCourse.course) {
       acts.append(h('span', 'yr-declared-tag', 'All courses done'));
     } else if (infoCourse?.blockReason === 'needs_quest_only' && infoCourse.quest) {
-      const qBtn = h('button', 'yr-btn yr-btn-sec', `Guide to quest: ${infoCourse.quest.title}`);
+      // ECON builds: the lessons are done and the course passes at its Skill Books read; the campus quest is optional
+      const qBtn = h('button', 'yr-btn yr-btn-sec', ECON_BUILD && api?.econ?.active
+        ? `Optional quest: ${infoCourse.quest.title}`
+        : `Guide to quest: ${infoCourse.quest.title}`);
       qBtn.type = 'button';
       qBtn.addEventListener('click', () => {
         qBtn.blur();
         guidedQuestId = infoCourse.quest.id;
         const res = guideToPlace(api, ui, engine.world, infoCourse.quest);
-        if (res) toast(`Guided to ${infoCourse.quest.place} to complete ${infoCourse.quest.title} (+${infoCourse.course.credits} cr for ${infoCourse.course.title}).`);
+        if (res) toast(ECON_BUILD && api?.econ?.active
+          ? `Guided to ${infoCourse.quest.place} for ${infoCourse.quest.title} (optional: ${infoCourse.course.title} passes at ${api.econ.state?.booksPerCourse || 20} Skill Books read).`
+          : `Guided to ${infoCourse.quest.place} to complete ${infoCourse.quest.title} (+${infoCourse.course.credits} cr for ${infoCourse.course.title}).`);
       });
       acts.append(qBtn);
     } else {
@@ -467,7 +475,9 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
     const body = h('div', 'yr-dir-body allow-scroll');
     const curDept = departmentById(st.department);
     const intro = h('p', 'yr-dir-intro');
-    const dailyNote = client.noDailyCapActive
+    const dailyNote = ECON_BUILD && api?.econ?.active
+      ? `Read Skill Books for your courses: ${api.econ.state?.booksPerCourse || 20} books read = course passed (+${COURSE_CREDITS} credits).`
+      : client.noDailyCapActive
       ? `No daily session cap — complete ${SESSIONS_PER_COURSE} sessions + linked quest = +${COURSE_CREDITS} credits once per course${st.todaySessions > 0 ? ` (${st.todaySessions} session${st.todaySessions === 1 ? '' : 's'} today)` : ''}.`
       : `Sessions today: ${st.todaySessions}/${st.maxDailySessions || MAX_DAILY_SESSIONS} (max 1/course/day, ${SESSIONS_PER_COURSE} real days + linked quest = +${COURSE_CREDITS} credits once per course).`;
     if (visitor) {
@@ -570,7 +580,9 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
       const courseMeta = visitor
         ? `Starter course: ${cLabel || d.classTitle}`
         : infoC?.course
-        ? `${cLabel} (${infoC.sessionsDone}/${infoC.sessionsRequired} sessions${infoC.doneToday ? ', done today' : ''} · ${infoC.questDone ? 'Quest ✓' : `Quest: ${infoC.quest?.title || infoC.course.questId}`})`
+        ? (ECON_BUILD && api?.econ?.active
+          ? `${cLabel} (${infoC.sessionsDone}/${infoC.sessionsRequired} sessions${infoC.doneToday ? ', done today' : ''})`
+          : `${cLabel} (${infoC.sessionsDone}/${infoC.sessionsRequired} sessions${infoC.doneToday ? ', done today' : ''} · ${infoC.questDone ? 'Quest ✓' : `Quest: ${infoC.quest?.title || infoC.course.questId}`})`)
         : `All ${infoC?.totalForDept || 4} courses complete ✓`;
       left.append(
         titleLine,
@@ -637,7 +649,7 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
       } else if (m.state === 'completed') {
         const left = m.sessionsDone && m.sessionsRequired ? Math.max(0, m.sessionsRequired - m.sessionsDone) : 0;
         const prog = m.sessionsDone && m.sessionsRequired
-          ? ` (${m.sessionsDone}/${m.sessionsRequired} sessions${left > 0 ? ` — ${left} more for +${COURSE_CREDITS} cr` : ''})`
+          ? ` (${m.sessionsDone}/${m.sessionsRequired} sessions${!(ECON_BUILD && api?.econ?.active) && left > 0 ? ` — ${left} more for +${COURSE_CREDITS} cr` : ''})`
           : '';
         toast(`Session complete: ${name}${prog} (+${m.xp} XP)`);
       } else if (m.state === 'cancelled') {

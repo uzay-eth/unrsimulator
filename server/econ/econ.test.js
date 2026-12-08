@@ -15,6 +15,8 @@ import { loadYearCampus } from '../year/campus.js';
 import { attachYear } from '../year/index.js';
 import { DEFAULT_WEAR_COLOR, attachEcon } from './index.js';
 import { econSchemaStatus, openEconStore } from './store.js';
+import { BOOKS_PER_COURSE as BOOKS_TO_PASS } from '../../shared/academics.js';
+import { giveBooks, readLastBook } from './testdata/books.mjs';
 import { bootYearEcon } from './boot.js';
 import { openYearStore } from '../year/store.js';
 import { openStore } from '../chat/store.js';
@@ -142,13 +144,51 @@ function declare(ctx, holderId, deptId = 'cse') {
   return r;
 }
 
+/** ECON's tables exist on this YEAR database (books read can be given). */
+const hasBooks = (db) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'econ_progress'").get();
+/**
+ * Before a course's last lesson: with ECON's book rule a course passes at 20 books read, so 19 are given here (a
+ * ledger-backed progress row); the 20th is read after the lessons (passByRead), the completion inside that read.
+ */
+function booksBeforeLast(db, holderId, courseId) {
+  if (hasBooks(db)) giveBooks(db, holderId, courseId, BOOKS_TO_PASS - 1);
+}
+
+/**
+ * After a course's lessons: unless YEAR already completed it (ECON off or the dormant gate keep the sessions rule), the
+ * 20th book is read through the store's read path and must pass the course. -> the read's result, or null
+ */
+function passByRead(ys, es, holderId, courseId, at) {
+  if (ys.stateOf(holderId).coursesCompleted.includes(courseId)) return null;
+  assert.ok(es, `ECON's store to read the 20th book of ${courseId}`);
+  // A declared player reads only for an enrolled course: one who took the lessons without enrolling enrols now.
+  if (ys.stateOf(holderId).department && !es.enrolled(holderId).some((e) => e.courseId === courseId)) {
+    const e = es.enrol(holderId, courseId);
+    assert.equal(e.ok, true, `enrol ${courseId}: ${e.code}`);
+  }
+  const r = readLastBook(es, holderId, courseId, at);
+  assert.equal(r.ok, true, `20th book of ${courseId}: ${r.code}`);
+  assert.ok(r.completed.some((c) => c.courseId === courseId), `${courseId} passed on its 20th book`);
+  return r;
+}
+
+/** The dormant book gate: one class pass of `deptId` for an enrolled holder (a book granted and read). */
+function passFor(ctx, holderId, deptId) {
+  const es = ctx.econ.store;
+  es.grant(holderId, 'book.' + deptId, 1, { ledgerKind: 'admin', system: true });
+  const book = es.stateOf(holderId).items.find((i) => i.kind === 'book.' + deptId);
+  assert.equal(es.readBook(holderId, book.id, { enrolled: true, sessionsLeft: 4 }).ok, true);
+}
+
 function completeCourse(ctx, holderId, courseId, fromDay = 1) {
   const c = courseById(courseId);
   ctx.year.store.grantDeed(holderId, 'q:' + c.questId, 0, 0, ctx.clock);
   for (let d = 0; d < c.sessionsRequired; d++) {
+    if (d === c.sessionsRequired - 1) booksBeforeLast(ctx.year.store.db, holderId, courseId);
     const r = ctx.year.store.recordCourseSession(holderId, courseId, 0, T0 + (fromDay + d) * DAY);
     assert.equal(r.ok, true, `session ${d} of ${courseId}: ${r.code}`);
   }
+  passByRead(ctx.year.store, ctx.econ?.store, holderId, courseId, T0 + (fromDay + c.sessionsRequired - 1) * DAY);
 }
 
 /**
@@ -662,7 +702,7 @@ test('a guest\'s paid page II survives sign-in (6.1): the account gets 2 pages; 
   }
 });
 
-test('open a chest with pity (seeded rng), read a book into a pass, no_use reasons', async () => {
+test('open a chest with pity (seeded rng), read a book into its course, no_course and bad_args refusals', async () => {
   const ctx = await startServer({ rng: (n) => n - 1 }); // always the last option: no pity luck, no clothing bonus
   try {
     const c = await ctx.client();
@@ -674,45 +714,45 @@ test('open a chest with pity (seeded rng), read a book into a pass, no_use reaso
     assert.equal(chest.qty, 2);
     const r = await send(c, { t: 'econ_use', itemId: chest.id });
     assert.equal(r.ok, true, r.code);
-    // rng max: 3 books; the first is the pity book (cse, the only attendable-today course), the rest uniform (last dept).
-    assert.deepEqual(r.opened, [{ kind: 'book.cse', qty: 1 }, { kind: 'book.journalism', qty: 2 }]);
+    // rng max: 4 books; the first is the pity book (cse, the only course with room), the rest uniform (last dept).
+    assert.deepEqual(r.opened, [{ kind: 'book.cse', qty: 1 }, { kind: 'book.journalism', qty: 3 }]);
     st = await stateAfter(c, st.rev);
     assert.equal(qtyOf(st, 'chest.book'), 1);
 
     const cseBook = itemsOf(st, 'book.cse')[0];
     const read = await send(c, { t: 'econ_use', itemId: cseBook.id });
     assert.equal(read.ok, true, read.code);
+    assert.equal(read.courseId, 'cse-1');
+    assert.equal(read.books, 1);
     st = await stateAfter(c, st.rev);
-    assert.deepEqual(st.passes, { cse: 1 });
+    assert.deepEqual(st.progress, { 'cse-1': 1 });
+    assert.deepEqual(st.passes, {});
     assert.equal(qtyOf(st, 'book.cse'), 0);
 
     const jBook = itemsOf(st, 'book.journalism')[0];
     assert.deepEqual(await send(c, { t: 'econ_use', itemId: jBook.id, req: 'noUseReq01' }), {
-      t: 'econ_result', req: 'noUseReq01', ok: false, code: 'no_use', reason: 'not_enrolled', kind: 'book.journalism', deptId: 'journalism',
+      t: 'econ_result', req: 'noUseReq01', ok: false, code: 'no_course', kind: 'book.journalism', deptId: 'journalism',
     });
     assert.equal((await send(c, { t: 'econ_use', itemId: 999999 })).code, 'no_item');
     for (const itemId of ['x', 1.5, 0, -3, null, '12']) {
       assert.equal((await send(c, { t: 'econ_use', itemId })).code, 'bad_args', `itemId ${JSON.stringify(itemId)}`);
     }
     assert.equal((await send(c, { t: 'econ_use' })).code, 'bad_args', 'no itemId');
-    // Enough passes: with 4 passes for 4 sessions left, a fifth book is refused.
-    ctx.econ.store.grant(h, 'book.cse', 4, { ledgerKind: 'admin', system: true });
+    // Each further book adds one to the course.
+    ctx.econ.store.grant(h, 'book.cse', 3, { ledgerKind: 'admin', system: true });
     for (let i = 0; i < 3; i++) {
       const b = itemsOf(ctx.econ.store.stateOf(h), 'book.cse')[0];
       assert.equal((await send(c, { t: 'econ_use', itemId: b.id })).ok, true);
     }
-    const last = itemsOf(ctx.econ.store.stateOf(h), 'book.cse')[0];
-    const enough = await send(c, { t: 'econ_use', itemId: last.id });
-    assert.equal(enough.code, 'no_use');
-    assert.equal(enough.reason, 'enough_passes');
+    assert.equal(ctx.econ.store.booksRead(h, 'cse-1'), 4);
     clean(ctx);
   } finally {
     await ctx.stop();
   }
 });
 
-test('pity without day rules (D4): attendable comes from YEAR\'s read-only start check; cooldown, a throw or no answer count as attendable', async () => {
-  const ctx = await startServer({ rng: (n) => n - 1 }); // rng max: the pity book is the last pity department
+test('pity without day rules (D4), book gate: attendable comes from YEAR\'s read-only start check; cooldown, a throw or no answer count as attendable', async () => {
+  const ctx = await startServer({ rng: (n) => n - 1, env: { ECON_BOOK_GATE: '1' } }); // rng max: the pity book is the last pity department
   try {
     const c = await ctx.client();
     const h = await hello(ctx, c);
@@ -753,7 +793,8 @@ test('pity without day rules (D4): attendable comes from YEAR\'s read-only start
       assert.deepEqual(need().pity, { cse: 4, math: 4 });
       // A session counted today leaves the course attendable when YEAR says so (no copy of day rules in ECON).
       ys.canStartSession = real;
-      ctx.year.store.recordCourseSession(h, 'math-1', 0, ctx.clock);
+      passFor(ctx, h, 'math'); // the gate: a declared holder's math-1 lesson uses a pass
+      assert.equal(ctx.year.store.recordCourseSession(h, 'math-1', 0, ctx.clock).ok, true);
       const inputs = need();
       assert.deepEqual(inputs.need.math, 3);
     } finally {
@@ -1289,7 +1330,7 @@ test('start-up reconcile guard: an empty chat store, or too many deletions at on
   }
 });
 
-test('P1: a starter or a course reward that cannot be written fails the declaration or the session (rolled back); done again, each pays once', async () => {
+test('P1: a starter or a course reward that cannot be written fails the declaration or the completing read (rolled back); done again, each pays once', async () => {
   const ctx = await startServer();
   try {
     const c = await ctx.client();
@@ -1310,13 +1351,22 @@ test('P1: a starter or a course reward that cannot be written fails the declarat
     for (let d = 0; d < course.sessionsRequired - 1; d++) {
       assert.equal(ys.recordCourseSession(h, course.id, 0, T0 + (1 + d) * DAY).ok, true);
     }
+    booksBeforeLast(ys.db, h, course.id);
     const last = T0 + course.sessionsRequired * DAY;
-    fault('course_reward');
-    try { assert.throws(() => ys.recordCourseSession(h, course.id, 0, last), /injected course_reward/); } finally { heal(); }
-    assert.ok(!ys.stateOf(h).coursesCompleted.includes(course.id), 'the completing session rolled back with the reward');
-    assert.equal(count(ctx, 'SELECT COUNT(*) AS n FROM course_sessions WHERE holder = ? AND course_id = ?', h, course.id), course.sessionsRequired - 1);
     assert.equal(ys.recordCourseSession(h, course.id, 0, last).ok, true);
-    assert.ok(ys.stateOf(h).coursesCompleted.includes(course.id));
+    assert.ok(!ys.stateOf(h).coursesCompleted.includes(course.id), 'lessons alone pass nothing');
+    // The 20th book is the completing action: a reward that cannot be written rolls the read back with the completion.
+    if (!st.enrolled(h).some((e) => e.courseId === course.id)) assert.equal(st.enrol(h, course.id).ok, true);
+    const books0 = qtyOf(st.stateOf(h), 'book.cse');
+    fault('course_reward');
+    let failed;
+    try { failed = readLastBook(st, h, course.id, last); } catch (err) { failed = { ok: false, thrown: String(err.message) }; } finally { heal(); }
+    assert.equal(failed.ok, false, 'the read failed with the reward');
+    assert.ok(failed.thrown ? /injected course_reward/.test(failed.thrown) : !['no_course', 'not_target', 'no_item', 'course_full'].includes(failed.code), JSON.stringify(failed));
+    assert.ok(!ys.stateOf(h).coursesCompleted.includes(course.id), 'the completing read rolled back with the reward');
+    assert.equal(st.booksRead(h, course.id), BOOKS_TO_PASS - 1);
+    assert.equal(qtyOf(st.stateOf(h), 'book.cse'), books0, 'the book is kept');
+    passByRead(ys, st, h, course.id, last);
     assert.equal(count(ctx, "SELECT COUNT(*) AS n FROM econ_ledger WHERE holder = ? AND kind IN ('course_reward', 'starter')", h), 2, 'once each');
     assert.equal(st.stateOf(h).silver, 200);
     assert.equal(ctx.econ.stats.hookErrors, 2);
@@ -2042,7 +2092,7 @@ test('listing expiry with ECON_MARKET=readonly (audit): the market sweep still r
 
 // ---- CLASS PR 2 (#349, NO_DAILY_CAP=1 in the release) ----
 
-test('NO_DAILY_CAP=1: sessions of one course on one Reno day (past the cooldown) each give exactly one session chest (#1, #2, #3); invariants hold', async () => {
+test('NO_DAILY_CAP=1: sessions of one course on one Reno day (past the cooldown) each give the lesson\'s books exactly once (#1, #2, #3); invariants hold', async () => {
   const ctx = await startServer({ env: { NO_DAILY_CAP: '1' } });
   try {
     const ys = ctx.year.store;
@@ -2052,7 +2102,7 @@ test('NO_DAILY_CAP=1: sessions of one course on one Reno day (past the cooldown)
     declare(ctx, h, 'cse');
     assert.equal((await send(c, { t: 'econ_enrol', courseId: 'cse-1' })).ok, true);
     const day = dayOf(ctx);
-    const chests = () => ys.db.prepare("SELECT note FROM econ_ledger WHERE holder = ? AND kind = 'session_chest' ORDER BY id").all(h).map((r) => r.note);
+    const chests = () => ys.db.prepare("SELECT note FROM econ_ledger WHERE holder = ? AND kind = 'lesson_books' ORDER BY id").all(h).map((r) => r.note);
     for (let i = 1; i <= 3; i++) {
       ctx.advance(NO_DAILY_CAP_COOLDOWN_MS + 1000);
       const r = ys.recordCourseSession(h, 'cse-1', NO_DAILY_CAP_COOLDOWN_MS, ctx.clock);
@@ -2060,13 +2110,14 @@ test('NO_DAILY_CAP=1: sessions of one course on one Reno day (past the cooldown)
       assert.equal(r.sessionsDone, i);
     }
     assert.equal(dayOf(ctx), day, 'all on one Reno day');
-    // Inside the cooldown: refused, no chest.
+    // Inside the cooldown: refused, no books.
     ctx.advance(1000);
     assert.equal(ys.recordCourseSession(h, 'cse-1', NO_DAILY_CAP_COOLDOWN_MS, ctx.clock).code, 'cooldown');
     assert.deepEqual(chests(), ['cse-1#1', 'cse-1#2', 'cse-1#3']);
     assert.equal(count(ctx, 'SELECT COUNT(*) AS n FROM course_sessions WHERE holder = ? AND course_id = ? AND day_key = ?', h, 'cse-1', day), 3);
-    assert.equal(qtyOf(ctx.econ.store.stateOf(h), 'chest.book'), 2 + 3, 'the starter chests + one per session');
-    clean(ctx); // session_chest_sessions included: 3 chests, 3 sessions
+    assert.equal(qtyOf(ctx.econ.store.stateOf(h), 'chest.book'), 2, 'the starter chests only: a lesson gives no chest');
+    assert.equal(qtyOf(ctx.econ.store.stateOf(h), 'book.cse'), 3 * 3, 'three bound books per lesson');
+    clean(ctx); // lesson_books_sessions included: 3 grants, 3 sessions
   } finally { await ctx.stop(); }
 });
 
@@ -2097,9 +2148,9 @@ test('NO_DAILY_CAP=1 with the book gate: each same-day session uses one pass and
   } finally { await ctx.stop(); }
 });
 
-test('NO_DAILY_CAP=1 pity (D4): after a session today YEAR\'s start check says attendable, so that course keeps its pity; with the cap it does not', async () => {
+test('NO_DAILY_CAP=1 pity (D4), book gate: after a session today YEAR\'s start check says attendable, so that course keeps its pity; with the cap it does not', async () => {
   for (const cap of ['1', '0']) {
-    const ctx = await startServer({ env: { NO_DAILY_CAP: cap } });
+    const ctx = await startServer({ env: { NO_DAILY_CAP: cap, ECON_BOOK_GATE: '1' } });
     try {
       const c = await ctx.client();
       const h = await hello(ctx, c);
@@ -2108,6 +2159,7 @@ test('NO_DAILY_CAP=1 pity (D4): after a session today YEAR\'s start check says a
       const ys = ctx.year.store;
       const need = () => ctx.econ._internals.needInputs(h);
       assert.deepEqual(Object.keys(need().pity).sort(), ['cse', 'math']);
+      passFor(ctx, h, 'cse'); // the gate: a declared holder's cse-1 lesson uses a pass
       assert.equal(ys.recordCourseSession(h, 'cse-1', 0, ctx.clock).ok, true);
       ctx.advance(NO_DAILY_CAP_COOLDOWN_MS + 1000);
       const start = ys.canStartSession(h, 'cse', 0, ctx.clock);
@@ -2525,16 +2577,16 @@ test('an attach whose merge replay fails holds ECON off (no hook, YEAR as on mai
     const es = api.store;
     assert.deepEqual(es.pendingMerges(), []);
     assert.deepEqual([es.stateOf(a).silver - wb0, es.stateOf(g1).silver, es.stateOf(g2).silver], [90, 0, 0], 'replayed in YEAR\'s order: g1 carried, g2 dropped');
-    assert.equal(count(ctx, "SELECT COUNT(*) AS n FROM econ_ledger WHERE holder = ? AND kind = 'session_chest'", a), 0, 'the held session is unpaid');
+    assert.equal(count(ctx, "SELECT COUNT(*) AS n FROM econ_ledger WHERE holder = ? AND kind = 'lesson_books'", a), 0, 'the held session is unpaid');
     const u = es.ungranted();
     assert.equal(u.held.windows.length, 1, 'the held window is listed');
     assert.ok(u.held.windows[0].from < u.held.windows[0].to);
     assert.ok(u.held.windows[0].reason.startsWith('replay'), 'with its reason');
     assert.equal(u.held.sessions, undefined, 'J6: windows only, never the sessions in them');
-    // After the attach everything is live: the next session pays its chest.
+    // After the attach everything is live: the next session pays its lesson books.
     ctx.advance(DAY);
     assert.equal(ys.recordCourseSession(a, 'math-1', 0, ctx.clock).ok, true);
-    assert.equal(count(ctx, "SELECT COUNT(*) AS n FROM econ_ledger WHERE holder = ? AND kind = 'session_chest'", a), 1);
+    assert.equal(count(ctx, "SELECT COUNT(*) AS n FROM econ_ledger WHERE holder = ? AND kind = 'lesson_books'", a), 1);
     clean(ctx);
   } finally { await ctx.stop(); }
 });
@@ -2812,13 +2864,16 @@ test('fault: checks that pay nothing fail closed: canStudy throws (visitor), the
 // ---- receipts, deeds and merge order ----
 
 const r12Course = courseById('math-1');
-/** Every session of math-1 on the holder's clock (NO_DAILY_CAP=1), retrying a session a fault rolled back. */
+/** Every session of math-1 on the holder's clock (NO_DAILY_CAP=1), then the 20th book; a retry resumes where a fault rolled back. */
 function r12Graduate(ctx, holder) {
   const ys = ctx.year.store;
   ys.grantDeed(holder, 'q:' + r12Course.questId, 0, 0, ctx.clock);
-  for (let i = 0; i < r12Course.sessionsRequired && !ys.stateOf(holder).coursesCompleted.includes(r12Course.id); i++) {
+  const done0 = ys.stateOf(holder).courseSessions?.[r12Course.id]?.count || 0; // a retry resumes after the counted lessons
+  for (let i = done0; i < r12Course.sessionsRequired && !ys.stateOf(holder).coursesCompleted.includes(r12Course.id); i++) {
+    if (i === r12Course.sessionsRequired - 1) booksBeforeLast(ys.db, holder, r12Course.id);
     assert.ok(ys.recordCourseSession(holder, r12Course.id, 0, ctx.clock).ok);
   }
+  if (!ys.stateOf(holder).coursesCompleted.includes(r12Course.id)) passByRead(ys, ctx.econ?.store, holder, r12Course.id, ctx.clock);
   assert.ok(ys.stateOf(holder).coursesCompleted.includes(r12Course.id));
 }
 const r12Award = (ctx, holder) => ({ ...ctx.year.store.db.prepare(`SELECT count(*) AS rows, coalesce(sum(silver_delta),0) AS wb,
@@ -2907,7 +2962,7 @@ for (const pending of [false, true]) {
   });
 }
 
-test('a course reward that fails with the clock set back fails the completing session; done again, it pays once', async () => {
+test('a course reward that fails with the clock set back fails the completing read; done again, it pays once', async () => {
   const ctx = await startServer({ env: { NO_DAILY_CAP: '1' } });
   try {
     const tab = await ctx.client();
@@ -2917,7 +2972,7 @@ test('a course reward that fails with the clock set back fails the completing se
     const es = ctx.econ.store;
     const original = es.courseRewardInTx;
     es.courseRewardInTx = () => { throw new Error('transient storage fault'); };
-    try { r12Graduate(ctx, h); } catch { /* the completing session rolled back */ } finally { es.courseRewardInTx = original; }
+    try { r12Graduate(ctx, h); } catch { /* the completing read rolled back */ } finally { es.courseRewardInTx = original; }
     jump(ctx, 7_200_000);
     if (!ctx.year.store.stateOf(h).coursesCompleted.includes(r12Course.id)) r12Graduate(ctx, h);
     await r12Hello(ctx, tab);
@@ -3569,10 +3624,14 @@ for (const [control, late] of [[false, false], [false, true], [true, false]]) {
 
 // ---- ECON off, the gate, and storage faults, each in its own event order ----
 
-function r13Graduate(ys, h, time) {
+function r13Graduate(ys, h, time, es = null) {
   const course = courseById('math-1');
   ys.grantDeed(h, 'q:' + course.questId, 0, 0, time);
-  for (let i = 0; i < course.sessionsRequired; i++) assert.ok(ys.recordCourseSession(h, course.id, 0, time).ok);
+  for (let i = 0; i < course.sessionsRequired; i++) {
+    if (i === course.sessionsRequired - 1) booksBeforeLast(ys.db, h, course.id);
+    assert.ok(ys.recordCourseSession(h, course.id, 0, time).ok);
+  }
+  passByRead(ys, es, h, course.id, time);
 }
 function r13Rewards(ys, h) {
   const r = ys.db.prepare("SELECT count(*) AS n, coalesce(sum(silver_delta),0) AS money, coalesce(sum(qty_delta),0) AS boxes FROM econ_ledger WHERE holder=? AND kind='course_reward' AND note='math-1'").get(h);
@@ -4816,8 +4875,10 @@ test('an offline course merge frees the completed course enrolment, as the same 
       assert.equal(es.enrol(g, course.id).ok, true);
       ys.grantDeed(g, 'q:' + course.questId, 0, 0, ctx.clock);
       for (let i = 0; i < course.sessionsRequired; i++) {
+        if (i === course.sessionsRequired - 1) booksBeforeLast(ys.db, g, course.id);
         ctx.advance(60000); assert.equal(ys.recordCourseSession(g, course.id, 0, ctx.clock).ok, true);
       }
+      passByRead(ys, es, g, course.id, ctx.clock);
       if (offline) {
         const at = ctx.clock;
         await ctx.stop(); ctx = null;
@@ -5031,8 +5092,10 @@ function r18Graduate(ctx, h, courseId) {
   ys.grantDeed(h, 'q:' + course.questId, 0, 0, ctx.clock);
   for (let i = 0; i < course.sessionsRequired; i++) {
     ctx.advance(60000);
+    if (i === course.sessionsRequired - 1) booksBeforeLast(ys.db, h, course.id);
     assert.equal(ys.recordCourseSession(h, course.id, 0, ctx.clock).ok, true);
   }
+  passByRead(ys, ctx.econ?.store, h, course.id, ctx.clock);
   assert.ok(ys.stateOf(h).coursesCompleted.includes(course.id));
 }
 
@@ -5107,8 +5170,10 @@ test('a carrying guest keeps its already-enrolled next course across a live or o
       assert.equal(es.enrol(g, course.id).ok, true);
       ys.grantDeed(g, 'q:' + course.questId, 0, 0, ctx.clock);
       for (let i = 0; i < course.sessionsRequired; i++) {
+        if (i === course.sessionsRequired - 1) booksBeforeLast(ys.db, g, course.id);
         ctx.advance(60000); assert.equal(ys.recordCourseSession(g, course.id, 0, ctx.clock).ok, true);
       }
+      passByRead(ys, es, g, course.id, ctx.clock);
       assert.equal(es.enrol(g, 'math-2').ok, true);
       if (offline) {
         const at = ctx.clock;
@@ -5189,8 +5254,9 @@ test('the account\'s own stale tier-1 row (completed with ECON off) is cleaned b
   t.diagnostic(JSON.stringify(runs));
   assert.deepEqual(runs[0].enrol, ['math-2']);
   // The account's ECON-off math-1 pays nothing on either path; its own live starter
-  // (100) plus the carrying guest's starter and live math-1 reward (200 WB, 2 bound chests, 1 bound box).
-  assert.deepEqual([runs[0].wb, runs[0].chests, runs[0].boxes, runs[0].boundBoxes], [300, 4 + courseById('math-1').sessionsRequired, 1, 1]);
+  // (100) plus the carrying guest's starter and live math-1 reward (200 WB, 2 bound chests, 1 bound box). Lessons give
+  // books, not chests.
+  assert.deepEqual([runs[0].wb, runs[0].chests, runs[0].boxes, runs[0].boundBoxes], [300, 4, 1, 1]);
   assert.deepEqual({ ...runs[1], offline: 0 }, { ...runs[0], offline: 0 }, 'live and offline, field by field');
 });
 
@@ -5370,7 +5436,7 @@ test('a guest\'s ECON-off completion new to its account: live and offline merges
   assert.deepEqual(offline, live, 'field by field');
 });
 
-test('a live declaration, a live completion and its session chests, and an inherited major through a carrying guest; settles, hellos and a restart add nothing', async () => {
+test('a live declaration, a live completion and its lesson books, and an inherited major through a carrying guest; settles, hellos and a restart add nothing', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'r19-live-'));
   const open = () => startServer({ env: { NO_DAILY_CAP: '1' }, yearOpts: { dbFile: path.join(dir, 'year.sqlite') } });
   let ctx = await open();
@@ -5384,12 +5450,16 @@ test('a live declaration, a live completion and its session chests, and an inher
     // A live declaration: one starter.
     declare(ctx, a, 'math');
     assert.deepEqual([paid(a, 'starter'), ctx.econ.store.stateOf(a).silver, qtyOf(ctx.econ.store.stateOf(a), 'chest.book')], [1, 100, 2]);
-    // A live completion: one session chest per session and one course reward.
+    // A live completion: one lesson books grant per session and one course reward.
     ys.grantDeed(a, 'q:' + course.questId, 0, 0, ctx.clock);
-    for (let i = 0; i < course.sessionsRequired; i++) { ctx.advance(NO_DAILY_CAP_COOLDOWN_MS + 1000); assert.equal(ys.recordCourseSession(a, course.id, NO_DAILY_CAP_COOLDOWN_MS, ctx.clock).ok, true); }
+    for (let i = 0; i < course.sessionsRequired; i++) {
+      if (i === course.sessionsRequired - 1) booksBeforeLast(ys.db, a, course.id);
+      ctx.advance(NO_DAILY_CAP_COOLDOWN_MS + 1000); assert.equal(ys.recordCourseSession(a, course.id, NO_DAILY_CAP_COOLDOWN_MS, ctx.clock).ok, true);
+    }
+    passByRead(ys, ctx.econ.store, a, course.id, ctx.clock);
     assert.ok(ys.stateOf(a).coursesCompleted.includes(course.id));
-    const once = { starter: paid(a, 'starter'), course: paid(a, 'course_reward'), chests: count(a, 'session_chest') };
-    assert.deepEqual(once, { starter: 1, course: 1, chests: course.sessionsRequired });
+    const once = { starter: paid(a, 'starter'), course: paid(a, 'course_reward'), lessons: count(a, 'lesson_books') };
+    assert.deepEqual(once, { starter: 1, course: 1, lessons: course.sessionsRequired });
     // An inherited major: the undeclared account b gets the guest's department; the guest's own live starter carries.
     declare(ctx, g, 'cse');
     assert.equal(paid(g, 'starter'), 1);
@@ -5552,9 +5622,9 @@ test('after the account\'s ECON-off completion, both orders pay the account noth
   const direct = await r19NeonRun({ repro: 'A', helloFirst: false });
   t.diagnostic(JSON.stringify({ helloFirst: { wb: first.wb, boxes: first.boxes }, direct: { wb: direct.wb, boxes: direct.boxes } }));
   assert.equal(first.wb, 300);
-  // The guest's 2 starter chests and one session chest per live math-1 session arrive bound; the account's ECON-off
+  // The guest's 2 starter chests arrive bound (its live lessons gave books, not chests); the account's ECON-off
   // sessions gave none.
-  assert.deepEqual(first.chests, { unbound: 2, bound: 2 + courseById('math-1').sessionsRequired });
+  assert.deepEqual(first.chests, { unbound: 2, bound: 2 });
   assert.deepEqual(first.boxes, { unbound: 0, bound: 1 });
   assert.deepEqual(first.ungranted, [], 'the player holds math-1\'s reward (the guest\'s, carried with its 0/0 marker)');
   assert.deepEqual(direct, first, 'field by field');
@@ -5749,10 +5819,11 @@ test('a launch guest\'s direct sign-in and a guest hello first give the account 
   assert.deepEqual(runs[0].invariants, []);
 });
 
-test('an empty guest and a guest with an unrelated deed are the same merge: the account-side completion it finishes is unpaid and listed', async (t) => {
+test('sessions rule (book gate): an empty guest and a guest with an unrelated deed are the same merge: the account-side completion it finishes is unpaid and listed', async (t) => {
   const results = [];
   for (const unrelated of [false, true]) {
-    const ctx = await startServer({ env: { NO_DAILY_CAP: '1' } });
+    // With books read per course an ECON-off quest deed completes nothing; the sessions rule still runs with the gate.
+    const ctx = await startServer({ env: { NO_DAILY_CAP: '1', ECON_BOOK_GATE: '1' } });
     try {
       const ys = ctx.year.store, a = Number(ys.account('merge-course').id), g = Number(ys.createGuest('guest-case').id);
       ctx.econ.close();

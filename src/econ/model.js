@@ -1,7 +1,7 @@
 // Pure models for the ECON windows: what an item is and does, the grid of one page, the degree plan view, whether
 // the player stands at a study task place, and what a drop means. No DOM.
 import { DEFAULT_CREDITS_120, courseById, departmentById, hexColor } from '../../shared/academics.js';
-import { itemById, BAG_COLS, SLOTS_PER_PAGE, MAX_ENROLLED, MAX_PAGES, PAGE_PRICES, COUNTER, TASK_POOLS } from '../../shared/econ.js';
+import { itemById, BAG_COLS, SLOTS_PER_PAGE, MAX_ENROLLED, MAX_PAGES, PAGE_PRICES, COUNTER, TASK_POOLS, BOOK_COUNT_WEIGHTS, BOOKS_PER_COURSE, BOOK_LOOP_TEXT } from '../../shared/econ.js';
 import { planFor, planProgress, BASE_PLAN_COURSE_COUNT, GRADUATION_CREDITS_TARGET } from '../../shared/degree-plans.js';
 
 export const WEAR_SLOTS = Object.freeze([
@@ -12,6 +12,13 @@ export const WEAR_SLOTS = Object.freeze([
 ]);
 const WEAR_LABEL = Object.fromEntries(WEAR_SLOTS.map((w) => [w.id, w.label]));
 const CHEST_COLOR = '#d9a441';
+// how many Skill Books a Book Chest holds (shared/econ.js BOOK_COUNT_WEIGHTS: 2, 3 or 4)
+const CHEST_BOOKS = (() => {
+  const ns = (Array.isArray(BOOK_COUNT_WEIGHTS) ? BOOK_COUNT_WEIGHTS : []).map((w) => Number(w?.[0])).filter((n) => Number.isInteger(n) && n > 0);
+  if (!ns.length) return 'Skill Books';
+  const lo = Math.min(...ns), hi = Math.max(...ns);
+  return `${lo === hi ? lo : lo + '-' + hi} Skill Books`;
+})();
 const BOX_COLOR = '#5fb3a9';
 
 /** Short course code as players read it: "CSE 2" (legacy) or "CS 202" (CREDITS_120=1). */
@@ -32,12 +39,12 @@ export function itemInfo(kind, { bound = false } = {}) {
   const base = { kind, name: it.name, category: it.category, tradeable: it.tradeable === true && !bound, bound: bound || it.tradeable !== true, usable: true };
   switch (it.category) {
     case 'chest':
-      return { ...base, color: CHEST_COLOR, does: 'Open: 1-3 Skill Books, sometimes a clothing piece', verb: 'Open' };
+      return { ...base, color: CHEST_COLOR, does: `Open: ${CHEST_BOOKS}, sometimes a clothing piece`, verb: 'Open', loop: BOOK_LOOP_TEXT };
     case 'box':
       return { ...base, color: BOX_COLOR, does: 'Open: 1 clothing piece', verb: 'Open' };
     case 'book': {
       const d = departmentById(it.deptId);
-      return { ...base, color: d ? hexColor(d.color) : '#8fb8ee', deptId: it.deptId, does: `Read: +1 ${d ? d.short : ''} class pass`.replace('  ', ' '), verb: 'Read' };
+      return { ...base, color: d ? hexColor(d.color) : '#8fb8ee', deptId: it.deptId, does: `Read: +1 book read for a ${d ? d.name : ''} course`.replace('  ', ' '), verb: 'Read', loop: BOOK_LOOP_TEXT };
     }
     case 'wear':
       return { ...base, color: hexColor(it.color), wearSlot: it.wearSlot, rarity: it.rarity, does: `Wear: ${WEAR_LABEL[it.wearSlot] || it.wearSlot}${it.rarity ? ' · ' + it.rarity : ''}`, verb: 'Wear' };
@@ -173,9 +180,38 @@ export function dropAction(item, target, { shift = false, occupant = null } = {}
   return { t: 'move', itemId: item.id, slot: target.slot, merge };
 }
 
+/** Why a course with books read cannot take a book now: its prerequisite, or it is not on the plan. */
+export function notTargetReason(courseId, done, catalogOpts) {
+  const c = courseById(courseId, catalogOpts);
+  if (c?.prereq && !done.has(c.prereq)) return `Needs ${courseCode(c.prereq, catalogOpts)} first`;
+  return 'Not on your plan';
+}
+
+/**
+ * The bars of a player with no major (no plan): one per course the server lists (every unlocked course, and any
+ * course with books read), then the courses passed. null before the bar list has come (fail closed).
+ */
+export function coursesModel(year, econ) {
+  if (!econ || econ.books !== true) return null;
+  const credits120 = year && typeof year === 'object' && 'credits120' in year ? year.credits120 === true : DEFAULT_CREDITS_120;
+  const catalogOpts = { credits120 };
+  const done = new Set(Array.isArray(year?.coursesCompleted) ? year.coursesCompleted : []);
+  const per = econ.booksPerCourse || BOOKS_PER_COURSE;
+  const name = (id) => ({ courseId: id, code: courseCode(id, catalogOpts), title: courseById(id, catalogOpts)?.title || id });
+  const rows = (econ.courses || []).filter((c) => !done.has(c.courseId)).map((c) => ({
+    ...name(c.courseId), books: Math.min(per, c.books), per, target: c.target,
+    reason: c.target ? null : notTargetReason(c.courseId, done, catalogOpts),
+  }));
+  // the started ones first (most books read), then the catalogue order the server sent
+  const order = new Map(rows.map((r, i) => [r.courseId, i]));
+  rows.sort((a, b) => b.books - a.books || order.get(a.courseId) - order.get(b.courseId));
+  const passed = [...done].filter((id) => courseById(id, catalogOpts)).map((id) => ({ ...name(id), passed: true }));
+  return { rows, passed, per, header: 'Your courses' };
+}
+
 /**
  * Degree plan view. year: YEAR client state (department, coursesCompleted in order, courseSessions, credits);
- * econ: econ state (enrol, passes). Returns null without a department.
+ * econ: econ state (enrol, progress, courses). Returns null without a department.
  */
 export function planModel(year, econ) {
   const deptId = year?.department;
@@ -190,16 +226,22 @@ export function planModel(year, econ) {
   const prog = planProgress(plan, completed);
   const enrolled = new Map((econ?.enrol || []).map((e) => [e.courseId, e]));
   const load = enrolled.size;
-  const passes = econ?.passes || {};
+  // books read per course (econ_state.progress), shown only once the server has sent the bar list (fail closed)
+  const hasBooks = econ?.books === true;
+  const per = econ?.booksPerCourse || BOOKS_PER_COURSE;
+  const booksOf = (id) => (hasBooks ? Math.min(per, Math.max(0, Number(econ.progress?.[id]) || 0)) : null);
   const row = (courseId, blockFilledBy) => {
     const c = courseById(courseId, catalogOpts);
     const base = { courseId, code: courseCode(courseId, catalogOpts), title: c?.title || courseId, deptId: c?.deptId || null };
     if (done.has(courseId)) return { ...base, status: blockFilledBy.includes(courseId) ? 'done' : 'elective' };
     const e = enrolled.get(courseId);
-    if (e) return { ...base, status: 'enrolled', sessionsLeft: e.sessionsLeft, grandfathered: e.grandfathered, passes: passes[c?.deptId] || 0 };
-    if (c?.prereq && !done.has(c.prereq)) return { ...base, status: 'locked', reason: `Needs ${courseCode(c.prereq, catalogOpts)}` };
-    if (load >= MAX_ENROLLED) return { ...base, status: 'full', reason: `Load full (${MAX_ENROLLED} of ${MAX_ENROLLED})` };
-    return { ...base, status: 'open' };
+    const books = booksOf(courseId);
+    if (e) return { ...base, status: 'enrolled', books, per };
+    // a course off the plan with books read: its bar shows dimmed, with why it takes no book now
+    const off = books ? { books, per, dim: notTargetReason(courseId, done, catalogOpts) } : {};
+    if (c?.prereq && !done.has(c.prereq)) return { ...base, ...off, status: 'locked', reason: `Needs ${courseCode(c.prereq, catalogOpts)}` };
+    if (load >= MAX_ENROLLED) return { ...base, ...off, status: 'full', reason: `Load full (${MAX_ENROLLED} of ${MAX_ENROLLED})` };
+    return { ...base, ...off, status: 'open' };
   };
   const blocks = plan.blocks.map((b, i) => {
     const p = prog.blocks[i];
@@ -214,6 +256,10 @@ export function planModel(year, econ) {
   });
   const inPlan = new Set(blocks.flatMap((b) => b.rows.map((r) => r.courseId)));
   const electivesEnrolled = [...enrolled.values()].filter((e) => !inPlan.has(e.courseId)).map((e) => row(e.courseId, []));
+  // courses outside the plan blocks and not enrolled that have books read (the server's bar list): shown dimmed
+  const shown = new Set([...inPlan, ...enrolled.keys()]);
+  const otherBooks = hasBooks ? (econ.courses || []).filter((c) => !shown.has(c.courseId) && !done.has(c.courseId) && c.books > 0)
+    .map((c) => row(c.courseId, [])) : [];
   const credits = Math.max(0, Math.floor(Number(year?.credits) || 0));
   const planTotal = plan.planCourseCount || BASE_PLAN_COURSE_COUNT;
   const electiveNeed = plan.electiveNeed || 0;
@@ -228,6 +274,8 @@ export function planModel(year, econ) {
     electives: prog.electives,
     electiveNeed,
     electivesEnrolled,
+    otherBooks,
+    hasBooks,
     load,
     header: `Degree plan: ${prog.planCompleted} of ${planTotal} plan courses · ${credits} / ${GRADUATION_CREDITS_TARGET} credits`,
   };

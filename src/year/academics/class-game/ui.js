@@ -4,6 +4,7 @@
 import { h } from '../../../ui/util.js';
 import { evaluateSim } from '../../../../shared/class-games.js';
 import { renderDiagramSvg } from './diagrams.js';
+import { ECON_BUILD } from '../../../econ/build-flag.js';
 
 const TYPE_LABELS = Object.freeze({
   quiz: 'Concept Check',
@@ -698,6 +699,8 @@ export function createClassGameUI({ engine, api, ui, client, root } = {}) {
       for (const cc of completedCourses) {
         card.append(h('div', 'cg-feedback is-ok', `Course Complete: ${cc.title} (+${cc.credits} academic credits, +${cc.xp} bonus XP)!`));
       }
+    } else if (ECON_BUILD && api?.econ?.active) {
+      card.append(h('p', 'cg-pass-next', `Read Skill Books to finish this course: ${api.econ.state?.booksPerCourse || 20} books read = course passed (+3 credits).`));
     } else if (sDone >= sReq && !d.questDone) {
       card.append(h('p', 'cg-pass-next', 'All 4 class sessions complete! Finish this course’s linked campus quest to claim your +3 academic credits.'));
     } else if (noCap) {

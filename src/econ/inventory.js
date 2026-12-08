@@ -13,10 +13,11 @@
 // has no slot number (no data-econ-slot) and none of those handlers: it is inert to all of them, and a drop on it lands
 // nowhere.
 import { h } from '../ui/util.js';
-import { SLOTS_PER_PAGE, BAG_COLS, BAG_ROWS, MAX_PAGES } from '../../shared/econ.js';
+import { SLOTS_PER_PAGE, BAG_COLS, BAG_ROWS, MAX_PAGES, BOOK_LOOP_TEXT } from '../../shared/econ.js';
 import { fillMoney, money, moneyName } from './money.js';
 import { itemInfo, gridCells, pendingItems, pageTabs, nextPage, joeModel, moveFocus, dropAction } from './model.js';
 import { createPress } from './press.js';
+import { readResultText } from './books.js';
 
 export const OPEN_ANIM_MS = 600;
 const DRAG_PX = 4;
@@ -39,6 +40,9 @@ export function iconFor(info) {
   return ICON[info.category] || ICON.unknown;
 }
 
+/** The footer's money tip: what Wolf Bucks are for. */
+export const MONEY_TIP = `${moneyName} buy clothes at the campus store in the Joe, and more Bag space.`;
+
 /** What ECON windows say while connected but this holder's econ_state has not come (a sign-in, a switch, the lock). */
 export const NO_STATE_TEXT = 'Loading your save…';
 
@@ -56,6 +60,9 @@ export function createInventory({
   vibrate = (ms) => { try { globalThis.navigator?.vibrate?.(ms); } catch {} },
   doc = document, win = window, setTimer = setTimeout, clearTimer = clearTimeout, autoFocus = () => true,
   visitorNote = () => null,
+  // a Skill Book's Read goes through the Read dialog (books.js): readBook(item, recheck), where recheck() is the item as
+  // the player still sees it, or null; bookHint(item) is the tooltip's line on where the book goes now (or null)
+  readBook = null, bookHint = () => null, catalogOpts = () => undefined,
 } = {}) {
   let page = 0;
   let focus = 0;
@@ -143,17 +150,30 @@ export function createInventory({
 
   const foot = h('div', 'econ-foot');
   const silver = h('span', 'econ-silver');
+  silver.title = MONEY_TIP;
+  // "?": the rule of books in one sentence (a tap says it; a mouse also sees it on hover)
+  const help = h('button', 'econ-btn econ-help', '?');
+  help.type = 'button';
+  help.title = BOOK_LOOP_TEXT;
+  help.setAttribute('aria-label', 'How Skill Books work');
+  help.addEventListener('click', () => toast(BOOK_LOOP_TEXT));
   const sortBtn = h('button', 'econ-btn econ-sort', 'Sort');
   sortBtn.type = 'button';
   sortBtn.addEventListener('click', () => { if (!guardOnline()) return; sent(client.sort(), 'sort'); });
-  foot.append(silver, sortBtn);
+  foot.append(silver, help, sortBtn);
 
   const empty = h('p', 'econ-empty', 'Connecting to the campus server…');
   // a visitor's Bag (install.js visitorNote: a guest holder, sign-in available): one line on keeping it by signing up,
   // over the slots, so it shows without scrolling the body (a phone's sheet shows about six rows of them)
   const visitor = h('p', 'econ-visitor-note');
   visitor.hidden = true;
-  body.append(pendWrap, joe, pages, visitor, grid, act, empty);
+  // the first-time guide's place while the Bag is open (guide.js fills it)
+  const guideHost = h('div', 'econ-guide-host');
+  guideHost.hidden = true;
+  // an empty Bag says where books come from and what they do
+  const bagHint = h('p', 'econ-bag-hint'); // its words only while it shows
+  bagHint.hidden = true;
+  body.append(guideHost, pendWrap, joe, pages, visitor, bagHint, grid, act, empty);
 
   const tip = h('div', 'econ-tip');
   tip.hidden = true;
@@ -393,6 +413,12 @@ export function createInventory({
     if (it.place === 'pending') return sent(client.claimPending(it.id), 'claim:' + it.id);
     const info = itemInfo(it.kind);
     if (!info.usable) return null;
+    // a Skill Book: the Read dialog shows the course it counts for; it sends the read (once per confirm)
+    if (info.category === 'book' && typeof readBook === 'function') {
+      const ref = { place: 'bag', id: it.id, slot: it.slot };
+      readBook(it, () => heldItem(ref));
+      return null;
+    }
     return sent(client.use(it.id, { slot: it.slot, kind: it.kind }), 'use:' + it.id);
   }
   function setFocus(i, move) {
@@ -418,7 +444,13 @@ export function createInventory({
     tip.style.setProperty('--econ-c', info.color);
     tip.append(name);
     if (info.does) tip.append(h('span', 'econ-tip-does', info.does));
-    tip.append(h('small', 'econ-tip-trade ' + (info.tradeable ? 'is-trade' : 'is-bound'), info.tradeable ? 'Tradeable' : 'Bound: cannot be traded'));
+    if (info.category === 'book') {
+      let where = null;
+      try { where = bookHint(it); } catch { where = null; }
+      if (where) tip.append(h('span', 'econ-tip-where', where));
+    }
+    if (info.loop) tip.append(h('small', 'econ-tip-loop', info.loop));
+    tip.append(h('small', 'econ-tip-trade ' + (info.tradeable ? 'is-trade' : 'is-bound'), info.tradeable ? 'Tradeable' : 'Bound: cannot be traded or sold'));
     tip.append(h('small', 'econ-tip-keys', 'Right-click: ' + (info.verb || 'Use')));
     tip.hidden = false;
     const r = anchor?.getBoundingClientRect?.(), f = el.getBoundingClientRect?.();
@@ -598,7 +630,8 @@ export function createInventory({
       const head = h('div', 'econ-joe-head');
       head.append(h('strong', '', 'Bookstore counter'), h('small', 'econ-counter-left', `${money(c.price)} a book · ${c.left} left today`));
       box.append(head);
-      if (!c.rows.length) box.append(h('p', 'econ-joe-empty', 'Joe buys Skill Books you can trade. You have none in your inventory.'));
+      const boundBooks = (st.items || []).some((it) => it.place === 'bag' && it.bound && itemInfo(it.kind).category === 'book');
+      if (!c.rows.length) box.append(h('p', 'econ-joe-empty', boundBooks ? 'Joe buys Skill Books you can trade. Yours are bound to you, so they cannot be sold.' : 'Joe buys Skill Books you can trade. You have none in your inventory.'));
       for (const r of c.rows) {
         const row = h('div', 'econ-joe-row');
         row.setAttribute('data-sell', r.kind);
@@ -697,7 +730,7 @@ export function createInventory({
     if (!st) {
       // nothing of a previous holder stays in the DOM either (hidden or not): the Joe counter, the pending strip, the
       // slots and the money are emptied
-      pendWrap.hidden = true; act.hidden = true; joe.hidden = true;
+      pendWrap.hidden = true; act.hidden = true; joe.hidden = true; bagHint.hidden = true; bagHint.textContent = '';
       press.cancel(); selected = null; // nothing is pressed or selected without a state
       joe.replaceChildren(); pendStrip.replaceChildren(); pend = []; cells = new Array(SLOTS_PER_PAGE).fill(null);
       slotEls.forEach((s) => paintSlot(s, null));
@@ -713,19 +746,26 @@ export function createInventory({
     for (const t of tabsModel) {
       const b = pageBtns[t.page];
       b.replaceChildren();
-      b.append(h('span', 'econ-page-n', t.label));
       b.classList.toggle('is-on', t.page === page);
       b.classList.toggle('is-locked', t.locked);
       b.setAttribute('aria-selected', String(t.page === page));
       if (t.locked) {
-        // a price, never a balance: named for what it buys, in the dim ink of a label (econ.css), no coin and no gold;
-        // the money the player owns is only the footer's .econ-silver
-        const what = t.page === next?.page ? 'Next page' : `Page ${t.label}`;
-        b.append(h('span', 'econ-lock', ''), h('small', 'econ-page-price', `${what}: ${money(t.price)}`));
-        b.setAttribute('aria-label', `Page ${t.label}: locked. ${what === 'Next page' ? 'The next page costs' : 'It costs'} ${money(t.price)}`);
-      } else b.setAttribute('aria-label', `Page ${t.label}`);
+        // a price, never a balance: named for what it buys ("Page II: 2,000 Wolf Bucks"), in the dim ink of a label
+        // (econ.css), no coin and no gold; the money the player owns is only the footer's .econ-silver
+        b.append(h('span', 'econ-lock', ''), h('small', 'econ-page-price', `Page ${t.label}: ${money(t.price)}`));
+        b.title = `Page ${t.label} is locked: ${SLOTS_PER_PAGE} more slots for ${money(t.price)}`;
+        b.setAttribute('aria-label', `Page ${t.label}: locked. ${t.page === next?.page ? 'The next page costs' : 'It costs'} ${money(t.price)}`);
+      } else {
+        // the page's name in words: a bare Roman numeral (I, II) read as a glyph
+        b.append(h('span', 'econ-page-n', `Page ${t.label}`));
+        b.title = `Page ${t.label} of the Bag`;
+        b.setAttribute('aria-label', `Page ${t.label}`);
+      }
     }
     grid.setAttribute('aria-label', `Inventory page ${tabsModel[page].label}`);
+    // nothing in the Bag at all (every page and Pending): where books come from and what they do
+    bagHint.hidden = (st.items || []).some((it) => it.place === 'bag' || it.place === 'pending') || st.student === false;
+    bagHint.textContent = bagHint.hidden ? '' : BOOK_LOOP_TEXT;
     cells = gridCells(st, page);
     slotEls.forEach((s, i) => paintSlot(s, cells[i]));
     renderFinds();
@@ -754,7 +794,7 @@ export function createInventory({
     const kind = res.meta?.kind;
     const info = itemInfo(kind);
     if (Array.isArray(res.opened)) {
-      const msg = `Opened ${info.name || 'it'}: ${openedText(res.opened) || 'nothing'}`;
+      const msg = `Opened ${info.name || 'it'}: ${openedText(res.opened) || 'nothing'}.${info.category === 'chest' ? ' ' + BOOK_LOOP_TEXT : ''}`;
       const i = Number.isInteger(res.meta?.slot) ? res.meta.slot - page * SLOTS_PER_PAGE : -1;
       if (!opened || reducedMotion() || i < 0 || i >= SLOTS_PER_PAGE) { toast(msg); return; }
       const s = slotEls[i];
@@ -773,7 +813,7 @@ export function createInventory({
       }, OPEN_ANIM_MS);
       return;
     }
-    if (info.category === 'book') toast(`${info.name} read: ${info.does.replace(/^Read: /, '')}.`);
+    if (info.category === 'book') toast(readResultText(res, catalogOpts()) || `${info.name} read.`);
     else if (info.category === 'wear') toast(`Wearing ${info.name}.`);
   }
 
@@ -830,7 +870,8 @@ export function createInventory({
     drop,
     destroyDialog,
     buyPageDialog,
-    _: { joe, slotEls, pageBtns, pendStrip, act, actUse, actDestroy, tip, ring, title, sortBtn, silver, press, grid, render, get findEls() { return findEls; }, select: (i) => select({ place: 'bag', index: i }) },
+    guideHost,
+    _: { joe, slotEls, bagHint, help, guideHost, pageBtns, pendStrip, act, actUse, actDestroy, tip, ring, title, sortBtn, silver, press, grid, render, get findEls() { return findEls; }, select: (i) => select({ place: 'bag', index: i }) },
     dispose() { close(); endDrag(); press.cancel(); stopOpening(); offHolder?.(); },
   };
 }

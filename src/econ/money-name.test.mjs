@@ -404,7 +404,7 @@ test('screen: inventory, Joe, pages, dialogs, Market tabs and dialogs, dock, Cha
   assert.ok(live.length >= 10, 'every live toast fired: ' + JSON.stringify(live));
   assert.ok(live.includes('Study task done: +1 Book Chest, +1 Wolf Buck, +20 XP.'), JSON.stringify(live));
   assert.ok(live.some((t) => /^Opened .*: 1× CSE Skill Book/.test(t)), 'chest toast');
-  assert.ok(live.some((t) => /read: /.test(t)), 'book toast');
+  assert.ok(live.some((t) => /Skill Book read\./.test(t)), 'book toast');
   assert.ok(live.some((t) => /^Wearing /.test(t)), 'wear toast');
   assert.ok(live.includes('Not enough Wolf Bucks.'), 'error toast');
   assert.ok(live.includes('Listed 2× CSE Skill Book. Fee: 1 Wolf Buck.'), 'list toast');

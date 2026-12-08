@@ -12,6 +12,7 @@ import { loadConfig } from '../core/config.js';
 import { FLAG_GROUNDED, PROTOCOL_VERSION } from '../../shared/protocol.js';
 import { attachYear, isCredits120Enabled } from './index.js';
 import { attachEcon } from '../econ/index.js';
+import { giveBooks } from '../econ/testdata/books.mjs';
 import { openYearStore } from './store.js';
 import { loadYearCampus } from './campus.js';
 import { LESSONS_BASE, LESSONS_120 } from './lessons/index.js';
@@ -486,11 +487,22 @@ test('ECON + YEAR with CREDITS_120=1: server enrol/drop works on 120-credit cour
       env.year.store.addFlow(h.id, { xp: totalXpForLevel(5, 0) });
       env.year.store.declareDepartment(h.id, 'cse');
       env.year.store.grantDeed(h.id, 'q:' + courseById('english-1').questId, 40, 0);
-      for (let s = 1; s <= 4; s++) assert.equal(env.year.store.recordCourseSession(h.id, 'english-1', 0).ok, true);
-      assert.ok(env.year.store.stateOf(h.id).coursesCompleted.includes('english-1'));
+      // With ECON on a course passes on books read: 19 for english-1 before its last lesson, the 20th read below.
+      for (let s = 1; s <= 4; s++) {
+        if (s === 4) giveBooks(env.year.store.db, h.id, 'english-1', 19);
+        assert.equal(env.year.store.recordCourseSession(h.id, 'english-1', 0).ok, true);
+      }
+      assert.ok(!env.year.store.stateOf(h.id).coursesCompleted.includes('english-1'), 'lessons alone pass nothing');
 
       cli.send({ t: 'econ_hello' });
       await cli.waitFor((m) => m.t === 'econ_state');
+      // A cse major reads for an enrolled course: enrol english-1, then read a lesson book for it (the 20th).
+      cli.send({ t: 'econ_enrol', courseId: 'english-1', req: 'c120en01' });
+      assert.equal((await cli.waitFor((m) => m.t === 'econ_result' && m.req === 'c120en01')).ok, true);
+      cli.send({ t: 'econ_read', kind: 'book.english', courseId: 'english-1', req: 'c120rd01' });
+      const read = await cli.waitFor((m) => m.t === 'econ_result' && m.req === 'c120rd01');
+      assert.deepEqual([read.ok, read.books, read.completed.map((c) => c.courseId)], [true, 20, ['english-1']]);
+      assert.ok(env.year.store.stateOf(h.id).coursesCompleted.includes('english-1'));
 
       // Enrol in brand-new 120-credit course english-5 (ENG 102)
       cli.send({ t: 'econ_enrol', courseId: 'english-5', req: 'enr-eng5' });

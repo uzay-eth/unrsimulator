@@ -1,6 +1,6 @@
 // Plain-English text for every ECON error code the server sends (docs/designs/econ-books-market.md section 9).
 import { DEFAULT_CREDITS_120, courseById, departmentById, DECLARE_MIN_LEVEL } from '../../shared/academics.js';
-import { itemById, COUNTER } from '../../shared/econ.js';
+import { itemById, COUNTER, BOOKS_PER_COURSE, MAX_ENROLLED, noCourseText } from '../../shared/econ.js';
 import { moneyName } from './money.js';
 
 // a number from a server frame, never a throw (an object such as { valueOf: 1, toString: 1 } reads as NaN)
@@ -45,19 +45,31 @@ export const ERROR_TEXT = Object.freeze({
   daily_cap: `The counter takes ${COUNTER?.dailyBooks ?? 6} books a day. Come back tomorrow.`,
   // spec 9: the same req was done more than 7 days ago; nothing happened. The sentence is spec 9's own
   stale_req: 'That was already done earlier, so nothing changed.',
+  // reading a Skill Book for a course (the books rule)
+  no_course: 'There is no course to read this book for. Sell it at the bookstore counter in the Joe.',
+  not_target: 'That course cannot take this book now. Open the book again to pick a course.',
+  course_full: `That course already has ${BOOKS_PER_COURSE} books read.`,
+  lessons_done: 'Lessons done. Read Skill Books to finish the course.',
 });
 
 const NO_USE_REASON = Object.freeze({
-  not_enrolled: 'Enrol in a course of this department first: then the book gives you a class pass.',
-  grandfathered: 'Your course of this department needs no pass: you started it before books existed.',
-  no_sessions_left: 'Your course of this department has no sessions left that need a pass.',
-  enough_passes: 'You already hold enough passes for the sessions you have left.',
+  not_enrolled: 'Enrol in a course of this department first.',
+  grandfathered: 'Your course of this department does not need this book.',
+  no_sessions_left: 'Your course of this department does not need more books.',
+  enough_passes: 'You already have enough of these books for your course.',
+  book_gate: 'Skill Books cannot be read for a course right now.',
   not_book: 'Only Skill Books can be read.',
   not_container: 'Only chests and boxes can be opened.',
   not_wear: 'Only clothes can be worn.',
   unknown: 'That item cannot be used.',
 });
 export { NO_USE_REASON };
+
+/** A declared player's plan is full and has no course of this department: the Read dialog's and no_course's text. */
+export function planFullText(deptId) {
+  const d = departmentById(deptId);
+  return `Your plan is full (${MAX_ENROLLED} courses): drop one to read ${d ? d.name : 'these'} books.`;
+}
 
 /** Department of an error, from whatever the server or YEAR attached to it. */
 function deptOf(ctx) {
@@ -119,6 +131,19 @@ export function errorText(code, ctx = {}) {
       return Number.isInteger(ctx?.need) ? `Reach Level ${ctx.need} first.` : ERROR_TEXT.level_required;
     case 'no_use':
       return NO_USE_REASON[ctx?.reason] || ERROR_TEXT.no_use;
+    case 'no_course':
+      if (ctx?.full === true) return dept ? planFullText(dept.id) : `Your plan is full (${MAX_ENROLLED} courses): drop one to read this book.`;
+      return dept ? noCourseText(dept.id) : ERROR_TEXT.no_course;
+    case 'not_target':
+    case 'course_full': {
+      const c120 = ctx && 'credits120' in ctx ? ctx.credits120 === true : DEFAULT_CREDITS_120;
+      const c = courseById(ctx?.courseId, { credits120: c120 });
+      if (!c) return ERROR_TEXT[code];
+      const tag = c120 && c.code ? c.code : `${departmentById(c.deptId)?.short || ''} ${c.tier}`.trim();
+      return code === 'course_full'
+        ? `${tag} already has ${BOOKS_PER_COURSE} books read.`
+        : `${tag} cannot take this book now. Open the book again to pick a course.`;
+    }
     default:
       return ERROR_TEXT[code] || ERROR_TEXT.internal;
   }

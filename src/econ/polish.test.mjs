@@ -36,13 +36,19 @@ function boot({ state = {}, account = null, features = { auth: true, openSignup:
 
 // ---- 1. the locked page is a price ----
 
-test('the locked page tab says what its price buys ("Next page: 2,000 Wolf Bucks"); the balance is the only money owned', () => {
+test('the locked page tab says what its price buys ("Page II: 2,000 Wolf Bucks"); the balance is the only money owned', () => {
   const t = boot({ state: { silver: 0, pages: 1 } });
   try {
     const p2 = t.inv._.pageBtns[1];
     assert.ok(p2.classList.contains('is-locked'));
     const price = p2.querySelector('.econ-page-price');
-    assert.equal(price.textContent, `Next page: 2,000 Wolf Bucks`);
+    assert.equal(price.textContent, `Page II: 2,000 Wolf Bucks`);
+    assert.equal(p2.title, 'Page II is locked: 45 more slots for 2,000 Wolf Bucks');
+    assert.equal(p2.querySelector('.econ-page-n'), null, 'no bare numeral beside the lock');
+    // the open page says its name in words, never a bare numeral
+    const p1 = t.inv._.pageBtns[0];
+    assert.equal(p1.querySelector('.econ-page-n').textContent, 'Page I');
+    assert.equal(p1.title, 'Page I of the Bag');
     assert.equal(PAGE_PRICES[1], 2000);
     assert.equal(p2.getAttribute('aria-label'), 'Page II: locked. The next page costs 2,000 Wolf Bucks');
     // the price carries no money-owned styling: not the balance's class, no coin, not its gold
@@ -283,4 +289,15 @@ test('an open window and the right-hand column: CSS only (econ.css), the Bag lef
   assert.match(css, /@media \(max-width: 781px\) \{ \.unr-ui:not\(\.calm\):not\(\.compact\) \{ --econ-rcol: calc\(14px \+ 180px \+ 16px\); \}/);
   // nothing in it is measured: no script places the windows or the column
   for (const f of ['install.js', 'inventory.js', 'layers.js']) assert.doesNotMatch(readFileSync(new URL('./' + f, import.meta.url), 'utf8'), /econ-rcol/);
+});
+
+test('a Bag slot is one flat fill from the panel token, opaque enough that the scene never shows through', () => {
+  const slot = ruleOf('.econ-slot'), empty = ruleOf('.econ-slot.is-empty');
+  for (const css of [slot, empty]) {
+    const m = /background:\s*color-mix\(in srgb, var\(--e-bg-hi\) ([\d.]+)%, #fff\)/.exec(css);
+    assert.ok(m, 'the fill mixes the panel token: ' + css);
+    // --panel-bg-hi is .98 opaque: the mix keeps at least that much
+    assert.ok(0.98 * Number(m[1]) / 100 + (1 - Number(m[1]) / 100) >= 0.98);
+    assert.doesNotMatch(css, /gradient|rgba\(255, 255, 255/, 'flat, and no see-through white');
+  }
 });

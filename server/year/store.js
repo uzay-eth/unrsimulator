@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { dataDir, ensureDataDir } from '../chat/store.js';
 import { bool } from '../core/config.js';
 import {
-  BASE_MAX_CREDITS, DECLARE_MIN_LEVEL, MAX_CREDITS_120, MAX_DAILY_SESSIONS,
+  BASE_MAX_CREDITS, BOOKS_PER_COURSE, DECLARE_MIN_LEVEL, MAX_CREDITS_120, MAX_DAILY_SESSIONS,
   courseById, coursesForCatalog, coursesForDepartment, levelOfXp, renoDayKey,
   selectNextDepartmentCourse, standingForCredits, totalXpForLevel, validDepartmentId,
 } from '../../shared/academics.js';
@@ -237,22 +237,34 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
     }
   }
 
+  /** True while ECON's book rule decides course completion (ECON attached and on: its booksReadInTx hook is set). */
+  const booksRule = () => typeof econ?.booksReadInTx === 'function';
+
   /**
-   * Complete any courses whose prerequisites, session count, and linked campus quest are now satisfied. Must run inside
-   * tx(). Completion XP is clamped by payableXp(..., xpCap) unless `capXp` is false (used when a merge has a declared side).
+   * Complete any courses that are now done. Must run inside tx(). Completion XP is clamped by payableXp(..., xpCap)
+   * unless `capXp` is false (used when a merge has a declared side).
+   * Done: the prerequisite is finished, and
+   * - with ECON's book rule (booksRule): BOOKS_PER_COURSE Skill Books read for the course (econ.booksReadInTx); the
+   *   campus quest is not needed;
+   * - without it: the course's session count and its linked campus quest.
    */
   function checkCourseCompletionsInTx(holderId, at, { capXp = true, xpCap = MAX_UNDECLARED_XP } = {}) {
     const completed = [];
     const doneSet = new Set(q.compAll.all(holderId).map((r) => r.course_id));
+    const byBooks = booksRule();
     let progressed = true;
     while (progressed) {
       progressed = false;
       for (const c of catalogCourses) {
         if (doneSet.has(c.id)) continue;
         if (c.prereq && !doneSet.has(c.prereq)) continue;
-        const n = Number(q.sessForCourse.get(holderId, c.id)?.n || 0);
-        if (n < c.sessionsRequired) continue;
-        if (!q.deedHas.get(holderId, 'q:' + c.questId)) continue;
+        if (byBooks) {
+          if (!(Number(econ.booksReadInTx(holderId, c.id)) >= BOOKS_PER_COURSE)) continue;
+        } else {
+          const n = Number(q.sessForCourse.get(holderId, c.id)?.n || 0);
+          if (n < c.sessionsRequired) continue;
+          if (!q.deedHas.get(holderId, 'q:' + c.questId)) continue;
+        }
         const xp = capXp ? payableXp(q.holder.get(holderId), c.completionXp, xpCap) : c.completionXp;
         const ins = q.compAdd.run(holderId, c.id, c.deptId, xp, c.credits, at);
         if (Number(ins.changes) === 1) {
@@ -503,6 +515,8 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
       }
       const sessionsDone = Number(q.sessForCourse.get(holderId, next.id)?.n || 0);
       if (sessionsDone >= next.sessionsRequired) {
+        // With the book rule the lessons of this course are used up; reading its books finishes it (no quest needed).
+        if (booksRule()) return { ok: false, code: 'lessons_done', deptId: dept, courseId: next.id };
         return { ok: false, code: 'needs_course_quest', deptId: dept, courseId: next.id, questId: next.questId };
       }
       const todaySessions = Number(q.sessOnDay.get(holderId, dayKey)?.n || 0);
@@ -546,6 +560,7 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
         }
         const curCount = Number(q.sessForCourse.get(holderId, course.id)?.n || 0);
         if (curCount >= course.sessionsRequired) {
+          if (booksRule()) return { ok: false, code: 'lessons_done', deptId: course.deptId, courseId: course.id };
           return { ok: false, code: 'needs_course_quest', courseId: course.id, questId: course.questId };
         }
         if (!noDailyCapOn) {
@@ -588,6 +603,18 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
           state: buildState(q.holder.get(holderId)),
         };
       }, () => ({ ok: false, code: 'needs_pass', courseId: course.id, deptId: course.deptId }));
+    },
+
+    /**
+     * Course completion for a caller that already holds this store's transaction (ECON's book read, its launch pass):
+     * completes every course that is now done (checkCourseCompletionsInTx) for a live holder. Throws outside a
+     * transaction. -> the completed courses (empty for a retired or missing holder)
+     */
+    completeCoursesInTx(holderId, at = now()) {
+      if (!db.isTransaction) throw new Error('year.completeCoursesInTx must run inside a transaction');
+      const row = q.holder.get(holderId);
+      if (!row || row.merged_into != null) return [];
+      return checkCourseCompletionsInTx(holderId, at);
     },
 
     /** Check and atomically complete any courses newly unlocked by completing a linked campus quest. */
@@ -704,7 +731,16 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
           }
         }
 
-        econ?.mergeInTx?.(guestId, accountId, at);
+        // With ECON's book rule the guest's books read arrive in mergeInTx: ECON calls completeNow once they are in,
+        // before the guest's enrolments move (a course they complete frees its enrolment), and again here after it.
+        const completeNow = () => {
+          const done = booksRule() ? checkCourseCompletionsInTx(accountId, at, compOpts) : [];
+          completedCourses.push(...done);
+          clampUndeclared();
+          return done;
+        };
+        econ?.mergeInTx?.(guestId, accountId, at, completeNow);
+        completeNow();
 
         db.prepare('DELETE FROM deeds WHERE holder = ?').run(guestId);
         db.prepare('DELETE FROM classes WHERE holder = ?').run(guestId);

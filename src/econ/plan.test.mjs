@@ -31,7 +31,9 @@ test('Enrol / Drop send econ_enrol / econ_unenrol; locked and full courses are g
   renderPlan(host, { year: t.year.getState(), state: t.client.state, ...send });
   assert.match(host.textContent, /Degree plan: 6 of 11 plan courses · 52 \/ 120 credits/);
   const cse3 = host.querySelector('[data-course="cse-3"]');
-  assert.match(cse3.textContent, /3 sessions left · 1 pass/);
+  // a state with no bar list (older frame): no sessions or passes text, and no bar from data that did not come
+  assert.doesNotMatch(cse3.textContent, /session|pass/);
+  assert.equal(cse3.querySelector('.econ-bookbar'), null);
   const cse4 = host.querySelector('[data-course="cse-4"]');
   assert.ok(cse4.querySelector('.econ-enrol').disabled);
   assert.match(cse4.textContent, /Needs CSE 3/);
@@ -70,7 +72,7 @@ test('ONE unified 120-credit degree plan (CREDITS_120=1): uses DEGREE_PLANS_120 
   const cse5 = host.querySelector('[data-course="cse-5"]');
   assert.ok(cse5, 'CS 202 (cse-5) appears in unified Major block');
   assert.match(cse5.textContent, /CS 202/);
-  assert.match(cse5.textContent, /4 sessions left · 2 passes/);
+  assert.doesNotMatch(cse5.textContent, /session|pass/);
   // Brand-new Silver Core course ENG 102 (english-5) is unlocked (english-1 is done) and Enrol works
   const eng5 = host.querySelector('[data-course="english-5"]');
   assert.ok(eng5, 'ENG 102 (english-5) appears in unified Silver Core block');

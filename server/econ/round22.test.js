@@ -201,14 +201,14 @@ for (const step of ['schema', 'listing', 'replay', 'hooks', 'start']) {
       assert.equal(x.logs.some((l) => l.ev === 'econ_attach_failed'), false);
       // YEAR runs as on main: a session pays nothing; no ECON hook is left registered.
       assert.ok(x.ys.recordCourseSession(a, 'math-1', 0, T + DAY).ok);
-      assert.equal(Number(x.db.prepare("SELECT COUNT(*) AS n FROM econ_ledger WHERE kind = 'session_chest'").get().n), 0);
+      assert.equal(Number(x.db.prepare("SELECT COUNT(*) AS n FROM econ_ledger WHERE kind = 'lesson_books'").get().n), 0);
       undoFault();
       x.at(T + DAY + 1000);
       assert.ok(x.retry(), 'the retry attached');
       assert.equal(x.hub.econHeld ?? null, null);
       assert.deepEqual(x.e.store.pendingMerges(), []);
       assert.ok(x.ys.recordCourseSession(a, 'math-1', 0, T + 2 * DAY).ok);
-      assert.equal(Number(x.db.prepare("SELECT COUNT(*) AS n FROM econ_ledger WHERE kind = 'session_chest' AND holder = ?").get(a).n), 1, 'live again');
+      assert.equal(Number(x.db.prepare("SELECT COUNT(*) AS n FROM econ_ledger WHERE kind = 'lesson_books' AND holder = ?").get(a).n), 1, 'live again');
       // The report lists the window (start, end, reason), never the sessions in it.
       const windows = x.e.store.ungranted().held.windows;
       assert.equal(windows.length, 1, 'one held window');
@@ -261,7 +261,7 @@ test('the held report is the window (start, end, reason), with or without a cloc
       assert.equal(held.windows.length, 1);
       assert.deepEqual([held.windows[0].from, held.windows[0].to], [T, T + 2], `setback ${setback}`);
       assert.match(held.windows[0].reason, new RegExp(`^replay \\(replaying guest ${g} into account ${h}\\): .*fixture`));
-      assert.deepEqual(x.db.prepare("SELECT note FROM econ_ledger WHERE holder = ? AND kind = 'session_chest' ORDER BY id").all(h).map((s) => s.note), ['math-1#1', 'math-1#3']);
+      assert.deepEqual(x.db.prepare("SELECT note FROM econ_ledger WHERE holder = ? AND kind = 'lesson_books' ORDER BY id").all(h).map((s) => s.note), ['math-1#1', 'math-1#3']);
       assert.equal(x.e.store.meta('econ_held_carried'), null);
     } finally { x.end(); }
   }

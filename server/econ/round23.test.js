@@ -89,8 +89,10 @@ test('a first attach held before ECON ever launched pays the launch snapshot at 
     w.retry();
     const tab = w.tab('A'); tab.frame({ t: 'econ_hello' });
     assert.ok(tab.inbox.some((m) => m.t === 'econ_state' && m.silver === 200));
-    // The launch snapshot at the retry covers every holder declared by then (J1): the launch starter and the welcome.
-    assert.deepEqual(ledger(w, a), ['starter:2:100', 'welcome:0:100']);
+    // The launch snapshot at the retry covers every holder declared by then (J1): the launch starter and the welcome;
+    // the launch's books pass counts the lesson attended before it (5 books a lesson, a zero-delta progress row).
+    assert.deepEqual(ledger(w, a), ['progress:0:0', 'starter:2:100', 'welcome:0:100']);
+    assert.equal(w.e.store.booksRead(a, 'math-1'), 5);
     assert.equal(w.e.store.meta('econ_launch_at'), String(start + 3000), 'launched at the attach that completed');
     assert.deepEqual(w.e.store.ungranted().held, { windows: [] }, 'nothing is held before launch');
   } finally { w.end(); }

@@ -161,14 +161,19 @@ export const DEPARTMENT_IDS = Object.freeze(DEPARTMENTS.map((d) => d.id));
 const DEPT_MAP = new Map(DEPARTMENTS.map((d) => [d.id, d]));
 
 // XP & course-credit pacing rules (modelled on real UNR semester courses & class years).
-// Per-session attendance awards small XP (never credits). A course's 3 credits are awarded ONCE upon completing BOTH:
-//   (1) SESSIONS_PER_COURSE (4) attended sessions at the department building, AND
-//   (2) the course's class-linked campus quest (verified server-side on foot).
+// Per-session attendance awards small XP (never credits). A course's 3 credits are awarded ONCE when it is completed:
+//   - with the economy on (ECON_ENABLED=1): its prerequisite is finished and BOOKS_PER_COURSE (20) Skill Books of its
+//     department have been read for it. Lessons (at most SESSIONS_PER_COURSE per course) and study tasks give the books;
+//     the course's campus quest is an optional bonus (its own quest XP) and no longer gates the course.
+//   - with the economy off: SESSIONS_PER_COURSE (4) attended sessions at the department building AND the course's
+//     class-linked campus quest (verified server-side on foot).
 // Default mode (NO_DAILY_CAP off): enforces 1 session/course/Reno day, 4 distinct Reno days, and MAX_DAILY_SESSIONS (2)/day.
 // Uncapped mode (NO_DAILY_CAP=1 / VITE_NO_DAILY_CAP=1): removes all daily & distinct-day caps while keeping non-capping
 // anti-abuse guards (per-step rate guard, 15-min timeout, on-foot presence, NO_DAILY_CAP_COOLDOWN_MS short breather) so
 // an active player can finish a 120-credit degree (~160 mini-game sessions at ~3-4 min each + campus fieldwork) in ~12 h.
 export const SESSIONS_PER_COURSE = 4;
+/** Skill Books read for a course that complete it (economy on; see the rule above). */
+export const BOOKS_PER_COURSE = 20;
 export const MAX_DAILY_SESSIONS = 2;
 export const COURSE_CREDITS = 3;
 

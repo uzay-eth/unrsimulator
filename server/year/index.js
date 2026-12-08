@@ -329,11 +329,12 @@ export function attachYear(hub, env = process.env, opts = {}) {
     return msg;
   }
 
-  function notifyCompletedCourses(rt, completedCourses) {
+  function notifyCompletedCourses(rt, completedCourses, accept = null) {
     if (!rt || !Array.isArray(completedCourses) || !completedCourses.length) return;
     for (const cc of completedCourses) {
       stats.coursesCompleted++;
       for (const c of rt.conns) {
+        if (accept && !accept(c)) continue;
         send(c, {
           t: 'year_course',
           state: 'completed',
@@ -1805,6 +1806,16 @@ export function attachYear(hub, env = process.env, opts = {}) {
       if (!rt) return false;
       rt.knownDeeds = store.knownDeeds(rt.id);
       syncHolder(rt, typeof reason === 'string' && reason ? reason.slice(0, 32) : null, typeof accept === 'function' ? accept : null);
+      return true;
+    },
+    /**
+     * Send the year_course notice for courses another module completed in its own transaction (ECON's book read), to
+     * every live tab of the holder that `accept(conn)` (optional) admits. -> false for a holder with no live tab.
+     */
+    notifyCompleted(holderId, completedCourses, accept = null) {
+      const rt = holders.get(holderId);
+      if (!rt) return false;
+      notifyCompletedCourses(rt, completedCourses, typeof accept === 'function' ? accept : null);
       return true;
     },
     /** Diagnostics: number of registered onHolderChange listeners (0 after close()). */

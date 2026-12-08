@@ -25,7 +25,7 @@
 //   already shows what the action did). `pending` and `isBusy` read the same entries: they are freed together.
 // - an econ_result is shown only for a req still unanswered here: a late answer for a dropped action is ignored.
 import { DEPARTMENT_IDS, validCourseId } from '../../shared/academics.js';
-import { validReq } from '../../shared/econ.js';
+import { BOOKS_PER_COURSE, validReq } from '../../shared/econ.js';
 
 const REQ_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-'; // 64: one byte & 63 per char
 export const REQ_LEN = 16;
@@ -108,6 +108,34 @@ export function normalizeState(m, opts = null) {
   }
   tasks.sort((a, b) => a.taskId - b.taskId);
   const lsc = num(m?.lastSessionChest);
+  // books read per course (the books rule): only a server that sends the bar list has it; before that frame, or from a
+  // server without it, `books` is false and no bar, Read dialog or guide shows (fail closed)
+  const books = Array.isArray(m?.courses);
+  const perCourse = int(m?.booksPerCourse, 1, BOOKS_PER_COURSE);
+  const progress = {};
+  if (m?.progress && typeof m.progress === 'object' && !Array.isArray(m.progress)) {
+    for (const [k, v] of Object.entries(m.progress)) {
+      const courseId = validCourseId(k, catalogOpts);
+      if (courseId) progress[courseId] = Math.min(perCourse, int(v));
+    }
+  }
+  const courses = [];
+  for (const c of books ? m.courses : []) {
+    const courseId = validCourseId(c?.courseId, catalogOpts);
+    if (!courseId || courses.some((x) => x.courseId === courseId)) continue;
+    courses.push({ courseId, books: Math.min(perCourse, int(c.books)), target: c.target === true });
+    if (courses.length >= 200) break;
+  }
+  const llb = m?.lastLessonBooks;
+  const llbId = num(llb?.id);
+  const lastLessonBooks = llb && typeof llb === 'object' && Number.isInteger(llbId) && llbId > 0
+    ? {
+      id: llbId,
+      kind: typeof llb.kind === 'string' ? llb.kind.slice(0, 64) : null,
+      courseId: validCourseId(llb.courseId, catalogOpts),
+      enrolled: validCourseId(llb.enrolled, catalogOpts),
+    }
+    : null;
   return {
     rev: typeof m?.rev === 'number' && Number.isFinite(m.rev) ? m.rev : 0,
     now: int(m?.now), // server time (ms) when the frame was built: caps.taskReadyAt is read against it, never the local clock
@@ -124,6 +152,13 @@ export function normalizeState(m, opts = null) {
     soldWhileAway: (Array.isArray(m?.soldWhileAway) ? m.soldWhileAway : []).map(normSale).filter(Boolean).slice(0, 50),
     rack: (Array.isArray(m?.rack) ? m.rack : []).filter((k) => typeof k === 'string').slice(0, 12),
     atJoe: m?.atJoe === true,
+    books,
+    booksPerCourse: perCourse,
+    progress,
+    courses,
+    // the first-time guide: shown only while the server says it is not done (a frame without it: done, nothing shows)
+    guide: { done: !(books && m?.guide && typeof m.guide === 'object' && m.guide.done === false) },
+    lastLessonBooks,
   };
 }
 
@@ -229,6 +264,14 @@ export function createEconClient({
   // signed_out, the fallback, or a new socket do. It belongs to the socket it was sent on: every socket close clears
   // it, also one the link reports with no state change (its 'socket' event, CI2-2).
   let outPending = false;
+  // This socket's own account, as the link's auth frames on it named it (CI1-same, CI2-1). All three start over with
+  // each socket and go with it:
+  // - confirmedPid: the pid the last auth frame on this socket signed in (null: none yet, or signed out since);
+  // - yearBoundThisSocket: YEAR has named a holder on this socket (its first year_state after the socket came online);
+  // - sessionHello: this socket's hello carried the link's stored session (the server binds that account at join).
+  let confirmedPid = null;
+  let yearBoundThisSocket = false;
+  let sessionHello = false;
   const inflight = new Map(); // req -> { req, msg, key, at, seq, meta }: unanswered, this socket and holder only
   // CI3-2, the settle path. The socket's own order: every frame sent on it is numbered (seq); a hello the server takes
   // is answered with econ_cfg and then the state (server onHello), a hello it refuses gets nothing, and the frames of
@@ -248,6 +291,10 @@ export function createEconClient({
   // the session chest (v3 D3): econ_state.lastSessionChest, the ledger id of the newest one. The first value after a
   // connect, a reconnect or a holder change is a baseline; a larger one later means a new chest, told once.
   let chestBase = null; // null: no baseline on this socket and holder yet
+  // the lesson books (econ_state.lastLessonBooks.id, a ledger id): the same rule as the session chest. The first value
+  // after a connect, a reconnect or a holder change is a baseline (a grant made while away shows only in the bar); a
+  // different id later is a new grant, told once
+  let lessonBase = null; // null: no baseline on this socket and holder yet
 
   function on(ev, cb) {
     if (!handlers.has(ev)) handlers.set(ev, new Set());
@@ -350,6 +397,10 @@ export function createEconClient({
    * goes then anyway: maybeHello waits for YEAR; a state the server pushes first: held-attach.test).
    */
   function kindAgrees() {
+    // A socket whose hello carried a session is the account the link names only once an auth frame on this socket
+    // names it: after a reconnect the link may still name the account of the previous socket while the server bound the
+    // session it holds now (another account). Until then nothing shows, nothing goes and no hello goes.
+    if (online() && sessionHello && net?.auth?.account && confirmedPid === null) return false;
     if (!year || typeof year.getState !== 'function') return true;
     const ys = year.getState();
     if (!ys || !ys.online || !ys.serverAuthoritative || !ys.holderKind) return true;
@@ -389,8 +440,12 @@ export function createEconClient({
   // rev is strictly increasing for the life of one socket (also across sign-in and merge, per the server): it starts over only
   // when a new socket opens
   function onSocketOpen() {
+    confirmedPid = null;
+    yearBoundThisSocket = false;
+    sessionHello = !!net?.auth?.hasToken; // the link sends its stored session in the hello it opens the socket with
     lastRev = -Infinity;
     chestBase = null; // the next econ_state is a baseline (a reconnect never toasts an old chest)
+    lessonBase = null; // and never old lesson books
     taskReadyLocal = 0;
     sentReads.length = 0; // answers of the old socket never come
     skipReads = 0;
@@ -399,6 +454,7 @@ export function createEconClient({
     maybeHello();
   }
   function onSocketClosed() {
+    forgetSocketAccount();
     resetSocketOrder();
     // the next socket's hello carries the link's auth as it is now: the server binds that holder (and the kind check
     // holds back any state until YEAR names a holder of that kind)
@@ -406,6 +462,29 @@ export function createEconClient({
     // nothing outlives its socket: no state, no unanswered action, no read (the next socket's econ_state shows what
     // happened; an open window asks again on 'online'); whatever arrives next is a baseline
     resetIdentity('offline');
+  }
+
+  function forgetSocketAccount() {
+    confirmedPid = null;
+    yearBoundThisSocket = false;
+    sessionHello = false;
+  }
+
+  /**
+   * CI1-same: the link's signed_in names the account this socket already holds, so it needs no wait. True only when
+   * the frame brings no new session (no token: the server sends one with every sign-in or switch that changes who is
+   * on the socket), no wait is running (a running one is never ended by such a frame), YEAR holds an account on this
+   * socket (its year_state on this socket said so), no auth frame on this socket named another account, and no
+   * sign-out sent here is unanswered. Then the session is the one this socket's hello carried (a cold start, a
+   * reconnect) or a refresh of the same account (terms, verification), and YEAR bound it at join.
+   */
+  function sameAccount(m, pid) {
+    if (m.state !== 'signed_in' || pid === null || m.token !== undefined) return false;
+    if (awaitRebind || outPending || !online() || !yearBoundThisSocket) return false;
+    if (!year || typeof year.getState !== 'function') return false;
+    const ys = year.getState();
+    if (!ys || !ys.online || !ys.serverAuthoritative || ys.holderKind !== 'account') return false;
+    return confirmedPid === null || confirmedPid === pid;
   }
 
   /** An auth change (CI1): clear ECON and wait; a new change during the wait restarts it. */
@@ -427,6 +506,7 @@ export function createEconClient({
   /** A socket closed (a state change away from online, or the link's 'socket' event with none): nothing outlives it. */
   function socketGone() {
     outPending = false;
+    forgetSocketAccount();
     resetSocketOrder();
     // a socket that was online: its state change follows (onSocketClosed); one that never was: its wait ends with it,
     // and the next socket's hello carries the link's auth as it is now
@@ -449,6 +529,7 @@ export function createEconClient({
     stopWait();
     helloSent = false;
     chestBase = null;
+    lessonBase = null;
     taskReadyLocal = 0;
     if (readTimer != null) { clearTimer(readTimer); readTimer = null; }
     readQ.clear();
@@ -621,12 +702,17 @@ export function createEconClient({
         let newChest = false;
         if (chestBase === null) chestBase = chest || 0;
         else if (chest != null && chest > chestBase) { chestBase = chest; newChest = true; }
+        const lesson = state.lastLessonBooks;
+        let newLesson = null;
+        if (lessonBase === null) lessonBase = lesson ? lesson.id : 0;
+        else if (lesson && lesson.id !== lessonBase) { lessonBase = lesson.id; newLesson = { ...lesson }; }
         // econ_cfg can arrive before this chunk listens; a state from the server means ECON is on there
         const wasUnknown = cfg.on === null;
         if (wasUnknown) cfg = { ...cfg, on: true };
         emit('state', state);
         if (wasUnknown) emit('cfg', { ...cfg });
         if (newChest) emit('session_chest', { id: chest });
+        if (newLesson) emit('lesson_books', newLesson);
         return;
       }
       case 'econ_result': {
@@ -710,6 +796,7 @@ export function createEconClient({
   if (year?.on) {
     offs.push(year.on('cfg', () => { refreshCatalogNormalization(); }));
     offs.push(year.on('change', ({ state: ys, prev, reason } = {}) => {
+      if (online() && ys?.online && ys.serverAuthoritative && ys.holderKind) yearBoundThisSocket = true;
       // any other change (a class, a level, a declaration) is the same holder
       const rebound = HOLDER_REASONS.has(reason)
         || !!(ys?.online && prev?.online && ys.holderKind && prev.holderKind && ys.holderKind !== prev.holderKind);
@@ -732,11 +819,22 @@ export function createEconClient({
     }));
   }
   if (net?.on) {
-    // CI1: every sign-in and sign-out the link reports (a switch is a sign-in) starts the wait, with no condition on
-    // YEAR's holder or on what the link named before: during a reconnect or a cold start neither is known for sure
+    // CI1: every sign-in and sign-out the link reports (a switch is a sign-in) resets ECON and starts the wait, except
+    // a signed_in that names the account this socket already holds (CI1-same): it resets the same way and says the
+    // hello at once, so a signed-in page shows its state one round trip after the auth frame, not after the fallback
     offs.push(net.on('auth', (m) => {
       if (m?.state !== 'signed_in' && m?.state !== 'signed_out') return; // code_sent, error: no change
+      const pid = typeof m.account?.pid === 'string' && m.account.pid ? m.account.pid : null;
+      if (sameAccount(m, pid)) {
+        confirmedPid = pid;
+        resetIdentity(m.state);
+        maybeHello();
+        return;
+      }
       startWait(m.state);
+      // a signed_in with no pid confirms no account, but is an auth frame on this socket all the same
+      confirmedPid = m.state === 'signed_in' ? (pid ?? '') : null;
+      if (m.state === 'signed_out') yearBoundThisSocket = false; // the next YEAR state names the guest
       // the link's own sign-out, sent on the open socket: until the server answers, YEAR's re-binds do not end the wait
       // (an unsent one goes with no socket: the next socket's hello carries no session). Any server frame answers it.
       outPending = m.state === 'signed_out' && m.local === true && m.sent === true;
@@ -766,6 +864,10 @@ export function createEconClient({
     /** ms until a task claim may go (the 20 s gap; 0 = now). */
     taskWaitMs: () => Math.max(0, taskReadyLocal - now()),
     use: (id, meta) => act('econ_use', { itemId: id }, 'use:' + id, meta),
+    /** Read one Skill Book (by its item id) for a course; the same busy key as using that item. */
+    read: (id, courseId, meta) => act('econ_read', courseId ? { itemId: id, courseId } : { itemId: id }, 'use:' + id, meta),
+    /** The first-time guide was ended here (Done or Skip). */
+    guideDone: () => act('econ_guide_done', {}, 'guide'),
     unwear: (wearSlot) => act('econ_unwear', { wearSlot }, 'wear:' + wearSlot),
     move: (id, slot, qty) => act('econ_move', qty == null ? { itemId: id, slot } : { itemId: id, slot, qty }, 'move:' + id),
     sort: () => act('econ_sort', {}, 'sort'),

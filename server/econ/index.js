@@ -9,9 +9,10 @@
 // (footCheck, canStudy, the Joe, enrolment rules) and calls only *InTx store functions, so a replay of a committed req
 // returns the stored result without re-checking, and a refusal stores nothing (the client may retry the same req).
 import { MAX_FRAME_BYTES } from '../../shared/protocol.js';
-import { courseById, renoDayKey } from '../../shared/academics.js';
+import { DEPARTMENT_IDS, courseById, renoDayKey } from '../../shared/academics.js';
 import {
-  COUNTER, OWNER_ANSWERS, TASK_REWARD, computeNeed, itemById, renoWeekKey, storeRack, taskById, validReq, wearItems,
+  BOOKS_PER_COURSE, COUNTER, OWNER_ANSWERS, TASK_REWARD, bookNeed, computeNeed, defaultBookTarget, itemById, renoWeekKey, storeRack,
+  taskById, validReq, wearItems,
 } from '../../shared/econ.js';
 import { bool } from '../core/config.js';
 import { Bucket } from '../core/ratelimit.js';
@@ -249,7 +250,10 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
     booksRead: 0,
     passesUsed: 0,
     sessionChests: 0,
+    lessonBooks: 0,
+    coursesByBooks: 0,
     hookErrors: 0,
+    lessonEnrols: 0,
     settled: 0,
     locked: 0,
     invariantProblems: 0,
@@ -337,6 +341,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
     }));
     const tc = store.taskCaps(holderId, t);
     const lastChest = store.lastSessionChest(holderId);
+    const lastLesson = store.lastLessonBooks(holderId);
     const out = {
       t: 'econ_state',
       rev: es.rev,
@@ -355,8 +360,14 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
         taskReadyAt: tc.readyAt,
       },
       rack: storeRack(renoWeekKey(t)).map((it) => it.id),
+      // Books read per course: every progress row, and the bars / read targets the client draws.
+      booksPerCourse: BOOKS_PER_COURSE,
+      progress: es.progress,
+      courses: store.courseBars(holderId),
+      guide: { done: es.guideDone },
     };
     if (lastChest != null) out.lastSessionChest = lastChest;
+    if (lastLesson) out.lastLessonBooks = lastLesson;
     return out;
   }
 
@@ -573,6 +584,11 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
    * written fails the session: the error is thrown, so YEAR's transaction rolls back the session row and the pass with
    * it, and the player can attend again (spec 10.1).
    */
+  /** YEAR's completion rule with ECON on: books read for the course, in YEAR's open transaction. */
+  function booksReadInTx(holderId, courseId) {
+    return store.booksRead(holderId, courseId);
+  }
+
   function useInTx(holderId, course, at) {
     // Every grant hook settles the holder first, in this transaction: no grant runs on an unsettled
     // holder, gate on or off. A settle that fails throws and the session rolls back (spec 10). The
@@ -587,19 +603,30 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       usedPass = true;
       markDirty(holderId);
     }
+    // The lesson's books: LESSON_BOOKS bound Skill Books of the course's department, for every holder.
+    // The dormant book gate keeps its one session chest per lesson.
+    const where = bookGate ? 'session_chest' : 'lesson_books';
     let g;
     try {
-      g = store.sessionChestInTx(holderId, course.id, Number.isFinite(at) ? at : now());
-      if (g?.ok === false) throw new Error(`session chest refused: ${g.code}`);
+      const t = Number.isFinite(at) ? at : now();
+      g = bookGate ? store.sessionChestInTx(holderId, course.id, t) : store.lessonBooksInTx(holderId, course.id, t);
+      if (g?.ok === false) throw new Error(`${where} refused: ${g.code}`);
+      // The lesson puts its course on a declared player's plan when it can (one enrolment writer, its refill in this
+      // transaction); a full plan enrols nothing and the lesson still counts.
+      if (!bookGate) {
+        const e = store.lessonEnrolInTx(holderId, course.id, t);
+        if (e?.ok === false) throw new Error(`lesson_enrol refused: ${e.code}`);
+        if (e?.enrolled) store.afterCommit(() => { stats.lessonEnrols++; });
+      }
     } catch (err) {
       stats.hookErrors++;
-      log('econ_hook_err', { where: 'session_chest', holder: holderId, failed: 'session', err: String(err?.message || err) });
+      log('econ_hook_err', { where, holder: holderId, failed: 'session', err: String(err?.message || err) });
       throw err;
     }
-    // Counted only once YEAR's transaction committed (a chest failure rolls the pass back with it,
+    // Counted only once YEAR's transaction committed (a grant failure rolls the pass back with it,
     // and a later failure in the same transaction rolls back both).
     if (usedPass) store.afterCommit(() => { stats.passesUsed++; });
-    if (g?.granted) { store.afterCommit(() => { stats.sessionChests++; }); markDirty(holderId); }
+    if (g?.granted) { store.afterCommit(() => { if (bookGate) stats.sessionChests++; else stats.lessonBooks++; }); markDirty(holderId); }
     return true;
   }
 
@@ -655,7 +682,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   // account's own again, then one task refill (store mergeStepBody). Any failure throws, so YEAR rolls the merge back
   // whole, the guest keeps its assets, and the sign-in leaves the socket on its guest (spec 10.1). The account's live
   // tabs are relooked after the commit (a carried guest may bring worn clothes).
-  function mergeInTx(guestId, accountId, at) {
+  function mergeInTx(guestId, accountId, at, complete) {
     const t = Number.isFinite(at) ? at : undefined;
     // No other merge into the account may be pending while ECON is attached (G1): if one is, the merge is refused whole
     // rather than run out of YEAR's order (fail closed; it cannot happen through ECON's own attach).
@@ -665,7 +692,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       log('econ_hook_err', { where: 'merge', holder: accountId, failed: 'action', err: `guest ${other} is merged into the account and not replayed` });
       throw new Error(`econ merge refused: guest ${other} is merged into ${accountId} and not replayed`);
     }
-    const r = mustInTx('merge', accountId, () => store.mergeInTx(guestId, accountId, t));
+    const r = mustInTx('merge', accountId, () => store.mergeInTx(guestId, accountId, t, { complete }));
     if (!store.mergedGuest(guestId)) throw new Error(`econ merge of guest ${guestId} did not run`);
     relookAfter.add(accountId);
     return r;
@@ -942,8 +969,25 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   }
 
   function needInputs(holderId) {
-    const ys = yearState(holderId);
     const es = store.stateOf(holderId);
+    const books = {};
+    for (const it of es.items) {
+      const item = itemById(it.kind);
+      if (item?.category === 'book') books[item.deptId] = (books[item.deptId] || 0) + it.qty;
+    }
+    if (bookGate) return gateNeedInputs(holderId, es, books);
+    // The need list is the holder's read targets with room (the default pick of each department).
+    const courses = [];
+    for (const deptId of DEPARTMENT_IDS) {
+      const target = defaultBookTarget(store.targetsFor(holderId, deptId));
+      if (target) courses.push({ deptId, books: target.books });
+    }
+    return bookNeed({ courses, books });
+  }
+
+  /** The dormant book gate's need rule (sessions short of passes; ECON_BOOK_GATE, never set by a release). */
+  function gateNeedInputs(holderId, es, books) {
+    const ys = yearState(holderId);
     const t = now();
     const enrolled = [];
     for (const e of es.enrol) {
@@ -956,11 +1000,6 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
         sessionsLeft,
         attendable: !e.grandfathered && sessionsLeft > 0 && attendableNow(holderId, c, t),
       });
-    }
-    const books = {};
-    for (const it of es.items) {
-      const item = itemById(it.kind);
-      if (item?.category === 'book') books[item.deptId] = (books[item.deptId] || 0) + it.qty;
     }
     return computeNeed({ enrolled, passes: es.passes, books });
   }
@@ -979,13 +1018,18 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       if (cat === 'box') return store.openContainerInTx(holderId, row.id, {});
       if (cat === 'book') {
         if (!canStudy(conn)) return fail('visitor');
-        const ys = yearState(holderId);
-        const hit = enrolledOfDept(holderId, item.deptId);
-        return store.readBookInTx(holderId, row.id, {
-          enrolled: !!hit,
-          grandfathered: !!hit?.row.grandfathered,
-          sessionsLeft: hit ? sessionsLeftOf(hit.course, ys) : 0,
-        });
+        // The dormant book gate (ECON_BOOK_GATE, never set by a release) keeps its class-pass read.
+        if (bookGate) {
+          const ys = yearState(holderId);
+          const hit = enrolledOfDept(holderId, item.deptId);
+          return store.readBookInTx(holderId, row.id, {
+            enrolled: !!hit,
+            grandfathered: !!hit?.row.grandfathered,
+            sessionsLeft: hit ? sessionsLeftOf(hit.course, ys) : 0,
+          });
+        }
+        // A book counts for a course: the same read as econ_read, default target.
+        return store.readInTx(holderId, { itemId: row.id }, now());
       }
       if (cat === 'wear') return store.wearInTx(holderId, row.id);
       return fail('no_use', { reason: 'unknown' });
@@ -993,6 +1037,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       if (replay) return; // the first answer already applied the look
       if (r.opened) stats.chestsOpened++;
       if (r.deptId && r.passes != null) stats.booksRead++;
+      if (r.courseId && r.books != null) afterRead(holderId, r);
       const piece = r.wearSlot && r.kind ? itemById(r.kind) : null;
       const slot = piece?.category === 'wear' ? r.wearSlot : null;
       const color = piece?.color;
@@ -1008,6 +1053,41 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       const item = row ? itemById(row.kind) : null;
       return item ? { kind: item.id, deptId: item.deptId } : null;
     });
+  }
+
+  /** After a committed read (not a replay): YEAR's state (credits, XP) and its course notice for a completion. */
+  function afterRead(holderId, r) {
+    stats.booksRead++;
+    const completed = Array.isArray(r.completed) ? r.completed : [];
+    if (!completed.length) return;
+    stats.coursesByBooks += completed.length;
+    const accept = (c) => holderOf(c) === holderId;
+    try { year.notifyCompleted?.(holderId, completed, accept); } catch (err) { log('econ_err', { where: 'read_notice', err: String(err?.message || err) }); }
+    year.syncHolder?.(holderId, 'econ_read', accept);
+  }
+
+  /**
+   * econ_read { kind | itemId, courseId?, req }: one Skill Book counts for a course. The store picks the
+   * stack (bound first) and the course (courseId, else the default pick) and runs YEAR's completion check in the same
+   * transaction.
+   */
+  function onRead(conn, holderId, msg, t) {
+    act(conn, holderId, msg, () => {
+      if (!canStudy(conn)) return fail('visitor');
+      const hasItem = msg.itemId !== undefined;
+      if (hasItem ? !Number.isSafeInteger(msg.itemId) || msg.itemId <= 0 : typeof msg.kind !== 'string') return fail('bad_args');
+      if (msg.courseId !== undefined && (typeof msg.courseId !== 'string' || !lookupCourse(msg.courseId))) return fail('bad_args');
+      if (bookGate) return fail('no_use', { reason: 'book_gate' });
+      return store.readInTx(holderId, { itemId: hasItem ? msg.itemId : null, kind: hasItem ? null : msg.kind, courseId: msg.courseId ?? null }, t);
+    }, (r, { replay }) => { if (!replay) afterRead(holderId, r); }, () => {
+      const item = typeof msg.kind === 'string' ? itemById(msg.kind) : (itemRow(holderId, msg.itemId) ? itemById(itemRow(holderId, msg.itemId).kind) : null);
+      return item?.category === 'book' ? { kind: item.id, deptId: item.deptId } : null;
+    });
+  }
+
+  /** econ_guide_done { req }: the first-time guide is done for this holder (idempotent, guests and accounts). */
+  function onGuideDone(conn, holderId, msg) {
+    act(conn, holderId, msg, () => store.guideDoneInTx(holderId));
   }
 
   function onUnwear(conn, holderId, msg) {
@@ -1100,6 +1180,8 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
         case 'econ_unenrol': onUnenrol(conn, holderId, msg); break;
         case 'econ_task': onTask(conn, holderId, msg, t); break;
         case 'econ_use': onUse(conn, holderId, msg); break;
+        case 'econ_read': onRead(conn, holderId, msg, t); break;
+        case 'econ_guide_done': onGuideDone(conn, holderId, msg); break;
         case 'econ_unwear': onUnwear(conn, holderId, msg); break;
         case 'econ_move': act(conn, holderId, msg, () => store.moveInTx(holderId, msg.itemId, msg.slot, msg.qty)); break;
         case 'econ_sort': act(conn, holderId, msg, () => store.sortInTx(holderId)); break;
@@ -1416,7 +1498,8 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
    * orphan's forgetInTx runs in one tx. A failure between them leaves only rows the next boot sweeps again.
    */
   function forgetOrphans() {
-    const tables = ['econ_wallet', 'econ_items', 'econ_passes', 'econ_enrol', 'econ_tasks', 'econ_ledger', 'econ_requests', 'econ_ip'];
+    const tables = ['econ_wallet', 'econ_items', 'econ_passes', 'econ_enrol', 'econ_tasks', 'econ_ledger', 'econ_requests', 'econ_ip',
+      'econ_progress', 'econ_guide'];
     const union = tables.map((tb) => `SELECT holder FROM ${tb}`).join(' UNION ');
     const ids = yearStore.db.prepare(`SELECT holder FROM (${union}) WHERE holder NOT IN (SELECT id FROM holders)`).all()
       .map((r) => Number(r.holder));
@@ -1582,6 +1665,11 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
     step('launch_log', () => {
       if (launch.launch?.ran) log('econ_launch', { at: launch.launch.at });
       if (launch.grand) log('econ_grandfather', { ran: !!launch.grand.ran, rows: launch.grand.count || 0 });
+      if (launch.progress?.ran) {
+        const p = launch.progress;
+        log('econ_progress_launch', { holders: p.holders, passesConverted: p.passesConverted, passesRefunded: p.passesRefunded, completed: p.completed });
+      }
+      if (launch.due?.completed) log('econ_completed_due', { completed: launch.due.completed });
     });
     step('orphans', () => forgetOrphans());
     // Fail closed: any exception in the reconcile (reading chat's deletion evidence, its accounts, a forget)
@@ -1615,6 +1703,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
     if (!market) step('expire', () => expireCore(now()));
     step('hourly', () => { hourlyTimer = setInterval(hourly, HOURLY_MS); hourlyTimer.unref?.(); });
     step('loaded_log', () => log('econ_loaded', { on: true, book: bookGate, market: market ? market.mode() : false }));
+    if (bookGate) step('legacy_log', () => log('econ_legacy_gate', { msg: 'ECON_BOOK_GATE=1: legacy ticket mode; not used by the release' }));
     heldMark(year, 'close', now());
   }
 
@@ -1683,7 +1772,12 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   at.step = 'hooks';
   year.econHooks({
     canStart,
-    store: { useInTx, onCourseCompletedInTx, onDeclaredInTx, mergeInTx, forgetInTx, enrolledCourseForDept },
+    // Books read decide course completion. The dormant book gate (ECON_BOOK_GATE, never set by a release)
+    // keeps its own class-pass rules whole, YEAR's session-and-quest completion included, so it registers no book rule.
+    store: {
+      useInTx, onCourseCompletedInTx, onDeclaredInTx, mergeInTx, forgetInTx, enrolledCourseForDept,
+      ...(bookGate ? {} : { booksReadInTx }),
+    },
   });
   // Installing the hooks writes nothing: YEAR's guest prune runs after the final commit (completed()).
   // The undo clears them without pruning, so a held or failed attach leaves YEAR's start-up prune owed (boot.js runs
@@ -1711,7 +1805,21 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   // (the launch time) comes out of the transaction; nothing after it reads the database in a way that can fail the
   // attach.
   at.step = 'launch';
-  const launch = yearStore.tx(() => ({ launch: store.launchInTx(), grand: grandfatherInTx() }));
+  // The launch pass of books read per course (the session snapshot once behind progress_launch_at, the class
+  // passes still held converted at every attach) and the completion of courses at 20 books that YEAR has not completed
+  // (a merge replayed while ECON was off) run in this transaction too, after the hooks are installed (YEAR's completion
+  // uses ECON's rule): a failure holds ECON like any other attach failure. The legacy ticket mode (ECON_BOOK_GATE=1)
+  // runs neither: the books rule stays inert under it, and the first attach without it runs both.
+  const launch = yearStore.tx(() => {
+    const out = { launch: store.launchInTx(), grand: grandfatherInTx() };
+    const p = bookGate ? { ok: true, ran: false, legacy: true } : store.progressLaunchInTx();
+    if (p?.ok === false) throw new Error(`progress launch refused: ${p.code}`);
+    const d = bookGate ? { ok: true, completed: 0 } : store.completeDueInTx();
+    if (d?.ok === false) throw new Error(`completion sweep refused: ${d.code}`);
+    out.progress = p;
+    out.due = d;
+    return out;
+  });
   try { completed(launch); } catch (err) { log('econ_err', { where: 'after_attach', err: String(err?.message || err) }); }
   hub.econ = api;
   // Only now are the open sockets told. onJoin isolates each one (a failure is logged for that socket and

@@ -267,7 +267,7 @@ test('rollBookChest matches the published draw rates over 100000 chests', () => 
   const mean = books / draws;
   const rareRate = rare / draws;
   const uncommonRate = uncommon / draws;
-  assert.ok(Math.abs(mean - 1.6) <= 0.02, `mean books ${mean}`);
+  assert.ok(Math.abs(mean - 3.0) <= 0.02, `mean books ${mean}`);
   assert.ok(Math.abs(rareRate - 0.005) <= 0.001, `rare ${rareRate}`);
   assert.ok(Math.abs(uncommonRate - 0.04) <= 0.003, `uncommon ${uncommonRate}`);
 });
@@ -299,30 +299,30 @@ test('pity always makes the first book a pity department', () => {
   };
   assert.deepEqual(rollBookChest({ rng: scripted, need: { math: 5 }, pity: { econ: 2 } }), [
     { id: 'book.econ', qty: 1 },
-    { id: 'book.math', qty: 2 },
+    { id: 'book.math', qty: 3 },
   ]);
 
   const boundaries = (clothingRoll) => (n) => (n === 10000 ? clothingRoll : 0);
   const rare0 = wearItems('rare')[0];
   const uncommon0 = wearItems('uncommon')[0];
   assert.deepEqual(rollBookChest({ rng: boundaries(0), need: {}, pity: null }), [
-    { id: 'book.cse', qty: 1 },
+    { id: 'book.cse', qty: 2 },
     { id: rare0.id, qty: 1 },
   ]);
   assert.deepEqual(rollBookChest({ rng: boundaries(49), need: {}, pity: null }), [
-    { id: 'book.cse', qty: 1 },
+    { id: 'book.cse', qty: 2 },
     { id: rare0.id, qty: 1 },
   ]);
   assert.deepEqual(rollBookChest({ rng: boundaries(50), need: {}, pity: null }), [
-    { id: 'book.cse', qty: 1 },
+    { id: 'book.cse', qty: 2 },
     { id: uncommon0.id, qty: 1 },
   ]);
   assert.deepEqual(rollBookChest({ rng: boundaries(449), need: {}, pity: null }), [
-    { id: 'book.cse', qty: 1 },
+    { id: 'book.cse', qty: 2 },
     { id: uncommon0.id, qty: 1 },
   ]);
   assert.deepEqual(rollBookChest({ rng: boundaries(450), need: {}, pity: null }), [
-    { id: 'book.cse', qty: 1 },
+    { id: 'book.cse', qty: 2 },
   ]);
 });
 
@@ -340,8 +340,8 @@ test('rollClothingBox rarity shares stay within one percent', () => {
   assert.ok(Math.abs(counts.common / draws - 0.7) <= 0.01, counts.common / draws);
   assert.ok(Math.abs(counts.uncommon / draws - 0.25) <= 0.01, counts.uncommon / draws);
   assert.ok(Math.abs(counts.rare / draws - 0.05) <= 0.01, counts.rare / draws);
-  assert.deepEqual(BOOK_COUNT_WEIGHTS.map((pair) => [...pair]), [[1, 55], [2, 30], [3, 15]]);
-  assert.equal(NEED_SHARE_PERMILLE, 500);
+  assert.deepEqual(BOOK_COUNT_WEIGHTS.map((pair) => [...pair]), [[2, 30], [3, 40], [4, 30]]);
+  assert.equal(NEED_SHARE_PERMILLE, 800);
   assert.deepEqual(CLOTHING_BONUS, { rarePer10000: 50, uncommonPer10000: 400 });
   assert.deepEqual(BOX_RARITY_WEIGHTS.map((pair) => [...pair]), [['common', 70], ['uncommon', 25], ['rare', 5]]);
 });

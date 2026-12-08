@@ -26,6 +26,8 @@ import { loadYearCampus } from '../year/campus.js';
 import { attachYear } from '../year/index.js';
 import { ADVISOR_DECLARE_RADIUS_M } from '../../shared/advisor.js';
 import { createLessonRegistry } from '../year/lessons/index.js';
+import { giveBooks } from './testdata/books.mjs';
+import { LESSONS, solutionOf } from './testdata/geology-lessons.mjs';
 import { attachEcon } from './index.js';
 
 const yearCampus = loadYearCampus();
@@ -38,92 +40,6 @@ const LOOK = {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let reqSeq = 0;
 const newReq = () => `iq${String(++reqSeq).padStart(8, '0')}`;
-
-// The deterministic geology-1 lessons of server/year/class-game.test.js (quiz, sort, then sim or diagram).
-const LESSONS = {
-  'geology-1': [1, 2, 3, 4].map((session) => ({
-    courseId: 'geology-1',
-    session,
-    title: `Mineral Lab Session ${session}`,
-    skill: 'Identify rock families, Earth layers, and solution dilutions accurately.',
-    brief: 'Earth materials are classified by how they form, and laboratory solutions follow conservation of moles.',
-    source: 'USGS Mineral Resources Program & OpenGeology, An Introduction to Geology',
-    steps: [
-      {
-        type: 'quiz',
-        prompt: `Session ${session}: Which mineral sits at Mohs hardness 7?`,
-        choices: ['Quartz', 'Calcite', 'Gypsum', 'Talc'],
-        answer: 0,
-        hint: 'Look above 5.5.',
-        explanation: 'Quartz has Mohs hardness 7.',
-      },
-      {
-        type: 'sort',
-        prompt: 'Classify each sample into its rock family.',
-        buckets: [{ id: 'ig', label: 'Igneous' }, { id: 'sed', label: 'Sedimentary' }],
-        items: [
-          { id: 'granite', text: 'Granite', bucket: 'ig' },
-          { id: 'basalt', text: 'Basalt', bucket: 'ig' },
-          { id: 'sandstone', text: 'Sandstone', bucket: 'sed' },
-          { id: 'shale', text: 'Shale', bucket: 'sed' },
-        ],
-        hint: 'Magma cools into igneous rocks.',
-        explanation: 'Granite and basalt are igneous; sandstone and shale are sedimentary.',
-      },
-      session % 2 === 1
-        ? {
-            type: 'sim',
-            prompt: 'Prepare 500 mL of 0.20 M solution from 1.00 M stock.',
-            formula: 'dilution',
-            params: { cStock: 1.0, stockUnit: 'M', volUnit: 'mL', maxVol: 600 },
-            controls: [
-              { id: 'stock', label: 'Stock (1.0 M)', unit: 'mL', min: 0, max: 500, step: 25, initial: 250 },
-              { id: 'water', label: 'Water', unit: 'mL', min: 0, max: 500, step: 25, initial: 250 },
-            ],
-            goalText: 'Total volume 500 mL and final concentration 0.20 M.',
-            check: { totalVol: { min: 495, max: 505 }, concentration: { min: 0.19, max: 0.21 } },
-            solution: { stock: 100, water: 400 },
-            hint: 'C1V1 = C2V2.',
-            explanation: '100 mL stock plus 400 mL water.',
-          }
-        : {
-            type: 'diagram',
-            prompt: 'Label the three main layers of Earth.',
-            svg: {
-              viewBox: '0 0 360 220',
-              shapes: [
-                { tag: 'rect', x: 0, y: 0, width: 360, height: 220, fill: '#0b1829' },
-                { tag: 'circle', cx: 180, cy: 200, r: 160, fill: '#6b4c35' },
-              ],
-            },
-            hotspots: [
-              { id: 'crust_secret', x: 180, y: 55, label: 'Crust' },
-              { id: 'mantle_secret', x: 180, y: 110, label: 'Mantle' },
-              { id: 'core_secret', x: 180, y: 170, label: 'Core' },
-            ],
-            distractors: ['Atmosphere'],
-            hint: 'Outside in.',
-            explanation: 'Crust, mantle, core.',
-          },
-    ],
-  })),
-};
-
-/** The three correct answers of a geology-1 challenge as the client sees it (opaque per-challenge ids). */
-function solutionOf(ch) {
-  const [quiz, sort, last] = ch.lesson.steps;
-  const ig = sort.buckets.find((b) => b.label === 'Igneous').id;
-  const sed = sort.buckets.find((b) => b.label === 'Sedimentary').id;
-  const sortAns = {};
-  for (const it of sort.items) sortAns[it.id] = (it.text === 'Granite' || it.text === 'Basalt') ? ig : sed;
-  let lastAns;
-  if (last.type === 'sim') lastAns = { stock: 100, water: 400 };
-  else {
-    lastAns = {};
-    for (const hs of last.hotspots) lastAns[hs.id] = hs.y === 55 ? 'Crust' : hs.y === 110 ? 'Mantle' : 'Core';
-  }
-  return [quiz.choices.indexOf('Quartz'), sortAns, lastAns];
-}
 
 // Waits are long (loaded machines run the full suite in parallel) but fail fast on a refusal or a closed socket.
 async function until(fn, timeoutMs = 20000, msg = 'condition') {
@@ -676,16 +592,23 @@ test('CLASS_GAMES=1, book gate off: the mini-game course completes through ECON 
     ctx.year.store.grantDeed(h, 'q:' + courseById('geology-1').questId, 0, 0, ctx.clock);
     for (let day = 0; day < 4; day++) {
       if (day) jump(ctx, DAY);
+      if (day === 3) giveBooks(ctx.year.store.db, h, 'geology-1', 19); // 19 books read: the 20th passes the course
       await walkTo(ctx, c, 'geology');
       const s = await passLesson(ctx, c);
       assert.equal(s.fb.sessionGranted, true, `session ${day + 1}`);
     }
+    assert.deepEqual(ctx.calls.completed, [], 'lessons alone pass nothing');
+    // The 20th book, the player's own econ_read of a lesson book: the course passes inside the read.
+    if (!ctx.econ.store.enrolled(h).some((e) => e.courseId === 'geology-1')) assert.equal((await econAct(ctx, c, { t: 'econ_enrol', courseId: 'geology-1' })).ok, true);
+    const read = await econAct(ctx, c, { t: 'econ_read', kind: 'book.geology', courseId: 'geology-1' });
+    assert.deepEqual([read.ok, read.books, read.bound, read.completed.map((x) => x.courseId)], [true, 20, true, ['geology-1']]);
     assert.equal(ledgerCount(ctx, h, 'pass_use'), 0);
     assert.equal(ledgerCount(ctx, h, 'course_reward'), 1);
     assert.deepEqual(ctx.calls.completed.map((x) => [x.courseId, x.inTx]), [['geology-1', true]]);
     assert.equal(ctx.calls.used.length, 4, 'the gate is asked once per counted session');
     assert.ok(ctx.calls.used.every((u) => u.ok && u.inTx));
-    assert.equal(ledgerCount(ctx, h, 'session_chest'), 4, 'session chests with the book gate off too (D3)');
+    assert.equal(ledgerCount(ctx, h, 'lesson_books'), 4, 'each counted lesson gives its books');
+    assert.equal(ledgerCount(ctx, h, 'session_chest'), 0, 'and no session chest');
     clean(ctx);
   } finally {
     await ctx.stop();
@@ -730,7 +653,7 @@ test('CLASS_GAMES=0 + book gate: the timed class uses one pass per session and p
   }
 });
 
-test('session chest (D3): none for an undeclared holder\'s free tier-1 sessions (gate on and off); declared ones get one each', async () => {
+test('lesson rewards: with the book gate an undeclared holder\'s free tier-1 session gives no chest and a declared one gives one; without it every counted lesson gives 3 bound books', async () => {
   for (const gate of ['1', '0']) {
     const ctx = await startServer({ env: { ECON_BOOK_GATE: gate, CLASS_GAMES: '1' } });
     try {
@@ -743,6 +666,12 @@ test('session chest (D3): none for an undeclared holder\'s free tier-1 sessions 
       assert.equal(sessionsOf(ctx, h, 'geology-1'), 1);
       assert.equal(ledgerCount(ctx, h, 'session_chest'), 0, `gate ${gate}: no chest without a plan`);
       assert.equal(ctx.econ.store.lastSessionChest(h), null);
+      if (gate === '0') {
+        // Any holder, declared or not, gets the lesson's books (bound), named after the course's session count.
+        assert.deepEqual(ctx.econ.store.lastLessonBooks(h), { id: ctx.econ.store.lastLessonBooks(h).id, kind: 'book.geology', courseId: 'geology-1' });
+        const books = ctx.econ.store.stateOf(h).items.filter((i) => i.kind === 'book.geology');
+        assert.deepEqual(books.map((i) => [i.qty, i.bound]), [[3, true]]);
+      }
       // Declared later: the next counted session gives one, named after the course's session count.
       await toLevel5(ctx, c, h);
       if (ctx.year.advisorOn) await walkToDeclare(ctx, c, 'geology');
@@ -756,8 +685,8 @@ test('session chest (D3): none for an undeclared holder\'s free tier-1 sessions 
       await walkTo(ctx, c, 'geology');
       const s2 = await passLesson(ctx, c);
       assert.equal(s2.fb.sessionGranted, true);
-      const rows = ctx.year.store.db.prepare("SELECT note FROM econ_ledger WHERE holder = ? AND kind = 'session_chest'").all(h);
-      assert.deepEqual(rows.map((r) => r.note), ['geology-1#2']);
+      const rows = ctx.year.store.db.prepare("SELECT note FROM econ_ledger WHERE holder = ? AND kind = ?").all(h, gate === '1' ? 'session_chest' : 'lesson_books');
+      assert.deepEqual(rows.map((r) => r.note), gate === '1' ? ['geology-1#2'] : ['geology-1#1', 'geology-1#2']);
       clean(ctx);
     } finally {
       await ctx.stop();

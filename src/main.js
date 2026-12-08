@@ -170,6 +170,8 @@ async function boot() {
       merged.push({ ...p, aka: [...(AKA[p.name] || [])] });
     }
     if (paintNOn(PAINT_N, params)) merged.push(TRAILHEAD_PLACE); // night/paint-n: the trailhead on the map and in search
+    // ECON (VITE_ECON=1 builds only; folded away otherwise): the bookstore counter in the Joe, where Skill Books are sold
+    if (import.meta.env.VITE_ECON === '1') merged.push({ name: 'Bookstore counter', kind: 'poi', x: 3.46, z: -176.98, aka: ['Bookstore', 'Sell Skill Books', 'Joe bookstore'] });
     api.places = merged.sort((a, b) => a.name.localeCompare(b.name));
     if (snowMod) {
       const snow = snowMod.createSnowSystem(engine, api);

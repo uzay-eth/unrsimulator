@@ -9,12 +9,14 @@
 // a refusal ({ ok: false, code } or false) rolls back anything it wrote, so a refusal never leaves a partial change.
 import { randomInt } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { courseById, renoDayKey, validDepartmentId } from '../../shared/academics.js';
+import {
+  BOOKS_PER_COURSE, coursesForCatalog, coursesForDepartment, courseById, renoDayKey, selectNextDepartmentCourse, validDepartmentId,
+} from '../../shared/academics.js';
 import {
   COUNTER, COURSE_REWARD, ITEMS, MARKET, MAX_ENROLLED, MAX_PAGES, MAX_SILVER, MERGE_SILVER_CAP, PAGE_PRICES, PASS_CAP,
   PENDING_SOFT_CAP, SESSION_CHEST, STARTER_GRANT, TASK_BONUS_PER_DAY, TASK_DWELL_MS, TASK_MIN_GAP_MS, TASK_REWARD,
-  WELCOME_SILVER, UNR_WELCOME_SILVER, OPEN_TASKS,
-  bookIdFor, canRead, firstFreeSlot, itemById, listingFee, nextTasks, rollBookChest, rollClothingBox, salesTax, slotCount,
+  WELCOME_SILVER, UNR_WELCOME_SILVER, OPEN_TASKS, LESSON_BOOKS,
+  bookIdFor, bookTargets, canRead, defaultBookTarget, firstFreeSlot, itemById, listingFee, nextTasks, rollBookChest, rollClothingBox, salesTax, slotCount,
   stackSize, storeRack, validPrice, validReq,
 } from '../../shared/econ.js';
 
@@ -27,6 +29,8 @@ export const REQUEST_TOMB_TTL_MS = 400 * 86400000;
 /** The schema's bound on econ_passes.n: generous and fixed, so a catalogue change never needs a migration (D6). The
  * real cap is PASS_CAP, enforced in code (canRead, merge). */
 export const PASS_SCHEMA_MAX = 100;
+/** The schema's bound on econ_progress.books: generous and fixed (the real cap is BOOKS_PER_COURSE, in code). */
+export const PROGRESS_SCHEMA_MAX = 1000;
 export const IP_TTL_DAYS = 30;
 export const MAX_IP_DAYS = 3650;
 
@@ -35,6 +39,7 @@ export const LEDGER_KINDS = Object.freeze([
   'task_reward', 'chest_open', 'read', 'pass_use', 'list', 'list_fee', 'buy', 'sale', 'sale_tax',
   'counter_sell', 'store_buy', 'page_buy', 'destroy', 'course_reward', 'starter', 'welcome', 'merge_out', 'merge_in',
   'merge_cap', 'merge_drop', 'admin', 'session_chest', 'page_refund', 'unr_welcome',
+  'lesson_books', 'progress', 'pass_refund',
 ]);
 /** Task bonus XP (spec D2, 9): a paid task_reward row's note is '<dayKey>#<seq> <deedKey>'; YEAR's deed for it. */
 const LEDGER_KIND_SET = new Set(LEDGER_KINDS);
@@ -53,12 +58,18 @@ export const ECON_SCHEMA_ID = 'econ-released-1';
 export const ECON_SCHEMA_OBJECTS = Object.freeze([
   'index:econ_items_holder', 'index:econ_items_slot', 'index:econ_items_worn', 'index:econ_ledger_buy',
   'index:econ_ledger_holder', 'index:econ_ledger_listing', 'index:econ_listings_open', 'index:econ_listings_seller',
-  'index:econ_requests_holder', 'table:econ_course_baseline', 'table:econ_enrol', 'table:econ_grandfather', 'table:econ_ip', 'table:econ_items',
+  'index:econ_requests_holder', 'table:econ_course_baseline', 'table:econ_enrol', 'table:econ_grandfather', 'table:econ_guide', 'table:econ_ip', 'table:econ_items',
   'table:econ_launch_starter',
-  'table:econ_ledger', 'table:econ_listings', 'table:econ_merged', 'table:econ_meta', 'table:econ_passes',
+  'table:econ_ledger', 'table:econ_listings', 'table:econ_merged', 'table:econ_meta', 'table:econ_passes', 'table:econ_progress',
   'table:econ_requests', 'table:econ_tasks', 'table:econ_wallet', 'trigger:econ_ledger_no_delete',
   'trigger:econ_ledger_no_update',
 ]);
+/**
+ * The objects added to the released schema after it first shipped (books read per course, the first-time guide). They
+ * never shipped in any other form, so each has exactly one definition and no upgrade chain: a released database
+ * without them gets them at open (in one transaction); one with any other definition of them is refused.
+ */
+export const ECON_ADDED_OBJECTS = Object.freeze(['table:econ_guide', 'table:econ_progress']);
 
 // Every ECON object of a database: rows of sqlite_master named econ_* or on an econ_* table, of any type, except the
 // automatic indexes SQLite makes for a table's own keys (they follow from the table's SQL).
@@ -66,12 +77,13 @@ const ECON_OBJECTS_SQL = `SELECT type, name, sql FROM sqlite_master
   WHERE (name GLOB 'econ_*' OR tbl_name GLOB 'econ_*') AND name NOT GLOB 'sqlite_autoindex_*'`;
 
 let releasedSql = null;
-/** 'type:name' -> SQL of a fresh creation of the released schema (in memory, once). */
+/** 'type:name' -> SQL of a fresh creation of the released schema, added objects included (in memory, once). */
 function releasedObjects() {
   if (releasedSql) return releasedSql;
   const mem = new DatabaseSync(':memory:');
   try {
     mem.exec(SCHEMA_DDL);
+    mem.exec(ADDED_DDL);
     releasedSql = new Map(mem.prepare(ECON_OBJECTS_SQL).all().map((r) => [`${r.type}:${r.name}`, r.sql]));
   } finally { mem.close(); }
   return releasedSql;
@@ -79,8 +91,8 @@ function releasedObjects() {
 
 /**
  * What ECON objects a database has, read only: { state: 'none' } (no ECON object of any type), { state: 'released' }
- * (the marker and exactly the released objects, SQL included) or { state: 'refused', found } (anything else; `found`
- * names it for the log line). Only a schema that was read and does not match is refused; a read that
+ * (the marker and exactly the released objects, SQL included; `missing` lists added objects not created yet, which
+ * openEconStore creates) or { state: 'refused', found } (anything else; `found` names it for the log line). Only a schema that was read and does not match is refused; a read that
  * fails (SQLITE_BUSY on sqlite_master or on a marker, anything) throws, and the attach holds with its retry.
  */
 export function econSchemaStatus(db) {
@@ -101,10 +113,14 @@ export function econSchemaStatus(db) {
   }
   if (found !== ECON_SCHEMA_ID) return { state: 'refused', found };
   const want = releasedObjects();
-  const missing = [...want.keys()].filter((n) => !objects.has(n)).sort();
+  const added = new Set(ECON_ADDED_OBJECTS);
+  const missingAdded = [...want.keys()].filter((n) => added.has(n) && !objects.has(n)).sort();
+  const missing = [...want.keys()].filter((n) => !added.has(n) && !objects.has(n)).sort();
   const extra = [...objects.keys()].filter((n) => !want.has(n)).sort();
   const changed = [...want.keys()].filter((n) => objects.has(n) && objects.get(n) !== want.get(n)).sort();
-  if (!missing.length && !extra.length && !changed.length) return { state: 'released' };
+  if (!missing.length && !extra.length && !changed.length) {
+    return missingAdded.length ? { state: 'released', missing: missingAdded } : { state: 'released' };
+  }
   const parts = [];
   if (missing.length) parts.push(`missing [${missing.join(', ')}]`);
   if (extra.length) parts.push(`extra [${extra.join(', ')}]`);
@@ -231,6 +247,20 @@ const SCHEMA_DDL = `
   CREATE TABLE econ_launch_starter (holder INTEGER PRIMARY KEY);
   CREATE INDEX econ_ledger_buy ON econ_ledger(item_kind, id) WHERE kind = 'buy';
 `;
+// Added objects (ECON_ADDED_OBJECTS): books read per course (econ_progress: the course is passed at BOOKS_PER_COURSE)
+// and the first-time guide's done mark (econ_guide).
+const ADDED_DDL = `
+  CREATE TABLE econ_progress (
+    holder INTEGER NOT NULL, course_id TEXT NOT NULL,
+    books INTEGER NOT NULL CHECK (books >= 0 AND books <= ${PROGRESS_SCHEMA_MAX}),
+    PRIMARY KEY (holder, course_id)
+  );
+  CREATE TABLE econ_guide (holder INTEGER PRIMARY KEY, at INTEGER NOT NULL);
+`;
+const ADDED_SQL = new Map([
+  ['table:econ_progress', ADDED_DDL.slice(ADDED_DDL.indexOf('CREATE TABLE econ_progress'), ADDED_DDL.indexOf(';', ADDED_DDL.indexOf('CREATE TABLE econ_progress')) + 1)],
+  ['table:econ_guide', ADDED_DDL.slice(ADDED_DDL.indexOf('CREATE TABLE econ_guide'), ADDED_DDL.indexOf(';', ADDED_DDL.indexOf('CREATE TABLE econ_guide')) + 1)],
+]);
 const LAUNCH_SNAPSHOT = `
   INSERT OR IGNORE INTO econ_merged (guest, account, at)
     SELECT id, merged_into, COALESCE(merged_at, 0) FROM holders WHERE merged_into IS NOT NULL;
@@ -297,9 +327,9 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     if (db.isTransaction) return yearStore.tx(fn); // inside a transaction already: its owner finishes it
     let r;
     try {
-      r = yearStore.tx(() => { const v = fn(); flushRefills(); return v; });
+      r = yearStore.tx(() => { const v = fn(); flushRefills(); mergedNow.clear(); return v; });
     } catch (e) {
-      refillMarks.clear(); mergeBrought.clear(); commitQueue.length = 0;
+      refillMarks.clear(); mergeBrought.clear(); mergedNow.clear(); commitQueue.length = 0;
       throw e;
     }
     runCommitQueue();
@@ -321,6 +351,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     db.exec('BEGIN IMMEDIATE');
     try {
       db.exec(SCHEMA_DDL);
+      db.exec(ADDED_DDL);
       db.prepare("INSERT INTO econ_meta (k, v) VALUES ('forget_open', '0')").run();
       db.prepare("INSERT INTO econ_meta (k, v) VALUES ('schema_version', ?)").run(String(ECON_SCHEMA_VERSION));
       db.prepare("INSERT INTO econ_meta (k, v) VALUES ('schema_id', ?)").run(ECON_SCHEMA_ID);
@@ -331,6 +362,16 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     }
   } else if (status.state === 'refused') {
     throw new EconSchemaError(status.found);
+  } else if (status.missing?.length) {
+    // A released database from before the added objects: they are created here, once, each with its one definition.
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const name of status.missing) db.exec(ADDED_SQL.get(name));
+      db.exec('COMMIT');
+    } catch (e) {
+      try { db.exec('ROLLBACK'); } catch {}
+      throw e;
+    }
   }
 
   // ---- prepared statements ----
@@ -439,7 +480,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   P('deedHas', 'SELECT 1 AS ok FROM deeds WHERE holder = ? AND deed_key = ?');
   // A guest YEAR marked merged into this account that ECON has not recorded: while ECON is attached this can only be the
   // merge YEAR is running right now, in this transaction (G1: no merge is pending while ECON is on).
-  P('pendingOne', `SELECT 1 AS ok FROM holders WHERE kind = 'guest' AND merged_into = ?
+  P('pendingOne', `SELECT id AS ok FROM holders WHERE kind = 'guest' AND merged_into = ?
     AND NOT EXISTS (SELECT 1 FROM econ_merged m WHERE m.guest = holders.id) LIMIT 1`);
   P('pendingOther', `SELECT id FROM holders WHERE kind = 'guest' AND merged_into = ? AND id <> ?
     AND NOT EXISTS (SELECT 1 FROM econ_merged m WHERE m.guest = holders.id) LIMIT 1`);
@@ -460,6 +501,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   P('launchStarterHas', 'SELECT 1 AS ok FROM econ_launch_starter WHERE holder = ?');
   P('baselineOf', 'SELECT course_id FROM econ_course_baseline WHERE holder = ? ORDER BY course_id');
   P('baselineIns', 'INSERT OR IGNORE INTO econ_course_baseline (holder, course_id) VALUES (?, ?)');
+  P('baselineHas', 'SELECT 1 AS ok FROM econ_course_baseline WHERE holder = ? AND course_id = ?');
   P('completionAt', 'SELECT at FROM course_completions WHERE holder = ? AND course_id = ?');
   P('grantMark', "SELECT 1 AS ok FROM econ_ledger WHERE holder = ? AND kind IN ('welcome', 'starter', 'course_reward') LIMIT 1");
   // A guest's task claims and counter books per Reno day (all its days: pacing carries every one, spec 6.1).
@@ -470,6 +512,18 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   P('ipIns', 'INSERT OR IGNORE INTO econ_ip (holder, day_key, ip_hash) VALUES (?, ?, ?)');
   P('ipPrune', 'DELETE FROM econ_ip WHERE day_key < ?');
   P('listingsOpenOf', "SELECT id FROM econ_listings WHERE seller = ? AND state = 'open'");
+  // Books read per course (econ_progress): every change also writes a ledger row (`read`, note = course id, for a read;
+  // `progress`, note '<courseId> <delta> <why>', for a merge or the launch pass), so the rows add up to the ledger.
+  P('progGet', 'SELECT books FROM econ_progress WHERE holder = ? AND course_id = ?');
+  P('progAll', 'SELECT course_id, books FROM econ_progress WHERE holder = ? ORDER BY course_id');
+  P('progSet', 'INSERT INTO econ_progress (holder, course_id, books) VALUES (?, ?, ?) ON CONFLICT (holder, course_id) DO UPDATE SET books = excluded.books');
+  P('progDel', 'DELETE FROM econ_progress WHERE holder = ?');
+  P('compAllOf', 'SELECT course_id FROM course_completions WHERE holder = ?');
+  P('sessCountsOf', 'SELECT course_id, COUNT(*) AS n FROM course_sessions WHERE holder = ? GROUP BY course_id');
+  P('guideHas', 'SELECT 1 AS ok FROM econ_guide WHERE holder = ?');
+  P('guideIns', 'INSERT OR IGNORE INTO econ_guide (holder, at) VALUES (?, ?)');
+  P('lastLessonBooks', "SELECT id, at, item_kind, note FROM econ_ledger WHERE holder = ? AND kind = 'lesson_books' ORDER BY id DESC LIMIT 1");
+  P('bagKind', "SELECT * FROM econ_items WHERE holder = ? AND place = 'bag' AND kind = ? ORDER BY bound DESC, qty ASC, slot DESC");
   P('listingClose', "UPDATE econ_listings SET state = ?, closed_at = ? WHERE id = ? AND state = 'open'");
 
   // ---- transaction helpers ----
@@ -493,10 +547,12 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     // it added to them too (a refused withRequest inside a larger transaction left a mark).
     const marks0 = new Set(refillMarks);
     const brought0 = new Map([...mergeBrought].map(([k, v]) => [k, new Set(v)]));
+    const merged0 = new Map(mergedNow);
     const queued0 = commitQueue.length;
     const restore = () => {
       refillMarks.clear(); for (const h of marks0) refillMarks.add(h);
       mergeBrought.clear(); for (const [k, v] of brought0) mergeBrought.set(k, v);
+      mergedNow.clear(); for (const [k, v] of merged0) mergedNow.set(k, v);
       commitQueue.length = queued0;
     };
     db.exec(`SAVEPOINT ${sp}`);
@@ -718,6 +774,317 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     ledger(holderId, 'pass_use', { dept: deptId, pass: -1 });
     bump(holderId);
     return true;
+  }
+
+  // ---- books read per course (books that pass courses) ----
+
+  /** Books read for one course (0 without a row). Reads only. */
+  function booksRead(holderId, courseId) {
+    return Number(q.progGet.get(holderId, courseId)?.books || 0);
+  }
+
+  /** {courseId: books read} for every row of the holder. Reads only. */
+  function progressMap(holderId) {
+    const out = {};
+    for (const r of q.progAll.all(holderId)) out[r.course_id] = Number(r.books);
+    return out;
+  }
+
+  const completedOf = (holderId) => new Set(q.compAllOf.all(holderId).map((r) => r.course_id));
+
+  /**
+   * The courses a book of `deptId` can be read for now (shared bookTargets, default-pick order): a declared holder's
+   * enrolled, unfinished course of the department; an undeclared holder's unlocked courses of it. Reads only.
+   */
+  function targetsFor(holderId, deptId) {
+    const h = liveHolder(holderId);
+    if (!h) return [];
+    return bookTargets({
+      list: coursesForDepartment(deptId, catalogOpts),
+      declared: !!validDepartmentId(h.department),
+      enrolled: q.enrolAll.all(holderId).map((e) => e.course_id),
+      completed: completedOf(holderId),
+      progress: progressMap(holderId),
+    });
+  }
+
+  /**
+   * Read one Skill Book for a course: the book (`itemId`, or the holder's bag stack of `kind`, bound stacks first)
+   * must be of the course's department and the course a valid target (targetsFor; `courseId` chooses one, otherwise
+   * the default pick). In the caller's transaction: −1 book, books + 1 for the course, then YEAR's completion check
+   * (yearStore.completeCoursesInTx), so a completion that fails rolls the read back too.
+   * Refusals: bad_args, no_item, no_use (not a book), no_course { deptId }, not_target { courseId, deptId },
+   * course_full { courseId }.
+   */
+  function readBody(holderId, sel, at) {
+    const no = holderRefusal(holderId);
+    if (no) return no;
+    const { itemId = null, kind = null, courseId = null } = asOpts(sel);
+    const t = at === undefined ? now() : at;
+    if (!isTime(t) || (courseId != null && !isStr(courseId))) return fail('bad_args');
+    let row;
+    if (itemId != null) {
+      if (!isPosInt(itemId)) return fail('bad_args');
+      row = ownedItem(holderId, itemId);
+      if (!row || row.place !== 'bag') return fail('no_item');
+    } else {
+      const want = itemById(kind);
+      if (!want || want.category !== 'book') return fail('bad_args');
+      row = q.bagKind.get(holderId, want.id);
+      if (!row) return fail('no_item', { kind: want.id });
+    }
+    const item = itemById(row.kind);
+    if (!item || item.category !== 'book') return fail('no_use', { reason: 'not_book' });
+    const targets = targetsFor(holderId, item.deptId);
+    if (!targets.length) {
+      // A declared holder with a full plan: the client says to drop a course (`full`).
+      const full = validDepartmentId(liveHolder(holderId)?.department) && Number(q.enrolLoad.get(holderId).n) >= MAX_ENROLLED;
+      return fail('no_course', { deptId: item.deptId, kind: item.id, ...(full ? { full: true } : {}) });
+    }
+    let target;
+    if (courseId != null) {
+      target = targets.find((x) => x.courseId === courseId);
+      if (!target) return fail('not_target', { courseId, deptId: item.deptId, kind: item.id });
+    } else {
+      target = defaultBookTarget(targets) || targets[0];
+    }
+    if (target.full) return fail('course_full', { courseId: target.courseId, deptId: item.deptId, kind: item.id });
+    ensureWalletRow(holderId);
+    ledger(holderId, 'read', { itemKind: row.kind, qty: -1, itemId: Number(row.id), note: target.courseId, at: t });
+    takeFrom(row, 1);
+    const books = target.books + 1;
+    q.progSet.run(holderId, target.courseId, books);
+    // The first-time guide ends at the second book read (or Done / Skip, econ_guide_done).
+    if (!q.guideHas.get(holderId)) {
+      const reads = Number(db.prepare("SELECT COUNT(*) AS n FROM econ_ledger WHERE holder = ? AND kind = 'read' AND note IS NOT NULL").get(holderId).n);
+      if (reads >= 2) q.guideIns.run(holderId, t);
+    }
+    bump(holderId);
+    const completed = yearStore.completeCoursesInTx(holderId, t);
+    return {
+      ok: true, kind: row.kind, deptId: item.deptId, courseId: target.courseId, books, booksPerCourse: BOOKS_PER_COURSE,
+      bound: Number(row.bound) === 1, completed,
+    };
+  }
+
+  /**
+   * A counted lesson's books, inside YEAR's session transaction, before YEAR writes the session row: LESSON_BOOKS
+   * bound Skill Books of the course's department, any live holder (declared or not). `n` = the course's recorded
+   * sessions + 1, so the note '<courseId>#<n>' names exactly this lesson and a second call for it grants nothing.
+   * Always lands (system placement: Pending when the bag is full).
+   */
+  function lessonBooksBody(holderId, courseId, at) {
+    const no = holderRefusal(holderId);
+    if (no) return no;
+    const course = isStr(courseId) ? lookupCourse(courseId) : null;
+    const t = at === undefined ? now() : at;
+    if (!course || !isTime(t)) return fail('bad_args');
+    const book = bookIdFor(course.deptId);
+    if (!book) return fail('bad_args');
+    const n = Number(q.sessionsOfCourse.get(holderId, course.id)?.n || 0) + 1;
+    const note = `${course.id}#${n}`;
+    if (q.ledgerHasKindNote.get(holderId, 'lesson_books', note)) return { ok: true, granted: false, reason: 'paid' };
+    const g = grantBody(holderId, book, LESSON_BOOKS, { bound: true, ledgerKind: 'lesson_books', note, system: true, at: t });
+    return g.ok
+      ? { ok: true, granted: true, kind: book, qty: LESSON_BOOKS, courseId: course.id, deptId: course.deptId, note, ledgerId: g.ledgerId, pending: g.pending }
+      : g;
+  }
+
+  /**
+   * A counted lesson puts its course on a declared holder's plan when it can (inside YEAR's session transaction, the
+   * book rule only): through the one enrolment writer, at the lesson's time, with its refill; the course's prerequisite
+   * finished, the course unfinished, no other course of the department enrolled, fewer than MAX_ENROLLED. When it
+   * cannot (the plan full, for one) nothing is enrolled and the lesson still counts. -> { ok, enrolled: courseId | null, reason? }
+   */
+  function lessonEnrolBody(holderId, courseId, at) {
+    const no = holderRefusal(holderId);
+    if (no) return no;
+    const course = isStr(courseId) ? lookupCourse(courseId) : null;
+    const t = at === undefined ? now() : at;
+    if (!course || !isTime(t)) return fail('bad_args');
+    if (!validDepartmentId(liveHolder(holderId)?.department)) return { ok: true, enrolled: null, reason: 'undeclared' };
+    if (q.enrolGet.get(holderId, course.id)) return { ok: true, enrolled: null, reason: 'already' };
+    const rule = enrolRule(holderId, course, false);
+    if (rule) return { ok: true, enrolled: null, reason: rule };
+    ensureWalletRow(holderId);
+    enrolWrite(holderId, course.id, true, t);
+    return { ok: true, enrolled: course.id };
+  }
+
+  /** The first-time guide is done for this holder (idempotent: a second call changes nothing). */
+  function guideDoneBody(holderId) {
+    const no = holderRefusal(holderId);
+    if (no) return no;
+    if (q.guideHas.get(holderId)) return { ok: true, done: true, already: true };
+    ensureWalletRow(holderId);
+    q.guideIns.run(holderId, now());
+    bump(holderId);
+    return { ok: true, done: true };
+  }
+
+  /** Set a holder's books for a course with a `progress` ledger row '<courseId> <delta> <why>' (no row when unchanged). */
+  function setProgress(holderId, courseId, books, why, at, extra = {}) {
+    const prev = booksRead(holderId, courseId);
+    if (books === prev) return 0;
+    if (books > 0) q.progSet.run(holderId, courseId, books);
+    else db.prepare('DELETE FROM econ_progress WHERE holder = ? AND course_id = ?').run(holderId, courseId);
+    ledger(holderId, 'progress', { ...extra, note: `${courseId} ${books - prev} ${why}`, at });
+    return books - prev;
+  }
+
+  /**
+   * The course unread passes of a department convert to at launch: the declared holder's enrolled unfinished
+   * course of it; for an undeclared holder YEAR's next course of it. Unlocked only (prerequisite finished). -> id | null
+   */
+  function passTarget(holderId, department, deptId, done) {
+    const list = coursesForDepartment(deptId, catalogOpts);
+    const unlocked = (c) => c && !done.has(c.id) && (!c.prereq || done.has(c.prereq));
+    if (validDepartmentId(department)) {
+      for (const e of q.enrolAll.all(holderId)) {
+        const c = lookupCourse(e.course_id);
+        if (c && c.deptId === deptId && unlocked(c)) return c.id;
+      }
+      return null;
+    }
+    const sessions = new Map(q.sessCountsOf.all(holderId).map((r) => [r.course_id, Number(r.n)]));
+    const next = selectNextDepartmentCourse(list, done, (cid) => sessions.get(cid) || 0, null);
+    return unlocked(next) ? next.id : null;
+  }
+
+  /**
+   * The launch pass of books read per course, in the caller's transaction (the attach's final one), never with the
+   * dormant gate (the caller does not run it then). Two parts:
+   * - once (econ_meta progress_launch_at), a snapshot of YEAR's data as rows, for every live holder:
+   *   1. a finished course (a YEAR completion row) gets BOOKS_PER_COURSE;
+   *   2. an unfinished course gets min(BOOKS_PER_COURSE, 5 × its counted sessions);
+   *   holders with any `read` ledger row get the guide marked done;
+   * - at every call, the class passes still held (the launch's, or ones read while the gate was on later):
+   *   3. unread passes of a department give +5 each to passTarget(), stopping at BOOKS_PER_COURSE; every pass left over
+   *      comes back as 1 bound Skill Book of the department (Pending if needed); passes are then 0.
+   * 4. YEAR's completion check runs for every holder changed (a course now at BOOKS_PER_COURSE with its prerequisite
+   *    finished is completed with every reward, once, through the same path as a read).
+   * Every change has its ledger row. A second call converts nothing (no pass is left). Throws on failure.
+   */
+  function progressLaunchBody() {
+    const first = !q.metaGet.get('progress_launch_at');
+    const at = now();
+    const ids = first
+      ? db.prepare(`SELECT id, department FROM holders h WHERE h.merged_into IS NULL AND (
+          EXISTS (SELECT 1 FROM course_completions c WHERE c.holder = h.id)
+          OR EXISTS (SELECT 1 FROM course_sessions s WHERE s.holder = h.id)
+          OR EXISTS (SELECT 1 FROM econ_passes p WHERE p.holder = h.id AND p.n > 0)) ORDER BY h.id`).all()
+      : db.prepare(`SELECT id, department FROM holders h WHERE h.merged_into IS NULL
+          AND EXISTS (SELECT 1 FROM econ_passes p WHERE p.holder = h.id AND p.n > 0) ORDER BY h.id`).all();
+    const out = { ok: true, ran: first, at, holders: 0, passesConverted: 0, passesRefunded: 0, completed: 0 };
+    for (const h of ids) {
+      const id = Number(h.id);
+      const done = completedOf(id);
+      let changed = false;
+      if (first) {
+        for (const cid of [...done].sort()) {
+          if (lookupCourse(cid) && booksRead(id, cid) < BOOKS_PER_COURSE) changed = setProgress(id, cid, BOOKS_PER_COURSE, 'passed', at) !== 0 || changed;
+        }
+        for (const r of q.sessCountsOf.all(id)) {
+          const c = lookupCourse(r.course_id);
+          if (!c || done.has(c.id)) continue;
+          const b = Math.min(BOOKS_PER_COURSE, 5 * Number(r.n));
+          if (b > booksRead(id, c.id)) changed = setProgress(id, c.id, b, 'lessons', at) !== 0 || changed;
+        }
+      }
+      for (const p of q.passAll.all(id)) {
+        const n = Number(p.n);
+        if (!(n > 0)) continue;
+        ensureWalletRow(id);
+        const target = passTarget(id, h.department, p.dept_id, done);
+        let used = 0;
+        if (target) {
+          let b = booksRead(id, target);
+          const start = b;
+          while (used < n && b < BOOKS_PER_COURSE) { used++; b = Math.min(BOOKS_PER_COURSE, b + 5); }
+          if (used > 0) {
+            q.progSet.run(id, target, b);
+            ledger(id, 'progress', { dept: p.dept_id, pass: -used, note: `${target} ${b - start} passes`, at });
+          }
+        }
+        const left = n - used;
+        if (left > 0) {
+          ledger(id, 'pass_refund', { dept: p.dept_id, pass: -left, note: `${p.dept_id} ${left}`, at });
+          const book = bookIdFor(p.dept_id);
+          if (book) {
+            const g = grantBody(id, book, left, { bound: true, ledgerKind: 'pass_refund', note: `${p.dept_id} books`, system: true, at });
+            if (!g.ok) throw new Error(`pass refund refused: ${g.code}`);
+          }
+        }
+        out.passesConverted += used;
+        out.passesRefunded += left;
+        changed = true;
+      }
+      if (changed) {
+        out.holders++;
+        q.walletBump.run(id);
+        out.completed += yearStore.completeCoursesInTx(id, at).length;
+      }
+    }
+    if (first) {
+      db.prepare(`INSERT OR IGNORE INTO econ_guide (holder, at) SELECT DISTINCT l.holder, ? FROM econ_ledger l
+        JOIN holders h ON h.id = l.holder AND h.merged_into IS NULL WHERE l.kind = 'read'`).run(at);
+      q.metaIns.run('progress_launch_at', String(at));
+    }
+    return out;
+  }
+
+  /**
+   * Courses at BOOKS_PER_COURSE that YEAR has not completed, of live holders, with the prerequisite finished (a merge
+   * replayed while ECON was off brings books whose completion runs once ECON's rule is back). In the caller's
+   * transaction (the attach's final one): YEAR's completion check for each such holder. -> courses completed
+   */
+  function completeDueBody() {
+    const rows = db.prepare(`SELECT DISTINCT p.holder AS holder FROM econ_progress p JOIN holders h ON h.id = p.holder
+      AND h.merged_into IS NULL WHERE p.books >= ? AND NOT EXISTS (SELECT 1 FROM course_completions c
+      WHERE c.holder = p.holder AND c.course_id = p.course_id) ORDER BY p.holder`).all(BOOKS_PER_COURSE);
+    let completed = 0;
+    for (const r of rows) completed += yearStore.completeCoursesInTx(Number(r.holder), now()).length;
+    return { ok: true, completed };
+  }
+
+  /**
+   * A merge's books read (every merge, carried or not, like YEAR's sessions): per course, the guest's books (a course
+   * the guest passed counts in full) add to the account's, capped at BOOKS_PER_COURSE; a course the account has passed
+   * takes none. The guest's rows go. YEAR's completion check runs after the merge hook. The guide is done for the
+   * account when it was done for either. -> true when the account changed
+   */
+  function mergeProgress(guestId, accountId, t, replay = false) {
+    const gDone = completedOf(guestId);
+    const aDone = completedOf(accountId);
+    const rows = new Map(q.progAll.all(guestId).map((r) => [r.course_id, Number(r.books)]));
+    // The guest's passed courses. A merge made with ECON off has already moved them: YEAR deleted the guest's
+    // completion rows and wrote the account's at the merge's own time (merged_at), the rule carryBaseline reads too;
+    // a guest that read every book of a course had passed it as well.
+    for (const [cid, gb] of rows) if (gb >= BOOKS_PER_COURSE) gDone.add(cid);
+    if (replay) {
+      for (const cid of aDone) if (Number(q.completionAt.get(accountId, cid)?.at) === t) gDone.add(cid);
+    }
+    for (const cid of gDone) if (lookupCourse(cid)) rows.set(cid, BOOKS_PER_COURSE);
+    let changed = false;
+    for (const [cid, gb] of [...rows].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+      const own = booksRead(guestId, cid);
+      if (own > 0) ledger(guestId, 'progress', { note: `${cid} ${-own} merge_out`, counterparty: accountId, at: t });
+      // A course the guest passed counts as passed on the account too (BOOKS_PER_COURSE), whether YEAR's merge already
+      // completed it there (a merge made with ECON off, replayed) or completes it next: live and replayed merges write
+      // the same rows. A guest's partial reads for a course the account passed are dropped.
+      if (!lookupCourse(cid) || (aDone.has(cid) && !gDone.has(cid)) || !(gb > 0)) continue;
+      const ab = booksRead(accountId, cid);
+      const nb = Math.min(BOOKS_PER_COURSE, ab + gb);
+      if (nb > ab) {
+        q.progSet.run(accountId, cid, nb);
+        ledger(accountId, 'progress', { note: `${cid} ${nb - ab} merge`, counterparty: guestId, at: t });
+        changed = true;
+      }
+    }
+    q.progDel.run(guestId);
+    if (q.guideHas.get(guestId) && Number(q.guideIns.run(accountId, t).changes) > 0) changed = true;
+    db.prepare('DELETE FROM econ_guide WHERE holder = ?').run(guestId);
+    return changed;
   }
 
   function wearBody(holderId, itemId) {
@@ -990,6 +1357,9 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     for (const fn of fns) { try { fn(); } catch { /* never fails the caller */ } }
   }
   const mergeBrought = new Map(); // account -> courses YEAR completed inside the merge running now (carryBaseline)
+  // account -> the guest ECON merged into it in this transaction: YEAR's completion check after its merge hook (the
+  // books the guest brought) is still that merge's. Cleared at the commit and on a rollback.
+  const mergedNow = new Map();
   function refillLive(holderId) {
     if (isPosInt(holderId)) refillMarks.add(Number(holderId));
   }
@@ -1015,7 +1385,15 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
    * and no time is compared. Reads only.
    */
   function inYearMerge(holderId) {
-    return isPosInt(holderId) && !!q.pendingOne.get(holderId);
+    return isPosInt(holderId) && (mergedNow.has(Number(holderId)) || !!q.pendingOne.get(holderId));
+  }
+
+  /** The guest of the merge YEAR is running into this account (inYearMerge), or null. Reads only. */
+  function mergingGuest(holderId) {
+    if (!isPosInt(holderId)) return null;
+    if (mergedNow.has(Number(holderId))) return mergedNow.get(Number(holderId));
+    const r = q.pendingOne.get(holderId);
+    return r ? Number(r.ok) : null;
   }
 
   function enrolRule(holderId, course, grandfathered) {
@@ -1235,10 +1613,21 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     // has not recorded, which while ECON is on is only the merge in progress) is one the merge brought (merges carry,
     // they do not derive): not paid. The carrying guest's own paid reward arrives with its assets and its
     // marker; otherwise `econ report` lists it.
-    if (inMerge) {
-      // Which completions this merge brought the account (carryBaseline reads it at the end of the merge step).
-      if (!mergeBrought.has(holderId)) mergeBrought.set(holderId, new Set());
-      mergeBrought.get(holderId).add(courseId);
+    // With books read per course, a completion inside the merge that the merging guest had not passed itself, reached by
+    // the books read (the two holders' reads together reach BOOKS_PER_COURSE), is a new completion, seen now: it is paid
+    // like any other. One the guest had passed is the guest's, and one by the sessions rule is the merge's, as before.
+    const guest = inMerge ? mergingGuest(holderId) : null;
+    const newByBooks = guest != null && !q.compHas.get(guest, courseId) && booksRead(holderId, courseId) >= BOOKS_PER_COURSE;
+    if (inMerge && !newByBooks) {
+      if (mergedNow.has(Number(holderId))) {
+        // After ECON's merge step (YEAR's check of the books the guest brought): carryBaseline has run, so a guest's
+        // pre-launch completion becomes the account's baseline row here.
+        if (q.baselineHas.get(guest, courseId)) q.baselineIns.run(holderId, courseId);
+      } else {
+        // Which completions this merge brought the account (carryBaseline reads it at the end of the merge step).
+        if (!mergeBrought.has(holderId)) mergeBrought.set(holderId, new Set());
+        mergeBrought.get(holderId).add(courseId);
+      }
       return { ok: true, granted: false, merged: true };
     }
     const g = grantBody(holderId, 'box.wear', COURSE_REWARD.boxes, {
@@ -1415,7 +1804,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   }
 
   /** Spec 6.1. Runs inside YEAR's mergeGuestToAccount transaction (after the guest row is marked merged). */
-  function mergeBody(guestId, accountId, at) {
+  function mergeBody(guestId, accountId, at, complete = null, replay = false) {
     const g = isPosInt(guestId) ? q.holder.get(guestId) : null;
     const a = isPosInt(accountId) ? liveHolder(accountId) : null;
     if (!g || g.kind !== 'guest' || !a || a.kind !== 'account' || guestId === accountId) return fail('bad_args');
@@ -1427,6 +1816,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     // replay, and every merge while it is attached runs in YEAR's transaction), so nothing runs before it.
     if (q.mergedGet.get(guestId)) return { ok: true, carried: false, dropped: false, already: true };
     q.mergedIns.run(guestId, accountId, t);
+    mergedNow.set(accountId, guestId);
     const gt = holderEconTotals(guestId);
     // Every merge: every request id of the guest moves to the account (results inside REQUEST_TTL_MS, older ones as tombstones),
     // so a request resent after sign-in replays or answers stale_req and is never run again on the account; the guest's
@@ -1444,6 +1834,12 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     // The starter and course rewards answer the account's own declaration and completions: only the carrying guest's
     // close them (markers below); a dropped or empty guest's were forfeited with its assets (spec 6.1, 6.6).
     const marked = welcomeMarker(guestId, accountId, t);
+    // Books read per course move on every merge (carried, dropped or empty), like YEAR's sessions. YEAR's completion
+    // check (`complete`, inside YEAR's merge) then runs before the enrolments move: a course the books complete frees
+    // the account's enrolment in it and admits the guest's next course of that department.
+    const progressed = mergeProgress(guestId, accountId, t, replay);
+    if (progressed) { ensureWalletRow(accountId); bump(accountId); }
+    if (typeof complete === 'function') complete();
     mergeEnrol(guestId, accountId, t);
     if (!carries(gt)) {
       if (paced || marked) bump(accountId);
@@ -1561,6 +1957,8 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   function replayMergeBody(guestId, accountId, at) {
     const r = mergeStepBody(guestId, accountId, at ?? undefined, { replay: true });
     if (!r?.ok) throw new Error(`merge of guest ${guestId} refused: ${r?.code || 'internal'}`);
+    // A replay runs outside any YEAR merge: a later completion in the same transaction (the attach's sweep) is not one.
+    mergedNow.delete(Number(accountId));
     return r;
   }
 
@@ -1689,7 +2087,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
    * (c) the merge body, (d) the account's own again, then one task refill, last. Every merge goes through
    * here: the live one (YEAR's merge hook) and an ECON-off one replayed before ECON attaches.
    */
-  function mergeStepBody(guestId, accountId, at, { replay = false } = {}) {
+  function mergeStepBody(guestId, accountId, at, { replay = false, complete = null } = {}) {
     const g = isPosInt(guestId) ? q.holder.get(guestId) : null;
     const a = isPosInt(accountId) ? liveHolder(accountId) : null;
     const valid = g && g.kind === 'guest' && a && a.kind === 'account' && guestId !== accountId
@@ -1697,7 +2095,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     if (!valid || q.mergedGet.get(guestId)) return mergeBody(guestId, accountId, at);
     settleGuestOwnBody(guestId);
     ownSettleBody(accountId);
-    const r = mergeBody(guestId, accountId, at);
+    const r = mergeBody(guestId, accountId, at, complete, replay);
     if (!r?.ok) return r;
     carryBaseline(guestId, accountId, at === undefined ? now() : at, replay);
     ownSettleBody(accountId);
@@ -1748,6 +2146,8 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     db.prepare('DELETE FROM econ_launch_starter WHERE holder = ?').run(holderId);
     db.prepare('DELETE FROM econ_grandfather WHERE holder = ?').run(holderId);
     db.prepare('DELETE FROM econ_merged WHERE guest = ? OR account = ?').run(holderId, holderId);
+    db.prepare('DELETE FROM econ_progress WHERE holder = ?').run(holderId);
+    db.prepare('DELETE FROM econ_guide WHERE holder = ?').run(holderId);
     const ledgerRows = Number(db.prepare('DELETE FROM econ_ledger WHERE holder = ?').run(holderId).changes);
     q.metaSet.run('forget_open', '0');
     return { ok: true, listingsRemoved: listings.length, ledgerRows };
@@ -2185,7 +2585,49 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
       passes,
       enrol: q.enrolAll.all(holderId).map((e) => ({ courseId: e.course_id, grandfathered: Number(e.grandfathered) === 1 })),
       tasksDone: Number(w?.tasks_done || 0),
+      progress: progressMap(holderId),
+      guideDone: !!q.guideHas.get(holderId),
     };
+  }
+
+  /**
+   * The bars and read targets for econ_state, reads only: every course with a progress row, every
+   * enrolled course and every course a book can be read for now, each { courseId, books, target } (target: a book of
+   * its department can be read for it now), in catalogue order; YEAR's finished courses are left out.
+   */
+  function courseBars(holderId) {
+    const h = isPosInt(holderId) ? liveHolder(holderId) : null;
+    if (!h) return [];
+    const prog = progressMap(holderId);
+    const done = completedOf(holderId);
+    const declared = !!validDepartmentId(h.department);
+    const enrolled = q.enrolAll.all(holderId).map((e) => e.course_id);
+    const out = [];
+    for (const c of coursesForCatalog(catalogOpts)) {
+      if (done.has(c.id)) continue;
+      const unlocked = !c.prereq || done.has(c.prereq);
+      const books = Math.min(BOOKS_PER_COURSE, Number(prog[c.id] || 0));
+      const isEnrolled = enrolled.includes(c.id);
+      const target = unlocked && books < BOOKS_PER_COURSE && (declared ? isEnrolled : true);
+      if (!target && !isEnrolled && !(c.id in prog)) continue;
+      out.push({ courseId: c.id, books, target });
+    }
+    return out;
+  }
+
+  /** The newest lesson books grant: { id, kind, courseId } (id: its ledger row), or null. */
+  function lastLessonBooks(holderId) {
+    if (!isPosInt(holderId)) return null;
+    const r = q.lastLessonBooks.get(holderId);
+    if (!r) return null;
+    const note = String(r.note || '');
+    const cut = note.lastIndexOf('#');
+    const courseId = cut > 0 ? note.slice(0, cut) : null;
+    const out = { id: Number(r.id), kind: r.item_kind, courseId };
+    // That lesson put its course on the plan (lessonEnrolBody writes the enrolment at the lesson's own time).
+    const e = courseId ? q.enrolGet.get(holderId, courseId) : null;
+    if (e && Number(e.at) === Number(r.at)) out.enrolled = courseId;
+    return out;
   }
 
   function enrolled(holderId) {
@@ -2317,7 +2759,8 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
       SELECT h.id FROM holders h WHERE h.merged_into IS NOT NULL AND NOT ${PENDING_GUEST} AND (
         EXISTS (SELECT 1 FROM econ_items i WHERE i.holder = h.id)
         OR EXISTS (SELECT 1 FROM econ_passes p WHERE p.holder = h.id AND p.n != 0)
-        OR EXISTS (SELECT 1 FROM econ_wallet w WHERE w.holder = h.id AND w.silver != 0))`).all()) {
+        OR EXISTS (SELECT 1 FROM econ_wallet w WHERE w.holder = h.id AND w.silver != 0)
+        OR EXISTS (SELECT 1 FROM econ_progress p WHERE p.holder = h.id))`).all()) {
       problems.push({ type: 'retired_not_empty', holder: Number(r.id) });
     }
     // Session chests (spec D3): one Book Chest per row, nothing else, a note naming one session once; a live holder
@@ -2339,6 +2782,57 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
       if (Number(r.n) > Number(r.s)) {
         problems.push({ type: 'session_chest_sessions', holder: Number(r.holder), courseId: r.course, chests: Number(r.n), sessions: Number(r.s) });
       }
+    }
+    // Lesson books: LESSON_BOOKS bound books per row, a note naming one lesson once; a live holder never has
+    // more lesson grants for a course than YEAR has sessions of it.
+    for (const r of db.prepare(`
+      SELECT id, holder FROM econ_ledger WHERE kind = 'lesson_books'
+        AND (item_kind NOT GLOB 'book.*' OR qty_delta != ${LESSON_BOOKS} OR silver_delta != 0 OR pass_delta != 0 OR note IS NULL)`).all()) {
+      problems.push({ type: 'lesson_books_row', ledgerId: Number(r.id), holder: Number(r.holder) });
+    }
+    for (const r of db.prepare(`
+      SELECT holder, note, COUNT(*) AS c FROM econ_ledger WHERE kind = 'lesson_books' GROUP BY holder, note HAVING c > 1`).all()) {
+      problems.push({ type: 'lesson_books_twice', holder: Number(r.holder), note: r.note, rows: Number(r.c) });
+    }
+    for (const r of db.prepare(`
+      WITH c AS (SELECT holder, substr(note, 1, instr(note, '#') - 1) AS course, COUNT(*) AS n FROM econ_ledger
+        WHERE kind = 'lesson_books' AND instr(note, '#') > 1 GROUP BY holder, course)
+      SELECT c.holder, c.course, c.n, (SELECT COUNT(*) FROM course_sessions s WHERE s.holder = c.holder AND s.course_id = c.course) AS s
+      FROM c JOIN holders h ON h.id = c.holder WHERE h.merged_into IS NULL`).all()) {
+      if (Number(r.n) > Number(r.s)) {
+        problems.push({ type: 'lesson_books_sessions', holder: Number(r.holder), courseId: r.course, grants: Number(r.n), sessions: Number(r.s) });
+      }
+    }
+    // Books read per course: within 0..BOOKS_PER_COURSE, and equal to its ledger rows (a `read` row with the
+    // course as note is +1; a `progress` row's note is '<courseId> <delta> <why>').
+    const fromLedger = new Map();
+    const addL = (holder, course, d) => {
+      const k = `${holder}|${course}`;
+      fromLedger.set(k, (fromLedger.get(k) || 0) + d);
+    };
+    for (const r of db.prepare("SELECT holder, note, COUNT(*) AS n FROM econ_ledger WHERE kind = 'read' AND note IS NOT NULL GROUP BY holder, note").all()) {
+      addL(Number(r.holder), r.note, Number(r.n));
+    }
+    for (const r of db.prepare("SELECT holder, note FROM econ_ledger WHERE kind = 'progress' AND note IS NOT NULL").all()) {
+      const [course, delta] = String(r.note).split(' ');
+      const d = Number(delta);
+      if (course && Number.isSafeInteger(d)) addL(Number(r.holder), course, d);
+      else problems.push({ type: 'progress_row', holder: Number(r.holder), note: r.note });
+    }
+    const seen = new Set();
+    for (const r of db.prepare('SELECT holder, course_id, books FROM econ_progress').all()) {
+      const k = `${Number(r.holder)}|${r.course_id}`;
+      seen.add(k);
+      const b = Number(r.books);
+      if (!(b >= 0 && b <= BOOKS_PER_COURSE)) problems.push({ type: 'progress_range', holder: Number(r.holder), courseId: r.course_id, books: b });
+      if ((fromLedger.get(k) || 0) !== b) {
+        problems.push({ type: 'progress', holder: Number(r.holder), courseId: r.course_id, books: b, ledger: fromLedger.get(k) || 0 });
+      }
+    }
+    for (const [k, v] of fromLedger) {
+      if (seen.has(k) || v === 0) continue;
+      const [holder, course] = k.split('|');
+      problems.push({ type: 'progress', holder: Number(holder), courseId: course, books: 0, ledger: v });
     }
     problems.push(...tradeProblems()); // market: Silver conservation per listing
     return problems;
@@ -2366,6 +2860,12 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   const fillTasksInTx = inTx('fillTasksInTx', fillTasksBody);
   const claimTaskInTx = inTx('claimTaskInTx', claimTaskBody);
   const sessionChestInTx = inTx('sessionChestInTx', sessionChestBody);
+  const readInTx = inTx('readInTx', readBody);
+  const lessonBooksInTx = inTx('lessonBooksInTx', lessonBooksBody);
+  const lessonEnrolInTx = inTx('lessonEnrolInTx', lessonEnrolBody);
+  const guideDoneInTx = inTx('guideDoneInTx', guideDoneBody);
+  const progressLaunchInTx = inTx('progressLaunchInTx', progressLaunchBody);
+  const completeDueInTx = inTx('completeDueInTx', completeDueBody);
   const starterInTx = inTx('starterInTx', starterBody);
   const welcomeInTx = inTx('welcomeInTx', welcomeBody);
   const unrWelcomeInTx = inTx('unrWelcomeInTx', unrWelcomeBody);
@@ -2496,8 +2996,8 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   // hooks in it). detach() takes it off again (a closed or failed attach; a later store replaces it).
   const detach = txHooks !== false && typeof yearStore.setTxHooks === 'function'
     ? yearStore.setTxHooks({
-      beforeCommit: flushRefills,
-      afterRollback: () => { refillMarks.clear(); mergeBrought.clear(); commitQueue.length = 0; },
+      beforeCommit: () => { flushRefills(); mergedNow.clear(); },
+      afterRollback: () => { refillMarks.clear(); mergeBrought.clear(); mergedNow.clear(); commitQueue.length = 0; },
       afterCommit: runCommitQueue,
     })
     : () => {};
@@ -2517,6 +3017,11 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     openTasks,
     taskCaps,
     lastSessionChest,
+    lastLessonBooks,
+    booksRead: (holderId, courseId) => (isPosInt(holderId) && isStr(courseId) ? booksRead(holderId, courseId) : 0),
+    progressOf: (holderId) => (isPosInt(holderId) ? progressMap(holderId) : {}),
+    targetsFor: (holderId, deptId) => (isPosInt(holderId) && isStr(deptId) ? targetsFor(holderId, deptId) : []),
+    courseBars,
     counterOn: (holderId, dayKey) => (isPosInt(holderId) && isDay(dayKey) ? counterOn(holderId, dayKey) : 0),
     checkInvariants,
 
@@ -2552,6 +3057,12 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     unenrolInTx, unenrol: outer(unenrolInTx),
     fillTasksInTx, fillTasks: outer(fillTasksInTx),
     sessionChestInTx, sessionChest: outer(sessionChestInTx),
+    readInTx, read: outer(readInTx),
+    lessonBooksInTx, lessonBooks: outer(lessonBooksInTx),
+    lessonEnrolInTx,
+    guideDoneInTx, guideDone: outer(guideDoneInTx),
+    progressLaunchInTx, progressLaunch: outer(progressLaunchInTx),
+    completeDueInTx, completeDue: outer(completeDueInTx),
     markArrivedInTx, markArrived: outer(markArrivedInTx),
     clearArrivedInTx, clearArrived: outer(clearArrivedInTx),
     clampTaskTimesInTx, clampTaskTimes: outer(clampTaskTimesInTx),

@@ -48,8 +48,13 @@
 // included) must be exactly the model's, as a multiset; ECON's open tasks, enrolments, Wolf Bucks and passes must equal
 // the model's after every step; every claim, read, enrolment, page and class start answers as the model says; a tab's
 // pushed tasks must be the model's when it claims; every hold has a fault behind it, and the report's held windows
-// (J6: start, end, reason) are exactly the model's. For histories that never turn the book gate on, a run of YEAR alone
-// (no ECON) must give the same sessions, completions and holders. checkInvariants() is clean.
+// (J6: start, end, reason) are exactly the model's. A run of YEAR alone (no ECON) must give the same holders (sessions
+// and completions follow ECON's book rule while it is attached, by design). checkInvariants() is clean.
+//
+// Books that pass courses: without the dormant gate every counted lesson gives LESSON_BOOKS bound Skill Books, a book
+// read counts for a course (the model's own targets and default pick), YEAR completes a course at BOOKS_PER_COURSE
+// books (checked against the model's prediction at every read, lesson, quest, merge and attach), a merge adds the
+// guest's books, and the first attach runs the books launch pass.
 //
 // This module is the harness (generator, runner, oracle, comparison); differential.test.js runs it, spread over worker
 // threads (each worker imports this module and runs a slice of the seeds).
@@ -64,10 +69,10 @@ import { createLessonRegistry } from '../year/lessons/index.js';
 import { attachEcon } from './index.js';
 import { adjust } from './admin.js';
 import { openEconStore } from './store.js';
-import { courseById, levelOfXp, renoDayKey, validDepartmentId } from '../../shared/academics.js';
+import { BOOKS_PER_COURSE, courseById, coursesForDepartment, levelOfXp, renoDayKey, selectNextDepartmentCourse, validDepartmentId } from '../../shared/academics.js';
 import { CLASS_STEPS_PER_SESSION } from '../../shared/class-games.js';
 import {
-  COUNTER, COURSE_REWARD, MARKET, MAX_ENROLLED, MAX_SILVER, MERGE_SILVER_CAP, OPEN_TASKS, OWNER_ANSWERS, PAGE_PRICES, PASS_CAP,
+  COUNTER, COURSE_REWARD, LESSON_BOOKS, MARKET, MAX_ENROLLED, MAX_SILVER, MERGE_SILVER_CAP, OPEN_TASKS, OWNER_ANSWERS, PAGE_PRICES, PASS_CAP,
   STARTER_GRANT, TASK_BONUS_PER_DAY, TASK_DWELL_MS, TASK_MIN_GAP_MS, TASK_POOLS, TASK_REWARD, WELCOME_SILVER, itemById,
   renoWeekKey, storeRack,
 } from '../../shared/econ.js';
@@ -75,6 +80,9 @@ import {
 const campus = loadYearCampus();
 const DAY = 86_400_000;
 const T0 = 1_700_000_000_000;
+// The YEAR both runners attach never sets CREDITS_120, so it runs the base catalogue whatever the process env says; the
+// oracle's course lists and tiers use the same one.
+const YEAR_CATALOG = Object.freeze({ credits120: false });
 const ACCOUNTS = ['A', 'B'];
 const GUESTS = ['G1', 'G2', 'G3'];
 const WHO = [...ACCOUNTS, ...GUESTS];
@@ -568,7 +576,7 @@ const pagesPrice = (n) => PAGE_PRICES.slice(1, Math.max(1, n)).reduce((a, b) => 
 const rowKey = (h, kind, item, qty, silver, note) => `${h}|${kind}|${item ?? ''}|${qty}|${silver}|${note ?? ''}`;
 
 // Rows that are grants or grant markers (compared exactly with the oracle); every other kind moves or converts value.
-const GRANT_KINDS = new Set(['welcome', 'starter', 'course_reward', 'session_chest', 'task_reward', 'admin', 'page_refund']);
+const GRANT_KINDS = new Set(['welcome', 'starter', 'course_reward', 'session_chest', 'lesson_books', 'pass_refund', 'task_reward', 'admin', 'page_refund']);
 
 /** A history's steps (a FIXED entry is a bare step list; a generated one is { cap, steps }). */
 const asHistory = (h) => (Array.isArray(h) ? { cap: '1', steps: h } : h);
@@ -653,14 +661,14 @@ export async function runHistory(history, v) {
     if (!r) {
       r = { welcome: false, starter: false, courses: new Set(), value: false, enrol: [], grand: new Set(), tasks: [], seq: 0,
         own: new Map(), mergedDays: new Map(), lastTaskAt: null, pages: 1, carried: false, notes: new Set(), refunds: new Set(),
-        silver: 0, passes: {} };
+        silver: 0, passes: {}, progress: new Map() };
       M.set(h, r);
     }
     return r;
   };
   const expected = [];
   const expect = (h, kind, item, qty, silver, note) => expected.push(rowKey(h, kind, item, qty, silver, note));
-  let launched = false, launchMax = 0, gateOnAt = false;
+  let launched = false, launchMax = 0, gateOnAt = false, progressLaunched = false;
   const launchStarter = new Set();
   const pendingQ = []; // merges YEAR made while ECON was not attached: { g, a, at }
   const forgotten = new Set();
@@ -737,9 +745,62 @@ export async function runHistory(history, v) {
     R.pages += 1;
     return 'ok';
   };
-  /** Reading a book of `kind` after the lock (spec D6): -> 'ok' (a pass) or canRead's reason, the model updated. */
+  /**
+   * Books read per course, the oracle's own: the courses a book of department `d` can be read for (a
+   * declared holder's enrolled ones, an undeclared holder's unlocked ones; neither finished nor locked by a prerequisite),
+   * most books first, then the lower tier, then the course id.
+   */
+  const bookTargetsOf = (h, d) => {
+    const R = rec(h), done = doneSet(h), declared = !!deptOf(h), enrolled = new Set(R.enrol.map((e) => e.c));
+    return coursesForDepartment(d, YEAR_CATALOG)
+      .filter((c) => !done.has(c.id) && (!c.prereq || done.has(c.prereq)) && (!declared || enrolled.has(c.id)))
+      .map((c) => ({ c: c.id, tier: Number(c.tier) || 0, books: Math.min(BOOKS_PER_COURSE, R.progress.get(c.id) || 0) }))
+      .sort((x, y) => y.books - x.books || x.tier - y.tier || (x.c < y.c ? -1 : x.c > y.c ? 1 : 0));
+  };
+  /** Where the launch pass puts a department's class passes: a declared holder's first enrolled unlocked course of it,
+   * an undeclared holder's next course of it (YEAR's pick), unlocked; else none. */
+  const passTargetOf = (h, d, done) => {
+    const unlocked = (c) => c && !done.has(c.id) && (!c.prereq || done.has(c.prereq));
+    if (deptOf(h)) {
+      for (const e of sortedEnrol(rec(h))) { const c = courseById(e.c, YEAR_CATALOG); if (c && c.deptId === d && unlocked(c)) return c.id; }
+      return null;
+    }
+    const next = selectNextDepartmentCourse(coursesForDepartment(d, YEAR_CATALOG), done, (cid) => sessionsOf(h, cid), null);
+    return unlocked(next) ? next.id : null;
+  };
+  /** The courses YEAR's book rule completes now (books read, the prerequisite finished), sorted. */
+  const dueCourses = (h) => dueFrom(h, doneSet(h));
+  const dueFrom = (h, base) => {
+    const d = new Set(base), out = [];
+    for (let more = true; more;) {
+      more = false;
+      for (const [c, b] of rec(h).progress) {
+        const course = courseById(c);
+        if (!course || d.has(c) || b < BOOKS_PER_COURSE || (course.prereq && !d.has(course.prereq))) continue;
+        d.add(c); out.push(c); more = true;
+      }
+    }
+    return out.sort();
+  };
+  /** The book rule is YEAR's completion rule now (ECON attached without the dormant gate). */
+  const booksRule = () => !!(econ && !gateNow);
+  /** YEAR's completions since `before` (its facts), checked against the book rule's prediction when it is in force. */
+  const newDone = (label, h, before, predicted = null) => {
+    const got = [...doneSet(h)].filter((c) => !before.has(c)).sort();
+    if (predicted && got.join(',') !== predicted.join(',')) problems.push(`${label}: YEAR completed [${got}], the book rule says [${predicted}]`);
+    return got;
+  };
+  /** Reading a book of `kind` after the lock: -> 'ok' or the refusal, the model updated (without the gate: a book for a course). */
   const readWant = (h, kind) => {
     const R = rec(h), d = itemById(kind)?.deptId;
+    if (!gateNow) {
+      const targets = bookTargetsOf(h, d);
+      if (!targets.length) return 'no_course';
+      const t = targets.find((x) => x.books < BOOKS_PER_COURSE);
+      if (!t) return 'course_full';
+      R.progress.set(t.c, t.books + 1);
+      return 'ok';
+    }
     const hit = sortedEnrol(R).find((e) => courseById(e.c)?.deptId === d);
     if (!hit) return 'not_enrolled';
     if (R.grand.has(hit.c)) return 'grandfathered';
@@ -786,8 +847,34 @@ export async function runHistory(history, v) {
     refill(h);
     return bonus;
   };
-  /** mergeStepBody: the guest's own settle, the account's own, the merge body, the account's own again, a refill. */
-  const mergeModel = (g, a, t, guestDone) => {
+  /**
+   * Books read per course on a merge, the oracle's own: the guest's books add to the account's per course,
+   * capped at BOOKS_PER_COURSE; a course the guest passed counts in full (live: YEAR's completion rows of the guest; a
+   * replay: the account's completion at the merge's own time, or all the books read); the guest's partial reads for a
+   * course the account passed go. -> the courses the guest had passed
+   */
+  const mergeBooks = (g, a, t, guestDone, aDone, replay) => {
+    const G = rec(g), A = rec(a);
+    const passed = new Set(guestDone);
+    for (const [c, b] of G.progress) if (b >= BOOKS_PER_COURSE) passed.add(c);
+    if (replay) {
+      for (const c of aDone) if (Number(db.prepare('SELECT at FROM course_completions WHERE holder = ? AND course_id = ?').get(a, c)?.at) === t) passed.add(c);
+    }
+    const rows = new Map(G.progress);
+    for (const c of passed) if (courseById(c)) rows.set(c, BOOKS_PER_COURSE);
+    for (const [c, gb] of rows) {
+      if (!courseById(c) || (aDone.has(c) && !passed.has(c)) || !(gb > 0)) continue;
+      const ab = A.progress.get(c) || 0, nb = Math.min(BOOKS_PER_COURSE, ab + gb);
+      if (nb > ab) A.progress.set(c, nb);
+    }
+    G.progress = new Map();
+    return passed;
+  };
+  /**
+   * mergeStepBody: the guest's own settle, the account's own, the merge body, the account's own again, a refill. `live`
+   * (a merge in YEAR's transaction): { aDone0: the account's completions before it, aNew: the ones YEAR wrote in it }.
+   */
+  const mergeModel = (g, a, t, guestDone, live = null) => {
     if (forgotten.has(g) || forgotten.has(a)) return;
     const G = rec(g), A = rec(a);
     ownSettle(g, guestDone);
@@ -798,6 +885,24 @@ export async function runHistory(history, v) {
     for (const [day, n] of G.own) A.mergedDays.set(day, (A.mergedDays.get(day) || 0) + Math.min(n, TASK_BONUS_PER_DAY));
     if (G.lastTaskAt != null && (A.lastTaskAt == null || G.lastTaskAt > A.lastTaskAt)) A.lastTaskAt = G.lastTaskAt;
     if (G.welcome && !A.welcome && !eligible(a)) { A.welcome = true; expect(a, 'welcome', null, 0, 0, 'merged guest'); }
+    // The books move on every merge, then YEAR's completion check runs inside the merge (live) before the enrolments
+    // move. A completion the guest had passed is the guest's (unpaid; its reward travels with the carry below); one the
+    // two holders' books reach together is new and paid once; one by the sessions rule (the gate) stays unpaid.
+    const books0 = new Map(A.progress);
+    const aDone = live ? new Set([...live.aDone0, ...(booksRule() ? [] : live.aNew)]) : doneSet(a);
+    const passed = mergeBooks(g, a, t, guestDone, aDone, !live);
+    if (live) {
+      if (booksRule()) {
+        const want = dueFrom(a, live.aDone0);
+        if (want.join(',') !== [...live.aNew].sort().join(',')) problems.push(`step ${stepNo} merge: YEAR completed [${[...live.aNew].sort()}] on the account, the book rule says [${want}]`);
+      }
+      for (const c of [...live.aNew].sort()) {
+        if (passed.has(c) || !booksRule() || (A.progress.get(c) || 0) < BOOKS_PER_COURSE) continue;
+        A.enrol = A.enrol.filter((e) => e.c !== c);
+        if (!A.courses.has(c)) { A.courses.add(c); A.value = true; expect(a, 'course_reward', 'box.wear', COURSE_REWARD.boxes, grant(a, COURSE_REWARD.silver), c); }
+        stat('merge completed a course on summed books');
+      }
+    }
     for (const e of sortedEnrol(G)) {
       if (A.enrol.some((x) => x.c === e.c)) continue;
       if (enrolRule(a, e.c, A.grand.has(e.c))) continue;
@@ -1138,8 +1243,9 @@ export async function runHistory(history, v) {
     const d0 = econDump(), l0 = listingRows(), m0 = econMsgs();
     // YEAR's rows before the attach, and the guests a completed attach must prune (no other).
     const y0 = yearHolders(), stale = staleGuests(), guests0 = liveGuests(), max0 = maxHolderId();
+    const done0 = new Map(rawPrepare('SELECT id FROM holders WHERE merged_into IS NULL').all().map((r) => [Number(r.id), doneSet(Number(r.id))]));
     const api = run();
-    attachPre = api ? { stale, guests0, max0 } : null;
+    attachPre = api ? { stale, guests0, max0, done0 } : null;
     if (!api) {
       // Nothing of YEAR's changes either: no guest is pruned (no forgetInTx) by an attach that did not complete.
       if (yearHolders() !== y0) problems.push(`step ${stepNo}: a ${label} that did not complete changed YEAR's holders (L1: a prune before the final commit)`);
@@ -1206,6 +1312,59 @@ export async function runHistory(history, v) {
       }
       for (const h of touched) refill(h);
     }
+    // (3b) books read per course, never with the legacy ticket mode: the session snapshot once (a finished
+    // course counts 20 books, one under way 5 a lesson), then at every attach the class passes still held (+5 each to
+    // the pass target up to 20, the rest back as bound books, passes 0); then YEAR's book rule completes every course at
+    // 20 books, each paid after the holder's settle.
+    const done0 = attachPre?.done0 || new Map();
+    if (!gateNow) {
+      if (!progressLaunched) {
+        progressLaunched = true;
+        for (const [h, done] of [...done0].sort((x, y) => x[0] - y[0])) {
+          if (forgotten.has(h) || !isLive(h)) continue;
+          const R = rec(h);
+          for (const c of done) if (courseById(c) && (R.progress.get(c) || 0) < BOOKS_PER_COURSE) R.progress.set(c, BOOKS_PER_COURSE);
+          for (const r of db.prepare('SELECT course_id AS c, COUNT(*) AS n FROM course_sessions WHERE holder = ? GROUP BY course_id').all(h)) {
+            if (!courseById(r.c) || done.has(r.c)) continue;
+            const b = Math.min(BOOKS_PER_COURSE, 5 * Number(r.n));
+            if (b > (R.progress.get(r.c) || 0)) R.progress.set(r.c, b);
+          }
+        }
+        stat('books launch pass');
+      }
+      for (const [h, done] of [...done0].sort((x, y) => x[0] - y[0])) {
+        if (forgotten.has(h) || !isLive(h)) continue;
+        const R = rec(h);
+        for (const d of Object.keys(R.passes).sort()) {
+          const n = R.passes[d] || 0;
+          if (!(n > 0)) continue;
+          const target = passTargetOf(h, d, done);
+          let used = 0;
+          if (target) {
+            let b = R.progress.get(target) || 0;
+            while (used < n && b < BOOKS_PER_COURSE) { used++; b = Math.min(BOOKS_PER_COURSE, b + 5); }
+            if (used > 0) R.progress.set(target, b);
+          }
+          const left = n - used;
+          if (left > 0) {
+            expect(h, 'pass_refund', null, 0, 0, `${d} ${left}`);
+            expect(h, 'pass_refund', `book.${d}`, left, 0, `${d} books`);
+            stat('pass refunded as books');
+          }
+          if (used > 0) stat('pass converted to books');
+          delete R.passes[d];
+        }
+      }
+    }
+    for (const [h, done] of [...done0].sort((x, y) => x[0] - y[0])) {
+      if (forgotten.has(h) || !isLive(h)) continue;
+      const got = newDone(`step ${stepNo} attach`, h, done, gateNow ? [] : dueFrom(h, done));
+      if (!got.length) continue;
+      ownSettle(h);
+      for (const c of got) completion(h, c);
+      refill(h);
+      stat('attach completed a course on books');
+    }
     // (4) after the commit (K2): YEAR's guest prune first, exactly the guests stale at this attach,
     // through ECON's forget; the market's first sweep expires what is due now; the held window closes;
     const pre = attachPre;
@@ -1259,6 +1418,10 @@ export async function runHistory(history, v) {
       if (st.silver !== R.silver) problems.push(`${label}: ${w}'s Wolf Bucks are ${st.silver}, the model has ${R.silver}`);
       const passes = (o) => Object.entries(o || {}).filter(([, n]) => n > 0).map(([d, n]) => `${d}:${n}`).sort().join(',');
       if (passes(st.passes) !== passes(R.passes)) problems.push(`${label}: ${w}'s passes are [${passes(st.passes)}], the model has [${passes(R.passes)}]`);
+      // Books read per course, for the courses not finished (a finished course's count decides nothing).
+      const done = doneSet(h);
+      const books = (entries) => entries.filter(([c, n]) => n > 0 && !done.has(c)).map(([c, n]) => `${c}:${n}`).sort().join(',');
+      if (books(Object.entries(st.progress || {})) !== books([...R.progress])) problems.push(`${label}: ${w}'s books read are [${books(Object.entries(st.progress || {}))}], the model has [${books([...R.progress])}]`);
     }
   };
 
@@ -1385,6 +1548,7 @@ export async function runHistory(history, v) {
         }
         const n = sessionsOf(h, c.id) + 1, declared = !!deptOf(h);
         const before = doneSet(h);
+        const predicted = booksRule() ? dueCourses(h) : null;
         // Through YEAR's socket when YEAR would start this very course now and admit the frames; else YEAR's store.
         let route = null;
         const tab = s.via ? await openTab(s.who) : null;
@@ -1433,8 +1597,22 @@ export async function runHistory(history, v) {
           ownSettle(h);
           if (!gv.free) rec(h).passes[c.deptId] = (rec(h).passes[c.deptId] || 0) - 1;
           const note = `${c.id}#${n}`;
-          if (declared && !rec(h).notes.has(note)) { rec(h).notes.add(note); rec(h).value = true; expect(h, 'session_chest', 'chest.book', 1, 0, note); }
-          for (const done of [...doneSet(h)].sort()) if (!before.has(done)) completion(h, done);
+          if (gateNow) {
+            // The dormant book gate keeps its one session chest per lesson, for a declared holder.
+            if (declared && !rec(h).notes.has(note)) { rec(h).notes.add(note); rec(h).value = true; expect(h, 'session_chest', 'chest.book', 1, 0, note); }
+          } else if (!rec(h).notes.has(`books ${note}`)) {
+            // Every counted lesson gives LESSON_BOOKS bound Skill Books of its department, declared or not.
+            rec(h).notes.add(`books ${note}`); rec(h).value = true; expect(h, 'lesson_books', `book.${c.deptId}`, LESSON_BOOKS, 0, note);
+          }
+          if (!gateNow && deptOf(h)) {
+            // The lesson puts its course on a declared holder's plan when the enrolment rule allows (not grandfathered).
+            const R = rec(h);
+            if (!R.enrol.some((e) => e.c === c.id)) {
+              const rule = enrolRule(h, c.id, false);
+              if (!rule) { R.enrol.push({ c: c.id, at: clock }); stat('lesson enrolled its course'); } else stat('lesson did not enrol: ' + rule);
+            }
+          }
+          for (const done of newDone(`step ${i} session ${s.who} ${c.id}`, h, before, predicted)) completion(h, done);
           refill(h);
           if (!gv.free) stat('session used a pass');
         }
@@ -1447,8 +1625,9 @@ export async function runHistory(history, v) {
         const h = ids[s.who], c = courseById(s.course);
         if (!isLive(h)) break;
         const before = doneSet(h);
+        const predicted = booksRule() ? dueCourses(h) : null;
         try { ys.grantDeed(h, 'q:' + c.questId, 0, 0, clock, { completeCourses: true }); } catch { /* a refused quest changes nothing */ }
-        const done = [...doneSet(h)].filter((x) => !before.has(x)).sort();
+        const done = newDone(`step ${i} quest ${s.who} ${c.id}`, h, before, predicted);
         if (done.length) stat(done.length > 1 ? 'quest completing two courses' : 'quest completion');
         if (done.length && econ) { ownSettle(h); for (const x of done) completion(h, x); refill(h); }
         await drain();
@@ -1613,11 +1792,19 @@ export async function runHistory(history, v) {
         rollRng = mulberry32(1000 + i);
         msg.req = nextReq();
         entered(tabOf(w), h); // the lock, then the action
+        const done0 = doneSet(h);
         const want = s.op === 'page' ? pageWant(h) : s.op === 'read' ? readWant(h, book) : null;
+        const predicted = s.op === 'read' && !gateNow && want === 'ok' ? dueCourses(h) : [];
         const r = await frame(w, msg, { model: false });
         if (want != null) {
           const got = r?.ok ? 'ok' : s.op === 'read' && r?.code === 'no_use' ? r.reason : r?.code;
           if (got !== want) problems.push(`step ${i} ${s.op} ${w}${book ? ' ' + book : ''}: ECON answered ${JSON.stringify(r)}, the model ${want}`);
+        }
+        // A book read for a course runs YEAR's completion check in the same transaction: at BOOKS_PER_COURSE
+        // the course completes and pays its reward, after the holder's settle.
+        if (s.op === 'read' && !gateNow) {
+          const done = newDone(`step ${i} read ${w}`, h, done0, predicted);
+          if (done.length) { ownSettle(h); for (const x of done) completion(h, x); refill(h); stat('read completed a course'); }
         }
         // The counter pays COUNTER.bookPrice per book (its own caps decide; the model's Wolf Bucks follow the answer).
         if (s.op === 'sell' && r?.ok) rec(h).silver += COUNTER.bookPrice;
@@ -1763,7 +1950,7 @@ export async function runHistory(history, v) {
         checkModel(`step ${i} merge (its touches before the merge)`);
         const wasOn = !!econ, offline = wasOn && v.offline, gate = gateNow;
         if (offline) close();
-        const guestDone = doneSet(g);
+        const guestDone = doneSet(g), accountDone = doneSet(a);
         let merged = false, via = null, signer = null;
         const gt = s.via === 'pageload' ? null : tabOf(s.guest);
         // YEAR gives every other tab of the guest a fresh guest at a sign-in merge; the harness closes them first.
@@ -1794,7 +1981,7 @@ export async function runHistory(history, v) {
         }
         if (merged) {
           if (econ) {
-            mergeModel(g, a, clock, guestDone);
+            mergeModel(g, a, clock, guestDone, { aDone0: accountDone, aNew: [...doneSet(a)].filter((c) => !accountDone.has(c)) });
             stat('live merge');
             // account_merged: every tab of the account hears it (a join where one has not joined the account yet).
             if (signer) for (const c of tabsOf(s.into)) entered(c, a);
@@ -1957,10 +2144,6 @@ function firstDiff(x, y, { tasks = false } = {}) {
   return null;
 }
 
-/**
- * YEAR alone (ECON never attached) down the same history: its holders, sessions and completions. Histories that turn
- * the book gate on are skipped (the gate may refuse a session, by design).
- */
 /** The first ms of the Reno day after the one `t` is in. */
 function nextRenoDay(t) {
   const day0 = renoDayKey(t);
@@ -1969,9 +2152,9 @@ function nextRenoDay(t) {
   return hi;
 }
 
+/** YEAR alone (ECON never attached) down the same history: its holders (and its sessions and completions). */
 async function shadowYear(history, prunes = []) {
   const { cap, steps } = asHistory(history);
-  if (steps.some((s) => (s.op === 'econ' || s.op === 'restart') && s.gate)) return null;
   let clock = T0;
   const hub = makeHub(() => clock);
   const year = attachYear(hub, { YEAR_ENABLED: '1', NO_DAILY_CAP: cap }, { force: true, dbFile: ':memory:', campus, now: () => clock, classDurationMs: 0, classCooldownMs: 0 });
@@ -2056,12 +2239,14 @@ export async function checkHistory(history, label, stats = null) {
       }
     } catch (err) { fails.push(`${label} ${off[0].name} (again): threw ${err?.stack || err}`); }
   }
-  // YEAR's facts are the history's: the same as YEAR alone (gate-off histories).
+  // YEAR's holders are the history's: the same as YEAR alone. Its sessions and completions are not compared: with ECON
+  // attached a course passes on books read, so they differ from YEAR alone by design (a tier-2 course
+  // needs its prerequisite passed before its lessons count).
   try {
     const shadow = await shadowYear(history, runs[0]?.[1]?.prunes || []);
     if (shadow && runs.length) {
       if (stats) stats['shadow YEAR compared'] = (stats['shadow YEAR compared'] || 0) + 1;
-      const d = firstDiff(shadow, runs[0][1].year);
+      const d = firstDiff({ holders: shadow.holders }, { holders: runs[0][1].year.holders });
       if (d) fails.push(`${label}: YEAR with ECON differs from YEAR alone: ${d}`);
     }
   } catch (err) { fails.push(`${label} shadow YEAR: threw ${err?.stack || err}`); }
@@ -2373,6 +2558,43 @@ export const FIXED = {
   'a claim too soon after a clock setback': [
     { op: 'create', who: 'A' }, { op: 'declare', who: 'A', dept: 'math' }, { op: 'econ', mode: 'on', gate: 0 },
     { op: 'enrol', who: 'A', course: 'math-1' }, { op: 'claim', who: 'A' }, { op: 'wait', dt: -60_000 }, { op: 'claim', who: 'A' }, { op: 'claim', who: 'A' },
+  ],
+  // Books that pass courses: three lessons before ECON's first attach count 15 books (the launch pass),
+  // five more reads complete math-1 (paid once), and the next book counts for math-2, now unlocked.
+  'books: launch pass, then reads complete a course': [
+    { op: 'create', who: 'G1' }, ...sessions('G1', 'math-1', 3, DAY), { op: 'econ', mode: 'on', gate: 0 },
+    { op: 'adjust', who: 'G1', kind: 'book.math', qty: 6 }, ...Array.from({ length: 6 }, () => ({ op: 'read', who: 'G1' })),
+  ],
+  // An undeclared guest's lesson gives bound books; the guest's and the account's reads add up at the merge to 20:
+  // a new completion on the account, paid once. A guest that passed a course itself brings it passed (its reward
+  // travels with the carry).
+  'books: a merge sums books, and a passed course arrives passed': [
+    { op: 'create', who: 'A' }, { op: 'create', who: 'B' }, { op: 'create', who: 'G1' }, { op: 'create', who: 'G2' },
+    { op: 'econ', mode: 'on', gate: 0 }, { op: 'declare', who: 'A', dept: 'math' }, { op: 'enrol', who: 'A', course: 'math-1' },
+    { op: 'adjust', who: 'A', kind: 'book.math', qty: 9 }, ...Array.from({ length: 9 }, () => ({ op: 'read', who: 'A' })),
+    { op: 'session', who: 'G1', course: 'math-1', dt: DAY }, { op: 'adjust', who: 'G1', kind: 'book.math', qty: 8 },
+    ...Array.from({ length: 11 }, () => ({ op: 'read', who: 'G1' })), { op: 'merge', guest: 'G1', into: 'A' },
+    { op: 'adjust', who: 'G2', kind: 'book.cse', qty: 20 }, ...Array.from({ length: 20 }, () => ({ op: 'read', who: 'G2' })),
+    { op: 'merge', guest: 'G2', into: 'B' },
+  ],
+  // The books rule, then the legacy ticket mode (two reads give two class passes, no progress), then the books rule
+  // again: one pass fills math-1 from 18 to 20 (it passes, paid once), the other comes back as a bound book; another
+  // attach converts nothing.
+  'books: passes read in the legacy ticket mode are converted at the next attach without it': [
+    { op: 'create', who: 'A' }, { op: 'econ', mode: 'on', gate: 0 }, { op: 'declare', who: 'A', dept: 'math' },
+    { op: 'enrol', who: 'A', course: 'math-1' }, { op: 'adjust', who: 'A', kind: 'book.math', qty: 18 },
+    ...Array.from({ length: 18 }, () => ({ op: 'read', who: 'A' })), { op: 'restart', gate: 1 },
+    { op: 'adjust', who: 'A', kind: 'book.math', qty: 2 }, { op: 'read', who: 'A' }, { op: 'read', who: 'A' },
+    { op: 'restart', gate: 0 }, { op: 'restart', gate: 0 },
+  ],
+  // A declared player's lesson for a course off the plan enrols it (its tasks top up); with a full plan (4 courses) the
+  // lesson still counts and gives its books, nothing is enrolled, and its book has no course.
+  'books: a lesson puts its course on the plan, unless the plan is full': [
+    { op: 'create', who: 'A' }, { op: 'create', who: 'B' }, { op: 'econ', mode: 'on', gate: 0 },
+    { op: 'declare', who: 'A', dept: 'math' }, { op: 'session', who: 'A', course: 'math-1', dt: DAY }, { op: 'read', who: 'A' },
+    { op: 'declare', who: 'B', dept: 'math' }, { op: 'enrol', who: 'B', course: 'cse-1' }, { op: 'enrol', who: 'B', course: 'nres-1' },
+    { op: 'enrol', who: 'B', course: 'econ-1' }, { op: 'enrol', who: 'B', course: 'english-1' },
+    { op: 'session', who: 'B', course: 'math-1', dt: DAY }, { op: 'read', who: 'B' },
   ],
 };
 

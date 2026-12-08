@@ -10,6 +10,7 @@ import { loadYearCampus } from '../year/campus.js';
 import { attachEcon } from './index.js';
 import { adjust, holderRefBeyondEcon, liveHolderRef, parseHolderRef, report } from './admin.js';
 import { courseById } from '../../shared/academics.js';
+import { giveBooks, readLastBook } from './testdata/books.mjs';
 
 const campus = loadYearCampus();
 const DAY = 86_400_000;
@@ -43,6 +44,13 @@ function ctx(cap = '1') {
     declare(id, dept = 'math') { ys.grantDeed(id, 'level', 5000, 0, clock); assert.ok(ys.declareDepartment(id, dept, 5, clock).ok); },
     session(id, course, at = clock) { const r = ys.recordCourseSession(id, course, 0, at); assert.ok(r.ok, r.code); return r; },
     quest(id, course, at = clock) { return ys.grantDeed(id, 'q:' + courseById(course).questId, 0, 0, at, { completeCourses: true }); },
+    /** 19 books read (a ledger-backed row): the 20th, read with read(), passes the course. */
+    books19(id, course, at = clock) { giveBooks(db, id, course, 19, at); },
+    /** The 20th book, read through the store's read path (a declared holder enrols first: it reads only for an enrolled course). */
+    read(id, course, at = clock) {
+      if (ys.stateOf(id).department && !e.store.enrolled(id).some((r) => r.courseId === course)) assert.equal(e.store.enrol(id, course).ok, true);
+      return readLastBook(e.store, id, course, at);
+    },
     faults() { db.exec("CREATE TEMP TRIGGER hold_merge BEFORE INSERT ON econ_merged BEGIN SELECT RAISE(ABORT, 'fixture'); END"); },
     repair() { db.exec('DROP TRIGGER temp.hold_merge'); },
     boxes(id) { return e.store.stateOf(id).items.filter((r) => r.kind === 'box.wear').reduce((n, r) => n + r.qty, 0); },
@@ -68,8 +76,11 @@ function questLast(first, offset) {
     assert.ok(x.retry(), 'the retry attached');
     assert.deepEqual(x.e.store.pendingMerges(), []);
     if (first) assert.equal(x.e._internals.settled(a), true);
-    const out = x.quest(a, 'math-1', mergedAt + offset);
-    assert.deepEqual(out.completedCourses.map((c) => c.courseId), ['math-1']);
+    x.books19(a, 'math-1', mergedAt + offset);
+    assert.deepEqual(x.quest(a, 'math-1', mergedAt + offset).completedCourses, [], 'the quest passes nothing with ECON on');
+    const out = x.read(a, 'math-1', mergedAt + offset); // the 20th book: the completing action, at the quest's moment
+    assert.equal(out.ok, true, out.code);
+    assert.deepEqual(out.completed.map((c) => c.courseId), ['math-1']);
     assert.equal(x.e._internals.settled(a), true);
     const st = x.e.store.stateOf(a);
     return { silver: st.silver, boxes: x.boxes(a), ungranted: x.e.store.ungranted().courses.map((c) => c.courseId) };
@@ -102,9 +113,13 @@ test('the account\'s own place quest at the merge\'s millisecond, act-first and 
       assert.ok(x.retry());
       x.clock = tMerge;
       if (settleFirst) assert.equal(x.e._internals.settled(a), true);
+      x.books19(a, 'math-1');
       const res = x.ys.grantDeed(a, 'q:' + courseById('math-1').questId, 50, 0, x.clock, { completeCourses: true });
       assert.equal(res.granted, true);
-      assert.deepEqual(res.completedCourses.map((c) => c.courseId), ['math-1']);
+      assert.deepEqual(res.completedCourses, [], 'the quest passes nothing with ECON on');
+      const read = x.read(a, 'math-1'); // the 20th book: the completing action, at the quest's moment
+      assert.equal(read.ok, true, read.code);
+      assert.deepEqual(read.completed.map((c) => c.courseId), ['math-1']);
       assert.equal(x.e._internals.settled(a), true);
       const st = x.e.store.stateOf(a);
       results[settleFirst ? 'settleFirst' : 'actFirst'] = { silver: st.silver, boxes: x.boxes(a), rewards: x.rewards(a), invariants: x.e.store.checkInvariants() };
@@ -133,14 +148,24 @@ test('a place-quest completion on a locked holder (its settle fails) rolls back 
     assert.deepEqual(x.e.store.debtOf(a)?.enrolled, ['english-1']);
     x.db.exec("CREATE TEMP TRIGGER f1_fault BEFORE DELETE ON econ_enrol BEGIN SELECT RAISE(ABORT, 'still broken'); END;");
     const silver0 = x.e.store.stateOf(a).silver;
-    assert.throws(() => x.ys.grantDeed(a, 'q:' + courseById('math-1').questId, 50, 0, x.clock, { completeCourses: true }), /still broken/);
-    assert.equal(x.ys.stateOf(a).coursesCompleted.includes('math-1'), false, 'the quest rolled back: no completion');
-    assert.equal(x.db.prepare("SELECT COUNT(*) AS n FROM deeds WHERE holder = ? AND deed_key = ?").get(a, 'q:' + courseById('math-1').questId).n, 0, 'no deed');
+    x.books19(a, 'math-1');
+    const q = x.ys.grantDeed(a, 'q:' + courseById('math-1').questId, 50, 0, x.clock, { completeCourses: true });
+    assert.deepEqual([q.granted, q.completedCourses], [true, []], 'the quest passes nothing with ECON on');
+    // The 20th book is the completing action: its completion settles the holder first, and that settle fails.
+    const book0 = x.e.store.stateOf(a).items.filter((r) => r.kind === 'book.math').reduce((n, r) => n + r.qty, 0);
+    let failed;
+    try { failed = x.read(a, 'math-1'); } catch (err) { failed = { ok: false, thrown: String(err.message) }; }
+    assert.equal(failed.ok, false);
+    assert.ok(failed.thrown ? /still broken/.test(failed.thrown) : !['no_course', 'not_target', 'no_item'].includes(failed.code), JSON.stringify(failed));
+    assert.equal(x.ys.stateOf(a).coursesCompleted.includes('math-1'), false, 'the read rolled back: no completion');
+    assert.equal(x.e.store.booksRead(a, 'math-1'), 19, 'no book counted');
+    assert.equal(x.e.store.stateOf(a).items.filter((r) => r.kind === 'book.math').reduce((n, r) => n + r.qty, 0), book0, 'the book is kept');
     assert.equal(x.e.store.stateOf(a).silver, silver0);
     assert.equal(x.rewards(a), 0);
     x.db.exec('DROP TRIGGER temp.f1_fault');
-    const res = x.ys.grantDeed(a, 'q:' + courseById('math-1').questId, 50, 0, x.clock, { completeCourses: true });
-    assert.deepEqual(res.completedCourses.map((c) => c.courseId), ['math-1']);
+    const res = x.read(a, 'math-1');
+    assert.equal(res.ok, true, res.code);
+    assert.deepEqual(res.completed.map((c) => c.courseId), ['math-1']);
     assert.equal(x.rewards(a), 1);
     assert.equal(x.e.store.debtOf(a), null);
     assert.deepEqual(x.e.store.checkInvariants(), []);
@@ -258,9 +283,10 @@ test('the grandfather pass and a merge\'s enrolment refill once, after every cou
     const a = Number(x.ys.account('a').id), g = Number(x.ys.createGuest('g').id);
     x.declare(a, 'math');
     x.declare(g, 'math');
-    // The grandfather pass: math-1 and cse-1 under way when the gate turns on (a's major gives tasks from both).
-    x.session(a, 'math-1'); x.session(a, 'cse-1');
+    // The grandfather pass: math-1 and cse-1 under way when the gate turns on (a's major gives tasks from both). The
+    // lessons are recorded with ECON off: with the books rule on, a lesson would put its course on the plan itself.
     x.off();
+    x.session(a, 'math-1'); x.session(a, 'cse-1');
     x.boot(1);
     assert.deepEqual(x.e.store.enrolled(a).map((e) => e.courseId), ['cse-1', 'math-1']);
     assert.deepEqual(new Set(x.e.store.openTasks(a).map((t) => t.deptId)), new Set(['cse', 'math']), 'both departments');
@@ -295,8 +321,10 @@ function enrolMerge(offline) {
   } finally { x.close(); }
 }
 
-test('a live merge drops the guest\'s completed enrolment; the offline replay, which cannot see the guest\'s deleted completion, keeps it (G2), deterministically', () => {
-  assert.deepEqual(enrolMerge(false), { completed: [], enrolled: [], tasks: 0 });
+test('a live merge carries the guest\'s passed course and drops its enrolment; the offline replay, which cannot see the guest\'s deleted completion, keeps it (G2), deterministically', () => {
+  // Live, the course the guest passed counts as passed on the account (all its books), whatever YEAR's daily cap
+  // let through of the guest's sessions.
+  assert.deepEqual(enrolMerge(false), { completed: ['math-1'], enrolled: [], tasks: 0 });
   const offline = enrolMerge(true);
   assert.deepEqual(offline, { completed: [], enrolled: ['math-1'], tasks: 3 }, 'the replay\'s rule: the account has not completed math-1');
   assert.deepEqual(enrolMerge(true), offline, 'deterministic');
@@ -310,7 +338,13 @@ function replayBatch(offline) {
     for (const c of ['math-1', 'cse-1', 'english-1', 'econ-1']) assert.ok(x.e.store.enrol(a, c).ok);
     assert.ok(x.e.store.enrol(g1, 'geology-1').ok);
     x.quest(g2, 'math-1');
-    for (let i = 0; i < courseById('math-1').sessionsRequired; i++) x.session(g2, 'math-1', T + 1000 * i);
+    const n = courseById('math-1').sessionsRequired;
+    for (let i = 0; i < n; i++) {
+      if (i === n - 1) x.books19(g2, 'math-1', T);
+      x.session(g2, 'math-1', T + 1000 * i);
+    }
+    const passed = x.read(g2, 'math-1', T + 1000 * n); // ECON on: the guest passes math-1 on its 20th book
+    assert.deepEqual(passed.completed.map((c) => c.courseId), ['math-1']);
     if (offline) x.off();
     assert.ok(x.ys.mergeGuestToAccount(g1, a, T + 10_000).merged);
     assert.ok(x.ys.mergeGuestToAccount(g2, a, T + 20_000).merged);
@@ -370,9 +404,12 @@ test('two replays of the same ECON-off merge agree whatever the guest said befor
     } finally { x.close(); }
   }
   assert.deepEqual(out['offline again'], out.offline, 'deterministic');
+  // Live, the course the guest passed is passed on the account too (all its books), unpaid: the guest's.
+  assert.deepEqual(out.live, { aCompleted: ['math-1'], aEnrol: [], aTasks: 0, silver: 200 });
   // The guest's hello with ECON on is a live settle that saw its completion (its math-1 row went then): a different
-  // history from the plain offline one, and the same result as live.
-  assert.deepEqual(out.guestHelloOffline, out.live);
+  // history from the plain offline one. The replay cannot see the guest's deleted completion (G2), so YEAR's daily
+  // cap decides the account's math-1, as with ECON off.
+  assert.deepEqual(out.guestHelloOffline, { ...out.live, aCompleted: [] });
   assert.deepEqual(out.offline.aEnrol, ['math-1'], 'the replay keeps the row whose completion YEAR deleted (G2)');
   assert.equal(out.live.silver, out.offline.silver, 'money agrees');
 });
@@ -445,7 +482,7 @@ test('a refused econ adjust rolls back whole, the settle (the launch welcome) in
   } finally { x.close(); }
 });
 
-test('a session while ECON is held commits as on main and pays nothing; after the retry the next session pays its chest', () => {
+test('a session while ECON is held commits as on main and pays nothing; after the retry the next session pays its lesson books', () => {
   const x = ctx();
   try {
     x.boot(); const a = Number(x.ys.account('a').id), g = Number(x.ys.createGuest('g').id);
@@ -454,14 +491,14 @@ test('a session while ECON is held commits as on main and pays nothing; after th
     assert.equal(x.attach(), null, 'held');
     x.clock = T + 2000;
     x.session(a, 'math-1', x.clock);
-    assert.equal(x.db.prepare("SELECT COUNT(*) AS n FROM econ_ledger WHERE kind = 'session_chest' AND holder = ?").get(a).n, 0);
+    assert.equal(x.db.prepare("SELECT COUNT(*) AS n FROM econ_ledger WHERE kind = 'lesson_books' AND holder = ?").get(a).n, 0);
     x.repair();
     x.clock += 1000;
     assert.ok(x.retry());
     assert.deepEqual(x.e.store.ungranted().held.windows.map((w) => [w.from, w.to]), [[T, T + 3000]], 'the held window is listed (J6: windows only)');
     x.session(a, 'math-1', T + 2000 + DAY);
     assert.equal(x.ys.stateOf(a).courseSessions['math-1'].count, 2);
-    assert.equal(x.db.prepare("SELECT COUNT(*) AS n FROM econ_ledger WHERE kind = 'session_chest' AND holder = ?").get(a).n, 1);
+    assert.equal(x.db.prepare("SELECT COUNT(*) AS n FROM econ_ledger WHERE kind = 'lesson_books' AND holder = ?").get(a).n, 1);
   } finally { x.close(); }
 });
 
