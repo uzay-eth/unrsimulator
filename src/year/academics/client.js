@@ -2,8 +2,8 @@
 // Pure JS (no DOM, no THREE) so node --test can drive it with fake net & storage.
 import {
   DECLARE_MIN_LEVEL, DEPARTMENTS, MAX_DAILY_SESSIONS, activeCourseForDepartment,
-  departmentById, formatCharacterSlotData, levelOfXp, renoDayKey, standingById,
-  standingForCredits, validCourseId, validDepartmentId,
+  departmentById, evaluateDegreePlan, formatCharacterSlotData, levelOfXp, renoDayKey,
+  standingById, standingForCredits, validCourseId, validDepartmentId,
 } from '../../../shared/academics.js';
 
 export const YEAR_TOKEN_PREFIX = 'unr-sim.year@';
@@ -54,13 +54,16 @@ export function createTokenStore(origin, storage) {
   };
 }
 
-export function createAcademicClient({ net, storage, onStorageEvent, useLocks = true, advisorBuildOn, noDailyCapBuildOn } = {}) {
+export function createAcademicClient({
+  net, storage, onStorageEvent, useLocks = true, advisorBuildOn, noDailyCapBuildOn, credits120BuildOn,
+} = {}) {
   const origin = originOfUrl(net?.url);
   const tokenStore = createTokenStore(origin, storage);
   const handlers = new Map();
   const peerAcad = new Map(); // entityId -> { id, dept, standing, level, sim }
   const hasAdvisorBuild = advisorBuildOn != null ? !!advisorBuildOn : (import.meta.env?.VITE_ADVISOR === '1');
   const hasNoDailyCapBuild = noDailyCapBuildOn != null ? !!noDailyCapBuildOn : (import.meta.env?.VITE_NO_DAILY_CAP === '1');
+  const hasCredits120Build = credits120BuildOn != null ? !!credits120BuildOn : (import.meta.env?.VITE_CREDITS_120 === '1');
 
   let serverOn = false;
   let initialized = false;
@@ -73,6 +76,7 @@ export function createAcademicClient({ net, storage, onStorageEvent, useLocks = 
     advisor: false,
     advisorPos: null,
     noDailyCap: false,
+    credits120: false,
     classGames: false,
     lessonCourses: [],
   };
@@ -98,6 +102,7 @@ export function createAcademicClient({ net, storage, onStorageEvent, useLocks = 
     todaySessions: 0,
     maxDailySessions: MAX_DAILY_SESSIONS,
     noDailyCap: false,
+    credits120: false,
     localCooldownEndsAt: 0,
     classesCount: 0,
     metres: 0,
@@ -205,14 +210,17 @@ export function createAcademicClient({ net, storage, onStorageEvent, useLocks = 
           ? { x: Number(m.advisorPos.x), z: Number(m.advisorPos.z) }
           : null;
         cfg.noDailyCap = m.noDailyCap === true;
+        cfg.credits120 = m.credits120 === true;
         cfg.classGames = m.classGames === true;
+        const activeCredits120 = !!(hasCredits120Build && cfg.credits120);
         cfg.lessonCourses = Array.isArray(m.lessonCourses)
-          ? m.lessonCourses.filter((id) => !!validCourseId(id))
+          ? m.lessonCourses.filter((id) => !!validCourseId(id, { credits120: activeCredits120 }))
           : [];
         const activeNoCap = !!(hasNoDailyCapBuild && cfg.noDailyCap);
         state = {
           ...state,
           noDailyCap: activeNoCap,
+          credits120: activeCredits120,
           maxDailySessions: activeNoCap ? null : (state.maxDailySessions || MAX_DAILY_SESSIONS),
         };
         if (serverOn) sendHelloCoordinated();
@@ -260,6 +268,8 @@ export function createAcademicClient({ net, storage, onStorageEvent, useLocks = 
           : prev.totals;
 
         const nowClient = Date.now();
+        const credits120 = !!(hasCredits120Build && (cfg.credits120 || m.credits120 === true));
+        const catalogOpts = { credits120 };
         let activeClass = null;
         if (m.activeClass && typeof m.activeClass === 'object' && validDepartmentId(m.activeClass.deptId)) {
           const durationMs = Math.max(1000, Number(m.activeClass.durationMs) || cfg.classDurationMs || 6000);
@@ -270,7 +280,7 @@ export function createAcademicClient({ net, storage, onStorageEvent, useLocks = 
             mode: m.activeClass.mode === 'game' ? 'game' : 'timer',
             cid: typeof m.activeClass.cid === 'string' ? m.activeClass.cid.slice(0, 32) : null,
             deptId: m.activeClass.deptId,
-            courseId: validCourseId(m.activeClass.courseId),
+            courseId: validCourseId(m.activeClass.courseId, catalogOpts),
             title: typeof m.activeClass.title === 'string' ? m.activeClass.title.slice(0, 80) : null,
             lessonTitle: typeof m.activeClass.lessonTitle === 'string' ? m.activeClass.lessonTitle.slice(0, 100) : null,
             sessionNum: Number.isInteger(m.activeClass.sessionNum) ? m.activeClass.sessionNum : null,
@@ -284,13 +294,13 @@ export function createAcademicClient({ net, storage, onStorageEvent, useLocks = 
         }
 
         const coursesCompleted = Array.isArray(m.coursesCompleted)
-          ? m.coursesCompleted.filter((x) => !!validCourseId(x))
+          ? m.coursesCompleted.filter((x) => !!validCourseId(x, catalogOpts))
           : prev.coursesCompleted;
         let courseSessions = prev.courseSessions;
         if (m.courseSessions && typeof m.courseSessions === 'object' && !Array.isArray(m.courseSessions)) {
           courseSessions = {};
           for (const [cid, val] of Object.entries(m.courseSessions)) {
-            if (!validCourseId(cid) || !val || typeof val !== 'object') continue;
+            if (!validCourseId(cid, catalogOpts) || !val || typeof val !== 'object') continue;
             courseSessions[cid] = {
               count: Math.max(0, Number(val.count) | 0),
               lastDay: typeof val.lastDay === 'string' ? val.lastDay.slice(0, 10) : null,
@@ -342,6 +352,7 @@ export function createAcademicClient({ net, storage, onStorageEvent, useLocks = 
           todaySessions,
           maxDailySessions,
           noDailyCap,
+          credits120,
           localCooldownEndsAt,
           classesCount: Math.max(0, Number(m.classesCount) | 0),
           metres: Math.max(0, Number(m.metres) | 0),
@@ -459,6 +470,7 @@ export function createAcademicClient({ net, storage, onStorageEvent, useLocks = 
     get isServerAuthoritative() { return serverOn && state.serverAuthoritative; },
     get advisorActive() { return !!(hasAdvisorBuild && cfg.advisor); },
     get noDailyCapActive() { return !!(hasNoDailyCapBuild && cfg.noDailyCap); },
+    get credits120Active() { return !!(hasCredits120Build && cfg.credits120); },
     get config() { return { ...cfg, advisorPos: cfg.advisorPos ? { ...cfg.advisorPos } : null, lessonCourses: [...cfg.lessonCourses] }; },
     hasCourseGame(courseId) {
       return cfg.classGames === true && typeof courseId === 'string' && cfg.lessonCourses.includes(courseId);
@@ -476,7 +488,10 @@ export function createAcademicClient({ net, storage, onStorageEvent, useLocks = 
       };
     },
     getSlotData() { return formatCharacterSlotData(state); },
-    getActiveCourse(deptId) { return activeCourseForDepartment(deptId, state); },
+    getDegreePlan(deptId = state.department) {
+      return state.credits120 && deptId ? evaluateDegreePlan(deptId, state) : null;
+    },
+    getActiveCourse(deptId, opts) { return activeCourseForDepartment(deptId, state, opts); },
     getPeerAcademic(id) { return peerAcad.get(id) || net?.players?.get?.(id)?.academic || null; },
     get departments() { return DEPARTMENTS; },
     departmentById,

@@ -1,0 +1,649 @@
+/* ECON client (src/econ): inventory window, wear and degree plan sections, study tasks.
+   Both interface tones come from the MMO tokens (--m-*: calm glass by default, carved wood under .mmo-theme-a);
+   each token has a fallback for a HUD without the MMO shell. */
+.econ-inv, .econ-confirm, .econ-dock, .econ-task-dlg, .econ-ghost, .econ-plan-host, .econ-wear-host {
+  --e-ink: var(--m-ink, #f4f7fb); --e-dim: var(--m-dim, rgba(228, 235, 244, .72)); --e-bg: var(--m-bg, rgba(10, 16, 26, .78));
+  --e-line: var(--m-line, rgba(255, 255, 255, .17)); --e-acc: var(--m-acc, #8fc2ff); --e-gold: var(--m-gold, #f2cf88);
+  --e-warn: var(--m-warn, #ffb3a3); --e-btn: var(--m-btn, rgba(255, 255, 255, .08)); --e-btn-hi: var(--m-btn-hi, rgba(255, 255, 255, .16));
+  --e-r: var(--m-r, 16px); --e-rs: var(--m-rs, 10px); --e-font: var(--m-font, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  --e-head: var(--m-head, var(--e-font)); --e-shadow: var(--m-shadow, 0 12px 36px rgba(0, 0, 0, .38));
+  --e-slot: 52px; --e-gap: 4px;
+  /* phone touch controls (src/ui/ui.css): the joystick zone is 230 px square at the bottom left; the button column
+     (Jump, Run, Bike, Horse, Emote) is 148 px wide, 18 px from the right edge, and ends ~218 px up. Chat and the NPC
+     dialogue sit at 236 px above the bottom for the same reason. */
+  --econ-ctl-bottom: calc(var(--sab, 0px) + 236px);
+  --econ-btn-col: calc(var(--sar, 0px) + 176px);
+  --econ-joy: calc(var(--sal, 0px) + 230px);
+}
+.econ-btn {
+  font: 600 13px/1 var(--e-font); color: var(--e-ink); background: var(--e-btn); border: 1px solid var(--e-line);
+  border-radius: var(--e-rs); padding: 7px 12px; cursor: pointer; min-height: 32px;
+}
+.econ-btn:hover:not(:disabled) { background: var(--e-btn-hi); }
+.econ-btn:disabled { opacity: .45; cursor: default; }
+.econ-btn.is-warn { color: var(--e-warn); border-color: color-mix(in srgb, var(--e-warn) 45%, transparent); }
+.econ-btn:focus-visible, .econ-slot:focus-visible, .econ-tab:focus-visible, .econ-page:focus-visible { outline: 2px solid var(--e-acc); outline-offset: 2px; }
+
+/* ---------- inventory window (desktop: right side, ~300 px) ---------- */
+.econ-inv.mmo-win, .mmo-win + .econ-inv.mmo-win {
+  position: absolute; left: auto; right: calc(var(--sar, 0px) + 16px); top: 50%; transform: translateY(-50%);
+  /* the 5 slot columns, the body's 14 px padding each side, and the window's own border (1 px glass, 2 px wood: --e-bw)
+     so the grid never runs 2-4 px past the body */
+  width: calc(var(--e-slot) * 5 + var(--e-gap) * 4 + 28px + 2 * var(--e-bw, 1px)); max-height: min(88vh, 740px);
+  display: flex; flex-direction: column; pointer-events: auto; color: var(--e-ink); font-family: var(--e-font);
+  background: var(--e-bg); border: 1px solid var(--e-line); border-radius: var(--e-r); box-shadow: var(--e-shadow);
+  backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); z-index: 31;
+  -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
+}
+.econ-inv .mmo-win-head { padding: 10px 10px 8px 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--e-line); }
+.econ-tabs { flex: 1; display: flex; gap: 4px; }
+.econ-tab { font: 600 15px/1.1 var(--e-head); color: var(--e-dim); background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 8px; cursor: pointer; }
+.econ-tab.is-on { color: var(--e-ink); border-bottom-color: var(--e-acc); }
+.econ-inv .mmo-x { flex: none; width: 32px; height: 32px; border-radius: 999px; border: 1px solid var(--e-line); background: var(--e-btn); color: var(--e-ink); font-size: 19px; line-height: 1; cursor: pointer; }
+/* one column no wider than the body: a long line inside (the money, Joe's counter line) wraps instead of widening it */
+.econ-inv-body { padding: 10px 14px 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; overflow: auto; }
+.econ-pages { display: flex; gap: 6px; }
+.econ-page {
+  display: inline-flex; align-items: center; gap: 6px; font: 700 13px/1 var(--e-head); color: var(--e-dim); background: var(--e-btn);
+  border: 1px solid var(--e-line); border-radius: var(--e-rs); padding: 6px 10px; cursor: pointer; min-height: 30px;
+}
+.econ-page.is-on { color: var(--e-ink); border-color: var(--e-acc); }
+.econ-page.is-locked { color: var(--e-dim); }
+.econ-page-price { font: 600 11px/1 var(--e-font); color: var(--e-gold); }
+.econ-lock { width: 9px; height: 8px; border: 1.6px solid currentColor; border-radius: 2px; position: relative; margin-top: 4px; }
+.econ-lock::before { content: ''; position: absolute; left: 1px; top: -6px; width: 3.5px; height: 5px; border: 1.6px solid currentColor; border-bottom: 0; border-radius: 4px 4px 0 0; }
+
+.econ-grid { display: grid; grid-template-columns: repeat(var(--econ-cols, 5), var(--e-slot)); gap: var(--e-gap); justify-content: center; }
+.econ-slot {
+  position: relative; width: var(--e-slot); height: var(--e-slot); padding: 0; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .05); border: 1px solid var(--e-line); border-radius: calc(var(--e-rs) - 2px);
+  color: var(--econ-c, var(--e-ink)); cursor: pointer; touch-action: pan-y; -webkit-touch-callout: none;
+}
+.econ-slot.is-empty { cursor: default; background: rgba(255, 255, 255, .025); }
+.econ-slot:not(.is-empty):hover { background: rgba(255, 255, 255, .11); }
+.econ-slot.is-sel { border-color: var(--e-acc); box-shadow: 0 0 0 2px color-mix(in srgb, var(--e-acc) 50%, transparent); }
+.econ-slot.is-bound::after { content: ''; position: absolute; left: 4px; top: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--e-dim); }
+.econ-ico { width: 70%; height: 70%; display: block; pointer-events: none; }
+.econ-ico svg, .econ-ghost svg { width: 100%; height: 100%; display: block; }
+.econ-ico .ei-body, .econ-ghost .ei-body { fill: var(--econ-c, currentColor); }
+.econ-ico .ei-lid, .econ-ghost .ei-lid { fill: color-mix(in srgb, var(--econ-c, currentColor) 78%, #fff); transform-origin: 50% 60%; transform-box: fill-box; }
+.econ-ico .ei-lock, .econ-ico .ei-page { fill: rgba(255, 255, 255, .85); stroke: rgba(255, 255, 255, .85); stroke-width: 1.4; stroke-linecap: round; }
+.econ-qty { position: absolute; right: 4px; bottom: 2px; font: 700 12px/1 var(--e-font); color: var(--e-ink); text-shadow: 0 1px 2px rgba(0, 0, 0, .8); pointer-events: none; }
+.econ-slot.is-opening .ei-lid { animation: econ-lid .6s ease-out both; }
+.econ-slot.is-opening { animation: econ-pop .6s ease-out both; }
+@keyframes econ-lid { 0% { transform: none; } 45% { transform: translateY(-6px) rotate(-24deg); } 100% { transform: translateY(-3px) rotate(-16deg); opacity: .6; } }
+@keyframes econ-pop { 0% { transform: scale(1); } 30% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .econ-slot.is-opening, .econ-slot.is-opening .ei-lid { animation: none; } }
+
+.econ-pending { display: grid; gap: 6px; padding: 8px; border: 1px dashed var(--e-gold); border-radius: var(--e-rs); }
+.econ-pend-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 13px; }
+.econ-pend-head small { color: var(--e-dim); font-size: 11.5px; }
+.econ-pend-strip { display: flex; gap: var(--e-gap); overflow-x: auto; }
+.econ-pend { flex: none; }
+
+/* the selected item's bar (Use / Open / Read, Destroy) comes after the grid in the scrolling body (inventory.js); where
+   the body shows only part of the grid (a phone held upright shows about five rows of the page's 25 slots) a tap on an
+   item would put it out of sight, so it sticks to the body's bottom edge while shown: on its own place under the grid
+   where that is in view, else over the last rows, opaque enough to read (no measuring) */
+.econ-act { display: flex; align-items: center; gap: 6px; padding: 8px; border: 1px solid var(--e-line); border-radius: var(--e-rs);
+  background: var(--e-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); position: sticky; bottom: 0; z-index: 2; }
+.econ-act-info { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.econ-act-name { font-size: 13.5px; }
+.econ-act-does { font-size: 11.5px; color: var(--e-dim); }
+/* the money left, the buttons (Market prices, Sort) right; a balance too long for one line moves the buttons to a
+   second line, right-aligned, never past the window's edge (up to MAX_SILVER, 100,000,000) */
+/* the footer is outside the scrolling body (inventory.js): it stays in sight under however long Joe's sections are */
+.econ-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; flex: none; padding: 8px 14px 12px; border-top: 1px solid var(--e-line); }
+.econ-foot[hidden] { display: none; }
+.econ-silver { font: 700 15px/1 var(--e-head); color: var(--e-gold); display: inline-flex; align-items: center; gap: 6px; margin-right: auto; min-width: 0; }
+.econ-silver::before { content: ''; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #c9ced6 45%, #8b929c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+.econ-empty { margin: 8px 0; color: var(--e-dim); font-size: 13px; }
+
+.econ-tip {
+  position: absolute; z-index: 3; transform: translate(-50%, calc(-100% - 8px)); min-width: 170px; max-width: 240px; padding: 8px 10px;
+  display: grid; gap: 3px; pointer-events: none; background: rgba(8, 13, 22, .95); color: #f4f7fb; border: 1px solid var(--e-line);
+  border-left: 3px solid var(--econ-c, var(--e-acc)); border-radius: 8px; box-shadow: 0 8px 22px rgba(0, 0, 0, .45); font-size: 12px; line-height: 1.3;
+}
+.econ-tip-name { font-size: 13px; color: var(--econ-c, #fff); filter: brightness(1.25); }
+.econ-tip-trade.is-trade { color: #9fe0a8; }
+.econ-tip-trade.is-bound { color: #c9b8a8; }
+.econ-tip-keys { color: rgba(228, 235, 244, .6); }
+.econ-ring {
+  position: absolute; z-index: 4; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(var(--e-acc) calc(var(--econ-p, 0) * 1turn), rgba(255, 255, 255, .12) 0);
+  -webkit-mask: radial-gradient(circle, transparent 24px, #000 25px); mask: radial-gradient(circle, transparent 24px, #000 25px);
+}
+@property --econ-p { syntax: '<number>'; inherits: false; initial-value: 0; }
+.econ-ring.is-on { animation: econ-fill .45s linear both; }
+@keyframes econ-fill { from { --econ-p: 0; } to { --econ-p: 1; } }
+/* reduced motion: no filling sweep; a still, full ring marks the press (the hold time is the same) */
+@media (prefers-reduced-motion: reduce) { .econ-ring.is-on { animation: none; --econ-p: 1; } }
+.econ-ghost { position: fixed; z-index: 100; width: 46px; height: 46px; margin: -23px 0 0 -23px; pointer-events: none; opacity: .9; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .5)); }
+.econ-ghost .econ-qty { right: -4px; bottom: -4px; }
+body.econ-dragging, body.econ-dragging * { cursor: grabbing !important; }
+
+/* Inside the MMO window layer (src/mmo: .mmo-layer, z 30, its windows have no z-index) the ECON windows paint in DOM
+   order like every other MMO window: windows.open appends, so the window painted on top is the stack top that Esc
+   closes. The 31 / 32 above count only when there is no MMO layer and they sit straight in .ui-hud over the map. */
+.mmo-layer .econ-inv.mmo-win, .mmo-layer .mmo-win + .econ-inv.mmo-win, .mmo-layer .econ-confirm.mmo-win { z-index: auto; }
+
+/* Joe's: bookstore counter and campus-store rack, shown in the inventory while the player stands there */
+/* min-width 0 and a head that wraps: "8 Wolf Bucks a book · 6 left today" goes under its title, never widening the window */
+/* Joe's: one column no wider than the body, so a long line wraps instead of widening the window; a row keeps the name
+   on its first line and moves the price and the buttons to a second one, right-aligned, when they do not fit beside it */
+.econ-joe { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 10px; min-width: 0; }
+.econ-joe-part { border: 1px solid var(--e-line); border-radius: var(--e-rs); padding: 8px 10px; background: rgba(255, 255, 255, .04); display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+.econ-joe-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; min-width: 0; }
+.econ-joe-head strong { font: 600 13.5px/1.2 var(--e-head); }
+.econ-joe-head small { color: var(--e-dim); font-size: 11.5px; min-width: 0; overflow-wrap: anywhere; }
+.econ-joe-row { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; padding-left: 8px; border-left: 3px solid var(--econ-c, var(--e-line)); }
+/* the name wraps (never an ellipsis: a desktop Bag cut "Truckee River Joggers" to "Truckee River J…", and nothing else
+   in the window names the rack's item); a long word breaks rather than widen the window */
+.econ-joe-name { flex: 1 1 7em; min-width: 0; font-size: 12.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.econ-joe-price { color: var(--e-gold); font-size: 12px; white-space: nowrap; }
+.econ-joe-empty { margin: 0; color: var(--e-dim); font-size: 12px; }
+.econ-joe .econ-btn { padding: 5px 9px; min-height: 28px; font-size: 12px; }
+
+/* confirm dialogs (destroy, inventory pages) */
+.econ-confirm.mmo-win { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 32px)); z-index: 32;
+  pointer-events: auto; color: var(--e-ink); background: var(--e-bg); border: 1px solid var(--e-line); border-radius: var(--e-r); box-shadow: var(--e-shadow);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); font-family: var(--e-font); }
+.econ-confirm .mmo-win-head { padding: 12px 16px 8px; border-bottom: 1px solid var(--e-line); }
+.econ-confirm .mmo-win-title { margin: 0; font: 600 16px/1.2 var(--e-head); }
+.econ-confirm .mmo-win-body { padding: 12px 16px 16px; display: grid; gap: 10px; }
+.econ-confirm-text { margin: 0; font-size: 14px; line-height: 1.45; }
+.econ-confirm-note { color: var(--e-dim); }
+.econ-confirm-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.econ-step { display: inline-flex; align-items: center; gap: 10px; }
+.econ-step-n { min-width: 28px; text-align: center; font-weight: 700; }
+
+/* ---------- Character page sections ---------- */
+.econ-plan-host, .econ-wear-host { display: block; padding: 10px 12px; border: 1px solid var(--e-line); border-radius: var(--e-rs); background: rgba(255, 255, 255, .04); color: var(--e-ink); }
+.econ-sec-title { font: 700 12px/1.3 var(--e-font); letter-spacing: .04em; text-transform: uppercase; color: var(--e-dim); margin-bottom: 8px; }
+.econ-plan-head { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--e-ink); }
+.econ-plan-bar { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .1); overflow: hidden; margin-bottom: 6px; }
+.econ-plan-bar i { display: block; height: 100%; background: var(--m-xp, linear-gradient(90deg, #6fb2ff, #a7e0ff)); }
+.econ-plan-load, .econ-plan-el { display: block; color: var(--e-dim); font-size: 11.5px; margin-bottom: 6px; }
+.econ-blk { display: grid; gap: 4px; padding: 6px 0; border-top: 1px solid var(--e-line); }
+.econ-blk-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.econ-blk.is-done .econ-blk-n { color: #9fe0a8; }
+.econ-blk-n { color: var(--e-dim); font-size: 11.5px; }
+.econ-course { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 2px 0; }
+.econ-course-t { display: grid; gap: 1px; min-width: 0; }
+.econ-course-t strong { font-size: 12.5px; }
+.econ-course-t span, .econ-course-note { color: var(--e-dim); font-size: 11.5px; }
+.econ-course-s { display: flex; align-items: center; gap: 6px; flex: none; }
+.econ-course-info, .econ-course-why { color: var(--e-dim); font-size: 11px; text-align: right; max-width: 120px; }
+.econ-course .econ-btn { padding: 5px 9px; min-height: 28px; font-size: 12px; }
+.econ-course.is-locked, .econ-course.is-full { opacity: .7; }
+.econ-tag { font-size: 11px; padding: 3px 7px; border-radius: 99px; border: 1px solid var(--e-line); color: var(--e-dim); }
+.econ-tag.is-done { color: #9fe0a8; border-color: rgba(159, 224, 168, .4); }
+.econ-wear-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.econ-wear-slot {
+  display: grid; justify-items: center; gap: 2px; padding: 8px 4px; min-height: 84px; color: var(--econ-c, var(--e-dim));
+  background: rgba(255, 255, 255, .04); border: 1px dashed var(--e-line); border-radius: var(--e-rs); cursor: default; font: inherit;
+}
+.econ-wear-slot.is-worn { border-style: solid; cursor: pointer; }
+.econ-wear-slot.is-later { opacity: .5; }
+.econ-wear-slot .econ-ico { width: 30px; height: 30px; }
+.econ-wear-slot:not(.is-worn) .ei-body { fill: rgba(255, 255, 255, .22); }
+.econ-wear-l { font-size: 12px; color: var(--e-ink); font-weight: 600; }
+.econ-wear-n { font-size: 10.5px; color: var(--e-dim); text-align: center; line-height: 1.2; }
+.econ-wear-hint { display: block; margin-top: 6px; color: var(--e-dim); font-size: 11px; }
+body.econ-dragging .econ-wear-slot:not(.is-later) { border-color: var(--e-acc); }
+
+/* ---------- the ECON HUD slot: the Next dialogue, the study-tasks card, the Joe's Market prompt ----------
+   One slot per HUD regime, keyed on the classes and media queries the core HUD itself uses (.compact, .is-mobile,
+   .calm, the MMO shell's .mmo-esc-on, the landscape-phone query (max-height: 520px) and (orientation: landscape);
+   YEAR's 640 px and calm's 1020 px), set by CSS alone: nothing measures a box. The slot is .econ-col (dock.js): from
+   --econ-top (the largest of --econ-t0, the regime's own top, and --econ-t1 / --econ-t2, what may stand over it) down
+   to --econ-floor above the bottom, a fixed box that lets clicks through. In it, in this order: the Next dialogue, the
+   card, the prompt. At a task's place the dialogue owns the moment, so while it shows the card and the prompt give
+   way (layers.js dockGivesWay, market-install.js momentTaken), on every screen.
+   What does not fit folds away, never past the slot: the slot is a wrapping flex column clipped to its box, led by a
+   0 px item, so a part that does not fit in the room left at its smallest usable size (the card: its head; the
+   dialogue: its place line, one line of words and Next; the prompt: whole) wraps into a second column outside the box
+   and is not seen; a part that fits grows to its full size as far as the room allows (the task list and the task's
+   words scroll inside it). Where a regime has no room beside what the core HUD shows, the slot hides (the rules below
+   say where); it never moves over it.
+   z 6 inside .ui-hud (z 5): the toasts (.toast 9, .hunt-toasts 7), the full map and the open calm menu (7), a HUD
+   .modal (8) and the MMO layer (30: its tracker, pin card and windows) all paint over the slot, and under a modal it is
+   hidden as well. Who gives way when two cannot both show is one fixed order (layers.js): a modal, a busy card, then
+   the Next dialogue, then the card and the prompt; the loser hides.
+   Desktop: at the right under the round map. Every top and floor is a worst-case box from tools/econ-fit.mjs --ideal
+   plus the 8 px gap (tools/econ-fit/calibration.txt; spec 11). Tops: calm's place line under the map (the longest
+   place name); the core HUD's map and tool row; the "Press H for help" pill where it is not tucked into the top bar
+   (the core HUD always, calm under 1020 px); under 880 px the Advisor's line. Floors, each while its neighbour shows:
+   the MMO shell's bottom strip and the Christmas gift prompt (under 880 px, where they reach the column), the Talk
+   prompt, the Adventurer quick bar
+   without the MMO shell, the key list ("WASD move ...", hud.js; calm's own while it shows them), by width as it wraps,
+   and the always-on chat panel where it reaches under the column (below). Nothing else stands there: 8 px. */
+.econ-col {
+  --econ-t0: calc(var(--sat, 0px) + 255px); --econ-t1: 0px; --econ-t2: 0px;
+  --econ-top: max(var(--econ-t0), var(--econ-t1), var(--econ-t2));
+  --econ-floor: calc(var(--sab, 0px) + 8px);
+  --econ-dlg-min: 112px;
+  position: absolute; z-index: 6; right: calc(var(--sar, 0px) + 16px); top: var(--econ-top); width: 300px;
+  height: max(0px, calc(100vh - var(--econ-top) - max(var(--econ-floor), var(--econ-floor2, 0px), var(--econ-floor3, 0px), var(--econ-floor4, 0px))));
+  display: flex; flex-flow: column wrap; align-content: flex-start; column-gap: 0; overflow: hidden; pointer-events: none;
+}
+.econ-col::before { content: ''; flex: none; width: 100%; height: 0; }
+.econ-col > * { pointer-events: auto; flex: none; width: 100%; box-sizing: border-box; }
+.econ-col > :not([hidden]) ~ :not([hidden]) { margin-top: 8px; }
+.unr-ui:not(.calm):not(.compact) .econ-col { --econ-t0: calc(var(--sat, 0px) + 252px); }
+.unr-ui:not(.calm):not(.compact):has(.help-hint.show) .econ-col { --econ-t2: calc(var(--sat, 0px) + 310px); }
+@media (max-width: 1019px) {
+  .unr-ui:not(.compact):has(.help-hint.show) .econ-col { --econ-t2: calc(var(--sat, 0px) + 310px); }
+}
+@media (max-width: 879px) {
+  :root:has(.yr-adv-tracker:not([hidden])) .unr-ui:not(.compact) .econ-col { --econ-t1: calc(var(--sat, 0px) + 268px); }
+}
+.unr-ui:not(.compact) .ui-hud:not(.mmo-esc-on).has-bar .econ-col { --econ-floor: calc(var(--sab, 0px) + 90px); }
+.unr-ui:not(.compact) .ui-hud:has(.talk-hint:not([hidden])) .econ-col { --econ-floor2: calc(var(--sab, 0px) + 73px); }
+.unr-ui:not(.compact) .ui-hud.mmo-esc-on:has(.talk-hint:not([hidden])) .econ-col { --econ-floor2: calc(var(--sab, 0px) + 101px); }
+.unr-ui.calm:not(.compact) .ui-hud.mmo-esc-on.calm-hints .econ-col { --econ-floor3: calc(var(--sab, 0px) + 126px); }
+.unr-ui.calm:not(.compact) .ui-hud:not(.mmo-esc-on).calm-hints .econ-col { --econ-floor3: calc(var(--sab, 0px) + 90px); }
+.unr-ui:not(.calm):not(.compact) .ui-hud.mmo-esc-on:has(.hud-hint.show) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 126px); }
+.unr-ui:not(.calm):not(.compact) .ui-hud:not(.mmo-esc-on):has(.hud-hint.show) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 88px); }
+.unr-ui:not(.calm):not(.compact) .ui-hud:not(.mmo-esc-on).has-bar:has(.hud-hint.show) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 160px); }
+@media (max-width: 879px) {
+  .unr-ui:not(.compact) .ui-hud.mmo-esc-on .econ-col { --econ-floor: calc(var(--sab, 0px) + 52px); }
+  .unr-ui:not(.compact):has(.xmas-prompt:not([hidden])) .ui-hud:not(.has-dlg, .has-modal, .chat-typing, .mmo-has-win, .yr-has-modal) .econ-col { --econ-floor4: calc(var(--sab, 0px) + 142px); }
+  .unr-ui.calm:not(.compact) .ui-hud.mmo-esc-on.calm-hints .econ-col { --econ-floor3: calc(var(--sab, 0px) + 153px); }
+  .unr-ui.calm:not(.compact) .ui-hud:not(.mmo-esc-on).calm-hints .econ-col { --econ-floor3: calc(var(--sab, 0px) + 117px); }
+}
+@media (max-width: 779px) {
+  .unr-ui:not(.calm):not(.compact) .ui-hud.mmo-esc-on:has(.hud-hint.show) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 153px); }
+  .unr-ui:not(.calm):not(.compact) .ui-hud:not(.mmo-esc-on):has(.hud-hint.show) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 115px); }
+  .unr-ui:not(.calm):not(.compact) .ui-hud:not(.mmo-esc-on).has-bar:has(.hud-hint.show) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 187px); }
+}
+/* A narrow desktop window (701-779 px): the always-on chat panel (src/ui/social.css, mmo.css: 300 px tall; without the
+   MMO shell 14 px up and 450 px wide, so its right edge is at 464 px; with it 420 px wide, 52 px up beside the shell's
+   slim strip, 100 px up without the strip) stands under the slot up to 779 px wide, 749 px with the MMO shell: the
+   floor goes above it. */
+@media (max-width: 779px) {
+  .unr-ui:not(.compact) .ui-hud:not(.mmo-on):has(.chat.is-always) .econ-col { --econ-floor: calc(var(--sab, 0px) + 322px); }
+}
+@media (max-width: 749px) {
+  .unr-ui:not(.compact) .ui-hud.mmo-on.mmo-esc-on:has(.chat.is-always) .econ-col { --econ-floor: calc(var(--sab, 0px) + 360px); }
+  .unr-ui:not(.compact) .ui-hud.mmo-on:not(.mmo-esc-on):has(.chat.is-always) .econ-col { --econ-floor: calc(var(--sab, 0px) + 408px); }
+}
+.econ-dock { position: relative; display: flex; flex-direction: column; min-height: 0; color: var(--e-ink); font-family: var(--e-font); }
+/* the card: at least its head (38 px), then as tall as its list as far as the slot allows (the list scrolls) */
+.econ-col > .econ-dock { flex: 1 1 38px; min-height: 38px; max-height: max-content; }
+.econ-dock .econ-tasks { min-height: 38px; overflow-y: auto; overscroll-behavior: contain; }
+.econ-tasks { background: var(--e-bg); border: 1px solid var(--e-line); border-radius: var(--e-rs); box-shadow: var(--e-shadow);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); overflow: hidden; }
+.econ-tasks-head {
+  width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-height: 36px; background: none; border: 0;
+  color: var(--e-ink); font: 600 13px/1.2 var(--e-font); text-align: left; cursor: pointer;
+}
+.econ-tasks-n { margin-left: auto; color: var(--e-dim); font-size: 12px; }
+.econ-tasks-empty { margin: 0; padding: 0 12px 10px; color: var(--e-dim); font-size: 12.5px; }
+/* the paid bonus left this Reno day (dock.js): one quiet line under the tasks */
+.econ-tasks-bonus { display: block; padding: 6px 12px 8px; border-top: 1px solid var(--e-line); color: var(--e-dim); font-size: 11.5px; min-width: 0; overflow-wrap: anywhere; }
+.econ-task { width: 100%; display: grid; grid-template-columns: 18px 1fr; column-gap: 6px; padding: 6px 12px; background: none; border: 0; border-top: 1px solid var(--e-line);
+  color: var(--e-ink); text-align: left; cursor: pointer; font: 500 12.5px/1.3 var(--e-font); }
+.econ-task:hover:not(:disabled) { background: rgba(255, 255, 255, .06); }
+.econ-task.is-done { opacity: .55; cursor: default; }
+.econ-task-mark { grid-row: span 2; width: 14px; height: 14px; margin-top: 1px; border-radius: 4px; border: 1.5px solid var(--e-dim); display: grid; place-items: center; font-size: 11px; color: #9fe0a8; }
+.econ-task-p { grid-column: 2; color: var(--e-dim); font-size: 11px; }
+/* the Next dialogue: the place's line, the task's words (they scroll when the slot is short), Next; at least the place
+   line, one line of words and Next (--econ-dlg-min), then as tall as its words as far as the slot allows */
+.econ-task-dlg {
+  display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; pointer-events: auto; color: var(--e-ink); font-family: var(--e-font);
+  background: var(--e-bg); border: 1px solid var(--e-line); border-radius: var(--e-r); box-shadow: var(--e-shadow); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.econ-col > .econ-task-dlg { flex: 1 1 var(--econ-dlg-min); min-height: var(--econ-dlg-min); max-height: max-content; }
+.econ-task-dlg > * { flex: none; }
+/* the place line and the words give up room before Next does: Next is always in sight */
+.econ-task-dlg > .econ-dlg-k { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+.econ-dlg-k { color: var(--e-gold); font-size: 11.5px; }
+.econ-dlg-text { margin: 0; font: 500 14.5px/1.4 var(--e-head); }
+.econ-task-dlg .econ-dlg-text { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.econ-next { align-self: flex-end; min-width: 92px; }
+.ui-hud.has-modal .econ-col, .ui-hud.has-modal .econ-task-dlg { visibility: hidden; }
+/* a YEAR modal (the Level-5 Declare window, a class mini-game, a chapter screen) marks .ui-hud.yr-has-modal: the
+   column and the dialogue never sit over it (dock.js also hides them: layers.js modalShowing) */
+.ui-hud.yr-has-modal .econ-col, .ui-hud.yr-has-modal .econ-task-dlg { visibility: hidden; }
+
+/* ---------- carved wood tone (.mmo-theme-a) ---------- */
+.mmo-theme-a .econ-inv.mmo-win, .mmo-theme-a .econ-confirm.mmo-win { border: 2px solid #8d6a33; --e-bw: 2px; }
+.mmo-theme-a .econ-inv .mmo-win-head, .mmo-theme-a .econ-confirm .mmo-win-head { background: linear-gradient(180deg, rgba(255, 220, 150, .1), rgba(0, 0, 0, 0)); border-bottom: 2px groove #8d6a33; }
+.mmo-theme-a .econ-slot { background: rgba(20, 13, 7, .55); border-color: #6e5228; box-shadow: inset 0 1px 3px rgba(0, 0, 0, .6); }
+.mmo-theme-a .econ-slot.is-empty { background: rgba(20, 13, 7, .35); }
+.mmo-theme-a .econ-tasks, .mmo-theme-a .econ-task-dlg { border: 2px solid #8d6a33; }
+.mmo-theme-a .econ-plan-host, .mmo-theme-a .econ-wear-host { background: rgba(22, 16, 10, .55); border-color: rgba(212, 175, 110, .3); }
+
+/* ---------- phones: the inventory is a sheet with 60 px slots, always clear of the joystick and the buttons ---------- */
+.compact .econ-inv, .compact .econ-confirm, .compact .econ-dock, .compact .econ-task-dlg {
+  --e-gap: 6px;
+  --econ-side: calc(var(--sal, 0px) + 8px); --econ-side-r: calc(var(--sar, 0px) + 8px);
+  /* 5 slots fit the sheet: 60 px, smaller on a narrow phone (sheet margins 16, body padding 24, 4 gaps 24, borders 4) */
+  --e-slot: max(40px, min(60px, calc((100vw - var(--sal, 0px) - var(--sar, 0px) - 68px) / 5)));
+}
+/* portrait: a sheet that ends above the touch controls (as chat does), its height capped to the room above them */
+.compact .econ-inv.mmo-win, .compact .mmo-win + .econ-inv.mmo-win {
+  left: var(--econ-side); right: var(--econ-side-r); top: auto; bottom: var(--econ-ctl-bottom); transform: none; width: auto;
+  max-height: min(74vh, calc(100vh - var(--econ-ctl-bottom) - var(--sat, 0px) - 56px));
+  border-radius: var(--e-r); backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.compact .econ-inv-body { padding: 8px 12px 12px; }
+.compact .econ-foot { padding: 8px 12px 10px; }
+.compact .econ-tip { display: none; }
+.compact .econ-btn, .compact .econ-joe .econ-btn { min-height: 40px; padding: 9px 14px; }
+@media (max-height: 520px) and (orientation: landscape) {
+  /* landscape: a side panel between the joystick (bottom left) and the button column (right), full height */
+  .compact .econ-inv, .compact .econ-confirm {
+    --econ-mid: calc(100vw - var(--econ-joy) - var(--econ-btn-col) - 16px); /* room between the two control zones */
+    /* body padding 24, 4 gaps 24, borders 4; down to 36 px so the 245 px between the zones of a 667 x 375 phone hold 5 */
+    --e-slot: max(36px, min(60px, calc((var(--econ-mid) - 52px) / 5)));
+  }
+  .compact .econ-inv.mmo-win, .compact .mmo-win + .econ-inv.mmo-win {
+    left: auto; top: calc(var(--sat, 0px) + 8px); bottom: calc(var(--sab, 0px) + 8px); right: var(--econ-btn-col);
+    width: min(372px, var(--econ-mid)); max-height: none; border-radius: var(--e-r);
+  }
+  /* a confirm (Destroy, page) also sits low between the joystick and the buttons, never over either */
+  .compact .econ-confirm.mmo-win {
+    left: calc(var(--econ-joy) + 8px); right: calc(var(--econ-btn-col) + 8px); top: auto; bottom: calc(var(--sab, 0px) + 12px);
+    transform: none; width: auto; max-width: 420px; margin: 0 auto;
+    max-height: calc(100vh - var(--sat, 0px) - var(--sab, 0px) - 24px); overflow-y: auto;
+  }
+}
+
+/* ---------- the ECON HUD slot on a phone, a tablet and a narrow window (.compact) ----------
+   Upright (portrait): at the left, under the top-left corner of the HUD (calm's clock and Level/XP strip,
+   --calm-col-bottom, src/ui/calm/hud.js; or the core HUD's chips), and under what may stand over it there; never into
+   the right column (--mm: the round map, its place name, the core HUD's tool buttons). Its floor stands over the chat,
+   the Talk prompt, the touch controls and the Adventurer quick bar. A landscape phone has one strip between the touch
+   zones, a tablet held sideways and a narrow desktop window the right column (each below). Every top and floor is a
+   regime's worst-case neighbour plus 8 px (spec 11, the room rule): while YEAR's building bar shows the dialogue is
+   one line (the place and the task, cut with an ellipsis, beside Next) at the top of the slot. */
+.unr-ui.compact .econ-col {
+  --econ-t0: calc(var(--calm-col-bottom, calc(var(--sat, 0px) + 56px)) + 8px); --econ-t3: 0px;
+  --econ-top: max(var(--econ-t0), var(--econ-t1), var(--econ-t2), var(--econ-t3));
+  --econ-floor: calc(var(--sab, 0px) + 276px); --econ-floor2: 0px; --econ-floor3: 0px; --econ-floor4: 0px;
+  --econ-dlg-min: 110px;
+  --econ-w: min(320px, calc(100vw - 24px - var(--sal, 0px) - var(--sar, 0px) - var(--mm, 112px) - 8px));
+  left: calc(var(--sal, 0px) + 12px); right: auto; width: var(--econ-w);
+  height: max(0px, calc(100vh - var(--econ-top) - max(var(--econ-floor), var(--econ-floor2), var(--econ-floor3), var(--econ-floor4))));
+}
+/* A phone or a tablet held upright (touch, portrait). Every number is a worst-case box from tools/econ-fit.mjs --ideal
+   (tools/econ-fit/calibration.txt) plus the 8 px gap: tops from the safe-area top, floors from the safe-area bottom.
+   Tops: the core HUD's chips (and the MMO shell's Level strip) end 147-183 px down; calm's corner sets its own
+   (--calm-col-bottom); the core HUD's first-visit Help pill 198-238 px; the MMO quest tracker and pin card 173 px; the
+   Advisor's line with the MMO shell 245 px up to 520 px wide (it wraps), 224 px to 640 px, and at its desktop place
+   260 px over 640 px, where YEAR's building bar also keeps its desktop place (56-205 px). Floors, from the bottom: the
+   MMO shell's chat box with its capped passive lines 318 px, without them 230 px; the always-on chat's folded strip
+   306 px (without the MMO shell over the Adventurer quick bar 388 px); without the MMO shell the chat button 272 px
+   (over the quick bar 354 px) and its uncapped passive lines (3 x 200 characters) by width: 787 px up to 520 px wide,
+   570 px to 640, 534 px to 700, 462 px beyond (over the quick bar 869 / 673 / 602 / 567 px); the Talk prompt up to 640
+   px wide 345 px (without the MMO shell over the quick bar 417 px). */
+@media (orientation: portrait) {
+  .unr-ui.compact.is-mobile:not(.calm) .econ-col { --econ-t0: calc(var(--sat, 0px) + 191px); }
+  .unr-ui.compact.is-mobile:not(.calm) .ui-hud.mmo-esc-on .econ-col { --econ-t0: calc(var(--sat, 0px) + 155px); }
+  /* a visitor (VITE_STUDENT_GATE=1): the Visitor chip stands in the chips' column before the Level chip, a line or two
+     tall by width, and every chip after it lower */
+  .unr-ui.compact.is-mobile:not(.calm):has(.hud-tl > .chip-visitor:not([hidden])) .ui-hud:not(.mmo-esc-on) .econ-col { --econ-t0: calc(var(--sat, 0px) + 244px); }
+  .unr-ui.compact.is-mobile:not(.calm):has(.hud-tl > .chip-visitor:not([hidden])) .ui-hud.mmo-esc-on .econ-col { --econ-t0: calc(var(--sat, 0px) + 208px); }
+  /* ...and calm's corner (#358) stacks it under the clock and the MMO strip, the Help chip under it: calm's column
+     bottom follows it as drawn; this is its worst over the width bucket (the Help chip while calm has room for it) */
+  .unr-ui.compact.is-mobile.calm:has(.hud-tl > .chip-visitor:not([hidden])) .ui-hud:not(.mmo-esc-on) .econ-col { --econ-t3: calc(var(--sat, 0px) + 119px); }
+  .unr-ui.compact.is-mobile.calm:has(.hud-tl > .chip-visitor:not([hidden])) .ui-hud.mmo-esc-on .econ-col { --econ-t3: calc(var(--sat, 0px) + 171px); }
+  .unr-ui.compact.is-mobile.calm:has(.hud-tl > .chip-visitor:not([hidden])):has(.help-hint.show:not(.is-noroom)) .ui-hud:not(.mmo-esc-on) .econ-col { --econ-t3: calc(var(--sat, 0px) + 167px); }
+  .unr-ui.compact.is-mobile:not(.calm):has(.help-hint.show) .ui-hud .econ-col { --econ-t3: calc(var(--sat, 0px) + 246px); }
+  :root:has(.mmo-tracker:not([hidden])) .unr-ui.compact.is-mobile .econ-col { --econ-t1: calc(var(--sat, 0px) + 162px); }
+  :root:has(.mmo-pin-card:not([hidden])) .unr-ui.compact.is-mobile .econ-col { --econ-t1: calc(var(--sat, 0px) + 178px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on) .econ-col { --econ-floor: calc(var(--sab, 0px) + 280px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on).has-bar .econ-col { --econ-floor: calc(var(--sab, 0px) + 362px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on):has(.chat.is-always) .econ-col { --econ-floor: calc(var(--sab, 0px) + 314px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on).has-bar:has(.chat.is-always) .econ-col { --econ-floor: calc(var(--sab, 0px) + 396px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on):has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 796px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on).has-bar:has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 878px); }
+  .unr-ui.compact.is-mobile .ui-hud.mmo-esc-on .econ-col { --econ-floor: calc(var(--sab, 0px) + 238px); }
+  .unr-ui.compact.is-mobile .ui-hud.mmo-esc-on:has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 326px); }
+  .unr-ui.compact.is-mobile .ui-hud.mmo-esc-on:has(.chat.is-always) .econ-col { --econ-floor: calc(var(--sab, 0px) + 314px); }
+  .unr-ui.compact.is-mobile:has(.xmas-prompt:not([hidden])) .ui-hud:not(.has-dlg, .has-modal, .chat-typing, .mmo-has-win, .yr-has-modal) .econ-col { --econ-floor4: calc(var(--sab, 0px) + 274px); }
+}
+@media (orientation: portrait) and (max-width: 520px) {
+  /* the quest tracker wraps a line lower here: over the pin card's 178 when both show */
+  :root:has(.mmo-tracker:not([hidden])) .unr-ui.compact.is-mobile .econ-col { --econ-t1: calc(var(--sat, 0px) + 181px); }
+  :root:has(.yr-adv-tracker:not([hidden])) .unr-ui.compact.is-mobile .ui-hud.mmo-esc-on .econ-col { --econ-t1: calc(var(--sat, 0px) + 253px); }
+  .unr-ui.compact.is-mobile:not(.calm):has(.hud-tl > .chip-visitor:not([hidden])) .ui-hud:not(.mmo-esc-on) .econ-col { --econ-t0: calc(var(--sat, 0px) + 296px); }
+  .unr-ui.compact.is-mobile:not(.calm):has(.hud-tl > .chip-visitor:not([hidden])) .ui-hud.mmo-esc-on .econ-col { --econ-t0: calc(var(--sat, 0px) + 261px); }
+  .unr-ui.compact.is-mobile.calm:has(.hud-tl > .chip-visitor:not([hidden])) .ui-hud:not(.mmo-esc-on) .econ-col { --econ-t3: calc(var(--sat, 0px) + 137px); }
+  .unr-ui.compact.is-mobile.calm:has(.hud-tl > .chip-visitor:not([hidden])) .ui-hud.mmo-esc-on .econ-col { --econ-t3: calc(var(--sat, 0px) + 189px); }
+  .unr-ui.compact.is-mobile.calm:has(.hud-tl > .chip-visitor:not([hidden])):has(.help-hint.show:not(.is-noroom)) .ui-hud:not(.mmo-esc-on) .econ-col { --econ-t3: calc(var(--sat, 0px) + 185px); }
+}
+@media (orientation: portrait) and (max-width: 340px) {
+  .unr-ui.compact.is-mobile:not(.calm) .econ-col { --econ-t0: calc(var(--sat, 0px) + 205px); }
+  .unr-ui.compact.is-mobile:not(.calm) .ui-hud.mmo-esc-on .econ-col { --econ-t0: calc(var(--sat, 0px) + 170px); }
+  .unr-ui.compact.is-mobile:not(.calm):has(.hud-tl > .chip-visitor:not([hidden])) .ui-hud:not(.mmo-esc-on) .econ-col { --econ-t0: calc(var(--sat, 0px) + 328px); }
+  .unr-ui.compact.is-mobile:not(.calm):has(.hud-tl > .chip-visitor:not([hidden])) .ui-hud.mmo-esc-on .econ-col { --econ-t0: calc(var(--sat, 0px) + 293px); }
+  :root:has(.yr-adv-tracker:not([hidden])) .unr-ui.compact.is-mobile .ui-hud.mmo-esc-on .econ-col { --econ-t1: calc(var(--sat, 0px) + 280px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on):has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 850px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on).has-bar:has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 932px); }
+  .unr-ui.compact.is-mobile:has(.xmas-prompt:not([hidden])) .ui-hud:not(.has-dlg, .has-modal, .chat-typing, .mmo-has-win, .yr-has-modal) .econ-col { --econ-floor4: calc(var(--sab, 0px) + 294px); }
+}
+@media (orientation: portrait) and (min-width: 521px) and (max-width: 640px) {
+  :root:has(.yr-adv-tracker:not([hidden])) .unr-ui.compact.is-mobile .ui-hud.mmo-esc-on .econ-col { --econ-t1: calc(var(--sat, 0px) + 232px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on):has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 579px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on).has-bar:has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 661px); }
+}
+@media (orientation: portrait) and (min-width: 641px) {
+  :root:has(.yr-adv-tracker:not([hidden])) .unr-ui.compact.is-mobile .econ-col { --econ-t2: calc(var(--sat, 0px) + 268px); }
+  .unr-ui.compact.is-mobile:has(.yr-bldg-bar:not([hidden])) .econ-col { --econ-t2: calc(var(--sat, 0px) + 213px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on):has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 524px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on).has-bar:has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 606px); }
+}
+@media (orientation: portrait) and (min-width: 701px) {
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on):has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 470px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on).has-bar:has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 552px); }
+}
+/* from calm's 1020 px the uncapped lines wrap less (the 880-1019 bucket's worst is its narrow end) */
+@media (orientation: portrait) and (min-width: 1020px) {
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on):has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 416px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on).has-bar:has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 498px); }
+}
+@media (orientation: portrait) and (max-width: 640px) {
+  .unr-ui.compact.is-mobile .ui-hud:has(.talk-hint:not([hidden])) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 353px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on).has-bar:has(.talk-hint:not([hidden])) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 425px); }
+  /* without the MMO shell the Advisor's line (178 px down) has the chat right under it: the slot ends 8 px above the
+     line (under the core HUD's corner nothing is left: it folds) */
+  :root:has(.yr-adv-tracker:not([hidden])) .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on) .econ-col { --econ-floor2: calc(100vh - var(--sat, 0px) - 170px); }
+  /* YEAR's building bar stands full width 244 px down: only the one-line dialogue may be in the slot (the card and the
+     prompt give way to the bar), and the slot ends 8 px above the bar; under the core HUD's corner the dialogue hides
+     until the bar goes, elsewhere where its wrapped place line does not fit (under the MMO quest tracker) it folds */
+  .unr-ui.compact.is-mobile:has(.yr-bldg-bar:not([hidden])) .ui-hud .econ-col { --econ-floor2: calc(100vh - var(--sat, 0px) - 236px); }
+  .unr-ui.compact.is-mobile:not(.calm):has(.yr-bldg-bar:not([hidden])) .econ-task-dlg { visibility: hidden; }
+}
+.unr-ui.compact .econ-task-dlg { padding: 10px 12px; }
+.unr-ui.compact .econ-task-dlg .econ-dlg-text { font-size: 13.5px; }
+.unr-ui.compact:has(.yr-bldg-bar:not([hidden])) .econ-col { --econ-dlg-min: 54px; }
+.unr-ui.compact:has(.yr-bldg-bar:not([hidden])) .econ-task-dlg {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; align-items: center; padding: 6px 8px 6px 12px;
+}
+/* the place stays readable: its line wraps (the longest, "Study task · William N Pennington Student Achievement
+   Center", takes two or three lines on a phone); only the task's words, second, are cut to one line. The dialogue's
+   smallest size is then its content (min-height auto): where that does not fit it folds whole, never cut. */
+.unr-ui.compact:has(.yr-bldg-bar:not([hidden])) .econ-col > .econ-task-dlg { min-height: auto; }
+.unr-ui.compact:has(.yr-bldg-bar:not([hidden])) .econ-task-dlg :is(.econ-dlg-k, .econ-dlg-text) { min-width: 0; min-height: 0; }
+.unr-ui.compact:has(.yr-bldg-bar:not([hidden])) .econ-task-dlg .econ-dlg-k { grid-column: 1 / -1; grid-row: 1; white-space: normal; overflow: visible; overflow-wrap: break-word; }
+.unr-ui.compact:has(.yr-bldg-bar:not([hidden])) .econ-task-dlg .econ-dlg-text { grid-column: 1; grid-row: 2; }
+.unr-ui.compact:has(.yr-bldg-bar:not([hidden])) .econ-task-dlg .econ-dlg-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.unr-ui.compact:has(.yr-bldg-bar:not([hidden])) .econ-task-dlg .econ-dlg-text { font-size: 13px; line-height: 1.35; }
+.unr-ui.compact:has(.yr-bldg-bar:not([hidden])) .econ-task-dlg .econ-next { grid-column: 2; grid-row: 2; align-self: center; }
+/* the prompt on a phone: one row (its words beside Market), 54 px with the 40 px button, so it fits the slot the
+   Advisor's line leaves under calm's corner */
+.unr-ui.compact .econ-mkt-prompt { padding: 6px 6px 6px 12px; }
+/* the narrowest phones (the core HUD's 340 px): the prompt's second line would wrap it to three; its title and Market say it */
+@media (max-width: 340px) { .unr-ui.compact .econ-mkt-prompt-t small { display: none; } }
+/* A tablet held sideways (touch, landscape, over 520 px tall): the chat's lines run the full width above the touch
+   controls and YEAR's bar and Advisor's line keep their desktop places at the top and the left, so the slot stands at
+   the right as on a desktop. Every number is a worst-case box from tools/econ-fit.mjs --ideal plus the 8 px gap
+   (tools/econ-fit/calibration.txt). Tops: under the round map and calm's place line (the longest place name), or the
+   core HUD's map and tool buttons; under the Help chip calm puts there while it shows; under the Advisor's line and
+   YEAR's building bar at their desktop places. Floors: the Chat button (over the Adventurer quick bar without the MMO
+   shell), the chat's passive lines across the width (no cap but their number on a tablet), the always-on chat's folded
+   bar, the Talk prompt and the Christmas gift prompt. */
+@media (orientation: landscape) and (min-height: 521px) {
+  .unr-ui.compact.is-mobile .econ-col {
+    --econ-t0: calc(var(--sat, 0px) + 221px); --econ-t1: 0px; --econ-t2: 0px;
+    --econ-floor: calc(var(--sab, 0px) + 280px);
+    left: auto; right: calc(var(--sar, 0px) + 16px); width: 300px;
+  }
+  .unr-ui.compact.is-mobile.calm:has(.help-hint.show) .ui-hud.mmo-on .econ-col { --econ-t3: calc(var(--sat, 0px) + 229px); }
+  .unr-ui.compact.is-mobile:not(.calm) .econ-col { --econ-t0: calc(var(--sat, 0px) + 272px); }
+  .unr-ui.compact.is-mobile:has(.yr-bldg-bar:not([hidden])) .econ-col { --econ-t2: calc(var(--sat, 0px) + 213px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on).has-bar .econ-col { --econ-floor: calc(var(--sab, 0px) + 362px); }
+  .unr-ui.compact.is-mobile .ui-hud:has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 470px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on).has-bar:has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 552px); }
+  .unr-ui.compact.is-mobile .ui-hud:has(.chat.is-always) .econ-col { --econ-floor: calc(var(--sab, 0px) + 314px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on).has-bar:has(.chat.is-always) .econ-col { --econ-floor: calc(var(--sab, 0px) + 316px); }
+  .unr-ui.compact.is-mobile .ui-hud:has(.talk-hint:not([hidden])) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 353px); }
+  .unr-ui.compact.is-mobile:has(.xmas-prompt:not([hidden])) .ui-hud:not(.has-dlg, .has-modal, .chat-typing, .mmo-has-win, .yr-has-modal) .econ-col { --econ-floor4: calc(var(--sab, 0px) + 274px); }
+}
+/* calm's Help chip stands in the slot's column only under the MMO strip (without it calm puts the chip at the left);
+   the Advisor's line reaches the column only up to calm's 1019 px (wider, the column starts right of it) */
+@media (orientation: landscape) and (min-height: 521px) and (max-width: 1019px) {
+  :root:has(.yr-adv-tracker:not([hidden])) .unr-ui.compact.is-mobile .econ-col { --econ-t1: calc(var(--sat, 0px) + 268px); }
+}
+/* a narrow tablet (up to the chat's 779 px): its passive lines wrap higher */
+@media (orientation: landscape) and (min-height: 521px) and (max-width: 779px) {
+  .unr-ui.compact.is-mobile .ui-hud:has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 524px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on).has-bar:has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 606px); }
+}
+/* Landscape phone: one strip between the joystick zone (230 px at the left) and the button column (176 px at the
+   right): the card and the prompt at its top, the dialogue at its bottom. Every top and floor is a worst-case box from
+   tools/econ-fit.mjs --ideal plus the 8 px gap (tools/econ-fit/calibration.txt). Tops: under the HUD's top row (56 px);
+   under the Talk prompt (calm's at the top of the strip, 64 px down; the core HUD's lower, 109 px down, where the
+   strip reaches it); under the Christmas gift prompt (224 px up, 42 px tall: from the bottom); under YEAR's building
+   bar (without the MMO shell across the strip's top, 205 px down; with it between the touch zones, wrapping lower the
+   narrower the strip). Floors: the MMO chat box's Chat button (46 px up) and its capped passive lines (112 px up), the
+   always-on chat's folded bar (80-82 px up), without the MMO shell the Chat button over the Adventurer quick bar (154
+   px up) and the core HUD's Help pill (56 px up). Without the MMO shell the chat's passive lines (src/ui/chat.js
+   .chat-feed, shown for about ten seconds after a message) have no cap but their number and fill the strip up to 1019 px: the
+   slot gives way to them until they fade (it hides, never moves; below); wider, its floor stands over them. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .unr-ui.compact .econ-col {
+    --econ-t0: calc(var(--sat, 0px) + 64px); --econ-t1: 0px; --econ-t2: 0px;
+    --econ-w: min(320px, calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 432px));
+    left: calc(var(--sal, 0px) + 248px);
+    /* a strip under 200 px wide (a small phone, or notches on both sides) is no slot: its height is 0, so every part
+       folds out of it (no width is measured: the gate is the strip's own width expression, times a large number) */
+    height: max(0px, min(calc(100vh - var(--econ-top) - max(var(--econ-floor), var(--econ-floor2), var(--econ-floor3), var(--econ-floor4))),
+      calc((var(--econ-w) - 200px) * 1000)));
+  }
+  .unr-ui.compact.is-mobile .ui-hud .econ-col { --econ-floor: calc(var(--sab, 0px) + 54px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on).has-bar .econ-col { --econ-floor: calc(var(--sab, 0px) + 162px); }
+  .unr-ui.compact.is-mobile .ui-hud.mmo-esc-on:has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 120px); }
+  .unr-ui.compact.is-mobile .ui-hud:has(.chat.is-always) .econ-col { --econ-floor: calc(var(--sab, 0px) + 88px); }
+  .unr-ui.compact.is-mobile .ui-hud.mmo-esc-on.has-bar:has(.chat.is-always) .econ-col { --econ-floor: calc(var(--sab, 0px) + 90px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on).has-bar:has(.chat.is-always) .econ-col { --econ-floor: calc(var(--sab, 0px) + 196px); }
+  .unr-ui.compact.is-mobile:not(.calm):has(.help-hint.show) .ui-hud .econ-col { --econ-floor4: calc(var(--sab, 0px) + 64px); }
+  /* a visitor: the core HUD's Visitor chip (260 px wide, two lines) reaches into the strip under the chips' top row */
+  .unr-ui.compact.is-mobile:not(.calm):has(.hud-tl > .chip-visitor:not([hidden])) .econ-col { --econ-t0: calc(var(--sat, 0px) + 208px); }
+  .unr-ui.compact.is-mobile.calm .ui-hud:has(.talk-hint:not([hidden])) .econ-col { --econ-t1: calc(var(--sat, 0px) + 72px); }
+  .unr-ui.compact.is-mobile:has(.xmas-prompt:not([hidden])) .ui-hud:not(.has-dlg, .has-modal, .chat-typing, .mmo-has-win, .yr-has-modal) .econ-col { --econ-t3: calc(100vh - var(--sab, 0px) - 216px); }
+  .unr-ui.compact.is-mobile:has(.yr-bldg-bar:not([hidden])) .ui-hud:not(.mmo-esc-on) .econ-col { --econ-t2: calc(var(--sat, 0px) + 213px); }
+  .unr-ui.compact.is-mobile:has(.yr-bldg-bar:not([hidden])) .ui-hud.mmo-esc-on .econ-col { --econ-t2: calc(var(--sat, 0px) + 321px); }
+  .unr-ui.compact .econ-task-dlg { margin-top: auto; }
+}
+/* a wider landscape phone: YEAR's bar between the touch zones wraps less */
+/* the core HUD's Talk prompt reaches the column only up to calm's 1019 px (wider, the column stands beside it) */
+/* ...and the uncapped passive lines leave no room in the strip up to 1019 px (their worst top is over its top): the slot
+   gives way to them; from 1020 px they wrap less and its floor stands over them (in a tall enough strip there is room) */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 1019px) {
+  .unr-ui.compact.is-mobile:not(.calm) .ui-hud:has(.talk-hint:not([hidden])) .econ-col { --econ-t1: calc(100vh - var(--sab, 0px) - 252px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on):has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { visibility: hidden; }
+}
+@media (max-height: 520px) and (orientation: landscape) and (min-width: 780px) { .unr-ui.compact.is-mobile:has(.yr-bldg-bar:not([hidden])) .ui-hud.mmo-esc-on .econ-col { --econ-t2: calc(var(--sat, 0px) + 249px); } }
+@media (max-height: 520px) and (orientation: landscape) and (min-width: 880px) { .unr-ui.compact.is-mobile:has(.yr-bldg-bar:not([hidden])) .ui-hud.mmo-esc-on .econ-col { --econ-t2: calc(var(--sat, 0px) + 219px); } }
+@media (max-height: 520px) and (orientation: landscape) and (min-width: 1020px) {
+  .unr-ui.compact.is-mobile:has(.yr-bldg-bar:not([hidden])) .ui-hud.mmo-esc-on .econ-col { --econ-t2: calc(var(--sat, 0px) + 189px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on):has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 353px); }
+  .unr-ui.compact.is-mobile .ui-hud:not(.mmo-esc-on).has-bar:has(.chat.is-moba .chat-feed:not([hidden])) .econ-col { --econ-floor: calc(var(--sab, 0px) + 461px); }
+}
+/* A desktop window narrow or short enough for the compact HUD (src/ui/index.js: up to 700 px wide or 520 px tall, no
+   touch). No touch controls stand in its bottom corners and the chat's passive lines stay at the left (at most
+   50vw - 118 px wide, src/ui/social.css), as does the Help pill; so the slot stands at the right, as on a wide desktop,
+   never under the chat lines whatever their number. Every number is a worst-case box from tools/econ-fit.mjs --ideal
+   plus the 8 px gap (tools/econ-fit/calibration.txt), by width where the neighbour wraps. Tops: the round map and
+   calm's place line, or the core HUD's map and tool row; the Advisor's line and YEAR's building bar (full width: the
+   narrower, the lower; with the MMO shell in a short window the bar stands between the zones and wraps lower still);
+   under 521 px the Help pill. Floors, while each shows: the Adventurer quick bar without the MMO shell, the Talk
+   prompt, the key list (calm's or the core HUD's, by width), the always-on chat panel (shorter in a short window), and
+   in a tall window the Christmas gift prompt. In a short window the gift prompt stands mid-screen, 224 px up: the slot
+   starts under it. */
+.unr-ui.compact:not(.is-mobile) .econ-col {
+  --econ-t0: calc(var(--sat, 0px) + 221px); --econ-t1: 0px; --econ-t2: 0px; --econ-t3: 0px;
+  --econ-top: max(var(--econ-t0), var(--econ-t1), var(--econ-t2), var(--econ-t3));
+  --econ-floor: calc(var(--sab, 0px) + 8px); --econ-floor2: 0px; --econ-floor3: 0px; --econ-floor4: 0px;
+  --econ-w: min(320px, calc(100vw - 24px - var(--sal, 0px) - var(--sar, 0px) - var(--mm, 112px) - 8px));
+  left: auto; right: calc(var(--sar, 0px) + 16px); width: var(--econ-w);
+  height: max(0px, calc(100vh - var(--econ-top) - max(var(--econ-floor), var(--econ-floor2), var(--econ-floor3), var(--econ-floor4))));
+}
+.unr-ui.compact:not(.is-mobile):not(.calm) .econ-col { --econ-t0: calc(var(--sat, 0px) + 272px); }
+.unr-ui.compact:not(.is-mobile):has(.yr-bldg-bar:not([hidden])) .ui-hud .econ-col { --econ-t2: calc(var(--sat, 0px) + 213px); }
+@media (max-width: 640px) { .unr-ui.compact:not(.is-mobile):has(.yr-bldg-bar:not([hidden])) .ui-hud .econ-col { --econ-t2: calc(var(--sat, 0px) + 401px); } }
+@media (min-height: 521px) and (max-width: 520px), (orientation: portrait) and (max-width: 520px) { .unr-ui.compact:not(.is-mobile):has(.yr-bldg-bar:not([hidden])) .ui-hud .econ-col { --econ-t2: calc(var(--sat, 0px) + 463px); } }
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 879px) { .unr-ui.compact:not(.is-mobile):has(.yr-bldg-bar:not([hidden])) .ui-hud.mmo-esc-on .econ-col { --econ-t2: calc(var(--sat, 0px) + 219px); } }
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 749px) { .unr-ui.compact:not(.is-mobile):has(.yr-bldg-bar:not([hidden])) .ui-hud.mmo-esc-on .econ-col { --econ-t2: calc(var(--sat, 0px) + 234px); } }
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 700px) { .unr-ui.compact:not(.is-mobile):has(.yr-bldg-bar:not([hidden])) .ui-hud.mmo-esc-on .econ-col { --econ-t2: calc(var(--sat, 0px) + 368px); } }
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 640px) { .unr-ui.compact:not(.is-mobile):has(.yr-bldg-bar:not([hidden])) .ui-hud.mmo-esc-on .econ-col { --econ-t2: calc(var(--sat, 0px) + 885px); } }
+@media (min-height: 521px), (orientation: portrait) { :root:has(.yr-adv-tracker:not([hidden])) .unr-ui.compact:not(.is-mobile) .ui-hud .econ-col { --econ-t1: calc(var(--sat, 0px) + 268px); } }
+@media (min-height: 521px) and (max-width: 640px), (orientation: portrait) and (max-width: 640px) { :root:has(.yr-adv-tracker:not([hidden])) .unr-ui.compact:not(.is-mobile) .ui-hud .econ-col { --econ-t1: calc(var(--sat, 0px) + 232px); } }
+@media (min-height: 521px) and (max-width: 520px), (orientation: portrait) and (max-width: 520px) { :root:has(.yr-adv-tracker:not([hidden])) .unr-ui.compact:not(.is-mobile) .ui-hud .econ-col { --econ-t1: calc(var(--sat, 0px) + 253px); } }
+@media (min-height: 521px) and (max-width: 340px), (orientation: portrait) and (max-width: 340px) { :root:has(.yr-adv-tracker:not([hidden])) .unr-ui.compact:not(.is-mobile) .ui-hud .econ-col { --econ-t1: calc(var(--sat, 0px) + 280px); } }
+/* the core HUD's Help pill reaches the column only in a tall (or upright) window: a short one has it beside the slot */
+@media (min-height: 521px) and (max-width: 520px), (orientation: portrait) and (max-width: 520px) { .unr-ui.compact:not(.is-mobile):has(.help-hint.show) .ui-hud .econ-col { --econ-t3: calc(var(--sat, 0px) + 246px); } }
+.unr-ui.compact:not(.is-mobile) .ui-hud:not(.mmo-esc-on).has-bar .econ-col { --econ-floor: calc(var(--sab, 0px) + 90px); }
+@media (min-height: 521px), (orientation: portrait) {
+  .unr-ui.compact:not(.is-mobile) .ui-hud:has(.chat.is-always) .econ-col { --econ-floor: calc(var(--sab, 0px) + 322px); }
+  .unr-ui.compact:not(.is-mobile) .ui-hud.mmo-esc-on:has(.chat.is-always) .econ-col { --econ-floor: calc(var(--sab, 0px) + 360px); }
+}
+.unr-ui.compact:not(.is-mobile) .ui-hud:has(.talk-hint:not([hidden])) .econ-col { --econ-floor2: calc(var(--sab, 0px) + 73px); }
+.unr-ui.compact:not(.is-mobile) .ui-hud.mmo-esc-on:has(.talk-hint:not([hidden])) .econ-col { --econ-floor2: calc(var(--sab, 0px) + 101px); }
+.unr-ui.compact:not(.is-mobile).calm .ui-hud.calm-hints .econ-col { --econ-floor3: calc(var(--sab, 0px) + 140px); }
+.unr-ui.compact:not(.is-mobile):not(.calm) .ui-hud:has(.hud-hint.show) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 115px); }
+.unr-ui.compact:not(.is-mobile):not(.calm) .ui-hud.has-bar:has(.hud-hint.show) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 187px); }
+@media (max-width: 640px) {
+  .unr-ui.compact:not(.is-mobile).calm .ui-hud.calm-hints .econ-col { --econ-floor3: calc(var(--sab, 0px) + 191px); }
+  .unr-ui.compact:not(.is-mobile):not(.calm) .ui-hud:has(.hud-hint.show) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 142px); }
+  .unr-ui.compact:not(.is-mobile):not(.calm) .ui-hud.has-bar:has(.hud-hint.show) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 214px); }
+}
+@media (min-height: 521px) and (max-width: 520px), (orientation: portrait) and (max-width: 520px) {
+  .unr-ui.compact:not(.is-mobile).calm .ui-hud.calm-hints .econ-col { --econ-floor3: calc(var(--sab, 0px) + 535px); }
+  .unr-ui.compact:not(.is-mobile):not(.calm) .ui-hud:has(.hud-hint.show) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 193px); }
+  .unr-ui.compact:not(.is-mobile):not(.calm) .ui-hud.has-bar:has(.hud-hint.show) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 265px); }
+}
+@media (min-height: 521px) and (max-width: 340px), (orientation: portrait) and (max-width: 340px) {
+  .unr-ui.compact:not(.is-mobile).calm .ui-hud.calm-hints .econ-col { --econ-floor3: calc(var(--sab, 0px) + 594px); }
+  .unr-ui.compact:not(.is-mobile):not(.calm) .ui-hud:has(.hud-hint.show) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 190px); }
+  .unr-ui.compact:not(.is-mobile):not(.calm) .ui-hud.has-bar:has(.hud-hint.show) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 262px); }
+  /* a visitor: the Visitor chip wraps to three lines here and pushes the chips' column below the tool buttons (from
+     341 px it ends above them: the top above holds) */
+  .unr-ui.compact:not(.is-mobile):not(.calm):has(.hud-tl > .chip-visitor:not([hidden])) .econ-col { --econ-t0: calc(var(--sat, 0px) + 293px); }
+}
+@media (min-width: 701px) { .unr-ui.compact:not(.is-mobile).calm .ui-hud.calm-hints .econ-col { --econ-floor3: calc(var(--sab, 0px) + 113px); } }
+@media (min-width: 780px) {
+  .unr-ui.compact:not(.is-mobile):not(.calm) .ui-hud:has(.hud-hint.show) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 88px); }
+  .unr-ui.compact:not(.is-mobile):not(.calm) .ui-hud.has-bar:has(.hud-hint.show) .econ-col { --econ-floor3: calc(var(--sab, 0px) + 160px); }
+}
+@media (min-width: 880px) { .unr-ui.compact:not(.is-mobile).calm .ui-hud.calm-hints .econ-col { --econ-floor3: calc(var(--sab, 0px) + 86px); } }
+/* a short window up to 879 px: the gift prompt stands mid-screen, in the slot's column, and the slot starts under it
+   (wider, the column stands beside it: the table has no row there); the always-on chat panel (shorter there) reaches
+   under the column up to 879 px wide, 779 px with the MMO shell */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 879px) {
+  .unr-ui.compact:not(.is-mobile):has(.xmas-prompt:not([hidden])) .ui-hud:not(.has-dlg, .has-modal, .chat-typing, .mmo-has-win, .yr-has-modal) .econ-col { --econ-t3: calc(100vh - var(--sab, 0px) - 216px); }
+  .unr-ui.compact:not(.is-mobile) .ui-hud:not(.mmo-esc-on):has(.chat.is-always) .econ-col { --econ-floor: calc(var(--sab, 0px) + 194px); }
+}
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 779px) {
+  .unr-ui.compact:not(.is-mobile) .ui-hud.mmo-esc-on:has(.chat.is-always) .econ-col { --econ-floor: calc(var(--sab, 0px) + 232px); }
+}
+@media (min-height: 521px), (orientation: portrait) {
+  .unr-ui.compact:not(.is-mobile):has(.xmas-prompt:not([hidden])) .ui-hud:not(.has-dlg, .has-modal, .chat-typing, .mmo-has-win, .yr-has-modal) .econ-col { --econ-floor4: calc(var(--sab, 0px) + 276px); }
+}
+@media (min-height: 521px) and (max-width: 520px), (orientation: portrait) and (max-width: 520px) {
+  .unr-ui.compact:not(.is-mobile):has(.xmas-prompt:not([hidden])) .ui-hud:not(.has-dlg, .has-modal, .chat-typing, .mmo-has-win, .yr-has-modal) .econ-col { --econ-floor4: calc(var(--sab, 0px) + 294px); }
+}

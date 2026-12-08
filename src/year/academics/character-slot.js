@@ -9,7 +9,7 @@ import { createNetWatch } from '../../ui/netutil.js';
 import { enrollLabel, visitorTitle, isVisitor } from '../../ui/social/student.js';
 import {
   COURSE_CREDITS, QUEST_REWARDS, SERVER_XP_RULES, SESSIONS_PER_COURSE,
-  STANDINGS, courseById, departmentById, hexColor,
+  STANDINGS, courseById, departmentById, formatCourseLabel, hexColor,
 } from '../../../shared/academics.js';
 import { canEnroll, enrollFor } from './declare-gate.js';
 
@@ -21,6 +21,7 @@ export function mountCharacterSlot({ api, client, openDepartments, guideToAdviso
     if (!container) return;
     mountedContainers.add(container);
     const data = client.getSlotData();
+    const credits120 = !!(data.credits120 || client.credits120Active);
     const rawState = client.getState?.() || {};
     const completedSet = new Set(Array.isArray(rawState.coursesCompleted) ? rawState.coursesCompleted : []);
     const questsSet = new Set(Array.isArray(rawState.questsDone) ? rawState.questsDone : []);
@@ -29,7 +30,7 @@ export function mountCharacterSlot({ api, client, openDepartments, guideToAdviso
       if (completedSet.has(cid)) continue;
       const count = Math.max(0, Number(entry?.count ?? entry ?? 0) | 0);
       if (count <= 0) continue;
-      const c = courseById(cid);
+      const c = courseById(cid, { credits120 });
       if (!c) continue;
       const req = c.sessionsRequired || SESSIONS_PER_COURSE;
       const left = Math.max(0, req - count);
@@ -44,11 +45,14 @@ export function mountCharacterSlot({ api, client, openDepartments, guideToAdviso
     const wrap = h('div', 'yr-acad-slot');
     wrap.style.setProperty('--yr-accent', accent);
 
-    // Header: Academic Record + Class Standing badge
+    // Header: Academic Record + Class Standing badge (+ Graduated badge at 120+ credits when CREDITS_120=1)
     const head = h('div', 'yr-acad-head');
+    const pills = h('div', 'yr-acad-pills');
+    pills.append(h('span', 'yr-standing-pill', data.standing));
+    if (data.graduated) pills.append(h('span', 'yr-grad-pill', 'Graduated'));
     head.append(
       h('span', 'yr-acad-title', 'Academic record'),
-      h('span', 'yr-standing-pill', data.standing),
+      pills,
     );
     wrap.append(head);
 
@@ -71,22 +75,27 @@ export function mountCharacterSlot({ api, client, openDepartments, guideToAdviso
     );
     wrap.append(rows);
 
-    // Credits bar (Freshman 0-29 -> Sophomore 30-59 -> Junior 60-89 -> Senior 90+)
+    // Credits bar (Freshman 0-29 -> Sophomore 30-59 -> Junior 60-89 -> Senior 90+ -> Graduation 120 when CREDITS_120=1)
     const crBox = h('div', 'yr-credits-box');
     const crHead = h('div', 'yr-credits-head');
     const crLabel = data.nextStanding
       ? `${data.credits} / ${data.creditsNextThreshold} credits to ${data.nextStanding}`
-      : `${data.credits} credits earned (Senior)`;
+      : (data.credits120
+        ? (data.graduated
+          ? `${data.credits} / ${data.graduationCredits} credits · Graduated!`
+          : `${data.credits} / ${data.graduationCredits} credits to Graduation`)
+        : `${data.credits} credits earned (Senior)`);
     crHead.append(h('span', '', 'Academic credits'), h('strong', '', crLabel));
 
     const span = Math.max(1, data.creditsNextThreshold - data.creditsMin);
     const inTier = Math.max(0, Math.min(span, data.credits - data.creditsMin));
-    const pct = data.nextStanding ? (inTier / span) * 100 : Math.min(100, (data.credits / 120) * 100);
+    const gradTarget = data.graduationCredits || 120;
+    const pct = data.nextStanding ? (inTier / span) * 100 : Math.min(100, (data.credits / gradTarget) * 100);
     const track = h('div', 'yr-credits-bar');
     track.setAttribute('role', 'progressbar');
     track.setAttribute('aria-label', 'Academic credits');
     track.setAttribute('aria-valuenow', String(data.credits));
-    track.setAttribute('aria-valuemax', String(data.creditsNextThreshold));
+    track.setAttribute('aria-valuemax', String(data.nextStanding ? data.creditsNextThreshold : gradTarget));
     const fill = h('i');
     fill.style.width = pct.toFixed(1) + '%';
     track.append(fill);
@@ -96,7 +105,25 @@ export function mountCharacterSlot({ api, client, openDepartments, guideToAdviso
       const sp = h('span', s.id === data.standingId ? 'is-cur' : (data.credits >= s.minCredits ? 'is-done' : ''), `${s.label} ${s.minCredits}`);
       steps.append(sp);
     }
+    if (data.credits120) {
+      steps.append(h('span', data.graduated ? 'is-cur' : '', `Grad ${gradTarget}`));
+    }
     crBox.append(crHead, track, steps);
+    // ONE degree-plan model: when ECON is active for students, ECON's unified econ-plan section owns the degree plan
+    // on the Character page; keep YEAR's compact 4-block chips whenever ECON is off.
+    const econPlanActive = !!(api?.econ?.active && api.econ.state && api.econ.state.student !== false);
+    if (data.credits120 && data.degreePlan && !econPlanActive) {
+      const p = data.degreePlan;
+      const chips = h('div', 'yr-plan-chips');
+      const mkChip = (label, blk) => h('span', 'yr-plan-chip' + (blk.complete ? ' is-done' : ''), `${label} ${blk.credits}/${blk.requiredCredits}`);
+      chips.append(
+        mkChip('Core', p.core),
+        mkChip('Major', p.major),
+        mkChip('Supp', p.supporting),
+        mkChip('Elec', p.electives),
+      );
+      crBox.append(chips);
+    }
     wrap.append(crBox);
 
     const commonReq = inProgress.length > 0 && inProgress.every((x) => x.req === inProgress[0].req)
@@ -114,7 +141,7 @@ export function mountCharacterSlot({ api, client, openDepartments, guideToAdviso
             ? `${item.count}/${item.req} sessions`
             : `${item.count}/${item.req} sessions · finish "${item.questTitle}" for +${item.course.credits} cr`);
         row.append(
-          h('span', 'yr-inprog-name', item.course.title),
+          h('span', 'yr-inprog-name', formatCourseLabel(item.course, { credits120 })),
           h('span', 'yr-inprog-meta', status),
         );
         progBox.append(row);
@@ -134,7 +161,11 @@ export function mountCharacterSlot({ api, client, openDepartments, guideToAdviso
       } else if (!dept) {
         noteText = `Reach Level ${data.declareMinLevel} to declare your major with your Academic Advisor at the Pennington Student Achievement Center.`;
       } else if (!data.nextStanding) {
-        noteText = 'Senior standing reached (90+ credits). Visit your Academic Advisor at the Pennington Student Achievement Center to switch majors anytime.';
+        noteText = data.credits120
+          ? (data.graduated
+            ? `Graduation milestone reached (${data.credits} / ${gradTarget} credits)! Visit your Academic Advisor at the Pennington Student Achievement Center to switch majors anytime.`
+            : `Senior standing reached (90+ credits) — earn ${data.creditsToNext} more credit${data.creditsToNext === 1 ? '' : 's'} to reach Graduation.`)
+          : 'Senior standing reached (90+ credits). Visit your Academic Advisor at the Pennington Student Achievement Center to switch majors anytime.';
       }
     }
     wrap.append(h('p', 'yr-acad-note', noteText));
@@ -186,6 +217,7 @@ export function mountCharacterSlot({ api, client, openDepartments, guideToAdviso
   // 1. Pre/post-install slot contract agreed with MENU
   api.characterSheetSlot = {
     getData: () => client.getSlotData(),
+    refresh: refreshAll,
     render(container) {
       renderInto(container);
       return () => mountedContainers.delete(container);

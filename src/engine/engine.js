@@ -4,9 +4,7 @@ import * as config from '../config.js';
 import { PALETTE } from '../atmosphere/palette.js';
 import { createAtmosphere } from '../atmosphere/index.js';
 import { createHunt } from '../hunt/index.js';
-import { createFindArt } from '../hunt/art.js';
 import { createAvatar, LOOK_OPTIONS, DEFAULT_LOOK } from '../avatar/index.js';
-import { LANDMARKS } from '../landmarks/index.js';
 import { loadWorld, makeHeightAt } from '../world/data.js';
 import { setOrigin } from '../world/geo.js';
 import { buildGroundTexture, createTerrain } from '../world/terrain.js';
@@ -29,10 +27,29 @@ import { FollowCamera } from '../player/camera.js';
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
+const RENO_TIME_FMT = new Intl.DateTimeFormat('en-US', {
+  timeZone: config.RENO.tz, hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23',
+});
+let _renoRefMs = -1e15;
+let _renoRefHours = 0;
 function renoHoursReal(d = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: config.RENO.tz, hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' }).formatToParts(d);
-  const get = (t) => Number(parts.find((p) => p.type === t)?.value || 0);
-  return get('hour') + get('minute') / 60 + get('second') / 3600;
+  const ms = d.getTime();
+  const deltaMs = ms - _renoRefMs;
+  if (deltaMs >= 0 && deltaMs < 60000) {
+    return (_renoRefHours + deltaMs / 3600000) % 24;
+  }
+  const parts = RENO_TIME_FMT.formatToParts(d);
+  let h = 0, m = 0, s = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (p.type === 'hour') h = Number(p.value) || 0;
+    else if (p.type === 'minute') m = Number(p.value) || 0;
+    else if (p.type === 'second') s = Number(p.value) || 0;
+  }
+  const hrs = h + m / 60 + s / 3600;
+  _renoRefMs = ms;
+  _renoRefHours = hrs;
+  return hrs;
 }
 
 // What lies over the world for the mouse right now: 'panel' (a HUD modal, a dialogue, the chat being typed in, an
@@ -88,8 +105,8 @@ export class Engine {
     addEventListener('resize', () => this.resize());
     this.resize();
   }
-  static pixelRatioFor(q) { return Math.min(devicePixelRatio || 1, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1.25); }
-  // quality levels: high (AA, 2048 shadows, DPR<=2), medium (1024 shadows, DPR<=1.5), low (512 shadows, DPR<=1.25);
+  static pixelRatioFor(q) { return Math.min(devicePixelRatio || 1, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1); }
+  // quality levels: high (AA, 2048 shadows, DPR<=2), medium (1024 shadows, DPR<=1.5), low (512 shadows, DPR<=1);
   // modules listening to 'quality' drop their own detail (trees, NPCs, remote avatars, lamps, labels)
   setQuality(q) {
     if (q === this.quality || !['high', 'medium', 'low'].includes(q)) return;
@@ -121,6 +138,9 @@ export class Engine {
     // before (this.skin: ?skin= or the build's VITE_WORLD_SKIN), so a visit without that skin fetches none of it.
     const skinMod = this.skin === 'realm' ? import('../realm/skin.js') : this.skin === 'real' ? import('../real/skin.js') : null;
     skinMod?.catch(() => {}); // a failure is reported where it is awaited below, as before
+    // Classic landmarks are only needed for classic and realm skins; the real skin replaces every one of them.
+    const classicLandmarksMod = this.skin === 'real' ? null : import('../landmarks/index.js');
+    classicLandmarksMod?.catch(() => {});
     const { world, terrain, far, treesBuf } = await loadWorld((f, label) => onProgress(f * 0.7, label));
     this.world = world;
     setOrigin(world.meta.origin);
@@ -161,8 +181,9 @@ export class Engine {
     });
     this.buildWaterMask();
     const stage = async (f, label, fn) => { onProgress(f, label); await nextFrame(); return fn(); };
+    const classicLandmarks = classicLandmarksMod ? (await classicLandmarksMod).LANDMARKS : [];
     const rb = this.skin === 'realm' ? (await skinMod).createRealmBuilders(ctx)
-      : this.skin === 'real' ? (await skinMod).createRealBuilders(ctx, LANDMARKS) : null;
+      : this.skin === 'real' ? (await skinMod).createRealBuilders(ctx, classicLandmarks) : null;
 
     this.atmosphere = await stage(0.72, 'Lighting the high desert sky', () => (rb?.createAtmosphere ? rb.createAtmosphere() : createAtmosphere(ctx)));
     if (this.timeOverride != null) this.atmosphere.setTimeOverride(this.timeOverride);
@@ -184,7 +205,7 @@ export class Engine {
     const hidden = new Set();
     const keepCol = new Set();
     this.landmarks = [];
-    const landmarks = rb ? rb.landmarks : LANDMARKS;
+    const landmarks = rb ? rb.landmarks : classicLandmarks;
     await stage(0.85, 'Raising Morrill Hall and friends', () => {
       for (const L of landmarks) {
         try {
@@ -247,8 +268,8 @@ export class Engine {
     this.net = createPresence(ctx, { url, look: DEFAULT_LOOK, tabId: this._tabId });
     ctx.net = this.net;
     this.net.on?.('weather', (w) => { try { this.atmosphere?.setLiveWeather?.(w); } catch (e) { console.error('weather', e); } });
-    // hunt (docs/HUNT.md): finds the server sends near the player; offline it draws nothing
-    try { this.hunt = createHunt(ctx, createFindArt(ctx)); ctx.hunt = this.hunt.api; } catch (e) { console.error('hunt', e); this.hunt = null; }
+    // hunt (docs/HUNT.md): finds the server sends near the player; art loads lazily only when a hunt sends finds
+    try { this.hunt = createHunt(ctx, () => import('../hunt/art.js').then((m) => m.createFindArt(ctx))); ctx.hunt = this.hunt.api; } catch (e) { console.error('hunt', e); this.hunt = null; }
     this.net.onCorrection = (x, y, z) => { this.player.x = x; this.player.y = y; this.player.z = z; this.player.vx = this.player.vz = 0; this.player.bikeSpeed = 0; };
     // spawn
     const at = this.params.get('at');

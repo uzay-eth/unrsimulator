@@ -16,8 +16,8 @@ const FOCUSABLE = 'button:not([disabled])';
 
 export function mountAdvisorDialogue({ engine, api, ui, client, deptUI, uiRoot, toast }) {
   const root = uiRoot || document.getElementById('ui') || document.body;
-  const majors = allAdvisorMajors();
-  const majorById = new Map(majors.map((m) => [m.id, m]));
+  const getMajor = (id) => advisorMajorSummary(id, { credits120: !!client.credits120Active });
+  const majors = allAdvisorMajors({ credits120: !!client.credits120Active });
 
   let open = false;
   let selected = null;
@@ -92,11 +92,12 @@ export function mountAdvisorDialogue({ engine, api, ui, client, deptUI, uiRoot, 
     checkIc.setAttribute('aria-hidden', 'true');
     rHead.append(h('span', 'yr-adv-dot'), h('strong', '', m.name), curBadge, selBadge, checkIc);
 
+    const planEl = h('span', 'yr-adv-row-plan', m.planHeadline);
     row.append(
       rHead,
       h('span', 'yr-adv-row-college', m.college),
       h('span', 'yr-adv-row-blurb', m.blurb),
-      h('span', 'yr-adv-row-plan', m.planHeadline),
+      planEl,
     );
     const inlineDetail = h('div', 'yr-adv-inline-detail');
     inlineDetail.setAttribute('aria-label', `${m.name} degree plan summary`);
@@ -116,7 +117,7 @@ export function mountAdvisorDialogue({ engine, api, ui, client, deptUI, uiRoot, 
         else scrollItem();
       }
     });
-    rows.set(m.id, { wrap, el: row, curBadge, selBadge, inlineDetail });
+    rows.set(m.id, { wrap, el: row, curBadge, selBadge, planEl, inlineDetail });
     wrap.append(row, inlineDetail);
     list.append(wrap);
   }
@@ -347,6 +348,8 @@ export function mountAdvisorDialogue({ engine, api, ui, client, deptUI, uiRoot, 
     for (const [id, item] of rows) {
       const on = id === selected;
       const isCur = st.department === id;
+      const majorInfo = getMajor(id);
+      if (majorInfo && item.planEl) item.planEl.textContent = majorInfo.planHeadline;
       item.wrap.classList.toggle('is-selected', on);
       item.wrap.classList.toggle('is-current', isCur);
       item.el.classList.toggle('is-selected', on);
@@ -357,7 +360,6 @@ export function mountAdvisorDialogue({ engine, api, ui, client, deptUI, uiRoot, 
       item.curBadge.hidden = !isCur;
       item.selBadge.hidden = !on;
       if (on) {
-        const majorInfo = majorById.get(id) || advisorMajorSummary(id);
         fillPlanSummary(item.inlineDetail, majorInfo, st, { includeHeader: false });
         item.inlineDetail.hidden = false;
       } else {
@@ -366,7 +368,7 @@ export function mountAdvisorDialogue({ engine, api, ui, client, deptUI, uiRoot, 
       }
     }
 
-    const m = selected ? majorById.get(selected) || advisorMajorSummary(selected) : null;
+    const m = selected ? getMajor(selected) : null;
     renderDetail(m, st);
     updateScrollCue();
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(updateScrollCue);
@@ -487,6 +489,7 @@ export function mountAdvisorDialogue({ engine, api, ui, client, deptUI, uiRoot, 
   }
 
   const offs = [
+    client.on('cfg', () => { if (open) render(); }),
     client.on('change', () => { if (open) render(); }),
     client.on('declared', (m) => {
       if (!open || !m?.deptId) return;

@@ -7,12 +7,30 @@ import { pickupXpFor } from '../ui/huntutil.js';
 const RETRY_MS = 1500;          // a refused or unanswered pick of the same find is not repeated sooner
 const STANDING_TIMEOUT_MS = 6000;
 
-export function createHunt(ctx, art) {
+export function createHunt(ctx, artOrLoad) {
   const net = ctx.net;
   const listeners = new Map();
   const on = (ev, cb) => { if (!listeners.has(ev)) listeners.set(ev, new Set()); listeners.get(ev).add(cb); return () => listeners.get(ev)?.delete(cb); };
   const emit = (ev, v) => { for (const cb of listeners.get(ev) || []) { try { cb(v); } catch (e) { console.error('[hunt]', ev, e); } } };
   const H = () => net?.hunt || null;
+
+  let art = typeof artOrLoad === 'function' ? null : artOrLoad;
+  const loadArt = typeof artOrLoad === 'function' ? artOrLoad : null;
+  let artLoading = null;
+  let disposed = false;
+  function ensureArt(onReady) {
+    if (art) { onReady?.(art); return; }
+    if (!loadArt || disposed) return;
+    if (!artLoading) {
+      artLoading = Promise.resolve().then(() => loadArt()).then((a) => {
+        if (disposed) { try { a?.dispose?.(); } catch { /* ignore */ } return null; }
+        art = a;
+        dirty = true;
+        return a;
+      }).catch((e) => { console.error('[hunt] art load', e); artLoading = null; return null; });
+    }
+    if (onReady) artLoading.then((a) => { if (a && !disposed) onReady(a); });
+  }
 
   let bag = H()?.bag || null;
   let season = H()?.season || null;
@@ -23,7 +41,15 @@ export function createHunt(ctx, art) {
   let wasBroom = false;
   let pickSeq = 0;
 
-  const syncArt = (hide = false) => { dirty = false; try { art?.set(hide ? [] : [...(H()?.finds?.values() || [])]); } catch (e) { console.error('[hunt] art', e); } };
+  const syncArt = (hide = false) => {
+    dirty = false;
+    const list = hide ? [] : [...(H()?.finds?.values() || [])];
+    if (!art) {
+      if (list.length) ensureArt();
+      return;
+    }
+    try { art.set(list); } catch (e) { console.error('[hunt] art', e); }
+  };
   const nameOf = (kind) => {
     if (typeof kind === 'string' && kind.startsWith('set:')) { const s = setById(kind.slice(4)); return s ? s.name : 'Keepsake'; }
     return kindById(kind)?.name || 'Something';
@@ -40,7 +66,7 @@ export function createHunt(ctx, art) {
     offs.push(net.on('got', (m) => {
       // our own pickup: at the find if we still know it, else where we stand (within reach of it anyway)
       const f = known.get(m.k) || ctx.getPlayer?.();
-      if (f) { try { art?.pickFx(f.x, f.y, f.z, m.kind); } catch { /* ignore */ } }
+      if (f) { ensureArt((a) => { try { a.pickFx(f.x, f.y, f.z, m.kind); } catch { /* ignore */ } }); }
       known.delete(m.k); tried.delete(m.k); dirty = true;
       const unlocked = Array.isArray(m.unlocked) ? m.unlocked.filter((u) => UNLOCKS[u]) : [];
       // Server already validated per-holder daily/weekly/seasonal respawn before sending 'got'
@@ -56,7 +82,7 @@ export function createHunt(ctx, art) {
       if (e.e !== 'pick') return;
       // only where the server says (it sends coordinates only to players near the spot); never guessed from the picker
       const { x, y, z } = e;
-      if ([x, y, z].every(Number.isFinite)) { try { art?.pickFx(x, y, z, e.kind); } catch { /* ignore */ } }
+      if ([x, y, z].every(Number.isFinite)) { ensureArt((a) => { try { a.pickFx(x, y, z, e.kind); } catch { /* ignore */ } }); }
     }));
     offs.push(net.on('bag', (b) => { bag = b; emit('bag', bag); }));
     offs.push(net.on('season', (s) => { season = s; emit('season', season); }));
@@ -103,6 +129,6 @@ export function createHunt(ctx, art) {
 
   return {
     api, update,
-    dispose() { for (const off of offs) { try { off?.(); } catch { /* ignore */ } } try { art?.dispose(); } catch { /* ignore */ } },
+    dispose() { disposed = true; for (const off of offs) { try { off?.(); } catch { /* ignore */ } } try { art?.dispose(); } catch { /* ignore */ } },
   };
 }

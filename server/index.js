@@ -33,9 +33,15 @@ let mmo = null; // server/mmo: duel invites and the MMO block list, off unless M
 if (/^(1|true|yes|on)$/i.test(String(process.env.MMO_ENABLED || '').trim())) mmo = (await import('./mmo/index.js')).attachMmo(srv.hub, process.env);
 
 let year = null; // server/year: server-authoritative XP, credits, standing & departments, off unless YEAR_ENABLED=1 (client: VITE_YEAR_LABELS=1)
+let econ = null; // server/econ: inventory, Silver, chests, books, passes, study tasks, off unless ECON_ENABLED=1 (needs YEAR_ENABLED=1)
 if (/^(1|true|yes|on)$/i.test(String(process.env.YEAR_ENABLED || '').trim())) {
-  year = (await import('./year/index.js')).attachYear(srv.hub, cfg.env);
-  srv.hub.chat?.reconcileYear?.('start');
+  // attachYear, attachEcon, then chat's start-up reconcile, with no await between them (server/econ/boot.js).
+  ({ year, econ } = (await import('./econ/boot.js')).bootYearEcon(srv.hub, cfg.env));
+}
+
+let ownerStats = null; // server/stats: owner-only daily aggregate counts (DATA_DIR/stats.sqlite + stats/latest.json), off unless STATS_ENABLED=1
+if (cfg.statsEnabled) {
+  try { ownerStats = (await import('./stats/index.js')).attachStats(srv.hub, cfg.env); } catch (e) { console.error(`stats: ${e.message}`); }
 }
 
 let shuttingDown = false;
@@ -47,9 +53,15 @@ async function shutdown(sig) {
   force.unref();
   try { snow?.close?.(); } catch { /* ignore */ }
   try { mmo?.close?.(); } catch { /* ignore */ }
+  // ECON held (an ECON-off merge it could not replay, server/econ/index.js holdEcon): stop the retry; a retry that
+  // attached left its api on hub.econ.
+  try { srv.hub.econHeld?.stop?.(); } catch { /* ignore */ }
+  try { ownerStats?.flush?.(); } catch { /* ignore */ }
+  try { (econ || srv.hub.econ)?.close?.(); } catch { /* ignore */ }
   try { year?.close?.(); } catch { /* ignore */ }
   try { paintn?.close(); } catch (e) { console.error(e.stack); }
   try { await srv.stop(); } catch (e) { console.error(e.stack); }
+  try { ownerStats?.close?.(); } catch (e) { console.error(e.stack); }
   process.exit(0);
 }
 process.on('SIGTERM', () => shutdown('SIGTERM'));

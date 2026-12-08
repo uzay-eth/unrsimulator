@@ -77,7 +77,7 @@ const CSS = `
 .realm-hud * { box-sizing: border-box; }
 
 /* Shared panel chrome */
-.rh-panel { position: fixed; background: rgba(16, 13, 11, 0.84); border: 1.5px solid #9d7e45; box-shadow: 0 4px 18px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(242,214,148,0.18); backdrop-filter: blur(2px); }
+.rh-panel { position: fixed; background: rgba(16, 13, 11, 0.90); border: 1.5px solid #9d7e45; box-shadow: 0 4px 18px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(242,214,148,0.18); }
 
 /* Theme A: Obsidian Lacquer & Burnished Gold Fretwork */
 .realm-hud-a .rh-panel { background: linear-gradient(180deg, rgba(22,16,13,0.90), rgba(12,9,8,0.88)); border: 1.5px solid #b58d47; border-radius: 3px; box-shadow: 0 6px 20px rgba(0,0,0,0.65), inset 0 0 0 2px rgba(96,62,28,0.45), inset 0 1px 0 rgba(255,224,158,0.28); }

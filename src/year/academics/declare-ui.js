@@ -7,8 +7,9 @@ import { createNetWatch } from '../../ui/netutil.js';
 import { enrollLabel, visitorTitle, openSignupOn, isVisitor } from '../../ui/social/student.js';
 import { canEnroll, enrollFor, mountDeclareGate, netOf, rememberHud } from './declare-gate.js';
 import {
-  COURSE_CREDITS, DECLARE_MIN_LEVEL, DEPARTMENTS, MAX_DAILY_SESSIONS, QUEST_REWARDS, SERVER_XP_RULES,
-  SESSIONS_PER_COURSE, activeCourseForDepartment, departmentById, formatDeclareLockLabel, hexColor,
+  COURSE_CREDITS, DECLARE_MIN_LEVEL, DEPARTMENTS, GRADUATION_CREDITS, MAX_DAILY_SESSIONS,
+  QUEST_REWARDS, SERVER_XP_RULES, SESSIONS_PER_COURSE, activeCourseForDepartment, courseById,
+  departmentById, evaluateDegreePlan, formatCourseLabel, formatDeclareLockLabel, hexColor,
 } from '../../../shared/academics.js';
 
 const PROXIMITY_PAD_M = 18;
@@ -216,16 +217,24 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
     return best;
   }
 
+  function activeOpts() {
+    const enrol = api?.econ?.active ? api.econ.state?.enrol : null;
+    return Array.isArray(enrol) && enrol.length
+      ? { enrolledCourseIds: enrol.map((e) => e?.courseId).filter(Boolean) }
+      : null;
+  }
+
   function renderBanner(loc) {
     const st = client.getState();
     const ac = st.activeClass;
     const isThisClass = ac && ac.deptId === loc.dept.id;
     const endsAtLocal = isThisClass ? (ac.localEndsAt ?? ac.endsAt) : 0;
     const secLeft = isThisClass ? Math.max(0, Math.ceil((endsAtLocal - Date.now()) / 1000)) : 0;
-    const infoCourse = activeCourseForDepartment(loc.dept.id, st);
+    const infoCourse = activeCourseForDepartment(loc.dept.id, st, activeOpts());
     const isGameMode = ac?.mode === 'game';
     const hasLessonGame = import.meta.env?.VITE_CLASS_GAMES === '1' && !!client.hasCourseGame?.(infoCourse?.course?.id);
     const noDailyCap = !!client.noDailyCapActive;
+    const credits120 = !!client.credits120Active;
     const cdSecLeft = noDailyCap && st.localCooldownEndsAt > Date.now()
       ? Math.max(0, Math.ceil((st.localCooldownEndsAt - Date.now()) / 1000))
       : 0;
@@ -244,6 +253,7 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
       hasLessonGame ? 1 : 0,
       client.advisorActive ? 1 : 0,
       noDailyCap ? 1 : 0,
+      credits120 ? 1 : 0,
       cdSecLeft,
     ].join('|');
     if (sig === lastRenderSig && !banner.hidden) return;
@@ -307,10 +317,11 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
         courseLine.textContent = `All ${infoCourse.totalForDept} ${d.short} courses complete (${infoCourse.completedCount * COURSE_CREDITS} credits earned)`;
       } else {
         const c = infoCourse.course;
+        const cLabel = formatCourseLabel(c, { credits120 });
         const qName = infoCourse.quest?.title || c.questId;
         const qStatus = infoCourse.questDone ? 'Quest done ✓' : `Quest: ${qName}`;
         const dayHint = infoCourse.doneToday && infoCourse.sessionsDone < infoCourse.sessionsRequired ? ' · done today (return tomorrow)' : '';
-        courseLine.textContent = `${c.title} · ${infoCourse.sessionsDone}/${infoCourse.sessionsRequired} sessions${dayHint} · ${qStatus} (+${c.credits} cr at ${infoCourse.sessionsRequired}/${infoCourse.sessionsRequired})`;
+        courseLine.textContent = `${cLabel} · ${infoCourse.sessionsDone}/${infoCourse.sessionsRequired} sessions${dayHint} · ${qStatus} (+${c.credits} cr at ${infoCourse.sessionsRequired}/${infoCourse.sessionsRequired})`;
       }
       banner.append(courseLine);
     }
@@ -494,6 +505,46 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
       body.append(vRow);
     }
 
+    if (!visitor && client.credits120Active) {
+      const planCard = h('div', 'yr-plan-card');
+      const plan = curDept ? evaluateDegreePlan(curDept.id, st) : null;
+      if (plan) {
+        const pHead = h('div', 'yr-plan-head');
+        pHead.append(
+          h('strong', '', `${curDept.short} 120-Credit Degree Plan`),
+          h('span', 'yr-plan-badge' + (plan.graduated ? ' is-done' : ''), plan.graduated ? `Graduated · ${plan.totalCredits} cr` : `${plan.totalCredits} / ${GRADUATION_CREDITS} cr`),
+        );
+        const grid = h('div', 'yr-plan-grid');
+        const mkBlock = (label, blk) => {
+          const item = h('div', 'yr-plan-item' + (blk.complete ? ' is-done' : ''));
+          item.append(
+            h('span', 'yr-plan-k', label),
+            h('strong', 'yr-plan-v', `${blk.credits}/${blk.requiredCredits} cr`),
+            h('span', 'yr-plan-sub', `${blk.done}/${blk.required} courses`),
+          );
+          return item;
+        };
+        grid.append(
+          mkBlock('Silver Core', plan.core),
+          mkBlock('Major', plan.major),
+          mkBlock('Supporting', plan.supporting),
+          mkBlock('Electives', plan.electives),
+        );
+        planCard.append(pHead, grid);
+      } else {
+        const pHead = h('div', 'yr-plan-head');
+        pHead.append(
+          h('strong', '', '120-Credit Degree Progress'),
+          h('span', 'yr-plan-badge', `${st.credits} / ${GRADUATION_CREDITS} cr`),
+        );
+        planCard.append(
+          pHead,
+          h('div', 'yr-plan-note', 'Declare a major to track your Silver Core (30 cr), Major, Supporting, and Elective (48 cr) blocks toward 120 credits.'),
+        );
+      }
+      body.append(planCard);
+    }
+
     const list = h('div', 'yr-dir-list');
     const sorted = [...locs].sort((a, b) => {
       if (!me) return a.dept.name.localeCompare(b.dept.name);
@@ -504,7 +555,7 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
       const d = loc.dept;
       const dist = me ? Math.round(Math.hypot(loc.x - me.x, loc.z - me.z)) : null;
       const isCur = st.department === d.id;
-      const infoC = activeCourseForDepartment(d.id, st);
+      const infoC = activeCourseForDepartment(d.id, st, activeOpts());
       const row = h('div', 'yr-dir-row' + (isCur ? ' is-current' : ''));
       row.style.setProperty('--yr-accent', hexColor(d.color));
 
@@ -512,10 +563,14 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
       const titleLine = h('div', 'yr-dir-name');
       titleLine.append(h('span', 'yr-bldg-dot'), h('strong', '', d.name));
       if (isCur) titleLine.append(h('span', 'yr-declared-tag', 'Declared'));
+      if (client.credits120Active && infoC) {
+        titleLine.append(h('span', 'yr-dir-count', `${infoC.completedCount}/${infoC.totalForDept}`));
+      }
+      const cLabel = infoC?.course ? formatCourseLabel(infoC.course, { credits120: !!client.credits120Active }) : null;
       const courseMeta = visitor
-        ? `Starter course: ${infoC?.course?.title || d.classTitle}`
+        ? `Starter course: ${cLabel || d.classTitle}`
         : infoC?.course
-        ? `${infoC.course.title} (${infoC.sessionsDone}/${infoC.sessionsRequired} sessions${infoC.doneToday ? ', done today' : ''} · ${infoC.questDone ? 'Quest ✓' : `Quest: ${infoC.quest?.title || infoC.course.questId}`})`
+        ? `${cLabel} (${infoC.sessionsDone}/${infoC.sessionsRequired} sessions${infoC.doneToday ? ', done today' : ''} · ${infoC.questDone ? 'Quest ✓' : `Quest: ${infoC.quest?.title || infoC.course.questId}`})`
         : `All ${infoC?.totalForDept || 4} courses complete ✓`;
       left.append(
         titleLine,
@@ -605,7 +660,9 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
     }),
     client.on('course', (m) => {
       if (m.state === 'completed') {
-        toast(`Course complete: ${m.title}! (+${m.credits} academic credits, +${m.xp} XP)`);
+        const c = m.courseId ? courseById(m.courseId, { credits120: !!client.credits120Active }) : null;
+        const label = c ? formatCourseLabel(c, { credits120: !!client.credits120Active }) : m.title;
+        toast(`Course complete: ${label}! (+${m.credits} academic credits, +${m.xp} XP)`);
       }
       lastRenderSig = '';
     }),
@@ -691,7 +748,7 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
         else candidates.add(guidedQuestId);
       }
       for (const locItem of locs) {
-        const acInfo = activeCourseForDepartment(locItem.dept.id, st);
+        const acInfo = activeCourseForDepartment(locItem.dept.id, st, activeOpts());
         if (acInfo?.course && acInfo.sessionsDone > 0 && !acInfo.questDone && acInfo.quest?.id) {
           candidates.add(acInfo.quest.id);
         }
@@ -721,8 +778,15 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
     renderBanner(loc);
   }
 
+  function refresh() {
+    lastRenderSig = '';
+    if (currentLoc && !banner.hidden) renderBanner(currentLoc);
+    if (dirOverlay || dirWinId) openDepartments();
+  }
+
   return {
     update,
+    refresh,
     openDepartments,
     closeDepartments,
     guideTo(deptId) { return guideToDepartment(api, ui, locById.get(deptId)); },

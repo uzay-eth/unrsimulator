@@ -13,8 +13,7 @@
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-left: 3px solid var(--yr-accent, #8fb8ee);
   color: #f1f5f9;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
-  backdrop-filter: blur(10px);
+  box-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
   font: 500 12.5px/1.35 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
 }
 .yr-hover.is-staff {
@@ -100,18 +99,14 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-/* ---- Character page Academic Record slot (Theme A Ornate & Theme B Calm Glass) ---- */
+/* ---- Character page Academic Record slot ---- */
 .yr-acad-host { margin: 10px 0 12px; }
 .yr-acad-slot {
   padding: 11px 12px;
-  border-radius: 10px;
+  border-radius: var(--panel-radius-sm, 6px);
   background: rgba(0, 0, 0, 0.24);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--panel-border, rgba(200, 214, 232, .20));
   border-left: 3px solid var(--yr-accent, #8fb8ee);
-}
-.mmo-theme-a .yr-acad-slot {
-  background: rgba(22, 16, 10, 0.55);
-  border-color: rgba(212, 175, 110, 0.30);
 }
 .yr-acad-head {
   display: flex;
@@ -127,6 +122,7 @@
   text-transform: uppercase;
   opacity: 0.8;
 }
+.yr-acad-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .yr-standing-pill {
   font-size: 11.5px;
   font-weight: 700;
@@ -135,6 +131,35 @@
   background: rgba(241, 223, 164, 0.18);
   color: #f6e4aa;
   border: 1px solid rgba(241, 223, 164, 0.32);
+}
+.yr-grad-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(74, 222, 128, 0.20);
+  color: #bbf7d0;
+  border: 1px solid rgba(74, 222, 128, 0.42);
+}
+.yr-plan-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+.yr-plan-chip {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.yr-plan-chip.is-done {
+  background: rgba(74, 222, 128, 0.16);
+  color: #bbf7d0;
+  border-color: rgba(74, 222, 128, 0.38);
 }
 .yr-acad-rows {
   display: grid;
@@ -247,8 +272,7 @@
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-left: 4px solid var(--yr-accent, #8fb8ee);
   color: #f8fafc;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
-  backdrop-filter: blur(10px);
+  box-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
   font: 500 12.5px/1.35 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
 }
 .yr-bldg-top { display: flex; align-items: flex-start; gap: 10px; }
@@ -370,6 +394,67 @@
   -webkit-overflow-scrolling: touch;
 }
 .yr-dir-intro { margin: 0 0 12px; font-size: 12.5px; color: #cbd5e1; }
+.yr-plan-card {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(241, 223, 164, 0.08);
+  border: 1px solid rgba(241, 223, 164, 0.28);
+}
+.yr-plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  color: #f7e6ad;
+}
+.yr-plan-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(241, 223, 164, 0.18);
+  color: #f7e6ad;
+  border: 1px solid rgba(241, 223, 164, 0.34);
+}
+.yr-plan-badge.is-done {
+  background: rgba(74, 222, 128, 0.20);
+  color: #bbf7d0;
+  border-color: rgba(74, 222, 128, 0.42);
+}
+.yr-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.yr-plan-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.yr-plan-item.is-done {
+  background: rgba(74, 222, 128, 0.12);
+  border-color: rgba(74, 222, 128, 0.34);
+}
+.yr-plan-k { font-size: 10.5px; color: #94a3b8; }
+.yr-plan-v { font-size: 12.5px; font-weight: 700; color: #f8fafc; }
+.yr-plan-sub { font-size: 10px; color: #cbd5e1; }
+.yr-plan-note { font-size: 11.5px; color: #cbd5e1; line-height: 1.35; }
+.yr-dir-count {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  color: #cbd5e1;
+}
 .yr-dir-list { display: grid; gap: 8px; }
 .yr-dir-row {
   display: flex;
@@ -408,6 +493,7 @@
   .yr-dir-row { flex-direction: column; align-items: stretch; }
   .yr-dir-btns { flex-direction: row; flex-wrap: wrap; }
   .yr-dir-go { flex: 1; min-width: 120px; }
+  .yr-plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Gold primary buttons keep their dark text: .unr-ui button { color: inherit } (0,1,1) would otherwise win. */

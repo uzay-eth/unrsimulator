@@ -196,6 +196,8 @@ export function createLink({ url, getLook, getLevel, getName, getLookEdited, get
     link.count = 1; link.selfId = null;
     link.banners = null;
     emit('count', link.count, null);
+    // every socket that closes says so, also one that never reached welcome (the state may not change: 'retrying' stays)
+    emit('socket', { open: false, code: code ?? null });
     // banned / kicked (4002), version mismatch (4003) or an err that says so: stay off, no automatic reconnect
     if (wantOpen && (STOP_CLOSE.has(code) || STOP_ERR.has(link.lastErr))) {
       wantOpen = false; link.stopped = STOP_ERR.has(link.lastErr) ? link.lastErr : STOP_CLOSE.get(code);

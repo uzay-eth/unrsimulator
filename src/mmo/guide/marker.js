@@ -12,6 +12,8 @@ const AVOID_SELECTORS = [
   '.mmo-pin-card', '.mmo-qnote', '.mmo-qdone', '.joy-base', '.touch-btns', '.snow-throw-wrap', '.chat', '.yr-hud-anchor', '.hud-tools',
 ];
 
+const AVOID_SEL = AVOID_SELECTORS.join(',');
+
 function beamTexture() {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
@@ -137,15 +139,13 @@ export function createWorldMarker(engine, layer, { unifiedYear = false } = {}) {
     if (typeof document === 'undefined') return;
     const hud = document.querySelector('.ui-hud');
     if (!hud) return;
-    for (const sel of AVOID_SELECTORS) {
-      for (const el of hud.querySelectorAll(sel)) {
-        if (el.hidden) continue;
-        const st = getComputedStyle(el);
-        if (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') continue;
-        const r = el.getBoundingClientRect();
-        if (r.width > 1 && r.height > 1) {
-          avoidRects.push([r.left - 6, r.top - 6, r.right + 6, r.bottom + 6]);
-        }
+    for (const el of hud.querySelectorAll(AVOID_SEL)) {
+      if (el.hidden) continue;
+      const st = getComputedStyle(el);
+      if (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width > 1 && r.height > 1) {
+        avoidRects.push([r.left - 6, r.top - 6, r.right + 6, r.bottom + 6]);
       }
     }
   }
@@ -270,7 +270,7 @@ export function createWorldMarker(engine, layer, { unifiedYear = false } = {}) {
     group.visible = true;
 
     avoidAge -= dt;
-    if (avoidAge <= 0) { avoidAge = 0.25; refreshAvoidRects(); }
+    if (avoidAge <= 0) { avoidAge = 1.0; refreshAvoidRects(); }
     projectPin(cam);
   }
 

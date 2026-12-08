@@ -4,7 +4,10 @@ import assert from 'node:assert/strict';
 import { createAcademicClient, createTokenStore, YEAR_TOKEN_PREFIX } from './client.js';
 import { guideToDepartment, resolveDepartmentLocations } from './declare-ui.js';
 import { readFileSync } from 'node:fs';
-import { DEPARTMENTS, COURSES, activeCourseForDepartment, coursesForDepartment, formatDeclareLockLabel, renoDayKey } from '../../../shared/academics.js';
+import {
+  BASE_COURSES, COURSES, DEFAULT_CREDITS_120, DEPARTMENTS, activeCourseForDepartment,
+  coursesForDepartment, formatDeclareLockLabel, renoDayKey,
+} from '../../../shared/academics.js';
 import { gateCardData, gateShouldOpen, mountDeclareGate } from './declare-gate.js';
 import { _setStudentGateForTests, isVisitor } from '../../ui/social/student.js';
 
@@ -250,7 +253,8 @@ test('two cold-start tabs never clobber localStorage (both storage-before-reply 
 });
 
 test('course status helper and Declare lock wording match pacing rules', () => {
-  assert.equal(COURSES.length, 36);
+  assert.equal(BASE_COURSES.length, 36);
+  assert.equal(COURSES.length, DEFAULT_CREDITS_120 ? 56 : 36);
   assert.equal(formatDeclareLockLabel(1), 'Declare (needs Lv 5 · you Lv 1)');
   assert.equal(formatDeclareLockLabel(4), 'Declare (needs Lv 5 · you Lv 4)');
 

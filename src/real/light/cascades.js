@@ -8,10 +8,10 @@
 import * as THREE from 'three';
 
 export const CASCADE_TIERS = {
-  // near: half extent (m), map size; far: half extent, map size, update every n frames
-  high: { nearHalf: 34, nearMap: 2048, farHalf: 260, farMap: 2048, farEvery: 12, radius: 2.5 },
-  medium: { nearHalf: 30, nearMap: 1024, farHalf: 200, farMap: 1024, farEvery: 20, radius: 2.0 },
-  low: { nearHalf: 26, nearMap: 1024, farHalf: 130, farMap: 512, farEvery: 30, radius: 1.5 },
+  // near: half extent (m), map size, update cadence; far: half extent, map size, update every n frames
+  high: { nearHalf: 34, nearMap: 2048, nearEvery: 1, farHalf: 260, farMap: 2048, farEvery: 12, radius: 2.5 },
+  medium: { nearHalf: 30, nearMap: 1024, nearEvery: 1, farHalf: 200, farMap: 1024, farEvery: 20, radius: 2.0 },
+  low: { nearHalf: 26, nearMap: 512, nearEvery: 2, farHalf: 130, farMap: 512, farEvery: 45, radius: 1.5 },
 };
 
 let patched = false;
@@ -146,6 +146,9 @@ export function createCascades(scene, quality) {
 
   const _nc = new THREE.Vector3();
   const _fwd = new THREE.Vector3();
+  const lastNearC = new THREE.Vector3(1e9, 0, 0);
+  const lastNearD = new THREE.Vector3();
+  let lastNearFrame = -1e9;
   const lastFarC = new THREE.Vector3(1e9, 0, 0);
   const lastFarD = new THREE.Vector3();
   let lastFarFrame = -1e9;
@@ -167,8 +170,18 @@ export function createCascades(scene, quality) {
       if (_fwd.lengthSq() < 1e-6) _fwd.set(0, 0, -1); else _fwd.normalize();
       // near cascade: around the player, pushed ahead along the view so the ground in front is covered
       _nc.copy(focus).addScaledVector(_fwd, tier.nearHalf * 0.45);
-      place(near, _nc, dir, tier.nearHalf, near.shadow.mapSize.x);
-      near.shadow.autoUpdate = true;
+      if ((tier.nearEvery || 1) > 1) {
+        near.shadow.autoUpdate = false;
+        const movedNear = _nc.distanceToSquared(lastNearC) > 1.0 || Math.abs(dir.x - lastNearD.x) + Math.abs(dir.y - lastNearD.y) + Math.abs(dir.z - lastNearD.z) > 0.002;
+        if (movedNear || frame - lastNearFrame >= tier.nearEvery || !near.shadow.map) {
+          lastNearFrame = frame; lastNearC.copy(_nc); lastNearD.copy(dir);
+          place(near, _nc, dir, tier.nearHalf, near.shadow.mapSize.x);
+          near.shadow.needsUpdate = true;
+        }
+      } else {
+        place(near, _nc, dir, tier.nearHalf, near.shadow.mapSize.x);
+        near.shadow.autoUpdate = true;
+      }
       // far cascade: further ahead; refreshed every farEvery frames
       // far cascade: further ahead. It only shades ground beyond the near cascade (34 m+), where a few frames of
       // staleness cannot be seen, so it is redrawn only when the view moved 10 m, the sun moved, or every farEvery frames

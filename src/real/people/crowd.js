@@ -214,9 +214,20 @@ class RealCrowd {
     // network's capsule markers are skipped each frame; people appear as realistic bodies or impostors (fading in)
     if (L) {
       const t = performance.now();
-      if (!this.markers && t - this._markerLookT > 3000) { this._markerLookT = t; this.markers = this.ctx.scene.getObjectByName('net-markers') || null; }
-      if (!this.scooters) this.scooters = this.ctx.scene.getObjectByName('npc:scooters') || null;
-      this._hidden = [...LAYERS.map((k) => L[k]), this.scooters, this.markers].filter(Boolean);
+      let hiddenDirty = !this._hidden.length;
+      if (!this.markers && t - this._markerLookT > 3000) {
+        this._markerLookT = t;
+        this.markers = this.ctx.scene.getObjectByName('net-markers') || null;
+        if (this.markers) hiddenDirty = true;
+      }
+      if (!this.scooters && t - (this._scooterLookT || -1e9) > 3000) {
+        this._scooterLookT = t;
+        this.scooters = this.ctx.scene.getObjectByName('npc:scooters') || null;
+        if (this.scooters) hiddenDirty = true;
+      }
+      if (hiddenDirty) {
+        this._hidden = [...LAYERS.map((k) => L[k]), this.scooters, this.markers].filter(Boolean);
+      }
       this.hideReplaced();
     }
     if (this.hidden || this.ctx?.previewClear) {

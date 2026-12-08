@@ -3,19 +3,16 @@
    Panels are translucent and sit at the edges; nothing stays over the middle of the view. */
 .unr-ui.calm {
   --k-ink: #f4f7fb;
-  --k-dim: rgba(228, 235, 244, .74);
-  --k-glass: rgba(9, 15, 25, .52);
-  --k-glass-hi: rgba(9, 15, 25, .7);
-  --k-line: rgba(255, 255, 255, .16);
-  --k-shadow: 0 10px 34px rgba(0, 0, 0, .32);
-  --k-text-shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 0 14px rgba(0, 0, 0, .45);
+  --k-dim: rgba(228, 235, 244, .76);
+  --k-glass: var(--panel-bg, rgba(11, 18, 30, .90));
+  --k-glass-hi: var(--panel-bg-hi, rgba(11, 18, 30, .95));
+  --k-line: var(--panel-border, rgba(200, 214, 232, .20));
+  --k-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
+  --k-text-shadow: 0 1px 2px rgba(0, 0, 0, .65);
   --k-gap: 16px;
   --mm: 148px;
 }
-.unr-ui.calm.compact { --mm: 112px; --k-gap: 12px; --k-glass: rgba(9, 15, 25, .62); }
-.unr-ui.calm .calm-start, .unr-ui.calm .calm-menu-head, .unr-ui.calm .hud-tools, .unr-ui.calm .calm-clock, .unr-ui.calm .calm-menu-btn {
-  backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
-}
+.unr-ui.calm.compact { --mm: 112px; --k-gap: 12px; --k-glass: var(--panel-bg-hi, rgba(11, 18, 30, .94)); }
 
 /* ---------- start screen ---------- */
 .unr-ui.calm .ui-title.calm-title { background: linear-gradient(180deg, rgba(4, 9, 18, 0) 50%, rgba(4, 9, 18, .42) 100%); }
@@ -137,9 +134,8 @@
 }
 .unr-ui.calm .calm-hud.calm-menu-open .calm-menu-head:not(:empty) + .hud-tools { border-top-left-radius: 0; border-top-right-radius: 0; border-top: 1px solid rgba(255, 255, 255, .08); }
 .unr-ui.calm .calm-hud .hud-tools > button {
-  display: flex; width: 100%; height: 44px; border-radius: 10px; justify-content: flex-start; gap: 12px; padding: 0 12px;
+  display: flex; width: 100%; height: 44px; border-radius: var(--panel-radius-sm, 6px); justify-content: flex-start; gap: 12px; padding: 0 12px;
   background: transparent; border: 0; box-shadow: none; font-size: 17px; color: var(--k-ink); text-align: left;
-  backdrop-filter: none; -webkit-backdrop-filter: none;
 }
 .unr-ui.calm .calm-hud .hud-tools > button[hidden] { display: none; }
 .unr-ui.calm .calm-hud .hud-tools > button::after { content: attr(aria-label); font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -198,9 +194,7 @@
     background: var(--k-glass);
     border-color: var(--k-line);
     color: var(--k-ink);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
-    backdrop-filter: blur(14px) saturate(1.2);
-    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    box-shadow: var(--k-shadow);
   }
   .unr-ui.calm:not(.compact) .calm-hud .help-hint:not(.is-chip):hover {
     background: var(--k-glass-hi);

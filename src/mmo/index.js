@@ -56,8 +56,8 @@ const isTyping = (t) => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA
 export function installMmo(engine, api, ui) {
   const net = engine.net;
   const progress = api.progress || engine.progress;
-  // HUD-A (ornate) is the switch's default; B stays in Options
-  const prefs = { theme: 'a', sound: true, ...readJSON(PREFS_KEY, {}) };
+  const savedPrefs = readJSON(PREFS_KEY, {});
+  const prefs = { sound: savedPrefs?.sound !== false };
   const friends = new Set(Array.isArray(readJSON(FRIENDS_KEY, [])) ? readJSON(FRIENDS_KEY, []).filter((k) => typeof k === 'string').slice(0, 200) : []);
   const blocks = createBlocks();
   const events = new EventTarget();
@@ -338,8 +338,6 @@ export function installMmo(engine, api, ui) {
       check(s1, 'Quest and level-up sounds', prefs.sound, (v) => { prefs.sound = v; writeJSON(PREFS_KEY, prefs); });
       const s2 = sec('Graphics quality');
       radio(s2, 'q', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], engine.quality, (v) => { engine.setQuality?.(v); engine.qualityPinned = true; });
-      const s3 = sec('Interface');
-      radio(s3, 'theme', [['b', 'Calm (glass)'], ['a', 'Ornate (carved)']], prefs.theme, (v) => { prefs.theme = v; writeJSON(PREFS_KEY, prefs); applyTheme(); });
       const s4 = sec('Controls');
       const labels = menuEsc
         ? { clickToMove: 'Click the ground to walk there', classicCamera: 'Classic camera (higher and further back)', targetSelect: 'Click a person to select them' }
@@ -1755,14 +1753,11 @@ export function installMmo(engine, api, ui) {
   });
 
   // ---------- HUD ----------
-  function applyTheme() {
-    hud?.el.classList.toggle('mmo-theme-a', prefs.theme === 'a');
-    hud?.el.classList.toggle('mmo-theme-b', prefs.theme !== 'a');
-  }
   function attach(x) {
     if (hud || !x?.el) return;
     hud = x;
     hud.el.classList.add('mmo-on');
+    hud.el.classList.remove('mmo-theme-a', 'mmo-theme-b');
     if (GUIDE) hud.el.classList.add('mmo-guide-v3');
     hud.el.parentElement?.classList.add('mmo-root');
     if (menuEsc) {
@@ -1777,7 +1772,6 @@ export function installMmo(engine, api, ui) {
         if (!stack.close('character')) openCharacter();
       };
     }
-    applyTheme();
     layer = h('div', 'mmo-layer');
     banner = createBanner(layer);
     bottom = menuEsc
@@ -1959,7 +1953,7 @@ export function installMmo(engine, api, ui) {
     _: { stack, blocks, openSystem, openCharacter, openQuests, openOptions, openBlocked, openHelp, openLetter, openProfile, openSimWhisper, openMenu,
       showInvite: (from) => { incoming = { inv: 'test', from }; showInvite(incoming); }, beginDuel, duel: () => duel, showEndCard, dropNew, renderScrolls, lvFx, banner: () => banner, qstate: () => qstate,
       questLine, currentQuest: activeQuest, story: () => story, huntState, huntLive, guide: () => guide, introNote: () => introNote, completeCard: () => completeCard, startFirstQuest, collectInfo, onPickup, checkErrands: () => { qAcc = 0; checkErrands(0.3); },
-      project, resetQuests() { clearTimeout(nextTimer); nextTimer = 0; pendingNext = false; heldAnn = null; heldAt = null; questStarted = false; lastActiveKey = ''; lastAutoActivateKey = ''; lastPickSeq = null; lastPickResult = null; patience.reset(); introNote?.hide(); completeCard?.hide(); qstate = { seen: [], accepted: [], done: [] }; saveState(qstate); saveQ(); }, prefs, applyTheme, people, menuEsc },
+      project, resetQuests() { clearTimeout(nextTimer); nextTimer = 0; pendingNext = false; heldAnn = null; heldAt = null; questStarted = false; lastActiveKey = ''; lastAutoActivateKey = ''; lastPickSeq = null; lastPickResult = null; patience.reset(); introNote?.hide(); completeCard?.hide(); qstate = { seen: [], accepted: [], done: [] }; saveState(qstate); saveQ(); }, prefs, people, menuEsc },
   };
   window.__mmo = api.mmo;
   return api.mmo;

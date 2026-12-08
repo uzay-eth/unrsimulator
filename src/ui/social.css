@@ -129,7 +129,7 @@
 .unr-ui .chat > * { pointer-events: auto; }
 .unr-ui .chat-bar {
   display: none; align-items: center; gap: 9px; width: 100%; height: 40px; padding: 0 12px; border-radius: 999px; background: var(--c-bg); border: 1px solid var(--c-line);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 4px 14px rgba(0, 0, 0, .3); text-align: left; font-weight: 700; font-size: 14px;
+  box-shadow: var(--panel-shadow); text-align: left; font-weight: 700; font-size: 14px;
 }
 .unr-ui .chat-bar.has-unread { border-color: rgba(232, 80, 91, .8); }
 .unr-ui .chat-bar-ic { display: flex; color: #9fd0ff; font-size: 17px; }
@@ -138,8 +138,8 @@
 .unr-ui .chat.is-collapsed .chat-bar { display: flex; }
 .unr-ui .chat.is-collapsed .chat-panel { display: none; }
 .unr-ui .chat-panel {
-  display: flex; flex-direction: column; height: min(300px, 44vh); border-radius: var(--r); overflow: hidden; background: rgba(8, 18, 32, .84); border: 1px solid var(--c-line);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 8px 28px rgba(0, 0, 0, .4);
+  display: flex; flex-direction: column; height: min(300px, 44vh); border-radius: var(--r); overflow: hidden; background: var(--panel-bg-hi); border: 1px solid var(--c-line);
+  box-shadow: var(--panel-shadow);
 }
 .unr-ui .chat-head { display: flex; align-items: center; gap: 4px; padding: 5px 6px 0 8px; border-bottom: 1px solid var(--c-line); background: rgba(0, 0, 0, .18); }
 .unr-ui .chat-tabs { display: flex; flex: 1; min-width: 0; gap: 2px; }
@@ -148,7 +148,7 @@
 }
 .unr-ui .chat-tab:hover { color: #fff; }
 .unr-ui .chat-tab.is-active { color: #fff; border-bottom-color: #4a9cff; }
-.unr-ui .chat-ico { width: 30px; height: 30px; font-size: 16px; background: transparent; border-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; margin-bottom: 2px; }
+.unr-ui .chat-ico { width: 30px; height: 30px; font-size: 16px; background: transparent; border-color: transparent; margin-bottom: 2px; }
 .unr-ui .chat-notice { display: flex; align-items: center; gap: 7px; padding: 4px 10px; font-size: 11.5px; color: #f5d98f; background: rgba(245, 185, 66, .09); border-bottom: 1px solid rgba(245, 185, 66, .18); }
 .unr-ui .chat-notice-ic { display: flex; font-size: 13px; }
 .unr-ui .chat-body { position: relative; flex: 1; min-height: 0; display: flex; }
@@ -467,11 +467,9 @@
   height: 30px;
   padding: 0 10px 0 9px;
   border-radius: 999px;
-  background: rgba(9, 17, 30, .48);
-  border: 1px solid rgba(206, 222, 244, .18);
-  color: rgba(232, 240, 250, .86);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: var(--panel-bg, rgba(11, 18, 30, .86));
+  border: 1px solid var(--panel-border, rgba(200, 214, 232, .20));
+  color: rgba(232, 240, 250, .92);
   font-size: 12px;
   font-weight: 600;
   opacity: .76;
@@ -518,12 +516,10 @@
   display: flex;
   flex-direction: column;
   height: min(272px, calc(100vh - 280px));
-  border-radius: 12px;
-  background: rgba(8, 15, 26, .78);
-  border: 1px solid rgba(196, 214, 238, .22);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .07);
+  border-radius: var(--panel-radius, 10px);
+  background: var(--panel-bg-hi, rgba(11, 18, 30, .94));
+  border: 1px solid var(--panel-border, rgba(200, 214, 232, .20));
+  box-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
   animation: mobaChatIn .14s ease-out both;
 }
 .unr-ui .chat.is-moba .chat-head {
@@ -624,40 +620,6 @@
 .unr-ui .chat.is-moba .chat-guest { gap: 8px; }
 .unr-ui .chat.is-moba .chat-guest-t { font-size: 12px; color: rgba(212, 224, 240, .82); }
 .unr-ui .chat.is-moba .chat-menu { background: rgba(9, 16, 28, .96); }
-/* Theme A (Carved Wood / Brass) & Adventurer tone harmony */
-.unr-ui.is-adv .chat.is-moba .chat-feed .chat-line,
-.mmo-theme-a .chat.is-moba .chat-feed .chat-line {
-  background: linear-gradient(90deg, rgba(22, 15, 8, .62) 0%, rgba(22, 15, 8, .36) 76%, rgba(22, 15, 8, 0) 100%);
-}
-.unr-ui.is-adv .chat.is-moba .chat-moba-btn,
-.mmo-theme-a .chat.is-moba .chat-moba-btn {
-  background: rgba(26, 18, 10, .64);
-  border-color: rgba(196, 154, 76, .46);
-  color: #f2e4c4;
-}
-.unr-ui.is-adv .chat.is-moba.is-active .chat-panel,
-.mmo-theme-a .chat.is-moba.is-active .chat-panel {
-  background: rgba(22, 16, 10, .86);
-  border: 1px solid rgba(196, 154, 76, .52);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, .52), inset 0 1px 0 rgba(255, 226, 160, .14);
-}
-.unr-ui.is-adv .chat.is-moba .chat-tab.is-active,
-.mmo-theme-a .chat.is-moba .chat-tab.is-active {
-  color: #fff6df;
-  border-bottom-color: #e2b75c;
-}
-.unr-ui.is-adv .chat.is-moba .chat-ch-pill,
-.mmo-theme-a .chat.is-moba .chat-ch-pill {
-  background: rgba(196, 154, 76, .18);
-  border-color: rgba(226, 183, 92, .48);
-  color: #f5dfad;
-}
-.unr-ui.is-adv .chat.is-moba .chat-send,
-.mmo-theme-a .chat.is-moba .chat-send {
-  background: linear-gradient(180deg, rgba(201, 161, 79, .85), rgba(125, 91, 27, .92));
-  border-color: #e6c46a;
-  color: #1a1208;
-}
 /* Phones (portrait 390x844 and landscape 844x390 / 667x375): clear of joystick, Throw/Scoop, quest tracker & MENU 1-4 bar */
 .unr-ui.is-mobile.calm .calm-hud .chat.is-moba:not(.is-typing),
 .unr-ui.is-mobile.calm .calm-hud .chat.is-moba.is-collapsed:not(.is-typing),

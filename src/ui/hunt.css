@@ -1,5 +1,4 @@
-/* Hunt UI: help panel, bag, standing, pickup toasts, locked looks. Two tones: the clean student tone (default) and the Adventurer tone (.is-adv:
-   ornate frame, serif). Phone first: everything is one column, 44 px targets, nothing wider than the screen. */
+/* Hunt UI: help panel, bag, standing, pickup toasts, locked looks. Phone first: one column, 44 px targets. */
 
 /* ---------- shared panel bits ---------- */
 .unr-ui .modal-help .modal-card, .unr-ui .modal-bag .modal-card, .unr-ui .modal-standing .modal-card { padding-top: 0; }
@@ -61,7 +60,6 @@
 .unr-ui .help-hint svg { color: #9fd0ff; font-size: 18px; }
 .unr-ui .help-hint.is-chip, .unr-ui.compact .help-hint { left: calc(var(--sal) + 12px); right: auto; top: calc(var(--sat) + 198px); transform: translateY(-6px); padding: 7px 14px 7px 10px; font-size: 13.5px; min-height: 40px; }
 .unr-ui .help-hint.is-chip.show, .unr-ui.compact .help-hint.show { transform: none; }
-.unr-ui.is-adv .help-hint { background: var(--panel-adv); border: 2px solid var(--frame); border-radius: 10px; color: var(--parch); font-family: Georgia, "Times New Roman", serif; }
 @media (max-height: 520px) and (orientation: landscape) { .unr-ui .help-hint.is-chip { top: auto; bottom: calc(var(--sab) + 16px); left: calc(var(--sal) + 200px); } }
 
 /* toolbar: new-find dot on the bag button; title screen help link */
@@ -90,9 +88,8 @@
 .unr-ui .bag-tile.tier-rare.is-held { border-color: rgba(190, 210, 255, .55); background: linear-gradient(180deg, rgba(120, 150, 230, .16), rgba(255, 255, 255, .05)); }
 .unr-ui .bag-tile:disabled { cursor: default; opacity: .8; }
 .unr-ui .bag-pic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; font-size: 32px; background: rgba(0, 0, 0, .22); }
-.unr-ui .bag-pic svg { width: 1em; height: 1em; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .4)); }
+.unr-ui .bag-pic svg { width: 1em; height: 1em; }
 .unr-ui .bag-pic.is-sil svg * { fill: rgba(150, 168, 196, .3) !important; stroke: none !important; }
-.unr-ui .bag-pic.is-sil svg { filter: none; }
 .unr-ui .bag-txt { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
 .unr-ui .bag-name { font-weight: 700; font-size: 15px; line-height: 1.2; }
 .unr-ui .bag-tile.is-missing .bag-name { color: var(--c-dim); }
@@ -163,9 +160,9 @@
 }
 .unr-ui .hunt-toast.out { opacity: 0; transform: translateY(-6px); }
 .unr-ui .hunt-toast.bump { animation: htBump .25s ease; }
-.unr-ui .hunt-toast.is-rare { border-color: rgba(205, 220, 255, .85); box-shadow: 0 0 18px rgba(150, 180, 255, .45), 0 6px 20px rgba(0, 0, 0, .4); }
+.unr-ui .hunt-toast.is-rare { border-color: rgba(205, 220, 255, .85); box-shadow: var(--panel-shadow); }
 .unr-ui .hunt-toast.is-piece { border-color: rgba(255, 211, 122, .8); }
-.unr-ui .hunt-toast.is-set { align-items: center; padding: 10px 20px 10px 10px; border-radius: 18px; border: 2px solid #ffd37a; background: linear-gradient(180deg, rgba(20, 44, 82, .96), rgba(8, 18, 34, .96)); box-shadow: 0 0 30px rgba(255, 211, 122, .45), 0 10px 30px rgba(0, 0, 0, .5); }
+.unr-ui .hunt-toast.is-set { align-items: center; padding: 10px 20px 10px 10px; border-radius: var(--panel-radius, 10px); border: 1px solid #ffd37a; background: var(--panel-bg-hi, rgba(11, 18, 30, .95)); box-shadow: var(--panel-shadow); }
 .unr-ui .ht-pic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; font-size: 22px; background: rgba(255, 255, 255, .08); }
 .unr-ui .hunt-toast.is-set .ht-pic { width: 44px; height: 44px; font-size: 32px; background: rgba(255, 211, 122, .18); }
 .unr-ui .ht-pic svg { width: 1em; height: 1em; }
@@ -186,7 +183,7 @@
 .unr-ui .look-choice.is-locked::after { content: attr(data-opens); font-size: 10.5px; font-weight: 600; opacity: .85; line-height: 1.2; white-space: nowrap; }
 .unr-ui .look-choice.is-locked:not([data-opens]) { justify-content: center; }
 .unr-ui .look-choice.is-locked:not([data-opens])::after { content: none; }
-.unr-ui .look-choice.is-locked .cw-dot { opacity: .45; filter: grayscale(.4); }
+.unr-ui .look-choice.is-locked .cw-dot { opacity: .45; }
 .unr-ui .look-choice.is-locked:hover { background: rgba(255, 255, 255, .06); }
 .unr-ui .lock-note { margin-top: 6px; padding: 7px 10px; border-radius: 10px; font-size: 12.5px; line-height: 1.35; color: #ffe3a0; background: rgba(255, 211, 122, .1); border: 1px solid rgba(255, 211, 122, .35); }
 .unr-ui .cw-4 { background: linear-gradient(135deg, #7a5bd6 50%, #2a2f7a 50%); } .unr-ui .cw-5 { background: linear-gradient(135deg, #e9a08a 50%, #b0643a 50%); }
@@ -195,59 +192,6 @@
 .unr-ui .sh-looks .cust-label { font-size: 12.5px; color: var(--c-dim); }
 .unr-ui .sh-looks .cust-row[hidden] { display: none; }
 
-/* ---------- Adventurer tone ---------- */
-.unr-ui.is-adv .modal-help .modal-card, .unr-ui.is-adv .modal-bag .modal-card, .unr-ui.is-adv .modal-standing .modal-card {
-  background-color: #15100a; border: 2px solid var(--frame); color: var(--parch);
-  box-shadow: inset 0 0 0 2px var(--frame-dk), inset 0 0 0 3px rgba(230, 196, 106, .55), 0 8px 26px rgba(0, 0, 0, .5); border-radius: 12px;
-  background-image: radial-gradient(circle at 7px 7px, var(--frame-hi) 0 2.5px, transparent 3.5px), radial-gradient(circle at calc(100% - 7px) 7px, var(--frame-hi) 0 2.5px, transparent 3.5px),
-    radial-gradient(circle at 7px calc(100% - 7px), var(--frame-hi) 0 2.5px, transparent 3.5px), radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), var(--frame-hi) 0 2.5px, transparent 3.5px), var(--panel-adv);
-}
-.unr-ui.is-adv .modal-help .modal-head, .unr-ui.is-adv .modal-bag .modal-head, .unr-ui.is-adv .modal-standing .modal-head { background: transparent; }
-.unr-ui.is-adv .modal-help .modal-title, .unr-ui.is-adv .modal-bag .modal-title, .unr-ui.is-adv .modal-standing .modal-title, .unr-ui.is-adv .bag-set-name, .unr-ui.is-adv .st-name, .unr-ui.is-adv .bag-name, .unr-ui.is-adv .hp-label, .unr-ui.is-adv .bag-held-n, .unr-ui.is-adv .st-who { font-family: Georgia, "Times New Roman", serif; }
-.unr-ui.is-adv .hp-tab, .unr-ui.is-adv .bag-tab { border-radius: 6px; background: rgba(0, 0, 0, .35); border-color: rgba(185, 149, 74, .6); color: #cdbd9a; font-family: Georgia, "Times New Roman", serif; }
-.unr-ui.is-adv .hp-tab[aria-selected="true"], .unr-ui.is-adv .bag-tab[aria-selected="true"] { background: linear-gradient(180deg, #c9a14f, #7d5b1b); border-color: var(--frame-hi); color: #1a1208; }
-.unr-ui.is-adv .bag-tab[aria-selected="true"] .bag-tab-n { background: rgba(0, 0, 0, .22); }
-.unr-ui.is-adv .hp-h, .unr-ui.is-adv .bag-h { color: var(--frame-hi); font-family: Georgia, "Times New Roman", serif; }
-.unr-ui.is-adv .hp-p, .unr-ui.is-adv .bag-p, .unr-ui.is-adv .bag-empty, .unr-ui.is-adv .bag-area, .unr-ui.is-adv .bag-summary, .unr-ui.is-adv .st-text { color: #d9ccb0; }
-.unr-ui.is-adv .hp-note, .unr-ui.is-adv .bag-where, .unr-ui.is-adv .bag-look-s, .unr-ui.is-adv .st-date, .unr-ui.is-adv .bag-opens, .unr-ui.is-adv .bag-held-p { color: #a99a78; }
-.unr-ui.is-adv .hp-label, .unr-ui.is-adv .bag-name, .unr-ui.is-adv .bag-held-n { color: var(--parch); }
-.unr-ui.is-adv .hp-rows dd { color: #d9ccb0; }
-.unr-ui.is-adv .hp-ic { border-radius: 6px; background: rgba(0, 0, 0, .35); border-color: rgba(185, 149, 74, .55); color: #f2e2b8; }
-.unr-ui.is-adv .modal-help kbd { border-radius: 4px; background: rgba(0, 0, 0, .4); border-color: rgba(185, 149, 74, .7); color: #f2e2b8; }
-.unr-ui.is-adv .bag-standing, .unr-ui.is-adv .st-foot .btn, .unr-ui.is-adv .bag-wear { border-color: rgba(185, 149, 74, .6); background: rgba(185, 149, 74, .14); border-radius: 8px; }
-.unr-ui.is-adv .bag-wear, .unr-ui.is-adv .st-foot .btn-primary { background: linear-gradient(180deg, #c9a14f, #7d5b1b); border-color: var(--frame-hi); color: #1a1208; box-shadow: none; }
-/* inventory slots: square cells with a count badge; an opened one spans the row and lists where it was found */
-.unr-ui.is-adv .bag-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 7px; }
-.unr-ui.is-adv .bag-tile { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 3px; padding: 8px 4px 7px; min-height: 104px; border-radius: 6px; background: rgba(0, 0, 0, .38); border: 1.5px solid rgba(185, 149, 74, .6); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .5); }
-.unr-ui.is-adv .bag-tile.is-held:hover { background: rgba(185, 149, 74, .22); border-color: var(--frame-hi); }
-.unr-ui.is-adv .bag-tile.tier-rare.is-held { border-color: #e6c46a; background: linear-gradient(180deg, rgba(230, 196, 106, .2), rgba(0, 0, 0, .35)); }
-.unr-ui.is-adv .bag-tile .bag-pic { width: 46px; height: 46px; font-size: 34px; border-radius: 6px; }
-.unr-ui.is-adv .bag-tile .bag-txt { align-items: center; }
-.unr-ui.is-adv .bag-tile .bag-name { font-size: 12.5px; }
-.unr-ui.is-adv .bag-tile .bag-where { display: none; }
-.unr-ui.is-adv .bag-tile.is-missing .bag-where { display: block; font-size: 10.5px; white-space: normal; text-align: center; }
-.unr-ui.is-adv .bag-tile .bag-n { position: absolute; right: 4px; top: 4px; padding: 0 6px; min-width: 22px; text-align: center; font-size: 12.5px; line-height: 18px; border-radius: 9px; font-family: Georgia, "Times New Roman", serif; color: #fff6df; background: rgba(0, 0, 0, .65); border: 1px solid rgba(230, 196, 106, .7); }
-.unr-ui.is-adv .bag-tile .bag-n.is-zero { display: none; }
-.unr-ui.is-adv .bag-tile.is-open { grid-column: 1 / -1; grid-template-columns: 46px 1fr; justify-items: start; text-align: left; min-height: 0; padding: 8px 10px; }
-.unr-ui.is-adv .bag-tile.is-open .bag-txt { align-items: flex-start; } .unr-ui.is-adv .bag-tile.is-open .bag-name { font-size: 14.5px; }
-.unr-ui.is-adv .bag-tile.is-open .bag-where { display: block; }
-.unr-ui.is-adv .bag-tile.is-open .bag-n { top: 8px; right: 10px; }
-.unr-ui.is-adv .bag-places { padding-left: 4px; border-top-color: rgba(185, 149, 74, .4); }
-.unr-ui.is-adv .bag-place { color: #d9ccb0; } .unr-ui.is-adv .bag-place-c { color: #fff6df; }
-.unr-ui.is-adv .bag-set, .unr-ui.is-adv .bag-look, .unr-ui.is-adv .st-head, .unr-ui.is-adv .st-guest { border-radius: 8px; background: rgba(0, 0, 0, .32); border-color: rgba(185, 149, 74, .55); }
-.unr-ui.is-adv .bag-set.is-complete, .unr-ui.is-adv .bag-look.is-open { border-color: var(--frame-hi); background: linear-gradient(180deg, rgba(230, 196, 106, .18), rgba(0, 0, 0, .3)); }
-.unr-ui.is-adv .bag-slot { border-radius: 6px; border-color: rgba(185, 149, 74, .6); background: rgba(0, 0, 0, .42); }
-.unr-ui.is-adv .bag-bar { box-shadow: inset 0 0 0 1px rgba(185, 149, 74, .6); border-radius: 3px; } .unr-ui.is-adv .bag-bar i { background: linear-gradient(90deg, #b9893a, #f0d68a); border-radius: 2px; }
-.unr-ui.is-adv .bag-opens.is-open, .unr-ui.is-adv .st-rank, .unr-ui.is-adv .st-time { color: var(--frame-hi); }
-.unr-ui.is-adv .st-row { border-radius: 4px; font-family: Georgia, "Times New Roman", serif; } .unr-ui.is-adv .st-entry { background: rgba(0, 0, 0, .3); }
-.unr-ui.is-adv .st-entry.is-me { background: rgba(230, 196, 106, .22); border-color: var(--frame-hi); }
-.unr-ui.is-adv .st-th { color: #a99a78; }
-.unr-ui.is-adv .hunt-toast { background: var(--panel-adv); border: 2px solid var(--frame); border-radius: 10px; font-family: Georgia, "Times New Roman", serif; color: var(--parch); box-shadow: inset 0 0 0 1px var(--frame-dk), 0 6px 20px rgba(0, 0, 0, .5); }
-.unr-ui.is-adv .hunt-toast.is-set { border-color: var(--frame-hi); box-shadow: inset 0 0 0 2px var(--frame-dk), 0 0 30px rgba(230, 196, 106, .45), 0 10px 30px rgba(0, 0, 0, .5); }
-.unr-ui.is-adv .ht-s { color: #cdbd9a; }
-.unr-ui.is-adv .lock-note { color: #ecd9a4; background: rgba(185, 149, 74, .16); border-color: rgba(185, 149, 74, .5); border-radius: 6px; }
-.unr-ui.is-adv .tool-dot { border-color: #15100a; }
-
 @media (prefers-reduced-motion: reduce) { .unr-ui .hunt-toast, .unr-ui .hunt-toast.bump { animation: none; } .unr-ui .help-hint, .unr-ui .help-hint.is-plate-under, .unr-ui .help-hint.show.is-plate-under { transition: none; } }
 .unr-ui.compact .bag-tab, .unr-ui.compact .hp-tab { padding: .3em .6em; font-size: 13px; gap: 5px; }
 .unr-ui.compact .bag-tab-n { font-size: 11px; padding: 0 5px; }
@@ -255,6 +199,5 @@
 .unr-ui .title-links { gap: 2px 8px; } .unr-ui .title-links .title-about { padding: .3em .55em; font-size: 13px; }
 .unr-ui .look-choice.is-locked::after { font-size: 10px; }
 .unr-ui .look-choice.is-locked { padding-right: 1.15em; padding-left: .9em; }
-.unr-ui.is-adv .modal-help .modal-head, .unr-ui.is-adv .modal-bag .modal-head, .unr-ui.is-adv .modal-standing .modal-head { background: #1a130b; }
 .unr-ui.compact .sh-looks .cust-row { display: grid; }
 .unr-ui.compact .sh-looks .cust-row[hidden] { display: none; }

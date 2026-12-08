@@ -1,7 +1,15 @@
-// T3b's modern landmarks for the `real` look, as landmark descriptors the engine's landmark loop already understands
+// Modern landmarks for the `real` look, as landmark descriptors the engine's landmark loop already understands
 // ({id, name, replaces, keepCollider, find, entrance, build}). Each keeps the classic entry's id, footprint ids,
-// entrance and colliders, and draws the building from its reference sheet (board T3b.md).
-import { LANDMARKS } from '../../../landmarks/index.js';
+// entrance and colliders, and draws the building from its reference sheet.
+// Import only the 8 classic descriptors whose colliders are reused (leaving historic-halls/morrill/etc. out of the real skin).
+import { KNOWLEDGE_CENTER } from '../../../landmarks/knowledge-center.js';
+import { STUDENT_UNION } from '../../../landmarks/student-union.js';
+import { FLEISCHMANN_PLANETARIUM } from '../../../landmarks/fleischmann-planetarium.js';
+import { MACKAY_STADIUM } from '../../../landmarks/mackay-stadium.js';
+import { LAWLOR_EVENTS_CENTER } from '../../../landmarks/lawlor-events-center.js';
+import { PENNINGTON_SAC } from '../../../landmarks/pennington-sac.js';
+import { WIEGAND_FITNESS } from '../../../landmarks/wiegand-fitness.js';
+import { CHURCH_FINE_ARTS } from '../../../landmarks/church-fine-arts.js';
 import { makeResolver } from './mats.js';
 import { buildKnowledgeCenter } from './knowledge-center.js';
 import { buildStudentUnion } from './student-union.js';
@@ -22,8 +30,15 @@ const BUILDERS = {
   'davidson-math-science': buildDavidson,
 };
 
-// a new descriptor (no classic entry); docs/real/CONTRACT.md allows it for Davidson
-const EXTRA = {
+const CLASSIC_BY_ID = {
+  'knowledge-center': KNOWLEDGE_CENTER,
+  'student-union': STUDENT_UNION,
+  'fleischmann-planetarium': FLEISCHMANN_PLANETARIUM,
+  'mackay-stadium': MACKAY_STADIUM,
+  'lawlor-events-center': LAWLOR_EVENTS_CENTER,
+  'pennington-sac': PENNINGTON_SAC,
+  'wiegand-fitness': WIEGAND_FITNESS,
+  'church-fine-arts': CHURCH_FINE_ARTS,
   'davidson-math-science': { name: 'Davidson Mathematics and Science Center', replaces: ['w354410048'], find: { name: 'Davidson Mathematics and Science Center' } },
 };
 
@@ -34,7 +49,7 @@ export function createT3bLandmarks(registry) {
   const resolve = makeResolver(registry);
   const out = [];
   for (const [id, fn] of Object.entries(BUILDERS)) {
-    const classic = LANDMARKS.find((L) => L.id === id) || EXTRA[id] || null;
+    const classic = CLASSIC_BY_ID[id] || null;
     out.push({
       id,
       name: classic?.name || id,

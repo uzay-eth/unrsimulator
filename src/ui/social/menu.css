@@ -40,7 +40,6 @@
  .sw-nearby {margin-bottom:83px}
 }
 .unr-ui .sw-deck.allow-scroll {touch-action:pan-x pan-y}
-.unr-ui.is-adv .sw-dock section {background:var(--panel-adv);border-color:var(--frame)}
 .unr-ui .sw-active .hud-tc:focus-within {z-index:6}
 @media(min-width:701px) and (min-height:521px) {
  .unr-ui .sw-active .toast,.unr-ui .sw-active .hunt-toasts {top:calc(var(--sat) + 245px)}

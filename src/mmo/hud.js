@@ -1,7 +1,6 @@
 // The MMO bottom bar: level and XP, quick slots 1 to 3 (snowball, wave, broom) and the window buttons
-// (Character, Bag, Quests, Map, System). Two themes from the same markup: .mmo-theme-b (calm glass, the default) and
-// .mmo-theme-a (ornate: carved frame, parchment, metal). On a phone the bar is reduced (mmo.css) so the joystick and
-// the action buttons stay free.
+// (Character, Bag, Quests, Map, System), styled with the single flat dark theme in mmo.css. On a phone the bar is
+// reduced (mmo.css) so the joystick and the action buttons stay free.
 import { h } from '../ui/util.js';
 import { SVG, btn } from './ui.js';
 

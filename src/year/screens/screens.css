@@ -1027,10 +1027,8 @@
 .unr-ui.calm .yr-month,
 .unr-ui.calm .yr-chip,
 .unr-ui.calm .yr-chip-hint {
-  background: var(--k-glass, rgba(9, 15, 25, .52));
-  border-color: var(--k-line, rgba(255, 255, 255, .16));
-  backdrop-filter: blur(14px) saturate(1.2);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  background: var(--k-glass, var(--panel-bg, rgba(11, 18, 30, .90)));
+  border-color: var(--k-line, var(--panel-border, rgba(200, 214, 232, .20)));
 }
 .unr-ui.calm .yr-chip {
   border-color: rgba(159, 208, 255, .42);

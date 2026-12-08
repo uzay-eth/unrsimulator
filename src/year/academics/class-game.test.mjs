@@ -126,3 +126,113 @@ test('academic client handles classGames cfg, challenge/feedback events, and ans
   ]);
   client.dispose();
 });
+
+test('lazy class-game loader drops pending challenge on sign-out, disconnect, cancellation, or snapshot clear while import is in flight', async () => {
+  const { register } = await import('node:module');
+  register(
+    'data:text/javascript,' +
+      encodeURIComponent(
+        "export async function load(url, ctx, next) { if (url.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true }; return next(url, ctx); }",
+      ),
+  );
+  const { createLazyClassGameLoader } = await import('./index.js');
+
+  async function runScenario(transition) {
+    const net = makeFakeNet();
+    const storage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+    const client = createAcademicClient({ net, storage, useLocks: false });
+    net.emit('message', { t: 'year_cfg', on: true, classGames: true, lessonCourses: ['cse-1'] });
+    net.emit('message', {
+      t: 'year_state',
+      holderKind: 'account',
+      level: 6,
+      totalXp: 500,
+      department: 'cse',
+      canStudy: true,
+      needsDeclaration: false,
+      activeClass: null,
+      courses: {},
+    });
+
+    let resolveLoad = null;
+    const opened = [];
+    const loader = createLazyClassGameLoader({
+      client,
+      ui: { showToast() {} },
+      load: () => new Promise((r) => { resolveLoad = r; }),
+      mount: () => ({
+        openChallenge: (ch) => opened.push(ch.cid),
+        dispose() {},
+      }),
+    });
+
+    // Server sends challenge BEFORE the matching year_state activeClass snapshot
+    net.emit('message', { t: 'year_class_challenge', cid: 'c1', courseId: 'cse-1', lesson: { steps: [] } });
+    assert.ok(resolveLoad, 'lazy import started on first challenge');
+
+    transition(net);
+
+    resolveLoad({});
+    await new Promise((r) => setTimeout(r, 0));
+    loader.dispose();
+    client.dispose();
+    return opened;
+  }
+
+  // 1. Challenge -> matching snapshot -> sign-out (guest reset / holderKind change) -> resolve import
+  const onSignOut = await runScenario((net) => {
+    net.emit('message', {
+      t: 'year_state', holderKind: 'account', level: 6, totalXp: 500, department: 'cse',
+      canStudy: true, needsDeclaration: false, activeClass: { mode: 'game', cid: 'c1', deptId: 'cse', courseId: 'cse-1' }, courses: {},
+    });
+    net.emit('message', {
+      t: 'year_state', reason: 'signout', holderKind: 'guest', level: 1, totalXp: 0, department: null,
+      canStudy: true, needsDeclaration: false, activeClass: null, courses: {},
+    });
+  });
+  assert.deepEqual(onSignOut, [], 'sign-out while import is in flight must suppress pending modal');
+
+  // 2. Challenge -> disconnect BEFORE snapshot arrives -> resolve import
+  const onDisconnectBeforeSnap = await runScenario((net) => {
+    net.emit('state', 'offline');
+  });
+  assert.deepEqual(onDisconnectBeforeSnap, [], 'disconnect before snapshot must suppress pending modal');
+
+  // 3. Challenge -> matching snapshot -> disconnect -> resolve import
+  const onDisconnectAfterSnap = await runScenario((net) => {
+    net.emit('message', {
+      t: 'year_state', holderKind: 'account', level: 6, totalXp: 500, department: 'cse',
+      canStudy: true, needsDeclaration: false, activeClass: { mode: 'game', cid: 'c1', deptId: 'cse', courseId: 'cse-1' }, courses: {},
+    });
+    net.emit('state', 'offline');
+  });
+  assert.deepEqual(onDisconnectAfterSnap, [], 'disconnect after snapshot must suppress pending modal');
+
+  // 4. Challenge -> matching snapshot -> later snapshot clears activeClass -> resolve import
+  const onSnapClear = await runScenario((net) => {
+    net.emit('message', {
+      t: 'year_state', holderKind: 'account', level: 6, totalXp: 500, department: 'cse',
+      canStudy: true, needsDeclaration: false, activeClass: { mode: 'game', cid: 'c1', deptId: 'cse', courseId: 'cse-1' }, courses: {},
+    });
+    net.emit('message', {
+      t: 'year_state', holderKind: 'account', level: 6, totalXp: 500, department: 'cse',
+      canStudy: true, needsDeclaration: false, activeClass: null, courses: {},
+    });
+  });
+  assert.deepEqual(onSnapClear, [], 'snapshot removing activeClass must suppress pending modal');
+
+  // 5. Challenge -> left_building cancellation -> resolve import
+  const onCancel = await runScenario((net) => {
+    net.emit('message', { t: 'year_class', state: 'cancelled', reason: 'left_building', cid: 'c1' });
+  });
+  assert.deepEqual(onCancel, [], 'left_building cancellation must suppress pending modal');
+
+  // 6. Challenge -> stays active -> resolve import -> opens once
+  const onActive = await runScenario((net) => {
+    net.emit('message', {
+      t: 'year_state', holderKind: 'account', level: 6, totalXp: 500, department: 'cse',
+      canStudy: true, needsDeclaration: false, activeClass: { mode: 'game', cid: 'c1', deptId: 'cse', courseId: 'cse-1' }, courses: {},
+    });
+  });
+  assert.deepEqual(onActive, ['c1'], 'still-active challenge opens cleanly once import resolves');
+});

@@ -8,6 +8,116 @@ import { mountCharacterSlot } from './character-slot.js';
 import { mountAcademicHover } from './hover.js';
 import { mountDepartmentUI } from './declare-ui.js';
 
+const DROP_REASONS = new Set([
+  'offline',
+  'signout',
+  'account_merged',
+  'guest_reset',
+  'guest_replaced',
+  'account_deleted',
+]);
+
+export function createLazyClassGameLoader({ client, ui, load, mount }) {
+  let classGame = null;
+  let disposed = false;
+  let cgLoading = false;
+  let pendingChallenge = null;
+  let pendingActiveCid = null;
+  const pendingOffs = [];
+
+  const clearPendingListeners = () => {
+    while (pendingOffs.length) {
+      const off = pendingOffs.pop();
+      try { off?.(); } catch {}
+    }
+  };
+  const dropPending = () => {
+    pendingChallenge = null;
+    pendingActiveCid = null;
+  };
+
+  pendingOffs.push(client.on('class', (msg) => {
+    if (!pendingChallenge || !msg) return;
+    if (msg.cid && pendingChallenge.cid && msg.cid !== pendingChallenge.cid) return;
+    if (msg.state === 'cancelled' || msg.state === 'completed') {
+      dropPending();
+      if (msg.state === 'cancelled' && msg.reason === 'timed_out') {
+        ui?.showToast?.('Class session timed out. Start again anytime at the building.');
+      }
+    }
+  }));
+  pendingOffs.push(client.on('error', (msg) => {
+    if (!pendingChallenge || !msg) return;
+    if (msg.code === 'challenge_expired') {
+      dropPending();
+      ui?.showToast?.('Class session timed out. Start again anytime at the building.');
+    } else if (msg.code === 'no_active_challenge' || msg.code === 'invalid_challenge' || msg.code === 'wrong_tab'
+      || msg.code === 'visitor' || msg.code === 'must_declare_major') {
+      dropPending();
+    }
+  }));
+  pendingOffs.push(client.on('change', ({ state: st, prev, reason } = {}) => {
+    if (!pendingChallenge || !st) return;
+    if (st.needsDeclaration || st.canStudy === false || st.online === false) {
+      dropPending();
+      return;
+    }
+    const switchedAccount = prev && st.holderKind !== prev.holderKind;
+    if (switchedAccount || (reason && DROP_REASONS.has(reason))) {
+      dropPending();
+      return;
+    }
+    const curCid = st.activeClass?.cid ?? null;
+    if (curCid && curCid === pendingChallenge.cid) {
+      pendingActiveCid = curCid;
+    } else if (pendingActiveCid != null || (curCid && curCid !== pendingChallenge.cid)) {
+      dropPending();
+    }
+  }));
+  pendingOffs.push(client.on('challenge', (m) => {
+    if (classGame || disposed) return;
+    pendingChallenge = m;
+    const curCid = client.getState?.()?.activeClass?.cid ?? null;
+    pendingActiveCid = curCid && curCid === m?.cid ? curCid : null;
+    if (cgLoading) return;
+    cgLoading = true;
+    Promise.resolve(load())
+      .then((mod) => {
+        clearPendingListeners();
+        if (disposed) { dropPending(); return; }
+        classGame = mount(mod);
+        if (pendingChallenge) {
+          const ch = pendingChallenge;
+          const hadCid = pendingActiveCid;
+          dropPending();
+          const st = client.getState?.();
+          const stillValid = !st?.needsDeclaration
+            && st?.canStudy !== false
+            && st?.online !== false
+            && (hadCid == null || st?.activeClass?.cid === hadCid)
+            && (!st?.activeClass || st.activeClass.cid === ch.cid);
+          if (stillValid) classGame.openChallenge(ch);
+        }
+      })
+      .catch((e) => {
+        cgLoading = false;
+        dropPending();
+        console.error('class-game', e);
+      });
+  }));
+
+  return {
+    get classGame() { return classGame; },
+    dispose() {
+      disposed = true;
+      clearPendingListeners();
+      dropPending();
+      classGame?.dispose?.();
+      classGame = null;
+    },
+  };
+}
+
 export function installAcademics(engine, api, ui) {
   const net = engine.net;
   // Register runtime nameplate formatter on net (keeps shared/academics.js 100% out of the default off-switch bundle)
@@ -85,35 +195,30 @@ export function installAcademics(engine, api, ui) {
   const hover = mountAcademicHover({ engine, api, client });
 
   let advisor = null;
-  let classGame = null;
+  let classGameLoader = null;
   let disposed = false;
-  let pendingChallenge = null;
-  let offPending = null;
+  let advisorTimer = 0;
   if (import.meta.env.VITE_ADVISOR === '1') {
-    import('./advisor/index.js')
-      .then((m) => {
-        if (disposed) return;
-        advisor = m.mountAdvisor({ engine, api, ui, client, deptUI });
-        deptUI.setAdvisorBridge(advisor);
-        charSlot.setGuideAdvisor((opts) => advisor?.guideToAdvisor?.(opts));
-      })
-      .catch((e) => console.error('advisor', e));
+    advisorTimer = setTimeout(() => {
+      advisorTimer = 0;
+      if (disposed) return;
+      import('./advisor/index.js')
+        .then((m) => {
+          if (disposed) return;
+          advisor = m.mountAdvisor({ engine, api, ui, client, deptUI });
+          deptUI.setAdvisorBridge(advisor);
+          charSlot.setGuideAdvisor((opts) => advisor?.guideToAdvisor?.(opts));
+        })
+        .catch((e) => console.error('advisor', e));
+    }, 250);
   }
   if (import.meta.env.VITE_CLASS_GAMES === '1') {
-    offPending = client.on('challenge', (m) => { pendingChallenge = m; });
-    import('./class-game/index.js')
-      .then((m) => {
-        offPending?.();
-        offPending = null;
-        if (disposed) return;
-        classGame = m.mountClassGame({ engine, api, ui, client });
-        if (pendingChallenge) {
-          const ch = pendingChallenge;
-          pendingChallenge = null;
-          classGame.openChallenge(ch);
-        }
-      })
-      .catch((e) => console.error('class-game', e));
+    classGameLoader = createLazyClassGameLoader({
+      client,
+      ui,
+      load: () => import('./class-game/index.js'),
+      mount: (mod) => mod.mountClassGame({ engine, api, ui, client }),
+    });
   }
 
   // Hook into ui.update for building proximity check (runs at 4 Hz internally)
@@ -132,9 +237,18 @@ export function installAcademics(engine, api, ui) {
     get serverOn() { return client.serverOn; },
     get advisorActive() { return client.advisorActive; },
     get noDailyCapActive() { return client.noDailyCapActive; },
+    get credits120Active() { return client.credits120Active; },
     getState: () => client.getState(),
     getSlotData: () => client.getSlotData(),
-    getActiveCourse: (deptId) => client.getActiveCourse(deptId),
+    getDegreePlan: (deptId) => client.getDegreePlan(deptId),
+    getActiveCourse: (deptId) => {
+      const enrol = api?.econ?.active ? api.econ.state?.enrol : null;
+      const opts = Array.isArray(enrol) && enrol.length
+        ? { enrolledCourseIds: enrol.map((e) => e?.courseId).filter(Boolean) }
+        : null;
+      return client.getActiveCourse(deptId, opts);
+    },
+    refresh: () => deptUI.refresh(),
     getPeerAcademic: (id) => client.getPeerAcademic(id),
     formatDetail: formatAcademicDetail,
     on: (ev, cb) => client.on(ev, cb),
@@ -147,21 +261,19 @@ export function installAcademics(engine, api, ui) {
     cancelClass: (cid) => client.cancelClass(cid),
     hasCourseGame: (courseId) => client.hasCourseGame(courseId),
     get advisor() { return advisor; },
-    get classGame() { return classGame; },
+    get classGame() { return classGameLoader?.classGame || null; },
     declareDepartment: (deptId) => client.declareDepartment(deptId),
     departments: client.departments,
     _: { client, deptUI, charSlot, hover },
     dispose() {
       disposed = true;
-      offPending?.();
-      offPending = null;
-      pendingChallenge = null;
+      if (advisorTimer) { clearTimeout(advisorTimer); advisorTimer = 0; }
+      classGameLoader?.dispose?.();
+      classGameLoader = null;
       advisor?.dispose?.();
       advisor = null;
       deptUI.setAdvisorBridge(null);
       charSlot.setGuideAdvisor(null);
-      classGame?.dispose?.();
-      classGame = null;
       unLv?.();
       hover.dispose();
       charSlot.dispose();

@@ -182,7 +182,7 @@ test('shared/advisor: PSAC plaza position is clear of Maya and buildings, walkab
     assert.ok(m.blurb.length >= 25 && !m.blurb.includes('\n'), `${m.id} blurb is one concise line`);
     assert.match(m.planHeadline, /120 cr/);
     assert.ok(m.planCore.length > 10 && m.planSupporting.length > 5);
-    assert.deepEqual(m.courses, coursesForDepartment(m.id).map((c) => c.title));
+    assert.deepEqual(m.courses, coursesForDepartment(m.id, { credits120: false }).map((c) => c.title));
   }
   assert.equal(isAdvisorNpcId(ADVISOR_NPC.id), true);
   assert.equal(isAdvisorNpcId(ADVISOR_NPC.name), true);

@@ -386,11 +386,22 @@ export function createSnowSystem(engine, api) {
     return res.count;
   }
 
+  let cachedCrowd = null;
+  let cachedCrowdLookT = -1e9;
   function findCrowdMeshes() {
+    const now = performance.now();
+    if (!cachedCrowd || (cachedCrowd.length === 0 && now - cachedCrowdLookT > 3000) || cachedCrowd.some((m) => !m.parent)) {
+      cachedCrowdLookT = now;
+      cachedCrowd = [];
+      for (let i = 0; i < HUMAN_CROWD_LAYERS.length; i++) {
+        const m = engine.scene.getObjectByName(HUMAN_CROWD_LAYERS[i]);
+        if (m && m.isInstancedMesh) cachedCrowd.push(m);
+      }
+    }
     const out = [];
-    for (let i = 0; i < HUMAN_CROWD_LAYERS.length; i++) {
-      const m = engine.scene.getObjectByName(HUMAN_CROWD_LAYERS[i]);
-      if (m && m.isInstancedMesh && m.visible && m.count > 0) out.push(m);
+    for (let i = 0; i < cachedCrowd.length; i++) {
+      const m = cachedCrowd[i];
+      if (m.visible && m.count > 0) out.push(m);
     }
     return out;
   }
@@ -422,11 +433,15 @@ export function createSnowSystem(engine, api) {
     return null;
   }
 
+  let cachedSnowRemGroup = null;
   function findRemoteAvatarObject(remoteId) {
     const pl = engine.net?.players?.get(remoteId);
     if (!pl) return null;
     if (pl.avatar?.object) return pl.avatar.object;
-    const remGroup = engine.scene.getObjectByName('net-remotes');
+    if (!cachedSnowRemGroup || !cachedSnowRemGroup.parent) {
+      cachedSnowRemGroup = engine.scene.getObjectByName('net-remotes') || null;
+    }
+    const remGroup = cachedSnowRemGroup;
     if (!remGroup) return null;
     let best = null;
     let bestD2 = 0.64;

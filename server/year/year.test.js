@@ -11,9 +11,10 @@ import { loadConfig } from '../core/config.js';
 import { createAmbientSim } from '../ambient/sim/index.js';
 import { FLAG_GROUNDED, PROTOCOL_VERSION } from '../../shared/protocol.js';
 import {
-  COURSES, COURSE_CREDITS, DECLARE_MIN_LEVEL, DEPARTMENTS, MAX_DAILY_SESSIONS, QUEST_REWARDS, SERVER_XP_RULES,
-  SESSIONS_PER_COURSE, activeCourseForDepartment, formatAcademicDetail, formatCharacterSlotData,
-  formatDeclareLockLabel, formatNearbyPlate, levelOfXp, renoDayKey, standingForCredits, totalXpForLevel,
+  BASE_COURSES, COURSES, COURSE_CREDITS, DECLARE_MIN_LEVEL, DEFAULT_CREDITS_120, DEPARTMENTS, MAX_DAILY_SESSIONS,
+  QUEST_REWARDS, SERVER_XP_RULES, SESSIONS_PER_COURSE, activeCourseForDepartment, coursesForCatalog,
+  formatAcademicDetail, formatCharacterSlotData, formatDeclareLockLabel, formatNearbyPlate, levelOfXp,
+  renoDayKey, standingForCredits, totalXpForLevel,
 } from '../../shared/academics.js';
 import { loadYearCampus } from './campus.js';
 import { GUEST_TTL_MS, openYearStore } from './store.js';
@@ -170,7 +171,8 @@ test('all 9 starter UNR departments resolve to real footprints in public/data/wo
     assert.ok(Array.isArray(entry.fp) && entry.fp.length >= 4, `department ${d.id} has footprint polygon`);
     assert.equal(campus.isAtDepartment(d.id, entry.x, entry.z, 18), true);
   }
-  assert.equal(COURSES.length, 36);
+  assert.equal(BASE_COURSES.length, 36);
+  assert.equal(COURSES.length, DEFAULT_CREDITS_120 ? 56 : 36);
   for (const c of COURSES) {
     const q = Object.hasOwn(QUEST_REWARDS, c.questId) ? QUEST_REWARDS[c.questId] : null;
     assert.ok(q && q.kind === 'place', `course ${c.id} quest ${c.questId} must be a real campus place quest`);
@@ -461,7 +463,7 @@ test('XP vs credits & real-day course pacing: single session gives XP only (0 cr
     for (const q of Object.values(QUEST_REWARDS)) {
       if (q.kind === 'place' && q.credits === 0) ctx.year.store.grantDeed(holderId, 'q:' + q.id, q.xp, 0, simT);
     }
-    const remainingCourses = COURSES.filter((course) => course.id !== 'cse-1').slice(0, 29);
+    const remainingCourses = coursesForCatalog({ credits120: ctx.year.credits120On }).filter((course) => course.id !== 'cse-1').slice(0, 29);
     let completedTotal = 1;
     let dayOffset = 0;
     for (const course of remainingCourses) {

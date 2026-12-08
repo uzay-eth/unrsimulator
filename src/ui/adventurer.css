@@ -69,9 +69,9 @@
 
 /* ---------- level-up flourish (no audio) and xp pops ---------- */
 .unr-ui .lvlup { position: absolute; z-index: 9; left: 50%; top: 30%; width: 0; height: 0; pointer-events: none; }
-.unr-ui .lvlup-card { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%) scale(.6); opacity: 0; min-width: 220px; padding: 14px 28px 16px; border-radius: 22px; text-align: center;
-  background: linear-gradient(180deg, rgba(20, 44, 82, .96), rgba(8, 18, 34, .96)); border: 2px solid #ffd37a; box-shadow: 0 0 40px rgba(255, 211, 122, .55), 0 14px 40px rgba(0, 0, 0, .5); }
-.unr-ui .lvlup-star { display: block; font-size: 26px; color: #ffd37a; margin: 0 auto 2px; width: 1em; filter: drop-shadow(0 0 8px rgba(255, 211, 122, .9)); } .unr-ui .lvlup-star svg { width: 1em; height: 1em; fill: #ffd37a; }
+.unr-ui .lvlup-card { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%) scale(.6); opacity: 0; min-width: 220px; padding: 14px 28px 16px; border-radius: var(--panel-radius, 10px); text-align: center;
+  background: var(--panel-bg-hi, rgba(11, 18, 30, .95)); border: 1px solid #ffd37a; box-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28)); }
+.unr-ui .lvlup-star { display: block; font-size: 26px; color: #ffd37a; margin: 0 auto 2px; width: 1em; } .unr-ui .lvlup-star svg { width: 1em; height: 1em; fill: #ffd37a; }
 .unr-ui .lvlup-t { font-size: 13px; text-transform: uppercase; letter-spacing: .22em; font-weight: 800; color: #ffe2a1; } .unr-ui .lvlup-n { font-size: 38px; font-weight: 900; line-height: 1.1; color: #fff; text-shadow: 0 2px 14px rgba(255, 211, 122, .7); font-variant-numeric: tabular-nums; }
 .unr-ui .lvlup-s { font-size: 12.5px; color: var(--c-silver); margin-top: 2px; }
 .unr-ui .lvlup-ring { position: absolute; left: 0; top: 0; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; border: 3px solid #ffd37a; opacity: 0; }
@@ -143,50 +143,16 @@
 .unr-ui .set-switch-knob::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
 .unr-ui .set-switch[aria-checked="true"] .set-switch-knob { background: #2d82e6; } .unr-ui .set-switch[aria-checked="true"] .set-switch-knob::after { transform: translateX(18px); }
 
-/* ---------- Adventurer interface tone: ornate frame, serif numerals, CH1 ---------- */
 .unr-ui .chat-ch { display: none; }
-.unr-ui.is-adv { --frame: #b9954a; --frame-hi: #e6c46a; --frame-dk: #2a1d0b; --parch: #f1e6cf; --panel-adv: linear-gradient(180deg, rgba(38, 29, 18, .93), rgba(17, 13, 9, .95)); }
-.unr-ui.is-adv .chat-panel, .unr-ui.is-adv .chat-bar, .unr-ui.is-adv .qbar, .unr-ui.is-adv .tgt, .unr-ui.is-adv .toast, .unr-ui.is-adv .lvlup-card, .unr-ui.is-adv .chip-level, .unr-ui.is-adv .modal-sheet .modal-card, .unr-ui.is-adv .modal-banner .modal-card {
-  background: var(--panel-adv); border: 2px solid var(--frame); color: var(--parch);
-  box-shadow: inset 0 0 0 2px var(--frame-dk), inset 0 0 0 3px rgba(230, 196, 106, .55), 0 8px 26px rgba(0, 0, 0, .5);
-}
-/* corner studs */
-.unr-ui.is-adv .chat-panel, .unr-ui.is-adv .tgt, .unr-ui.is-adv .qbar, .unr-ui.is-adv .modal-sheet .modal-card, .unr-ui.is-adv .modal-banner .modal-card {
-  background-image: radial-gradient(circle at 7px 7px, var(--frame-hi) 0 2.5px, transparent 3.5px), radial-gradient(circle at calc(100% - 7px) 7px, var(--frame-hi) 0 2.5px, transparent 3.5px),
-    radial-gradient(circle at 7px calc(100% - 7px), var(--frame-hi) 0 2.5px, transparent 3.5px), radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), var(--frame-hi) 0 2.5px, transparent 3.5px), var(--panel-adv);
-}
-.unr-ui.is-adv .chat-panel { border-radius: 10px; font-family: Georgia, "Times New Roman", serif; }
-.unr-ui.is-adv .chat-bar, .unr-ui.is-adv .chip-level, .unr-ui.is-adv .toast { border-radius: 10px; }
-.unr-ui.is-adv .chat-head { background: rgba(0, 0, 0, .28); border-bottom-color: rgba(185, 149, 74, .5); }
-.unr-ui.is-adv .chat-ch { display: inline-flex; align-items: center; margin: 0 4px 4px 4px; padding: 1px 7px; border-radius: 4px; background: #2a1d0b; border: 1px solid var(--frame); color: var(--frame-hi); font: 700 11px/1.5 Georgia, "Times New Roman", serif; letter-spacing: .1em; }
-.unr-ui.is-adv .chat-tab { font-family: Georgia, "Times New Roman", serif; color: #cdbd9a; } .unr-ui.is-adv .chat-tab.is-active { color: #fff6df; border-bottom-color: var(--frame-hi); }
-.unr-ui.is-adv .chat-notice { background: rgba(185, 149, 74, .14); border-bottom-color: rgba(185, 149, 74, .3); color: #ecd9a4; }
-.unr-ui.is-adv .chat-foot { background: rgba(0, 0, 0, .3); border-top-color: rgba(185, 149, 74, .4); }
-.unr-ui.is-adv .chat-text { color: var(--parch); } .unr-ui.is-adv .chat-time, .unr-ui.is-adv .badge, .unr-ui.is-adv .tgt-lv, .unr-ui.is-adv .chip-level-t, .unr-ui.is-adv .sh-num, .unr-ui.is-adv .sh-medal-lv, .unr-ui.is-adv .lvlup-n, .unr-ui.is-adv .xp-pop { font-family: Georgia, "Times New Roman", serif; font-variant-numeric: lining-nums; }
-.unr-ui.is-adv .chat-input { border-radius: 6px; background: rgba(0, 0, 0, .35); border-color: rgba(185, 149, 74, .55); } .unr-ui.is-adv .chat-input:focus { border-color: var(--frame-hi); box-shadow: 0 0 0 3px rgba(230, 196, 106, .25); }
-.unr-ui.is-adv .chat-send { border-radius: 8px; background: linear-gradient(180deg, #c9a14f, #7d5b1b); border-color: var(--frame-hi); color: #1a1208; }
-.unr-ui.is-adv .chat-menu { background: #14100a; }
-.unr-ui.is-adv .chat-line.is-selected { background: rgba(185, 149, 74, .28); }
-.unr-ui.is-adv .qb-slot { border-radius: 6px; background: rgba(0, 0, 0, .35); border-color: rgba(185, 149, 74, .6); } .unr-ui.is-adv .qb-slot:hover { background: rgba(185, 149, 74, .35); border-color: var(--frame-hi); } .unr-ui.is-adv .qb-slot.is-on { background: rgba(185, 149, 74, .55); }
-.unr-ui.is-adv .qb-ic { color: #f2e2b8; } .unr-ui.is-adv .qb-l { color: #cdbd9a; font-family: Georgia, "Times New Roman", serif; }
-.unr-ui.is-adv .tgt .btn, .unr-ui.is-adv .modal-sheet .btn, .unr-ui.is-adv .modal-banner .btn { border-color: rgba(185, 149, 74, .6); background: rgba(185, 149, 74, .14); }
-.unr-ui.is-adv .tgt-name, .unr-ui.is-adv .sh-name, .unr-ui.is-adv .bn-name, .unr-ui.is-adv .modal-sheet .modal-title, .unr-ui.is-adv .modal-banner .modal-title, .unr-ui.is-adv .dlg-name { font-family: Georgia, "Times New Roman", serif; }
-.unr-ui.is-adv .modal-sheet .modal-head, .unr-ui.is-adv .modal-banner .modal-head { background: transparent; }
-.unr-ui.is-adv .sh-fill { background: linear-gradient(90deg, #b9893a, #f0d68a); } .unr-ui.is-adv .sh-class { color: var(--frame-hi); } .unr-ui.is-adv .sh-bar { box-shadow: inset 0 0 0 1px rgba(185, 149, 74, .6); }
-.unr-ui.is-adv .toast { font-family: Georgia, "Times New Roman", serif; border-color: var(--frame); }
-.unr-ui.is-adv .dlg-card { background: var(--panel-adv); border: 2px solid var(--frame); box-shadow: inset 0 0 0 2px var(--frame-dk), inset 0 0 0 3px rgba(230, 196, 106, .55), 0 16px 50px rgba(0, 0, 0, .5); }
-.unr-ui.is-adv .dlg-text { font-family: Georgia, "Times New Roman", serif; } .unr-ui.is-adv .dlg-role { color: var(--frame-hi); }
-.unr-ui.is-adv .chip-level { color: var(--parch); }
 
 /* ---------- player counter: banners on campus ---------- */
 .unr-ui .chip-people { position: relative; }
 .unr-ui .chip-people.has-banners { cursor: pointer; pointer-events: auto; }
-.unr-ui .presence-pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 6; min-width: 210px; max-height: 60vh; overflow-y: auto; padding: 8px 12px 10px; border-radius: 14px; background: rgba(9, 20, 36, .96); border: 1px solid var(--c-line); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); font-weight: 500; white-space: nowrap; }
+.unr-ui .presence-pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 6; min-width: 210px; max-height: 60vh; overflow-y: auto; padding: 8px 12px 10px; border-radius: var(--panel-radius, 10px); background: var(--panel-bg-hi, rgba(11, 18, 30, .95)); border: 1px solid var(--c-line); box-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28)); font-weight: 500; white-space: nowrap; }
 .unr-ui .presence-pop-h { font-size: 11.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--c-dim); font-weight: 700; margin-bottom: 6px; }
 .unr-ui .presence-pop-row { display: flex; align-items: center; gap: 10px; padding: 3px 0; font-size: 13.5px; } .unr-ui .presence-pop-n { flex: 1; } .unr-ui .presence-pop-c { font-weight: 800; font-variant-numeric: tabular-nums; }
 .unr-ui .presence-pop .bn-chip { width: 16px; height: 16px; border-radius: 4px; } .unr-ui .presence-pop .bn-chip::after { top: -4px; height: 4px; }
-.unr-ui .bn-skip { position: sticky; bottom: 0; background: #0b1727; }
-.unr-ui.is-adv .bn-skip { background: #15100a; }
+.unr-ui .bn-skip { position: sticky; bottom: 0; background: #0b121e; }
 .unr-ui .hud-tl { z-index: 4; }
 
 /* phones: the tool buttons wrap into rows under the minimap (never wider than it), so the left chips can be as wide as they need */

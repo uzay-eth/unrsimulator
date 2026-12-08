@@ -25,8 +25,6 @@
   padding: 7px 11px;
   gap: 2px;
   border-left: 3px solid var(--m-gold);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 .mmo-on .mmo-track strong {
   font-size: 13px;
@@ -240,15 +238,4 @@
 }
 .unr-ui .bag-tile.is-needed .bag-for {
   color: #ffe08a;
-}
-.unr-ui.is-adv .bag-grid {
-  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
-}
-.unr-ui.is-adv .bag-for {
-  color: #ecd18a;
-  font-size: 11.5px;
-  font-family: Georgia, "Times New Roman", serif;
-}
-.unr-ui.is-adv .bag-tile.is-needed {
-  border-color: var(--frame-hi);
 }

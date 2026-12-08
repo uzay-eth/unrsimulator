@@ -1,4 +1,4 @@
-/* UNR Simulator UI. Dark glass panels, UNR blue accents, silver text. System fonts only. */
+/* UNR Simulator UI. Flat dark panels, UNR blue accents, readable light text. System fonts only. */
 /* Right-button camera mode. PNG (not SVG) so Chrome, Safari and Firefox all show it. Hot spot is the centre. */
 /* Talk cursor while the pointer is over a story NPC. The camera cursor above wins while right-drag is held. */
 html.unr-talk,
@@ -10,10 +10,16 @@ html.unr-cam-look * {
   cursor: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAwUlEQVR4nO2WzQmAMAyFe3QIB3AgT87pDI7gFF49VyoIJfQnTV9aDw3koJD3vsYUY8yIEYWxzJNNpbrxfazJhINwjVVAYuax9kMhQqI5QUlNEoAKtajFCNRq+MU1gyTS4ZJz7r+oCxzqz9Re+5tcCAgANc9BqABQU/+5GoAD2B1A9RNIIKBDWAoBv4bIUDt9qbn4f9DN3PiDdm6WvsvVQHcCB+Cy+UJCAUIgTVYyCpDbD6FLaazVqYQYUwi46Ig/xQPY1n+idEavOQAAAABJRU5ErkJggg==") 16 16, move !important;
 }
 .unr-ui {
-  --c-bg: rgba(8, 18, 32, .74);
-  --c-bg-solid: #0a1626;
+  --panel-bg: rgba(11, 18, 30, .90);
+  --panel-bg-hi: rgba(11, 18, 30, .95);
+  --panel-border: rgba(200, 214, 232, .20);
+  --panel-radius: 10px;
+  --panel-radius-sm: 6px;
+  --panel-shadow: 0 4px 12px rgba(0, 0, 0, .28);
+  --c-bg: var(--panel-bg);
+  --c-bg-solid: #0b121e;
   --c-panel: rgba(255, 255, 255, .06);
-  --c-line: rgba(180, 196, 218, .2);
+  --c-line: var(--panel-border);
   --c-text: #eef2f8;
   --c-dim: #a8b4c6;
   --c-blue: #0f4c8a;
@@ -21,7 +27,7 @@ html.unr-cam-look * {
   --c-blue-deep: #003366;
   --c-silver: #c9ced6;
   --c-warm: #ffd37a;
-  --r: 16px;
+  --r: var(--panel-radius);
   --mm: 180px;
   --sat: env(safe-area-inset-top, 0px);
   --sar: env(safe-area-inset-right, 0px);
@@ -36,9 +42,7 @@ html.unr-cam-look * {
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
   overflow: hidden;
 }
-.unr-ui.compact { --mm: 120px; --r: 14px; font-size: 14px; --c-bg: rgba(8, 18, 32, .86); }
-/* blurring a live WebGL canvas is costly on phones: no backdrop blur in compact layouts */
-.unr-ui.compact *, .unr-ui.is-mobile * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.unr-ui.compact { --mm: 120px; --r: var(--panel-radius); font-size: 14px; --c-bg: var(--panel-bg-hi); }
 .unr-ui *, .unr-ui *::before, .unr-ui *::after { box-sizing: border-box; }
 .unr-ui [hidden] { display: none !important; }
 .unr-ui button, .unr-ui input, .unr-ui select { font: inherit; color: inherit; }
@@ -67,14 +71,14 @@ html.unr-cam-look * {
 .unr-ui .btn-ghost { background: transparent; }
 .unr-ui .btn.is-on { background: rgba(45, 130, 230, .35); border-color: rgba(120, 180, 255, .7); }
 .unr-ui .btn-primary {
-  background: linear-gradient(180deg, #3b93f5, #0e57b0); border-color: rgba(255, 255, 255, .35);
-  box-shadow: 0 6px 20px rgba(14, 87, 176, .55), inset 0 1px 0 rgba(255, 255, 255, .35); color: #fff;
+  background: #1a66c4; border-color: rgba(180, 216, 255, .45);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .28); color: #fff;
 }
-.unr-ui .btn-primary:hover { background: linear-gradient(180deg, #55a3ff, #1565c4); }
+.unr-ui .btn-primary:hover { background: #2678dc; }
 .unr-ui .icon-btn {
   width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none;
   background: var(--c-bg); border: 1px solid var(--c-line); color: var(--c-text); font-size: 18px; padding: 0;
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: auto; transition: background .15s, transform .1s;
+  pointer-events: auto; transition: background .15s, transform .1s;
 }
 .unr-ui .icon-btn:hover { background: rgba(30, 60, 100, .85); }
 .unr-ui .icon-btn:active { transform: scale(.94); }
@@ -153,8 +157,8 @@ html.unr-cam-look * {
 .unr-ui .brand-tag { margin: 8px 0 0; color: var(--c-silver); font-size: 15px; max-width: 30em; text-shadow: 0 1px 10px rgba(0, 0, 0, .6); }
 .unr-ui .title-card {
   pointer-events: auto; min-height: 0; flex: 1 1 auto; display: flex; flex-direction: column; overflow: hidden;
-  background: var(--c-bg); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
-  border: 1px solid var(--c-line); border-radius: 22px; box-shadow: 0 20px 60px rgba(0, 0, 0, .4);
+  background: var(--c-bg);
+  border: 1px solid var(--c-line); border-radius: var(--r); box-shadow: var(--panel-shadow);
 }
 .unr-ui .title-body { padding: 18px 22px 8px; flex: 1 1 auto; min-height: 0; }
 .unr-ui .cust-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
@@ -241,8 +245,8 @@ html.unr-cam-look * {
 .unr-ui .hud-tl { position: absolute; top: calc(var(--sat) + 14px); left: calc(var(--sal) + 14px); display: flex; flex-wrap: wrap; gap: 8px; max-width: calc(100vw - var(--mm) - 70px - var(--sal)); }
 .unr-ui .chip {
   display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px 7px 11px; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap;
-  background: var(--c-bg); border: 1px solid var(--c-line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--c-text);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, .25);
+  background: var(--c-bg); border: 1px solid var(--c-line); color: var(--c-text);
+  box-shadow: var(--panel-shadow);
 }
 .unr-ui .chip svg { color: #9fd0ff; }
 .unr-ui .chip-btn { pointer-events: auto; transition: background .15s; } .unr-ui .chip-btn:hover { background: rgba(30, 60, 100, .85); }
@@ -254,8 +258,8 @@ html.unr-cam-look * {
 .unr-ui .hud-tr { position: absolute; top: calc(var(--sat) + 14px); right: calc(var(--sar) + 14px); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .unr-ui .minimap {
   position: relative; width: var(--mm); height: var(--mm); border-radius: 50%; overflow: hidden; pointer-events: auto; cursor: pointer;
-  border: 3px solid rgba(235, 242, 252, .92); outline: 3px solid var(--c-blue-deep); outline-offset: -1px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, .45), inset 0 0 22px rgba(0, 20, 50, .35); background: #d3d6cf; transform: translateZ(0);
+  border: 2px solid rgba(235, 242, 252, .85);
+  box-shadow: var(--panel-shadow); background: #d3d6cf; transform: translateZ(0);
 }
 .unr-ui .minimap-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .unr-ui .minimap-n {
@@ -279,9 +283,9 @@ html.unr-cam-look * {
 .unr-ui .search { position: relative; pointer-events: auto; }
 .unr-ui .search-field {
   display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 42px; border-radius: 999px; background: var(--c-bg); border: 1px solid var(--c-line);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 4px 14px rgba(0, 0, 0, .25); transition: border-color .15s, box-shadow .15s; user-select: text;
+  box-shadow: var(--panel-shadow); transition: border-color .15s; user-select: text;
 }
-.unr-ui .search.is-focused .search-field { border-color: #7fb8ff; box-shadow: 0 0 0 3px rgba(45, 130, 230, .35), 0 4px 14px rgba(0, 0, 0, .25); }
+.unr-ui .search.is-focused .search-field { border-color: #7fb8ff; box-shadow: 0 0 0 2px rgba(45, 130, 230, .45); }
 .unr-ui .search-icon { color: var(--c-dim); display: flex; }
 .unr-ui .search-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: 0; outline: 0; color: var(--c-text); font-size: 15px; -webkit-appearance: none; appearance: none; user-select: text; -webkit-user-select: text; }
 .unr-ui .search-input::placeholder { color: var(--c-dim); }
@@ -296,8 +300,8 @@ html.unr-cam-look * {
 .unr-ui .search-empty { padding: 12px 16px; color: var(--c-dim); font-size: 14px; } .unr-ui .search-empty:empty { display: none; }
 /* HUD dropdown */
 .unr-ui .search-hud .search-list, .unr-ui .search-hud .search-empty {
-  position: absolute; left: 0; right: 0; top: 48px; max-height: 60vh; padding: 6px; background: var(--c-bg); border: 1px solid var(--c-line); border-radius: 16px;
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 14px 40px rgba(0, 0, 0, .4); display: none;
+  position: absolute; left: 0; right: 0; top: 48px; max-height: 60vh; padding: 6px; background: var(--panel-bg-hi); border: 1px solid var(--c-line); border-radius: var(--r);
+  box-shadow: var(--panel-shadow); display: none;
 }
 .unr-ui .search-hud.is-focused.has-results .search-list { display: block; }
 .unr-ui .search-hud.is-focused.has-results .search-list:empty { display: none; }
@@ -313,8 +317,8 @@ html.unr-cam-look * {
 @keyframes cap { 0% { opacity: 0; transform: translateY(14px); } 10%, 72% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-6px); } }
 .unr-ui.compact .hud-caption { font-size: 20px; bottom: calc(var(--sab) + 30% + var(--cap-lift, 0px)); }
 .unr-ui .hud-hint {
-  position: absolute; left: calc(var(--sal) + 14px); bottom: calc(var(--sab) + 14px); display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 8px 14px; border-radius: 14px; max-width: 70vw;
-  background: var(--c-bg); border: 1px solid var(--c-line); font-size: 13px; color: var(--c-silver); opacity: 0; transition: opacity .8s; pointer-events: none; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  position: absolute; left: calc(var(--sal) + 14px); bottom: calc(var(--sab) + 14px); display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 8px 14px; border-radius: var(--r); max-width: 70vw;
+  background: var(--c-bg); border: 1px solid var(--c-line); font-size: 13px; color: var(--c-silver); opacity: 0; transition: opacity .8s; pointer-events: none;
 }
 .unr-ui .hud-hint.show { opacity: 1; }
 
@@ -326,8 +330,7 @@ html.unr-cam-look * {
 .unr-ui .joy-zone { position: absolute; left: 0; bottom: 0; width: calc(var(--sal) + 230px); height: calc(var(--sab) + 230px); pointer-events: auto; touch-action: none; }
 .unr-ui .joy-base {
   position: absolute; left: calc(var(--sal) + 26px); bottom: calc(var(--sab) + 30px); width: 128px; height: 128px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, .1), rgba(255, 255, 255, .04)); border: 2px solid rgba(255, 255, 255, .35); box-shadow: 0 6px 20px rgba(0, 0, 0, .3), inset 0 0 20px rgba(0, 0, 0, .2);
-  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  background: rgba(11, 18, 30, .42); border: 2px solid rgba(255, 255, 255, .35); box-shadow: var(--panel-shadow);
 }
 .unr-ui .joy-base.is-active { border-color: rgba(159, 208, 255, .9); background: rgba(45, 130, 230, .15); }
 .unr-ui .joy-knob {
@@ -343,7 +346,7 @@ html.unr-cam-look * {
 }
 .unr-ui .touch-btn {
   position: absolute; display: flex; align-items: center; justify-content: center; flex-direction: column; border-radius: 50%; padding: 0; pointer-events: auto; touch-action: none;
-  background: rgba(8, 18, 32, .55); border: 2px solid rgba(255, 255, 255, .4); color: #fff; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 4px 16px rgba(0, 0, 0, .35);
+  background: rgba(11, 18, 30, .72); border: 2px solid rgba(255, 255, 255, .4); color: #fff; box-shadow: var(--panel-shadow);
   transition: background .1s, transform .08s;
 }
 .unr-ui .touch-btn svg { width: 1em; height: 1em; }
@@ -367,10 +370,10 @@ html.unr-cam-look * {
 .unr-ui .modal { position: absolute; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: auto; }
 .unr-ui .modal-scrim { position: absolute; inset: 0; background: rgba(2, 8, 16, .6); }
 .unr-ui .modal-card {
-  position: relative; width: min(460px, 100%); max-height: 100%; padding: 0 22px 22px; border-radius: 20px; background: #0b1727;
-  border: 1px solid var(--c-line); box-shadow: 0 24px 70px rgba(0, 0, 0, .55);
+  position: relative; width: min(460px, 100%); max-height: 100%; padding: 0 22px 22px; border-radius: var(--r); background: #0b121e;
+  border: 1px solid var(--c-line); box-shadow: var(--panel-shadow);
 }
-.unr-ui .modal-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 16px 0 12px; background: #0b1727; }
+.unr-ui .modal-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 16px 0 12px; background: #0b121e; }
 .unr-ui .modal-title { margin: 0; font-size: 20px; letter-spacing: -.01em; }
 /* Help: the title and the tabs stay; the body under them scrolls inside the card, with a scrollbar that shows and a
    "More below" cue at its bottom edge while there is more (src/ui/help.js toggles .hp-has-more) */
@@ -388,7 +391,6 @@ html.unr-cam-look * {
 }
 .unr-ui .modal-help .hp-more > span::after { content: ''; width: 7px; height: 7px; margin: 0 0 5px 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .unr-ui .modal-help .modal-body.hp-has-more .hp-more > span { opacity: 1; }
-.unr-ui.is-adv .modal-help .hp-more > span { background: linear-gradient(rgba(26, 19, 11, 0), #15100a 78%); color: #f2e2b8; }
 .unr-ui .set-label { display: flex; justify-content: space-between; align-items: baseline; color: var(--c-silver); font-size: 14px; margin: 6px 0 8px; }
 .unr-ui .set-gap { margin-top: 22px; }
 .unr-ui .set-big { font-size: 26px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
@@ -418,7 +420,7 @@ html.unr-cam-look * {
 .unr-ui .fm-canvas:active { cursor: grabbing; }
 .unr-ui .fm-side {
   width: 360px; flex: none; display: flex; flex-direction: column; gap: 10px; padding: calc(var(--sat) + 14px) 14px 14px calc(var(--sal) + 14px); min-height: 0;
-  background: rgba(8, 18, 32, .92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-right: 1px solid var(--c-line);
+  background: var(--panel-bg-hi); border-right: 1px solid var(--c-line);
 }
 .unr-ui .fm-head { display: flex; align-items: center; justify-content: space-between; }
 .unr-ui .fm-title { font-size: 22px; font-weight: 800; letter-spacing: -.01em; }
@@ -430,7 +432,7 @@ html.unr-cam-look * {
 .unr-ui .fm-tools .icon-btn { background: rgba(8, 18, 32, .85); }
 .unr-ui .fm-pick {
   position: absolute; left: 50%; bottom: calc(var(--sab) + 16px); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 18px; max-width: calc(100% - 100px);
-  background: rgba(8, 18, 32, .92); border: 1px solid var(--c-line); border-radius: 18px; box-shadow: 0 10px 30px rgba(0, 0, 0, .4); backdrop-filter: blur(10px);
+  background: var(--panel-bg-hi); border: 1px solid var(--c-line); border-radius: var(--r); box-shadow: var(--panel-shadow);
 }
 .unr-ui .fm-pick-text { min-width: 0; } .unr-ui .fm-pick-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .unr-ui .fm-pick-kind { font-size: 12px; color: var(--c-dim); }
 .unr-ui .fm-pick-acts { display: flex; align-items: center; gap: 8px; flex: none; }
@@ -438,8 +440,8 @@ html.unr-cam-look * {
 .unr-ui .fm-target-bar {
   position: absolute; left: 16px; top: calc(var(--sat) + 14px); max-width: calc(100% - 32px);
   display: flex; align-items: center; gap: 9px; padding: 6px 8px 6px 12px;
-  background: rgba(8, 20, 36, .92); border: 1.5px solid rgba(56, 198, 255, .75); border-radius: 999px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .38); backdrop-filter: blur(10px); color: #edf8ff; font-size: 12.5px; font-weight: 600;
+  background: var(--panel-bg-hi); border: 1px solid rgba(56, 198, 255, .75); border-radius: 999px;
+  box-shadow: var(--panel-shadow); color: #edf8ff; font-size: 12.5px; font-weight: 600;
 }
 .unr-ui .fm-target-bar[hidden] { display: none; }
 .unr-ui .fm-target-dot { width: 8px; height: 8px; border-radius: 50%; background: #38c6ff; flex: none; box-shadow: 0 0 8px rgba(56, 198, 255, .8); }

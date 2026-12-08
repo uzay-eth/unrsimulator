@@ -34,18 +34,12 @@
   display: grid;
   gap: 7px;
   padding: 11px 13px 10px;
-  border-radius: var(--m-r, 12px);
-  border: 1.5px solid var(--m-gold, #f5c654);
-  background: rgba(20, 15, 9, .92);
-  color: #f6efe3;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, .52), inset 0 1px 0 rgba(255, 232, 168, .18);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  border-radius: var(--m-r, 10px);
+  border: 1px solid rgba(245, 198, 84, .82);
+  background: var(--panel-bg-hi, rgba(11, 18, 30, .94));
+  color: #f4f7fb;
+  box-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
   font-family: var(--m-font, system-ui, sans-serif);
-}
-.mmo-on.mmo-guide-v3.mmo-theme-b .mmo-qnote {
-  background: rgba(15, 22, 34, .9);
-  border-color: rgba(245, 198, 84, .82);
 }
 .mmo-on.mmo-guide-v3 .mmo-qnote[hidden] { display: none; }
 .mmo-on.mmo-guide-v3 .mmo-qnote-head {
@@ -139,13 +133,11 @@
   display: grid;
   gap: 4px;
   padding: 10px 14px;
-  border-radius: var(--m-r, 12px);
-  border: 1.5px solid #f5c654;
-  background: linear-gradient(180deg, rgba(30, 22, 10, .95), rgba(16, 12, 6, .95));
-  color: #fff7e6;
-  box-shadow: 0 12px 34px rgba(0, 0, 0, .58), 0 0 0 1px rgba(255, 232, 168, .18) inset;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  border-radius: var(--m-r, 10px);
+  border: 1px solid #f5c654;
+  background: var(--panel-bg-hi, rgba(11, 18, 30, .95));
+  color: #f4f7fb;
+  box-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
   font-family: var(--m-font, system-ui, sans-serif);
   cursor: pointer;
 }

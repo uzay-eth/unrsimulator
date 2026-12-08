@@ -16,13 +16,11 @@
   align-items: stretch;
   gap: 0;
   border-radius: var(--m-r, 10px);
-  border: 1.5px solid rgba(56, 198, 255, .82);
+  border: 1px solid rgba(56, 198, 255, .82);
   border-left: 3.5px solid #38c6ff;
-  background: rgba(9, 20, 34, .9);
+  background: var(--panel-bg-hi, rgba(11, 18, 30, .94));
   color: #edf7ff;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .48), inset 0 1px 0 rgba(160, 228, 255, .18);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
   font-family: var(--m-font, system-ui, sans-serif);
   overflow: hidden;
 }

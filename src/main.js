@@ -3,7 +3,7 @@ import { TITLE, CREDITS, DISCLAIMER, SNOWBALL, SOCIAL_MENU, PAINT_N, PWA, UI_CAL
 import { TRAILHEAD_PLACE, paintNOn, bootPaintN } from './paintn/place.js';
 import { createUI } from './ui/index.js';
 import { Engine, LOOK_OPTIONS, DEFAULT_LOOK } from './engine/engine.js';
-import { colorwayColors } from './costume/index.js';
+import { colorwayColors } from './costume/palettes.js';
 import { EMOTES, EMOTE_LABELS, PHRASES, CLASSES, BANNERS, STYLES, COLORWAYS } from '../shared/protocol.js';
 import { installPhoto } from './photo/boot.js';
 import { lifeOn } from './life/switch.js';
@@ -14,6 +14,17 @@ const params = new URLSearchParams(location.search);
 const uiRoot = document.getElementById('ui');
 const webgl2 = hasWebGL2(); // asked once, here, before anything lazy is requested: a browser that cannot play fetches none of it (issue #181)
 const calmUI = webgl2 && (params.get('ui') === 'calm' || (UI_CALM && params.get('ui') !== 'off')) ? import('./ui/calm/index.js') : null; // src/ui/calm: lazy, fetched only while the switch is on
+// src/econ: lazy, and built only while VITE_ECON=1. Decided at the top level on purpose: Rollup keeps every statement inside
+// a try block (boot's), so an import() guarded there would still emit the chunk; a false constant here drops it from the
+// build. Nothing is imported while the module is evaluated: the function runs in boot(), after the WebGL 2 check.
+const econUI = import.meta.env.VITE_ECON === '1'
+  ? () => import('./econ/index.js')
+  : null;
+// The ECON market (VITE_ECON_MARKET=1, which also needs VITE_ECON=1): its own lazy chunk, decided here for the same reason,
+// and fetched by src/econ only once the server says the market is on.
+const econMarketUI = import.meta.env.VITE_ECON === '1' && import.meta.env.VITE_ECON_MARKET === '1'
+  ? () => import('./econ/market-index.js')
+  : null;
 
 function hasWebGL2() {
   // a build's first script (src/gl-gate.js) has already asked, before it let the early requests start; a page without
@@ -72,16 +83,29 @@ async function boot() {
   tabGuard = createSingleTabGuard({ tabId, onReplaced: handleSessionReplaced });
   try {
     const snowOn = params.has('snow') ? params.get('snow') !== '0' : SNOWBALL;
-    const snowMod = snowOn ? await import('./snow/index.js') : null;
-    snowMod?.installSnowSocketHook();
+    const snowP = snowOn ? import('./snow/index.js') : null;
+    snowP?.catch(() => {});
     const bp = params.get('broom');
     const broomOn = bp === '0' || bp === 'off' ? false : bp === '1' || bp === 'on' || bp === 'true' ? true : BROOM;
-    const flyMod = broomOn ? await import('./fly/index.js') : null;
+    const flyP = broomOn ? import('./fly/index.js') : null;
+    flyP?.catch(() => {});
     const onboardParam = params.get('onboard');
     const onboardOn = onboardParam === '1' || onboardParam === 'true' || (ONBOARD && onboardParam !== '0' && onboardParam !== 'off');
     let preOnboardBody = null;
     if (onboardOn) { try { preOnboardBody = localStorage.getItem('unr-real-body-v1'); } catch { /* private mode */ } }
     const onboardUI = onboardOn ? import('./onboard/index.js') : null; // src/onboard: lazy, fetched only while VITE_ONBOARD=1 or ?onboard=1
+    onboardUI?.catch(() => {});
+    const yearP = FIRST_YEAR ? import('./year/index.js') : null; // @first-year
+    yearP?.catch(() => {}); // @first-year
+    const mmoP = MMO ? import('./mmo/index.js') : null;
+    mmoP?.catch(() => {});
+    const acadP = import.meta.env.VITE_YEAR_LABELS === '1' ? import('./year/academics/index.js') : null;
+    acadP?.catch(() => {});
+    const econP = econUI ? econUI() : null;
+    econP?.catch(() => {});
+    if (sessionReplaced) return;
+    const snowMod = snowP ? await snowP : null;
+    snowMod?.installSnowSocketHook();
     if (sessionReplaced) return;
     engine = new Engine(document.getElementById('app'), params, { tabId });
     api.input = engine.input.api();
@@ -92,6 +116,8 @@ async function boot() {
     engine.events.addEventListener('modechange', (e) => api.onModeChange?.(e.detail.mode));
     ui.setProgress(0.01, 'Starting up');
     await engine.load((f, label) => ui.setProgress(f, label));
+    if (sessionReplaced) { engine.haltForReplaced(); return; }
+    const flyMod = flyP ? await flyP : null;
     if (sessionReplaced) { engine.haltForReplaced(); return; }
     engine.net?.on?.('stopped', (ev) => {
       if (ev && (ev.code === 'session_replaced' || ev.code === 'replaced')) handleSessionReplaced();
@@ -137,18 +163,17 @@ async function boot() {
     }
     if (sessionReplaced) { engine.haltForReplaced(); return; }
     engine.run(ui);
-    if (FIRST_YEAR) (await import('./year/index.js')).installYear(engine, api); // @first-year
+    if (FIRST_YEAR) (await yearP).installYear(engine, api); // @first-year
     if (paintNOn(PAINT_N, params)) bootPaintN(engine, ui, api); // night/paint-n: lazy chunk; must stay before the HUD is built
     window.__engine = engine; // debugging and screenshot tooling
     window.__ui = ui;
     window.__photo = installPhoto(engine, api, uiRoot); // src/photo: spot links (?s=), the P key and the HUD camera button
-    if (lifeOn(params)) import('./life/index.js').then((m) => m.startLife(engine, params)).catch((e) => console.error('life', e)); // campus wildlife, lazy
-    if (MMO) await import('./mmo/index.js').then((m) => m.installMmo(engine, api, ui)).catch((e) => console.error('mmo', e)); // src/mmo: lazy, fetched only while VITE_MMO=1
-    if (import.meta.env.VITE_YEAR_LABELS === '1') await import('./year/academics/index.js').then((m) => m.installAcademics(engine, api, ui)).catch((e) => console.error('academics', e)); // wave 3 YEAR: lazy, compiled & fetched only while VITE_YEAR_LABELS=1
+    if (mmoP) await mmoP.then((m) => m.installMmo(engine, api, ui)).catch((e) => console.error('mmo', e)); // src/mmo: lazy, fetched only while VITE_MMO=1
+    if (acadP) await acadP.then((m) => m.installAcademics(engine, api, ui)).catch((e) => console.error('academics', e)); // lazy, compiled & fetched only while VITE_YEAR_LABELS=1
     if (sessionReplaced) { engine.haltForReplaced(); return; }
+    if (econP) await econP.then((m) => m.installEcon(engine, api, ui, { loadMarket: econMarketUI })).catch((e) => console.error('econ', e)); // after academics (it reads api.academics); never on a replaced tab (the halt above)
     if (calmUI) await calmUI.then((m) => m.installCalm(engine, api, ui, uiRoot)).catch((e) => console.error('calm', e));
     if (onboardUI) await onboardUI.then((m) => m.installOnboard(engine, api, ui, uiRoot, params, { preBody: preOnboardBody })).catch((e) => console.error('onboard', e));
-    if (import.meta.env.VITE_XMAS === '1') await import('./xmas/index.js').then((m) => m.installXmas(engine, api, ui, uiRoot, params)).catch((e) => console.error('xmas', e)); // @xmas
     // real look: Play becomes usable when the player's realistic body is ready, or after 2.5 s (then it fades in)
     await playerBodyReady(engine, 2500);
     if (sessionReplaced) { engine.haltForReplaced(); return; }
@@ -164,6 +189,12 @@ async function boot() {
     } else {
       ui.showTitle();
     }
+    // Defer non-critical ambient/seasonal extras until after the first playable frame has painted
+    setTimeout(async () => {
+      if (sessionReplaced || engine?.halted) return;
+      if (lifeOn(params)) import('./life/index.js').then((m) => m.startLife(engine, params)).catch((e) => console.error('life', e));
+      if (import.meta.env.VITE_XMAS === '1') await import('./xmas/index.js').then((m) => m.installXmas(engine, api, ui, uiRoot, params)).catch((e) => console.error('xmas', e)); // @xmas
+    }, 250);
   } catch (e) {
     console.error(e);
     ui.showError(`<p><strong>Something went wrong while loading.</strong></p><p>${String(e.message || e).replace(/[<>&]/g, '')}</p><p>Reload the page to try again.</p>`);

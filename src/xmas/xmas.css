@@ -11,13 +11,11 @@
   padding: 9px 16px;
   border-radius: 999px;
   border: 1px solid rgba(255, 224, 150, 0.55);
-  background: rgba(20, 26, 36, 0.86);
+  background: var(--panel-bg-hi, rgba(11, 18, 30, .94));
   color: #fff6e5;
   font: 600 13.5px/1.15 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   letter-spacing: 0.01em;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 236, 190, 0.18);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  box-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
   cursor: pointer;
   pointer-events: auto;
   user-select: none;

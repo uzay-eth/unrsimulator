@@ -1,5 +1,6 @@
 // Server-only lesson registry for wave 3B CLASS mini-games (loaded ONLY on server, never bundled into client).
 // Course packs live in server/year/lessons/courses/<courseId>.js and are registered here as PR batches land.
+import { DEFAULT_CREDITS_120 } from '../../../shared/academics.js';
 import { validateCoursePack } from './validate.js';
 import cse1 from './courses/cse-1.js';
 import geology1 from './courses/geology-1.js';
@@ -37,6 +38,26 @@ import nres4 from './courses/nres-4.js';
 import edStudies4 from './courses/ed-studies-4.js';
 import nursing4 from './courses/nursing-4.js';
 import journalism4 from './courses/journalism-4.js';
+import cse5 from './courses/cse-5.js';
+import cse6 from './courses/cse-6.js';
+import math5 from './courses/math-5.js';
+import math6 from './courses/math-6.js';
+import geology5 from './courses/geology-5.js';
+import geology6 from './courses/geology-6.js';
+import econ5 from './courses/econ-5.js';
+import econ6 from './courses/econ-6.js';
+import english5 from './courses/english-5.js';
+import english6 from './courses/english-6.js';
+import english7 from './courses/english-7.js';
+import english8 from './courses/english-8.js';
+import nres5 from './courses/nres-5.js';
+import nres6 from './courses/nres-6.js';
+import edStudies5 from './courses/ed-studies-5.js';
+import edStudies6 from './courses/ed-studies-6.js';
+import nursing5 from './courses/nursing-5.js';
+import nursing6 from './courses/nursing-6.js';
+import journalism5 from './courses/journalism-5.js';
+import journalism6 from './courses/journalism-6.js';
 
 export function createLessonRegistry(packs = {}) {
   const byKey = new Map();       // `${courseId}:${session}` -> frozen lesson
@@ -125,4 +146,34 @@ export const DEFAULT_COURSE_PACKS = Object.freeze({
   'nursing-4': nursing4,
   'journalism-4': journalism4,
 });
-export const LESSONS = createLessonRegistry(DEFAULT_COURSE_PACKS);
+export const EXPANDED_COURSE_PACKS = Object.freeze({
+  ...DEFAULT_COURSE_PACKS,
+  'cse-5': cse5,
+  'cse-6': cse6,
+  'math-5': math5,
+  'math-6': math6,
+  'geology-5': geology5,
+  'geology-6': geology6,
+  'econ-5': econ5,
+  'econ-6': econ6,
+  'english-5': english5,
+  'english-6': english6,
+  'english-7': english7,
+  'english-8': english8,
+  'nres-5': nres5,
+  'nres-6': nres6,
+  'ed-studies-5': edStudies5,
+  'ed-studies-6': edStudies6,
+  'nursing-5': nursing5,
+  'nursing-6': nursing6,
+  'journalism-5': journalism5,
+  'journalism-6': journalism6,
+});
+
+export const LESSONS_BASE = createLessonRegistry(DEFAULT_COURSE_PACKS);
+export const LESSONS_120 = createLessonRegistry(EXPANDED_COURSE_PACKS);
+export const LESSONS = DEFAULT_CREDITS_120 ? LESSONS_120 : LESSONS_BASE;
+
+export function lessonRegistryFor({ credits120 } = {}) {
+  return credits120 ? LESSONS_120 : LESSONS_BASE;
+}

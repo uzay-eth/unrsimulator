@@ -16,7 +16,9 @@ export function createMinimap(api, model, { onOpen }) {
   const g = canvas.getContext('2d');
 
   let headingUp = storageGet(KEY) !== 'north';
-  let base = null, mpp = 1, S = 0, dpr = 1, radius = 220, lastX = NaN, lastZ = NaN, lastH = NaN, lastR = NaN, lastS = 0, lastSig = 0, lastOthers = 0, lastGuide = '';
+  let base = null, mpp = 1, S = 0, dpr = 1, radius = 220, lastX = NaN, lastZ = NaN, lastH = NaN, lastR = NaN, lastS = 0, lastSig = 0, lastOthers = 0, lastGuide = '', lastDraw = -1e9;
+  let coneGrad = null, coneS = 0;
+  const minDrawInterval = api.isMobile ? 50 : 33;
   const b = model.bounds;
 
   function syncRot() {
@@ -68,9 +70,12 @@ export function createMinimap(api, model, { onOpen }) {
     const now = performance.now();
     const othersChanged = sig !== lastSig && now - lastOthers > 80;
 
-    // nothing moved: keep the last frame
+    // nothing moved, or within throttle window for smooth steady walking: keep the last frame
     const guideSig = api.questGuide?.sig?.() || '';
-    if (!othersChanged && guideSig === lastGuide && p.x === lastX && p.z === lastZ && p.heading === lastH && Math.abs(radius - lastR) < 0.01 && S === lastS) return;
+    const forced = Number.isNaN(lastX) || S !== lastS || guideSig !== lastGuide;
+    if (!forced && !othersChanged && p.x === lastX && p.z === lastZ && p.heading === lastH && Math.abs(radius - lastR) < 0.01) return;
+    if (!forced && now - lastDraw < minDrawInterval) return;
+    lastDraw = now;
     lastX = p.x; lastZ = p.z; lastH = p.heading; lastR = radius; lastS = S;
     lastSig = sig; lastGuide = guideSig; if (othersChanged) lastOthers = now;
     const theta = headingUp ? -Math.PI / 2 + p.heading : 0;
@@ -97,14 +102,16 @@ export function createMinimap(api, model, { onOpen }) {
     const a = (-p.heading + theta) + Math.PI / 2;
     g.save();
     g.translate(S / 2, S / 2); g.rotate(a);
-    const cone = g.createRadialGradient(0, 0, 2, 0, 0, S * 0.3);
-    cone.addColorStop(0, 'rgba(27,111,208,.42)'); cone.addColorStop(1, 'rgba(27,111,208,0)');
-    g.fillStyle = cone; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, S * 0.3, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); g.closePath(); g.fill();
+    if (!coneGrad || coneS !== S) {
+      coneS = S;
+      coneGrad = g.createRadialGradient(0, 0, 2, 0, 0, S * 0.3);
+      coneGrad.addColorStop(0, 'rgba(27,111,208,.42)'); coneGrad.addColorStop(1, 'rgba(27,111,208,0)');
+    }
+    g.fillStyle = coneGrad; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, S * 0.3, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); g.closePath(); g.fill();
     const u = S / 180; // scale arrow with the minimap size
-    g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 4;
     g.beginPath(); g.moveTo(0, -9 * u); g.lineTo(6.5 * u, 7 * u); g.lineTo(0, 3.2 * u); g.lineTo(-6.5 * u, 7 * u); g.closePath();
     g.fillStyle = '#1b6fd0'; g.fill();
-    g.shadowBlur = 0; g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
+    g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
     g.restore();
 
     // quest destination marker or rim edge arrow

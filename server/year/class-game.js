@@ -171,6 +171,7 @@ export function createClassGameEngine({
 
       const expiresAt = at + timeoutMs;
       const accent = hexColor(dept.color);
+      const courseDisplayTitle = course.code ? `${course.code} · ${course.title}` : course.title;
       const activeClass = {
         mode: 'game',
         cid,
@@ -179,6 +180,7 @@ export function createClassGameEngine({
         college: dept.college,
         accent,
         courseId: course.id,
+        courseCode: course.code || null,
         title: course.title,
         lessonTitle: lesson.title,
         sessionNum,
@@ -204,7 +206,8 @@ export function createClassGameEngine({
         college: dept.college,
         accent,
         courseId: course.id,
-        courseTitle: course.title,
+        ...(course.code ? { courseCode: course.code } : {}),
+        courseTitle: courseDisplayTitle,
         sessionNum,
         sessionsRequired: course.sessionsRequired,
         stepIndex: 0,

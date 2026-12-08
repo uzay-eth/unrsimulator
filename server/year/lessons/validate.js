@@ -192,7 +192,7 @@ export function validateLesson(lesson) {
   const errors = [];
   const tag = `${lesson?.courseId || '?'}:s${lesson?.session || '?'}`;
   if (!lesson || typeof lesson !== 'object') return [`${tag}: lesson must be an object`];
-  if (!courseById(lesson.courseId)) errors.push(`${tag}: unknown courseId "${lesson.courseId}"`);
+  if (!courseById(lesson.courseId, { credits120: true })) errors.push(`${tag}: unknown courseId "${lesson.courseId}"`);
   if (!Number.isInteger(lesson.session) || lesson.session < 1 || lesson.session > SESSIONS_PER_COURSE) {
     errors.push(`${tag}: session must be 1..${SESSIONS_PER_COURSE}`);
   }
@@ -218,7 +218,7 @@ export function validateLesson(lesson) {
 
 export function validateCoursePack(courseId, lessons) {
   const errors = [];
-  if (!courseById(courseId)) errors.push(`${courseId}: unknown courseId`);
+  if (!courseById(courseId, { credits120: true })) errors.push(`${courseId}: unknown courseId`);
   if (!Array.isArray(lessons) || lessons.length !== SESSIONS_PER_COURSE) {
     errors.push(`${courseId}: expected ${SESSIONS_PER_COURSE} sessions, got ${Array.isArray(lessons) ? lessons.length : 0}`);
     return errors;

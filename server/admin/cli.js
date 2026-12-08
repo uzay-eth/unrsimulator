@@ -13,6 +13,11 @@ import { seasonConfig } from '../hunt/index.js';
 import { accountReport, pickupPath } from '../hunt/report.js';
 import { huntEligibility, chatBanCheck } from '../hunt/eligibility.js';
 import { renoStamp } from '../hunt/time.js';
+import { openYearStore } from '../year/store.js';
+import { openEconStore } from '../econ/store.js';
+import { accountHolderId, holderRefBeyondEcon, liveHolderRef, adjust as econAdjust, econSchema, hasEconTables, marketSection, report as econReport, setMarketMode, PENDING_MERGES_MSG, NOT_LAUNCHED_MSG } from '../econ/admin.js';
+import { openStatsStore, KEEP_DAYS_DEFAULT } from '../stats/store.js';
+import { buildCliPayload, formatStatsTable } from '../stats/report.js';
 
 const HELP = `UNR Simulator chat admin (DATA_DIR=${dataDir()})
 
@@ -38,6 +43,13 @@ const HELP = `UNR Simulator chat admin (DATA_DIR=${dataDir()})
   purge [days]                        delete chat log and reports older than days (default CHAT_RETENTION_DAYS); the hunt
                                       records of deleted accounts go too
 
+econ (DATA_DIR/year.sqlite; works with the server running or stopped):
+  econ report [--days N]              Wolf Bucks minted/burned per Reno day (default 14 days), top 10 balances, market trades
+                                      between holders that shared an IP hash that day, invariant status
+  econ adjust <pid> silver <+-n> <reason>          add or take Wolf Bucks (ledger kind admin)
+  econ adjust <pid> item <kind> <+-qty> <reason>   add or take items of one kind (taken from the bag and Pending)
+  econ market readonly|on             market mode the market server reads (econ_meta market_mode)
+
 hunt (DATA_DIR/hunt.sqlite; the season from this shell's SEASON_* variables, so load the server's env files, or
 --season ID for a season the server has stored; bans from DATA_DIR/chat.sqlite):
   hunt-spots [--season ID]            every find's spot (HUNT_SEED, else the season's stored seed): id, kind, position, place
@@ -47,6 +59,9 @@ hunt (DATA_DIR/hunt.sqlite; the season from this shell's SEASON_* variables, so 
   hunt-standing [--limit N]           the season standing exactly as the server computes it (season required)
   hunt-exclude <pid> [reason]         take an account out of the standing (its pickups stay logged)
   hunt-include <pid>                  undo hunt-exclude
+
+stats (DATA_DIR/stats.sqlite; works with the server running or stopped; off unless STATS_ENABLED=1):
+  stats [--days N] [--json]           daily aggregate real-player counts in Reno time (default 14 days, max 400)
 `;
 
 function parseDuration(s) {
@@ -177,10 +192,39 @@ export async function runHunt(cmd, args, { env = process.env, out = console.log,
   }
 }
 
-export function run(argv, { env = process.env, out = console.log, store: injected, huntStore } = {}) {
+export function runStats(argv, { env = process.env, out = console.log, statsStore } = {}) {
+  const args = [...argv];
+  const fail = (m) => { out(`error: ${m}`); return 2; };
+  const asJson = bool(args, '--json');
+  const rawDays = flag(args, '--days');
+  let days = 14;
+  if (rawDays !== null) {
+    if (!/^\d{1,4}$/.test(rawDays)) return fail(`--days must be a whole number from 1 to ${KEEP_DAYS_DEFAULT}`);
+    days = Number(rawDays);
+    if (!Number.isInteger(days) || days < 1 || days > KEEP_DAYS_DEFAULT) {
+      return fail(`--days must be a whole number from 1 to ${KEEP_DAYS_DEFAULT}`);
+    }
+  }
+  if (args.length) return fail(`unexpected argument: ${clean(args[0])}`);
+  let store = null;
+  try {
+    store = statsStore || openStatsStore({ env, readOnly: true });
+    const rows = store ? store.listRecent(days) : [];
+    if (asJson) out(JSON.stringify(buildCliPayload({ rows, daysRequested: days }), null, 2));
+    else out(formatStatsTable({ rows, daysRequested: days }));
+    return 0;
+  } catch (e) {
+    return fail(`could not read stats database: ${clean(String(e?.message || e))}`);
+  } finally {
+    if (store && !statsStore) store.close();
+  }
+}
+
+export function run(argv, { env = process.env, out = console.log, store: injected, huntStore, yearStore, statsStore } = {}) {
   const args = [...argv];
   const cmd = args.shift();
   if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') { out(HELP); return 0; }
+  if (cmd === 'stats') return runStats(args, { env, out, statsStore });
   if (cmd.startsWith('hunt-')) return runHunt(cmd, args, { env, out, huntStore, chatStore: injected });
   const store = injected || openStore({ env });
   const actor = env.USER || 'admin';
@@ -190,6 +234,22 @@ export function run(argv, { env = process.env, out = console.log, store: injecte
   const hunt = () => {
     if (!hs && !injected && existsSync(join(dataDir(env), 'hunt.sqlite'))) { hs = openHuntStore({ env }); ownHunt = true; }
     return hs;
+  };
+  // year.sqlite of the same DATA_DIR, for the econ commands only: the injected one; none when only a chat store was
+  // injected; else year.sqlite if it exists (never created here).
+  let ys = yearStore || null, ownYear = false, es = null;
+  const year = () => {
+    if (!ys && !injected && existsSync(join(dataDir(env), 'year.sqlite'))) { ys = openYearStore({ env }); ownYear = true; }
+    return ys;
+  };
+  const econ = () => {
+    const Y = year();
+    if (!Y || !hasEconTables(Y.db)) return null;
+    // Never launches (round 23, J1): ECON launches at the server's first attach that completes. Round 25 (Codex r24
+    // non-gating): a YEAR store that already carries transaction hooks (an attached ECON in this process) is used as it
+    // is: the CLI's store registers no hooks there (nor clears any) and finishes its own transactions itself.
+    if (!es) es = openEconStore({ yearStore: Y, launch: false, txHooks: !(typeof Y.hasTxHooks === 'function' && Y.hasTxHooks()) });
+    return es;
   };
   const fail = (m) => { out(`error: ${m}`); return 2; };
   const needPid = (p) => (PID_RE.test(p || '') ? p : null);
@@ -364,13 +424,95 @@ export function run(argv, { env = process.env, out = console.log, store: injecte
         out(`purged (older than ${days} d): ${Object.entries(res).map(([k, v]) => `${k}=${v}`).join(' ')}`);
         return 0;
       }
+      case 'econ': {
+        const sub = args.shift();
+        // The ECON change has committed (its ledger row, or econ_meta, is the record): chat.sqlite's audit line comes
+        // after, and a failure there never makes the command look failed, so it is never retried (Codex r14 finding 8).
+        const econAudit = (what, data) => {
+          try { store.audit(actor, what, data); } catch (err) { out(`applied; audit log not written: ${clean(String(err?.code || err?.message || err))}`); }
+        };
+        // A read that fails (a busy database) is reported, never taken for a refused schema (J3).
+        let E;
+        try { E = econ(); } catch (err) { return fail(`could not read the ECON tables in year.sqlite (${clean(String(err?.code || err?.message || err))}); nothing written, run it again`); }
+        if (!E) {
+          if (!year()) return fail('no year.sqlite here');
+          let st;
+          try { st = econSchema(year().db); } catch (err) { return fail(`could not read the ECON tables in year.sqlite (${clean(String(err?.code || err?.message || err))}); nothing written, run it again`); }
+          return fail(st.state === 'refused'
+            ? `the ECON tables in year.sqlite are not the released schema (${clean(st.found)}); ECON stays off until an operator drops them (spec 10)`
+            : 'no ECON tables in year.sqlite (the server creates them on its first start with ECON_ENABLED=1)');
+        }
+        const Y = year();
+        if (sub === 'report') {
+          const d = flag(args, '--days');
+          const days = d === null ? 14 : /^\d{1,3}$/.test(d) && Number(d) >= 1 ? Number(d) : null;
+          if (days === null) return fail('econ report [--days N] (1..999)');
+          const nameRow = store.db.prepare('SELECT name FROM accounts WHERE pid = ?');
+          const r = econReport(Y, E, { days, nameOfPid: (pid) => nameRow.get(pid)?.name ?? null, sections: [marketSection] });
+          for (const l of r.lines) out(clean(l));
+          return 0;
+        }
+        if (sub === 'market') {
+          const mode = args[0];
+          const m = setMarketMode(Y, mode, E);
+          if (!m) return fail('econ market readonly|on');
+          if (m.code === 'pending_merges') return fail(PENDING_MERGES_MSG);
+          if (m.code === 'not_launched') return fail(NOT_LAUNCHED_MSG);
+          out(`econ market ${mode}: stored in econ_meta (the market server reads it)`);
+          econAudit('econ_market', { mode });
+          return 0;
+        }
+        if (sub === 'adjust') {
+          const usage = 'econ adjust <pid|holder=<id>> silver <+-n> <reason> | econ adjust <pid|holder=<id>> item <kind> <+-qty> <reason>';
+          // The target: an account pid, or `holder=<id>` exactly as `econ report` prints it (a guest too; round 20, F7).
+          const target = args.shift();
+          const byHolder = /^holder=/.test(target || '');
+          const pid = byHolder ? null : needPid(target);
+          const what = args.shift();
+          if ((!pid && !byHolder) || (what !== 'silver' && what !== 'item')) return fail(usage);
+          const kind = what === 'item' ? args.shift() : null;
+          const nStr = args.shift();
+          const reason = args.join(' ').trim();
+          if (!/^[+-]?\d{1,9}$/.test(nStr || '') || Number(nStr) === 0 || !reason) return fail(usage);
+          // Any SQLite rowid parses (round 21); one above 2^53 - 1 is never an ECON holder (ECON holds ids as numbers).
+          if (byHolder && holderRefBeyondEcon(target)) return fail(`${clean(target)} is beyond the holder ids ECON handles (up to ${Number.MAX_SAFE_INTEGER}); nothing written`);
+          const holderId = byHolder ? liveHolderRef(Y, target) : accountHolderId(Y, pid);
+          if (!holderId) return fail(byHolder ? `no live year holder ${clean(target)}` : `no year record for account ${pid}`);
+          const who = pid ?? `holder=${holderId}`;
+          const n = Number(nStr);
+          let r;
+          // The adjust settles the holder first (round 20); a settle that fails throws and writes nothing, and a refusal
+          // rolls the settle back with it (round 21).
+          try { r = econAdjust(Y, E, holderId, what === 'silver' ? { silver: n } : { kind, qty: n }, `${actor}: ${reason}`); }
+          catch (err) { return fail(`adjust refused: the holder's settle failed, nothing written (${clean(String(err?.message || err))}); run it again`); }
+          if (r.code === 'pending_merges') return fail(PENDING_MERGES_MSG);
+          if (r.code === 'not_launched') return fail(NOT_LAUNCHED_MSG);
+          if (!r.ok) return fail(`adjust refused: ${r.code}${r.have != null ? ` (holds ${r.have})` : ''}${r.silver != null ? ` (silver ${r.silver})` : ''}`);
+          // Committed: the reads for the summary line never turn it into a failure (it would be retried).
+          let line;
+          try {
+            const st = E.stateOf(holderId);
+            line = `adjusted ${who} (holder ${holderId}): ${what === 'silver' ? `silver ${n > 0 ? '+' : ''}${n} -> ${st.silver}` : `${clean(kind)} ${n > 0 ? '+' : ''}${n}`}; invariants ${E.checkInvariants().length ? 'NOT clean (run econ report)' : 'clean'}`;
+          } catch (err) {
+            line = `adjusted ${who} (holder ${holderId}): applied; the summary could not be read (${clean(String(err?.message || err))}), run econ report`;
+          }
+          out(line);
+          // A `holder=<id>` target has no pid: the audit row leaves the key out (Neon r20 non-gating).
+          econAudit('econ_adjust', { ...(pid ? { pid } : {}), holder: holderId, what, kind, n });
+          return 0;
+        }
+        return fail('econ report | econ adjust ... | econ market readonly|on');
+      }
       default:
         out(HELP);
         return fail(`unknown command ${clean(cmd)}`);
     }
   } finally {
+    // Round 24 (Neon r23): the econ store put its transaction hooks on the YEAR store; an injected one outlives this run.
+    if (es) { try { es.detach(); } catch { /* ignore */ } }
     if (!injected) store.close();
     if (ownHunt) hs.close();
+    if (ownYear) ys.close();
   }
 }
 

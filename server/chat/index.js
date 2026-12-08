@@ -220,6 +220,8 @@ export function createChat(hub, env = process.env, opts = {}) {
   /** UNR verified on the name plate and person card (server/core/hub.js presenceJoin) */
   const verifiedFor = (conn) => !!badge && isUnrConn(conn);
   const studentHooks = [];
+  const eventHooks = [];
+  function emitEvent(ev, data) { if (!eventHooks.length) return; for (const fn of [...eventHooks]) { try { fn(ev, data); } catch {} } }
   /** the player's own status frame; sent only while STUDENT_GATE=1 (the client then shows the Visitor state) */
   function sendStudent(conn) { if (policy.gate && hub.conns.get(conn.id) === conn) send(conn, { t: 'student', gate: true, student: studentConn(conn) }); }
   /**
@@ -411,6 +413,7 @@ export function createChat(hub, env = process.env, opts = {}) {
     // the badge appears for everyone who sees this player: the rename sent the join frame again only if the name changed
     if (badge && unrChanged && (!renamed || conn.name === previousName)) hub.refreshPresence?.(conn);
     huntAccount(conn);
+    emitEvent('auth', { conn, pid: row.pid, unr: isUnrRow(row, policy), created: Number(row.created || 0) });
   }
   // the hunt module switches the connection's holder (guest bag -> account, merging the bag once; and back on sign-out)
   function huntAccount(conn) { try { hub.hunt?.onAccount?.(conn); } catch (e) { log('hunt_error', { where: 'onAccount', error: String(e && e.message).slice(0, 160) }); } }
@@ -430,6 +433,7 @@ export function createChat(hub, env = process.env, opts = {}) {
     if (badge && unrChanged) hub.refreshPresence?.(conn); // the badge goes
     huntAccount(conn);
     try { hub.onSignOut?.(conn); } catch (e) { log('profiles_error', { where: 'onSignOut', error: String(e && e.message).slice(0, 160) }); }
+    if (!conn.closing && !conn.closed) emitEvent('sign_out', { conn });
   }
   function displayNameOf(conn, fallback) {
     return typeof conn?.name === 'string' && conn.name ? conn.name : fallback;
@@ -537,6 +541,7 @@ export function createChat(hub, env = process.env, opts = {}) {
     const w = asAccount(conn, () => store.q.msgInsert.run(ts, msg.ch, a.pid, fromName, null, c.text, c.flags.join(',')));
     if (!w) return; // deleted or signed out meanwhile: nothing stored, nothing sent
     c.commit();
+    emitEvent('chat', { ch: msg.ch });
     const r = w.value;
     const out = { t: 'chat', ch: msg.ch, id: Number(r.lastInsertRowid), from: { id: conn.id, pid: a.pid, name: fromName }, text: c.text, ts };
     log('chat', { ambient: false, ch: msg.ch, id: out.id });
@@ -604,6 +609,7 @@ export function createChat(hub, env = process.env, opts = {}) {
     if (!w) return;
     if (!w.value) return err(conn, 'pm_refused', 'pm');
     c.commit();
+    emitEvent('pm', {});
     const r = w.value.r;
     const toName = profileNameOf(to, w.value.name);
     const out = { t: 'pm', id: Number(r.lastInsertRowid), from: { pid: s.account.pid, name: fromName }, to: { pid: to, name: toName }, text: c.text, ts };
@@ -785,6 +791,7 @@ export function createChat(hub, env = process.env, opts = {}) {
     if (s.account) detach(conn);
     s.token = res.token;
     attach(conn, res.row);
+    if (res.event === 'new') emitEvent('account_new', { unr: isUnrRow(res.row, policy) });
     log('signed_in', { id: conn.id, pid: res.account.pid });
     welcomeAccount(conn, res.token, { isNew: !!res.isNew });
   }
@@ -832,6 +839,7 @@ export function createChat(hub, env = process.env, opts = {}) {
       const acct = { ...pub, name: displayNameOf(c, pub.name) };
       send(c, { t: 'auth', state: 'signed_in', account: acct });
     }
+    emitEvent('unr_verified', { conn, pid });
     send(conn, { t: 'unr_verify', state: 'verified', welcomeGranted: !!res.welcomeGranted });
   }
 
@@ -1052,6 +1060,7 @@ export function createChat(hub, env = process.env, opts = {}) {
     features, whisperTargetFor, verifiedFor, isUnrConn,
     ambientLine,
     reconcileYear,
+    onEvent(fn) { eventHooks.push(fn); return () => { const i = eventHooks.indexOf(fn); if (i >= 0) eventHooks.splice(i, 1); }; },
     /** server/ambient calls this once it runs: the stream switch can turn on, features go out again */
     attachAmbient(a) {
       ambient = a || null;

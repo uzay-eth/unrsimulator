@@ -294,11 +294,17 @@ export function createFlySystem(engine, api) {
     remoteVisuals.delete(avatarObj);
   }
 
+  let cachedRemGroup = null;
+  const liveObjs = new Set();
   function updateRemoteBrooms(dt) {
     remoteFlyersScratch.length = 0;
-    const remGroup = engine.scene.getObjectByName('net-remotes');
+    if (remoteFlying.size === 0 && remoteVisuals.size === 0) return;
+    if (!cachedRemGroup || !cachedRemGroup.parent) {
+      cachedRemGroup = engine.scene.getObjectByName('net-remotes') || null;
+    }
+    const remGroup = cachedRemGroup;
     if (engine.net?.remotesHidden || (remGroup && !remGroup.visible)) return;
-    const liveObjs = new Set();
+    liveObjs.clear();
 
     if (remGroup && remoteFlying.size > 0) {
       const safeDt = Math.min(0.05, Math.max(0.001, dt || 0.016));
@@ -342,9 +348,11 @@ export function createFlySystem(engine, api) {
     }
 
     // Clean up detached, dismounted, or pool-reused remote avatars immediately
-    for (const [obj] of [...remoteVisuals]) {
-      if (!liveObjs.has(obj) || !obj.parent) {
-        detachRemoteVisual(obj);
+    if (remoteVisuals.size > 0) {
+      for (const [obj] of [...remoteVisuals]) {
+        if (!liveObjs.has(obj) || !obj.parent) {
+          detachRemoteVisual(obj);
+        }
       }
     }
   }

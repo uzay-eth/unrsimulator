@@ -25,9 +25,10 @@ import { Bucket } from '../core/ratelimit.js';
 import { bool } from '../core/config.js';
 import { loadYearCampus } from './campus.js';
 import { createClassGameEngine, isClassGamesEnabled } from './class-game.js';
-import { GUEST_TTL_MS, isNoDailyCapEnabled, openYearStore } from './store.js';
+import { lessonRegistryFor } from './lessons/index.js';
+import { GUEST_TTL_MS, isCredits120Enabled, isNoDailyCapEnabled, openYearStore } from './store.js';
 
-export { isNoDailyCapEnabled };
+export { isCredits120Enabled, isNoDailyCapEnabled };
 
 const WS_OPEN = 1;
 const MAX_FRAME = 512;
@@ -90,7 +91,10 @@ export function attachYear(hub, env = process.env, opts = {}) {
   const noDailyCapOn = opts.noDailyCap != null
     ? !!opts.noDailyCap
     : (opts.store?.noDailyCap != null ? !!opts.store.noDailyCap : isNoDailyCapEnabled(env));
-  const store = opts.store || openYearStore({ env, file: opts.dbFile, now, noDailyCap: noDailyCapOn });
+  const credits120On = opts.credits120 != null
+    ? !!opts.credits120
+    : (opts.store?.credits120 != null ? !!opts.store.credits120 : isCredits120Enabled(env));
+  const store = opts.store || openYearStore({ env, file: opts.dbFile, now, noDailyCap: noDailyCapOn, credits120: credits120On });
   const ownStore = !opts.store;
 
   const classDurationMs = (() => {
@@ -118,9 +122,11 @@ export function attachYear(hub, env = process.env, opts = {}) {
     Number.isFinite(x) && Number.isFinite(z) && Math.hypot(x - advisorX, z - advisorZ) <= radius
   );
   const classGamesOn = opts.classGames != null ? !!opts.classGames : isClassGamesEnabled(env);
+  // With ECON on, the first guest prune waits for econHooks({ store }) so guests already stale at boot reach forgetInTx.
+  const econOn = bool(env?.ECON_ENABLED, false);
   const classGame = classGamesOn
     ? createClassGameEngine({
-        registry: opts.lessonRegistry,
+        registry: opts.lessonRegistry || lessonRegistryFor({ credits120: credits120On }),
         minSubmitGapMs: opts.minSubmitGapMs,
         challengeTimeoutMs: opts.challengeTimeoutMs,
         maxWrongAttempts: opts.maxWrongAttempts,
@@ -132,6 +138,8 @@ export function attachYear(hub, env = process.env, opts = {}) {
   const holders = new Map();      // holderId -> HolderRuntime
   const ipCreates = new Map();    // capKey -> Bucket (limits guest holder creation per address)
   const botAcadCache = new Map(); // bot.id -> { key, level, banner, data }
+  const holderListeners = new Set(); // fn(conn, holderId | null, reason) after a connection's holder changes
+  let econGate = null;                // optional ECON gate: { canStart(holderId, course, conn), store: {...InTx hooks} }
   let closed = false;
   let acadSeq = 1;
   let lastDayKey = renoDayKey(now());
@@ -151,6 +159,8 @@ export function attachYear(hub, env = process.env, opts = {}) {
     blockedClientLv: 0,
     rejected: 0,
   };
+  const eventHooks = [];
+  function emitEvent(ev, data) { if (!eventHooks.length) return; for (const fn of [...eventHooks]) { try { fn(ev, data); } catch {} } }
 
   function send(conn, obj) {
     if (unusable(conn)) return false;
@@ -289,6 +299,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
               : 0,
           }
         : {}),
+      ...(credits120On ? { credits120: true } : {}),
       classesCount: s.classesCount,
       metres: s.metres,
       minutes: s.minutes,
@@ -328,8 +339,11 @@ export function attachYear(hub, env = process.env, opts = {}) {
     }
   }
 
-  /** Sync holder's latest SQLite state to ALL live tabs of this holder and update hub level & nearby viewers. */
-  function syncHolder(rt, reason = null) {
+  /**
+   * Sync holder's latest SQLite state to ALL live tabs of this holder and update hub level & nearby viewers.
+   * `accept` (ECON, optional): a per-connection filter; a tab it refuses gets nothing now (YEAR's own callers pass none).
+   */
+  function syncHolder(rt, reason = null, accept = null) {
     if (!rt) return;
     const prevLevel = rt.state?.level ?? 1;
     const prevDept = rt.state?.department ?? null;
@@ -343,6 +357,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
     const extra = reason ? { reason } : {};
     for (const c of rt.conns) {
       if (unusable(c)) continue;
+      if (accept && !accept(c)) continue;
       const oldConnLv = c.level;
       c.level = next.level;
       send(c, publicState(rt, extra, c));
@@ -384,6 +399,22 @@ export function attachYear(hub, env = process.env, opts = {}) {
     }
   }
 
+  /**
+   * Tell onHolderChange listeners when this connection's holder differs from the last one they were told about.
+   * `force` re-announces an unchanged holder (used once per connection after a committed guest merge).
+   */
+  function notifyHolder(st, reason, { force = false } = {}) {
+    if (!holderListeners.size) return; // ECON off: no listener, nothing happens
+    const id = st.holder?.id ?? null;
+    if (id === st.notifiedHolderId && !force) return;
+    st.notifiedHolderId = id;
+    for (const fn of [...holderListeners]) {
+      try { fn(st.conn, id, reason); } catch (err) {
+        hub.log?.('year_holder_listener_err', { id: st.conn?.id, err: String(err?.message || err) });
+      }
+    }
+  }
+
   function attachHolder(st, holderRow, issuedToken = null, reason = null) {
     if (!holderRow || holderRow.retired) return false;
     const extra = {};
@@ -414,6 +445,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
       hub.broadcast({ t: 'lv', id: st.conn.id, level: st.conn.level }, (other) => other !== st.conn && other.known?.has(st.conn.id));
     }
     send(st.conn, publicState(rt, extra, st.conn));
+    notifyHolder(st, reason || 'attach');
     return true;
   }
 
@@ -446,7 +478,9 @@ export function attachYear(hub, env = process.env, opts = {}) {
     }
     const plain = randomBytes(18).toString('base64url');
     const created = store.createGuest(sha256(plain));
-    return attachHolder(st, created, plain, reason);
+    const ok = attachHolder(st, created, plain, reason);
+    if (ok && reason !== 'signed_out' && reason !== 'account_deleted') emitEvent('guest_save_new', { conn: st.conn, holderId: created.id });
+    return ok;
   }
 
   /** Atomically merge a guest holder into an account, re-bind/unstrand any live guest tabs, and sync all account tabs. */
@@ -482,6 +516,12 @@ export function attachYear(hub, env = process.env, opts = {}) {
       acctRt.knownDeeds = store.knownDeeds(acctRow.id);
       if (merged?.completedCourses?.length) notifyCompletedCourses(acctRt, merged.completedCourses);
       syncHolder(acctRt, 'account_merged');
+      // ECON (onHolderChange listeners only; nothing happens with none): every tab of the account hears once that the
+      // merge committed, so ECON re-reads the account's looks and state.
+      if (merged?.merged) for (const c of [...acctRt.conns]) {
+        const cst = states.get(c.id);
+        if (cst && cst.holder === acctRt) notifyHolder(cst, 'account_merged', { force: true });
+      }
     }
     return merged;
   }
@@ -502,7 +542,9 @@ export function attachYear(hub, env = process.env, opts = {}) {
     if (typeof rawToken === 'string' && TOKEN_RE.test(rawToken)) {
       const g = store.guest(sha256(rawToken));
       if (g && !g.retired) {
-        return attachHolder(st, g);
+        const ok = attachHolder(st, g);
+        if (ok) emitEvent('guest_holder_attached', { conn: st.conn, holderId: g.id, created: Number(g.created || 0) });
+        return ok;
       }
       return createFreshGuest(st, t, { reason: 'guest_replaced' });
     }
@@ -616,6 +658,21 @@ export function attachYear(hub, env = process.env, opts = {}) {
     return false;
   }
 
+  /**
+   * On-foot place test shared by place quests and ECON study tasks (api.footCheck) so the two can never drift:
+   * live, grounded, not flying, >= WALK_AFTER_TP_M walked since the last teleport, and at the place.
+   */
+  function footCheckSt(st, place, r) {
+    if (!st?.holder) return { ok: false, code: 'no_holder' };
+    if (syncTeleportState(st) || !st.conn.ready || !isGrounded(st.conn) || isFlying(st.conn) || st.sinceTp < WALK_AFTER_TP_M) {
+      return { ok: false, code: 'must_walk' };
+    }
+    if (!campus.isAtPlace(place, r, st.conn.pos.x, st.conn.pos.z, PLACE_PAD_M)) {
+      return { ok: false, code: 'not_at_place' };
+    }
+    return { ok: true };
+  }
+
   function onYearQuest(st, msg, t) {
     if (!st.actBucket.take(t) || !st.holder) { stats.rejected++; return; }
     if (refuseStudy(st)) return;
@@ -641,30 +698,33 @@ export function attachYear(hub, env = process.env, opts = {}) {
       if (res.granted) {
         st.holder.knownDeeds.add(key);
         stats.quests++;
+        emitEvent('quest_deed', {});
         send(st.conn, { t: 'year_reward', kind: 'quest', id: q.id, title: q.title, xp: res.xp, credits: 0 });
         syncHolder(st.holder, 'quest');
       }
       return;
     }
 
-    if (syncTeleportState(st) || !st.conn.ready || !isGrounded(st.conn) || isFlying(st.conn) || st.sinceTp < WALK_AFTER_TP_M) {
+    const foot = footCheckSt(st, q.place, q.r);
+    if (!foot.ok) {
       stats.rejected++;
-      send(st.conn, { t: 'year_err', code: 'must_walk_to_quest', id: q.id });
-      return;
-    }
-    if (!campus.isAtPlace(q.place, q.r, st.conn.pos.x, st.conn.pos.z, PLACE_PAD_M)) {
-      stats.rejected++;
-      send(st.conn, { t: 'year_err', code: 'not_at_place', id: q.id, place: q.place });
+      send(st.conn, foot.code === 'not_at_place'
+        ? { t: 'year_err', code: 'not_at_place', id: q.id, place: q.place }
+        : { t: 'year_err', code: 'must_walk_to_quest', id: q.id });
       return;
     }
     st.holder.lastActiveAt = t;
     const credits = q.classLinked ? q.credits : 0;
-    const res = store.grantDeed(st.holder.id, key, q.xp, credits, t);
+    // With ECON's hooks installed, the deed and the course completions it unlocks commit in one transaction (a course
+    // reward that cannot be written rolls the deed back, spec 10.1); without them, main's two steps exactly.
+    const atomic = !!econGate;
+    const res = store.grantDeed(st.holder.id, key, q.xp, credits, t, ...(atomic ? [{ completeCourses: true }] : []));
     if (res.granted) {
       st.holder.knownDeeds.add(key);
       stats.quests++;
+      emitEvent('quest_deed', {});
       send(st.conn, { t: 'year_reward', kind: 'quest', id: q.id, title: q.title, xp: res.xp, credits });
-      const chk = store.checkCourseCompletions(st.holder.id, t);
+      const chk = atomic ? { completedCourses: res.completedCourses || [] } : store.checkCourseCompletions(st.holder.id, t);
       if (chk.completedCourses.length) notifyCompletedCourses(st.holder, chk.completedCourses);
       syncHolder(st.holder, 'quest');
     }
@@ -707,6 +767,15 @@ export function attachYear(hub, env = process.env, opts = {}) {
       return;
     }
     const course = check.course;
+    if (econGate && typeof econGate.canStart === 'function') {
+      // ECON book gate (timer and mini-game flows alike): refuse before any challenge is issued or class starts.
+      const gate = econGate.canStart(rt.id, course, st.conn);
+      if (!gate || !gate.ok) {
+        stats.rejected++;
+        send(st.conn, { t: 'year_err', code: gate?.code || 'internal', deptId: course.deptId, courseId: course.id });
+        return;
+      }
+    }
     rt.lastActiveAt = t;
     if (classGame && msg.gameCapable !== false) {
       const sessionNum = (check.sessionsDone || 0) + 1;
@@ -719,6 +788,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
           return;
         }
         stats.classesStarted++;
+        emitEvent('class_start', {});
         rt.activeClass = issued.activeClass;
         stats.classGamesStarted++;
         for (const c of rt.conns) {
@@ -749,6 +819,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
         return;
       }
       stats.classesCompleted++;
+      emitEvent('class_start', {}); emitEvent('class_finish', {});
       for (const c of rt.conns) {
         send(c, {
           t: 'year_class',
@@ -775,6 +846,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
       endsAt: t + classDurationMs,
       connId: st.conn.id,
     };
+    emitEvent('class_start', {});
     for (const c of rt.conns) {
       send(c, {
         t: 'year_class',
@@ -840,10 +912,12 @@ export function attachYear(hub, env = process.env, opts = {}) {
 
     if (res.completed) {
       rt.activeClass = null;
-      const done = store.recordCourseSession(rt.id, ac.courseId, classCooldownMs, t);
+      const done = recordClassOrCancel(rt, ac, t, 'game');
+      if (!done) { send(st.conn, { t: 'year_err', code: 'internal' }); return; }
       if (done.ok) {
         stats.classesCompleted++;
         stats.classGamesPassed++;
+        emitEvent('class_finish', {});
         send(st.conn, {
           t: 'year_class_feedback',
           ...res,
@@ -874,6 +948,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
         notifyCompletedCourses(rt, done.completedCourses);
         syncHolder(rt, 'class');
       } else {
+        if (done.code === 'needs_pass') send(st.conn, { t: 'year_err', code: done.code, deptId: done.deptId, courseId: done.courseId });
         send(st.conn, { t: 'year_class_feedback', ...res, sessionGranted: false, code: done.code });
         for (const c of rt.conns) send(c, { t: 'year_class', state: 'cancelled', mode: 'game', deptId: ac.deptId, reason: done.code });
         syncHolder(rt);
@@ -1024,6 +1099,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
     if (!st || st.conn !== conn) return;
     detachConn(st);
     states.delete(conn.id);
+    notifyHolder(st, 'close'); // (conn, null, 'close') once, only if listeners had been told about a holder
   }
 
   function onJoin(conn) {
@@ -1034,6 +1110,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
       conn,
       holder: null,
       boundPid: conn.account?.pid || null,
+      notifiedHolderId: null,
       helloBucket: new Bucket(1, 4, t),
       actBucket: new Bucket(2, 8, t),
       lastPos: null,
@@ -1073,6 +1150,9 @@ export function attachYear(hub, env = process.env, opts = {}) {
     }
     if (noDailyCapOn) {
       cfgMsg.noDailyCap = true;
+    }
+    if (credits120On) {
+      cfgMsg.credits120 = true;
     }
     if (classGame) {
       cfgMsg.classGames = true;
@@ -1223,6 +1303,23 @@ export function attachYear(hub, env = process.env, opts = {}) {
     }
   }
 
+  /**
+   * recordCourseSession for a finished class. With ECON's hooks installed, a hook that throws (spec 10.1: the session
+   * rolled back) ends the class for its tabs with year_class cancelled (reason internal) and returns null; with no
+   * ECON hook, YEAR's own failure propagates exactly as before.
+   */
+  function recordClassOrCancel(rt, ac, t, mode) {
+    try {
+      return store.recordCourseSession(rt.id, ac.courseId, classCooldownMs, t);
+    } catch (err) {
+      if (!econGate) throw err;
+      hub.log?.('year_class_err', { holder: rt.id, course: ac.courseId, err: String(err?.message || err) });
+      for (const c of rt.conns) send(c, { t: 'year_class', state: 'cancelled', mode: mode || undefined, deptId: ac.deptId, reason: 'internal' });
+      syncHolder(rt);
+      return null;
+    }
+  }
+
   function stepClasses(t) {
     for (const rt of holders.values()) {
       const ac = rt.activeClass;
@@ -1250,9 +1347,11 @@ export function attachYear(hub, env = process.env, opts = {}) {
       }
       if (t >= ac.endsAt) {
         rt.activeClass = null;
-        const done = store.recordCourseSession(rt.id, ac.courseId, classCooldownMs, t);
+        const done = recordClassOrCancel(rt, ac, t);
+        if (!done) continue;
         if (done.ok) {
           stats.classesCompleted++;
+          emitEvent('class_finish', {});
           for (const c of rt.conns) {
             send(c, {
               t: 'year_class',
@@ -1270,6 +1369,8 @@ export function attachYear(hub, env = process.env, opts = {}) {
           notifyCompletedCourses(rt, done.completedCourses);
           syncHolder(rt, 'class');
         } else {
+          // ECON refused at grading time: tell the class's tab why, with the course and its department.
+          if (done.code === 'needs_pass') send(conn, { t: 'year_err', code: done.code, deptId: done.deptId, courseId: done.courseId });
           for (const c of rt.conns) send(c, { t: 'year_class', state: 'cancelled', deptId: ac.deptId, reason: done.code });
           syncHolder(rt);
         }
@@ -1327,10 +1428,24 @@ export function attachYear(hub, env = process.env, opts = {}) {
   }
 
   // Prune stale guest rows (>GUEST_TTL_MS = 60 days) at startup and hourly on an unref'd timer so year.sqlite stays bounded.
-  try { store.pruneGuests(now() - GUEST_TTL_MS); } catch {}
+  // With ECON_ENABLED=1 the start-up prune is owed until a prune commits (round 25, L1): ECON runs it after its attach's
+  // final commit (api.pruneNow), or econHooks(null) runs it when ECON did not attach (boot.js), as main does at start.
+  let startupPruneOwed = econOn;
+  if (!econOn) {
+    try { store.pruneGuests(now() - GUEST_TTL_MS); } catch {}
+  }
+  /** One guest prune in its own transaction; clears the owed start-up prune only once it committed. -> committed */
+  function pruneNow() {
+    try { store.pruneGuests(now() - GUEST_TTL_MS); } catch (err) {
+      hub.log?.('year_prune_err', { err: String(err?.message || err) }); // still owed; the hourly prune retries
+      return false;
+    }
+    startupPruneOwed = false;
+    return true;
+  }
   const pruneTimer = setInterval(() => {
     if (closed) return;
-    try { store.pruneGuests(now() - GUEST_TTL_MS); } catch {}
+    try { store.pruneGuests(now() - GUEST_TTL_MS); startupPruneOwed = false; } catch {}
   }, PRUNE_EVERY_MS);
   pruneTimer.unref?.();
 
@@ -1351,6 +1466,9 @@ export function attachYear(hub, env = process.env, opts = {}) {
   if (noDailyCapOn) {
     loadedLog.noDailyCap = true;
   }
+  if (credits120On) {
+    loadedLog.credits120 = true;
+  }
   if (classGamesOn) {
     loadedLog.classGames = true;
     loadedLog.lessonCourses = classGame ? classGame.lessonCourseIds().length : 0;
@@ -1364,11 +1482,81 @@ export function attachYear(hub, env = process.env, opts = {}) {
     advisorOn,
     advisorPos: advisorOn ? { x: advisorX, z: advisorZ } : null,
     noDailyCapOn,
+    credits120On,
     classCooldownMs,
     classGamesOn,
     classGame,
     botAcademic,
+    onEvent(fn) { eventHooks.push(fn); return () => { const i = eventHooks.indexOf(fn); if (i >= 0) eventHooks.splice(i, 1); }; },
     holderOf(connId) { return states.get(connId)?.holder?.state || null; },
+    /**
+     * Register the optional ECON gate, or clear everything with null.
+     * - `gate.canStart(holderId, course, conn) -> { ok, code }` is asked in year_class_start after YEAR's own checks
+     *   (timer and CLASS game mode); a missing/falsy result refuses with code 'internal'.
+     * - `gate.store` holds the in-transaction store hooks (useInTx, onCourseCompletedInTx, onDeclaredInTx, mergeInTx,
+     *   forgetInTx; see store.setEconHooks). The store hooks are replaced only when `gate` is null (cleared) or has a
+     *   `store` key (`store: null` clears them); a gate without a `store` key leaves the current store hooks as they are.
+     * - Installing hooks does nothing else (round 25, L1): no prune, no write. ECON runs the guest prune through
+     *   api.pruneNow() after its attach's final commit, so a stale guest goes through forgetInTx only once ECON is on.
+     * - econHooks(null) also runs the start-up prune still owed under ECON_ENABLED=1 (boot.js, when ECON did not attach:
+     *   off, held or refused), as main does at start. `{ prune: false }` (ECON's own undo and close) only clears.
+     */
+    econHooks(gate, { prune = true } = {}) {
+      econGate = gate && typeof gate === 'object' ? gate : null;
+      if (!econGate || 'store' in econGate) store.setEconHooks(econGate?.store || null);
+      if (!econGate && prune && startupPruneOwed) pruneNow();
+    },
+    /** Run YEAR's guest prune now, in its own transaction (ECON calls it after its attach committed). -> committed */
+    pruneNow: () => (closed ? false : pruneNow()),
+    /** Tests: the start-up prune deferred by ECON_ENABLED=1 has not committed yet. */
+    get startupPruneOwed() { return startupPruneOwed; },
+    /** On-foot place test of place quests: { ok: true } | { ok: false, code: 'must_walk' | 'not_at_place' | 'no_holder' }. */
+    footCheck(conn, place, r) {
+      const st = conn ? states.get(conn.id) : null;
+      if (!st || st.conn !== conn) return { ok: false, code: 'no_holder' };
+      return footCheckSt(st, place, r);
+    },
+    /** YEAR holder id of a live connection, or null. */
+    holderIdOf(conn) {
+      const st = conn ? states.get(conn.id) : null;
+      if (!st || st.conn !== conn) return null;
+      return st.holder?.id ?? null;
+    },
+    /** Live connections currently attached to this holder (all tabs). */
+    connsOfHolder(holderId) {
+      const rt = holders.get(holderId);
+      return rt ? [...rt.conns].filter((c) => !unusable(c)) : [];
+    },
+    /** fn(conn, holderId | null, reason) after a connection's holder is attached or changes. Returns an unsubscribe function. */
+    onHolderChange(fn) {
+      if (typeof fn !== 'function') return () => {};
+      holderListeners.add(fn);
+      return () => { holderListeners.delete(fn); };
+    },
+    holderCreatedAt(holderId) { return store.holderCreatedAt(holderId); },
+    /**
+     * The class running for this holder right now, or null: `{ courseId, startedAt }` for a timer class or a CLASS
+     * mini-game on any of the holder's connections (YEAR allows one at a time per holder).
+     */
+    activeClassOf(holderId) {
+      const ac = holders.get(holderId)?.activeClass;
+      return ac ? { courseId: ac.courseId, startedAt: ac.startedAt } : null;
+    },
+    /**
+     * Re-read the holder's YEAR state and push it (year_state with `reason`, plus the level frame when it changed) to
+     * every live connection on that holder now, e.g. after ECON wrote a deed. Returns false (no-op) for a holder with
+     * no live connection. `accept(conn)` (optional) skips a connection it refuses (ECON: a tab whose sign-in, sign-out
+     * or switch YEAR has not applied yet).
+     */
+    syncHolder(holderId, reason = null, accept = null) {
+      const rt = holders.get(holderId);
+      if (!rt) return false;
+      rt.knownDeeds = store.knownDeeds(rt.id);
+      syncHolder(rt, typeof reason === 'string' && reason ? reason.slice(0, 32) : null, typeof accept === 'function' ? accept : null);
+      return true;
+    },
+    /** Diagnostics: number of registered onHolderChange listeners (0 after close()). */
+    get holderListenerCount() { return holderListeners.size; },
     /** Account deletion hook for server/chat dropDeleted(). */
     forget(pid) {
       const ok = store.forgetAccount(pid);
@@ -1398,6 +1586,10 @@ export function attachYear(hub, env = process.env, opts = {}) {
       unTick();
       states.clear();
       holders.clear();
+      holderListeners.clear();
+      econGate = null;
+      store.setEconHooks(null);
+      store.setTxHooks?.(null); // round 23 (Neon r22): ECON's transaction hooks too
       ipCreates.clear();
       botAcadCache.clear();
       if (ownStore) store.close();

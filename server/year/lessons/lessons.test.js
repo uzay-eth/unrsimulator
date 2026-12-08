@@ -2,13 +2,16 @@
 // source citations, multi-type variety, safe SVG primitives, and mathematical simulation solvability.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LESSONS } from './index.js';
-import { COURSES, SESSIONS_PER_COURSE } from '../../../shared/academics.js';
+import { LESSONS, LESSONS_BASE } from './index.js';
+import { BASE_COURSES, COURSES, DEFAULT_CREDITS_120, SESSIONS_PER_COURSE } from '../../../shared/academics.js';
 
 test('all 36 UNR courses (144 lessons) are registered with unique titles and pass strict validation', () => {
+  const baseIds = LESSONS_BASE.listLessonCourseIds();
+  assert.equal(baseIds.length, BASE_COURSES.length);
+  assert.equal(BASE_COURSES.length, 36);
   const courseIds = LESSONS.listLessonCourseIds();
   assert.equal(courseIds.length, COURSES.length, `expected all ${COURSES.length} catalog courses, got ${courseIds.length}`);
-  assert.equal(COURSES.length, 36);
+  assert.equal(COURSES.length, DEFAULT_CREDITS_120 ? 56 : 36);
   const errors = LESSONS.validateAll();
   assert.deepEqual(errors, [], `Lesson validation errors:\n${errors.join('\n')}`);
   assert.equal(LESSONS.count, COURSES.length * SESSIONS_PER_COURSE);
@@ -27,5 +30,5 @@ test('all 36 UNR courses (144 lessons) are registered with unique titles and pas
       titles.add(normTitle);
     }
   }
-  assert.equal(titles.size, 144);
+  assert.equal(titles.size, COURSES.length * SESSIONS_PER_COURSE);
 });

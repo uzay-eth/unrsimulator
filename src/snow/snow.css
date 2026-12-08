@@ -28,10 +28,9 @@
   gap: 6px;
   padding: 5px 10px;
   border-radius: 999px;
-  background: rgba(8, 22, 42, .80);
+  background: var(--panel-bg, rgba(11, 18, 30, .90));
   border: 1px solid rgba(176, 224, 255, .44);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, .32);
-  backdrop-filter: blur(8px);
+  box-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
 }
 .unr-ui .snow-carry-ball {
   width: 12px;

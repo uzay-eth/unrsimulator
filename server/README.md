@@ -43,7 +43,7 @@ must be in `ALLOWED_ORIGINS`.
 | `AMBIENT_WARM` | `1` | at start-up (before listening) the campus is filled to 80-95 % of the hour's number, as after a restart |
 | `AMBIENT_BROOM` | `1` | simulated students also fly brooms across campus when `BROOM_ENABLED=1` (0 keeps simulated students on foot) |
 | `AMBIENT_CHAT`, `AMBIENT_WEATHER` | `1` | the chat stream and the server's weather reading (A2, `server/ambient/`) |
-| `STATS_ENABLED` | `0` | `1` = `GET /stats` (tick timings, message and byte counters; `?reset=1` clears them, honoured only from a loopback client IP). For the load test |
+| `STATS_ENABLED` | `0` | `1` = owner-only daily aggregate counts per Reno day (`America/Los_Angeles`) stored in `DATA_DIR/stats.sqlite` (400-day retention, no IPs/emails/names/chat content) with hourly `DATA_DIR/stats/latest.json` snapshots and `node server/admin/cli.js stats [--days N] [--json]`, plus the existing `GET /stats` load-test metrics endpoint (`?reset=1` loopback-only; not proxied by nginx) |
 | `QUIET` | `0` | `1` = log only warnings, errors, kicks and refusals |
 | `ALLOW_PUBLIC_BIND` | `0` | escape hatch for a future real deployment; not for this job |
 | `HUNT_ENABLED` | `1` | the hunt (server/hunt): `0` keeps bags and looks but sends no finds and answers picks `off` |

@@ -8,12 +8,17 @@ import { join } from 'node:path';
 import { dataDir, ensureDataDir } from '../chat/store.js';
 import { bool } from '../core/config.js';
 import {
-  COURSES, DECLARE_MIN_LEVEL, MAX_CREDITS, MAX_DAILY_SESSIONS, SESSIONS_PER_COURSE,
-  courseById, coursesForDepartment, levelOfXp, renoDayKey, standingForCredits, totalXpForLevel, validDepartmentId,
+  BASE_MAX_CREDITS, DECLARE_MIN_LEVEL, MAX_CREDITS_120, MAX_DAILY_SESSIONS,
+  courseById, coursesForCatalog, coursesForDepartment, levelOfXp, renoDayKey,
+  selectNextDepartmentCourse, standingForCredits, totalXpForLevel, validDepartmentId,
 } from '../../shared/academics.js';
 
 export function isNoDailyCapEnabled(env = process.env) {
   return bool(env?.NO_DAILY_CAP, false);
+}
+
+export function isCredits120Enabled(env = process.env) {
+  return bool(env?.CREDITS_120, false);
 }
 
 export const GUEST_TTL_MS = 60 * 86400000;
@@ -117,10 +122,17 @@ const MIGRATIONS = [
   `,
 ];
 
+// Thrown inside tx() when ECON's useInTx refuses a session, so anything written in that transaction rolls back.
+class EconNeedsPass extends Error {}
+
 const clampInt = (n, max) => (Number.isFinite(Number(n)) && Number(n) > 0 ? Math.min(max, Math.floor(Number(n))) : 0);
 
-export function openYearStore({ env = process.env, file, now = Date.now, noDailyCap } = {}) {
+export function openYearStore({ env = process.env, file, now = Date.now, noDailyCap, credits120 } = {}) {
   const noDailyCapOn = noDailyCap != null ? !!noDailyCap : isNoDailyCapEnabled(env);
+  const credits120On = credits120 != null ? !!credits120 : isCredits120Enabled(env);
+  const catalogOpts = { credits120: credits120On };
+  const catalogCourses = coursesForCatalog(catalogOpts);
+  const maxCredits = credits120On ? MAX_CREDITS_120 : BASE_MAX_CREDITS;
   const dir = dataDir(env);
   const dbPath = file ?? join(dir, 'year.sqlite');
   if (dbPath !== ':memory:') {
@@ -182,21 +194,45 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
   P('compXpSum', 'SELECT COALESCE(SUM(xp), 0) AS s FROM course_completions WHERE holder = ?');
   P('addProgress', `UPDATE holders SET
     total_xp = MIN(${MAX_TOTAL_XP}, total_xp + ?),
-    credits = MIN(${MAX_CREDITS}, credits + ?),
+    credits = MIN(${maxCredits}, credits + ?),
     metres = metres + ?,
     minutes = minutes + ?,
     last_seen = ?
     WHERE id = ? AND merged_into IS NULL`);
   P('setDept', 'UPDATE holders SET department = ?, last_seen = ? WHERE id = ? AND merged_into IS NULL');
 
+  // Optional ECON hooks (server/econ). Every hook runs INSIDE the YEAR transaction that is already open: a hook must
+  // never call tx() (BEGIN IMMEDIATE cannot nest) nor any store method that opens one (grantDeed, addFlow, ...).
+  // A hook that throws rolls the whole YEAR transaction back. With no hooks set, YEAR behaves exactly as before.
+  let econ = null;
+  // Optional ECON transaction hooks (round 22, H1): beforeCommit() runs inside every tx() after its body, as its last
+  // statement before COMMIT (a throw rolls the whole transaction back); afterRollback() runs after a ROLLBACK;
+  // afterCommit() (round 23) runs after the COMMIT and never fails the transaction. With none set, tx() is exactly as
+  // before.
+  let txHooks = null;
+
   function tx(fn) {
     db.exec('BEGIN IMMEDIATE');
+    let r;
     try {
-      const r = fn();
+      r = fn();
+      if (txHooks) txHooks.beforeCommit?.();
       db.exec('COMMIT');
-      return r;
     } catch (e) {
       try { db.exec('ROLLBACK'); } catch {}
+      if (txHooks) { try { txHooks.afterRollback?.(); } catch {} }
+      throw e;
+    }
+    if (txHooks) { try { txHooks.afterCommit?.(); } catch {} }
+    return r;
+  }
+
+  /** tx() that maps an EconNeedsPass thrown inside it (after the rollback) to onRefused(). */
+  function txRefusable(fn, onRefused) {
+    try {
+      return tx(fn);
+    } catch (e) {
+      if (e instanceof EconNeedsPass) return onRefused();
       throw e;
     }
   }
@@ -208,24 +244,31 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
   function checkCourseCompletionsInTx(holderId, at, { capXp = true, xpCap = MAX_UNDECLARED_XP } = {}) {
     const completed = [];
     const doneSet = new Set(q.compAll.all(holderId).map((r) => r.course_id));
-    for (const c of COURSES) {
-      if (doneSet.has(c.id)) continue;
-      if (c.prereq && !doneSet.has(c.prereq)) continue;
-      const n = Number(q.sessForCourse.get(holderId, c.id)?.n || 0);
-      if (n < c.sessionsRequired) continue;
-      if (!q.deedHas.get(holderId, 'q:' + c.questId)) continue;
-      const xp = capXp ? payableXp(q.holder.get(holderId), c.completionXp, xpCap) : c.completionXp;
-      const ins = q.compAdd.run(holderId, c.id, c.deptId, xp, c.credits, at);
-      if (Number(ins.changes) === 1) {
-        q.addProgress.run(xp, c.credits, 0, 0, at, holderId);
-        doneSet.add(c.id);
-        completed.push({
-          courseId: c.id,
-          deptId: c.deptId,
-          title: c.title,
-          xp,
-          credits: c.credits,
-        });
+    let progressed = true;
+    while (progressed) {
+      progressed = false;
+      for (const c of catalogCourses) {
+        if (doneSet.has(c.id)) continue;
+        if (c.prereq && !doneSet.has(c.prereq)) continue;
+        const n = Number(q.sessForCourse.get(holderId, c.id)?.n || 0);
+        if (n < c.sessionsRequired) continue;
+        if (!q.deedHas.get(holderId, 'q:' + c.questId)) continue;
+        const xp = capXp ? payableXp(q.holder.get(holderId), c.completionXp, xpCap) : c.completionXp;
+        const ins = q.compAdd.run(holderId, c.id, c.deptId, xp, c.credits, at);
+        if (Number(ins.changes) === 1) {
+          q.addProgress.run(xp, c.credits, 0, 0, at, holderId);
+          econ?.onCourseCompletedInTx?.(holderId, c, at);
+          doneSet.add(c.id);
+          progressed = true;
+          completed.push({
+            courseId: c.id,
+            deptId: c.deptId,
+            ...(c.code ? { code: c.code } : {}),
+            title: c.title,
+            xp,
+            credits: c.credits,
+          });
+        }
       }
     }
     return completed;
@@ -286,6 +329,8 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
       todaySessions,
       maxDailySessions: noDailyCapOn ? null : MAX_DAILY_SESSIONS,
       noDailyCap: noDailyCapOn,
+      credits120: credits120On,
+      coursesTotal: catalogCourses.length,
       lastSessionAt,
       classesCount,
       metres: Math.round(Number(row.metres || 0)),
@@ -297,7 +342,33 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
     db,
     path: dbPath,
     noDailyCap: noDailyCapOn,
+    credits120: credits120On,
     tx,
+
+    /** Register (or clear with null) the optional ECON in-transaction hooks; see the comment above tx(). */
+    setEconHooks(hooks) {
+      econ = hooks && typeof hooks === 'object' ? hooks : null;
+    },
+
+    /**
+     * Register (or clear with null) ECON's transaction hooks (round 22, H1; see tx()): { beforeCommit, afterRollback,
+     * afterCommit }.
+     * Returns a function that clears them only while they are still the registered ones.
+     */
+    setTxHooks(hooks) {
+      const h = hooks && typeof hooks === 'object' ? hooks : null;
+      txHooks = h;
+      return () => { if (txHooks === h) txHooks = null; };
+    },
+
+    /** True while transaction hooks are registered (an attached ECON's); the admin CLI leaves such a store alone. */
+    hasTxHooks() { return txHooks !== null; },
+
+    /** holders.created (ms) for any holder row, or null when the row does not exist. */
+    holderCreatedAt(holderId) {
+      const row = q.holder.get(holderId);
+      return row ? Number(row.created) : null;
+    },
 
     account(pid) {
       return tx(() => {
@@ -345,13 +416,17 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
       return set;
     },
 
-    /** Grant a unique one-time deed atomically. Never double-counts across tabs or retries. */
-    grantDeed(holderId, deedKey, xp = 0, credits = 0, at = now()) {
+    /**
+     * Grant a unique one-time deed atomically. Never double-counts across tabs or retries.
+     * `completeCourses: true` (place quests) also completes any course the deed unlocks in the SAME transaction, so a
+     * failing completion (e.g. a throwing ECON hook) rolls the deed back and the quest can be claimed again.
+     */
+    grantDeed(holderId, deedKey, xp = 0, credits = 0, at = now(), { completeCourses = false } = {}) {
       if (typeof deedKey !== 'string' || !deedKey || deedKey.length > MAX_DEED_KEY) {
         return { granted: false, state: null };
       }
       const dxp = clampInt(xp, 5000);
-      const dcr = clampInt(credits, MAX_CREDITS);
+      const dcr = clampInt(credits, maxCredits);
       return tx(() => {
         const row = q.holder.get(holderId);
         if (!row || row.merged_into != null) return { granted: false, retired: true, state: null };
@@ -359,8 +434,33 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
         const res = q.deedAdd.run(holderId, deedKey, pxp, dcr, at);
         if (Number(res.changes) !== 1) return { granted: false, state: null };
         q.addProgress.run(pxp, dcr, 0, 0, at, holderId);
+        if (completeCourses) {
+          const completedCourses = checkCourseCompletionsInTx(holderId, at);
+          return { granted: true, xp: pxp, credits: dcr, capped: pxp < dxp, completedCourses, state: buildState(q.holder.get(holderId)) };
+        }
         return { granted: true, xp: pxp, credits: dcr, capped: pxp < dxp, state: buildState(q.holder.get(holderId)) };
       });
+    },
+
+    /**
+     * grantDeed for a caller that already holds this store's transaction (ECON's paid task claim: the deed commits or
+     * rolls back with the claim). The same rules as grantDeed (key check, clamps, payable XP, once per key, a retired
+     * holder refused), but no tx() of its own and no course completion. Throws outside a transaction.
+     */
+    grantDeedInTx(holderId, deedKey, xp = 0, credits = 0, at = now()) {
+      if (!db.isTransaction) throw new Error('year.grantDeedInTx must run inside a transaction');
+      if (typeof deedKey !== 'string' || !deedKey || deedKey.length > MAX_DEED_KEY) {
+        return { granted: false, state: null };
+      }
+      const dxp = clampInt(xp, 5000);
+      const dcr = clampInt(credits, maxCredits);
+      const row = q.holder.get(holderId);
+      if (!row || row.merged_into != null) return { granted: false, retired: true, state: null };
+      const pxp = payableXp(row, dxp);
+      const res = q.deedAdd.run(holderId, deedKey, pxp, dcr, at);
+      if (Number(res.changes) !== 1) return { granted: false, state: null };
+      q.addProgress.run(pxp, dcr, 0, 0, at, holderId);
+      return { granted: true, xp: pxp, credits: dcr, capped: pxp < dxp, state: buildState(q.holder.get(holderId)) };
     },
 
     /** Add server-measured walking/active-minute flow XP (never credits). */
@@ -385,10 +485,22 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
       const row = q.holder.get(holderId);
       if (!row || row.merged_into != null) return { ok: false, code: 'retired' };
       const dayKey = renoDayKey(at);
-      const list = coursesForDepartment(dept);
+      const list = coursesForDepartment(dept, catalogOpts);
       const doneSet = new Set(q.compAll.all(holderId).map((r) => r.course_id));
-      const next = list.find((c) => !doneSet.has(c.id)) || null;
+      let preferredCourseId = null;
+      if (typeof econ?.enrolledCourseForDept === 'function') {
+        try { preferredCourseId = econ.enrolledCourseForDept(holderId, dept) || null; } catch { preferredCourseId = null; }
+      }
+      const next = selectNextDepartmentCourse(
+        list,
+        doneSet,
+        (cid) => Number(q.sessForCourse.get(holderId, cid)?.n || 0),
+        preferredCourseId,
+      );
       if (!next) return { ok: false, code: 'dept_courses_complete', deptId: dept };
+      if (next.prereq && !doneSet.has(next.prereq)) {
+        return { ok: false, code: 'prereq_required', deptId: dept, courseId: next.id, prereq: next.prereq };
+      }
       const sessionsDone = Number(q.sessForCourse.get(holderId, next.id)?.n || 0);
       if (sessionsDone >= next.sessionsRequired) {
         return { ok: false, code: 'needs_course_quest', deptId: dept, courseId: next.id, questId: next.questId };
@@ -419,11 +531,11 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
      * Automatically completes the course (+3 credits, +60 XP ONCE) if sessionsRequired AND linked quest are both met.
      */
     recordCourseSession(holderId, courseId, cooldownMs, at = now()) {
-      const course = courseById(courseId);
+      const course = courseById(courseId, catalogOpts);
       if (!course) return { ok: false, code: 'invalid_course' };
       const cd = Math.max(0, Number(cooldownMs) || 0);
       const dayKey = renoDayKey(at);
-      return tx(() => {
+      return txRefusable(() => {
         const row = q.holder.get(holderId);
         if (!row || row.merged_into != null) return { ok: false, code: 'retired' };
         if (q.compHas.get(holderId, course.id)) {
@@ -451,6 +563,9 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
             return { ok: false, code: 'cooldown', retryMs: cd - (at - Number(last.last_at)) };
           }
         }
+        // ECON book gate: uses a pass inside this transaction. A falsy return refuses the session with needs_pass and
+        // rolls the transaction back (a hook write made before returning false is undone too); a throw rolls back too.
+        if (econ?.useInTx && !econ.useInTx(holderId, course, at)) throw new EconNeedsPass('needs_pass');
         const sessionXp = payableXp(row, course.sessionXp);
         const ins = q.sessAdd.run(holderId, course.id, course.deptId, dayKey, sessionXp, at);
         if (Number(ins.changes) !== 1) {
@@ -472,7 +587,7 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
           completedCourses,
           state: buildState(q.holder.get(holderId)),
         };
-      });
+      }, () => ({ ok: false, code: 'needs_pass', courseId: course.id, deptId: course.deptId }));
     },
 
     /** Check and atomically complete any courses newly unlocked by completing a linked campus quest. */
@@ -496,6 +611,8 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
         if (lv < minLevel) return { ok: false, code: 'level_required', level: lv, need: minLevel };
         const prev = validDepartmentId(row.department);
         q.setDept.run(dept, at, holderId);
+        // ECON hears each real change once: the first declaration and a switch to another major (not a re-declare).
+        if (prev !== dept) econ?.onDeclaredInTx?.(holderId, dept, { first: !prev, prev }, at);
         return { ok: true, changed: prev !== dept, prev, deptId: dept, state: buildState(q.holder.get(holderId)) };
       });
     },
@@ -555,7 +672,7 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
         const completedCourses = checkCourseCompletionsInTx(accountId, at, compOpts);
         // Merge course sessions respecting prereqs, per-course & non-repeatability caps (plus daily caps when NO_DAILY_CAP is off)
         for (const s of guestSessions) {
-          const course = courseById(s.course_id);
+          const course = courseById(s.course_id, catalogOpts);
           if (!course) continue;
           if (q.compHas.get(accountId, s.course_id)) continue;
           if (course.prereq && !q.compHas.get(accountId, course.prereq)) continue;
@@ -587,6 +704,8 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
           }
         }
 
+        econ?.mergeInTx?.(guestId, accountId, at);
+
         db.prepare('DELETE FROM deeds WHERE holder = ?').run(guestId);
         db.prepare('DELETE FROM classes WHERE holder = ?').run(guestId);
         db.prepare('DELETE FROM course_sessions WHERE holder = ?').run(guestId);
@@ -604,12 +723,14 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
         if (!acct) return false;
         const mergedGuests = db.prepare('SELECT id FROM holders WHERE merged_into = ?').all(acct.id);
         for (const g of mergedGuests) {
+          econ?.forgetInTx?.(g.id);
           db.prepare('DELETE FROM deeds WHERE holder = ?').run(g.id);
           db.prepare('DELETE FROM classes WHERE holder = ?').run(g.id);
           db.prepare('DELETE FROM course_sessions WHERE holder = ?').run(g.id);
           db.prepare('DELETE FROM course_completions WHERE holder = ?').run(g.id);
           db.prepare('DELETE FROM holders WHERE id = ?').run(g.id);
         }
+        econ?.forgetInTx?.(acct.id);
         db.prepare('DELETE FROM deeds WHERE holder = ?').run(acct.id);
         db.prepare('DELETE FROM classes WHERE holder = ?').run(acct.id);
         db.prepare('DELETE FROM course_sessions WHERE holder = ?').run(acct.id);
@@ -623,6 +744,7 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
       return tx(() => {
         const stale = db.prepare("SELECT id FROM holders WHERE kind = 'guest' AND merged_into IS NULL AND last_seen < ?").all(cutoffMs);
         for (const g of stale) {
+          econ?.forgetInTx?.(g.id);
           db.prepare('DELETE FROM deeds WHERE holder = ?').run(g.id);
           db.prepare('DELETE FROM classes WHERE holder = ?').run(g.id);
           db.prepare('DELETE FROM course_sessions WHERE holder = ?').run(g.id);
@@ -634,6 +756,8 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
     },
 
     close() {
+      // Round 23 (Neon r22): ECON's transaction hooks go with the store.
+      txHooks = null;
       try { db.close(); } catch {}
     },
   };

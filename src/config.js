@@ -21,5 +21,7 @@ export const BROOM = import.meta.env?.VITE_BROOM === '1' || import.meta.env?.VIT
 export const YEAR_LABELS = import.meta.env?.VITE_YEAR_LABELS === '1'; // src/year/academics: college + department labels, server-stored XP/credits/class standing & Level-5 declaration; off by default
 export const ONBOARD = import.meta.env?.VITE_ONBOARD === '1'; // src/onboard: first-visit character creation (name, all 16 bodies, look) and interactive tutorial. Off unless VITE_ONBOARD=1; ?onboard=1 turns it on for one visit, ?onboard=0 off; off = zero bytes fetched
 export const CLASS_GAMES = import.meta.env?.VITE_CLASS_GAMES === '1'; // src/year/academics/class-game: interactive 2-4 min course mini-games (server: CLASS_GAMES=1); off by default
+export const ECON = !!(import.meta.env && import.meta.env.VITE_ECON === '1'); // src/econ: inventory, skill-book chests, wear slots, degree plan, study tasks (server: ECON_ENABLED=1). Off unless VITE_ECON=1; off = zero bytes fetched
 export const ADVISOR = import.meta.env?.VITE_ADVISOR === '1'; // src/year/academics/advisor: Academic Advisor NPC at PSAC replacing blocking Lv-5 card (server: ADVISOR_ENABLED=1); off by default
 export const NO_DAILY_CAP = import.meta.env?.VITE_NO_DAILY_CAP === '1'; // academics PR 2: remove daily/distinct-day course session caps (server: NO_DAILY_CAP=1); off by default
+export const CREDITS_120 = import.meta.env?.VITE_CREDITS_120 === '1'; // academics PR 3: 56-course 120+ credit degree catalog & degree-plan blocks (server: CREDITS_120=1); off by default

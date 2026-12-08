@@ -6,7 +6,13 @@ import { MAX_LEVEL } from './protocol.js';
 export const DECLARE_MIN_LEVEL = 5;
 export const UNDECLARED_LABEL = 'Undeclared';
 export const GRADUATION_CREDITS = 120;
-export const MAX_CREDITS = 150;
+export const BASE_MAX_CREDITS = 150;
+export const MAX_CREDITS_120 = 180;
+export const DEFAULT_CREDITS_120 = (
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_CREDITS_120 === '1')
+  || (typeof process !== 'undefined' && /^(?:1|true|yes|on)$/i.test(String(process.env?.CREDITS_120 ?? '').trim()))
+);
+export const MAX_CREDITS = DEFAULT_CREDITS_120 ? MAX_CREDITS_120 : BASE_MAX_CREDITS;
 
 // Real UNR undergraduate class standing by earned semester credits (30 credits/year across a 120-credit degree).
 // Source: docs/year/ACADEMICS-SOURCES.md §1.
@@ -314,7 +320,7 @@ const DEPT_COURSE_TEMPLATES = Object.freeze({
   ],
 });
 
-export const COURSES = Object.freeze(
+export const BASE_COURSES = Object.freeze(
   DEPARTMENTS.flatMap((dept) => {
     const specs = DEPT_COURSE_TEMPLATES[dept.id] || [];
     return specs.map(([title, questId], idx) => {
@@ -336,11 +342,283 @@ export const COURSES = Object.freeze(
   }),
 );
 
-export const COURSE_IDS = Object.freeze(COURSES.map((c) => c.id));
-const COURSE_MAP = new Map(COURSES.map((c) => [c.id, c]));
-const COURSES_BY_DEPT = new Map(
-  DEPARTMENTS.map((d) => [d.id, Object.freeze(COURSES.filter((c) => c.deptId === d.id))]),
+// Expanded 56-course catalog behind CREDITS_120=1 / VITE_CREDITS_120=1 (168 course credits + 1 cr NevadaFIT = 169 cr).
+// Preserves all 36 legacy course IDs & prerequisite chains while adding 20 Silver Core (ENG 102, CH 201-203, math,
+// natural/social science, media, health) and upper-division 300/400 courses across the same 9 departments (9 skill books).
+// Catalog numbers & topics follow UNR's Silver Core & degree framework (docs/year/ACADEMICS-SOURCES.md §5); all lesson text is original.
+const EXPANDED_DEPT_SPECS = Object.freeze({
+  cse: [
+    { id: 'cse-1', code: 'CS 135', levelBand: 100, coreObjective: 'CO9', title: 'Computing Foundations', questId: 'advising', prereq: null },
+    { id: 'cse-5', code: 'CS 202', levelBand: 200, coreObjective: null, title: 'Object-Oriented Design & Data Structures', questId: 'library', prereq: 'cse-1' },
+    { id: 'cse-2', code: 'CS 302', levelBand: 300, coreObjective: null, title: 'Systems & Algorithms', questId: 'library', prereq: 'cse-1' },
+    { id: 'cse-3', code: 'CPE 301', levelBand: 300, coreObjective: null, title: 'Engineering Systems Lab', questId: 'keck', prereq: 'cse-2' },
+    { id: 'cse-6', code: 'CS 446', levelBand: 400, coreObjective: null, title: 'Operating Systems & Virtual Memory', questId: 'the-joe', prereq: 'cse-2' },
+    { id: 'cse-4', code: 'CS 425', levelBand: 400, coreObjective: 'CO13/CO14', title: 'Computing Senior Capstone', questId: 'planetarium', prereq: 'cse-3' },
+  ],
+  math: [
+    { id: 'math-1', code: 'MATH 126', levelBand: 100, coreObjective: 'CO2', title: 'Mathematical Foundations', questId: 'advising', prereq: null },
+    { id: 'math-5', code: 'MATH 181', levelBand: 100, coreObjective: 'CO2', title: 'Calculus I: Limits & Derivatives', questId: 'library', prereq: 'math-1' },
+    { id: 'math-2', code: 'STAT 152', levelBand: 100, coreObjective: 'CO2', title: 'Probability & Data Methods', questId: 'library', prereq: 'math-1' },
+    { id: 'math-3', code: 'MATH 285', levelBand: 200, coreObjective: null, title: 'Applied Modelling Seminar', questId: 'planetarium', prereq: 'math-2' },
+    { id: 'math-6', code: 'MATH 330', levelBand: 300, coreObjective: null, title: 'Linear Algebra & Vector Spaces', questId: 'keck', prereq: 'math-2' },
+    { id: 'math-4', code: 'MATH 489', levelBand: 400, coreObjective: 'CO13/CO14', title: 'Mathematics Senior Capstone', questId: 'keck', prereq: 'math-3' },
+  ],
+  geology: [
+    { id: 'geology-1', code: 'GEOL 101', levelBand: 100, coreObjective: 'CO4L', title: 'Earth Sciences Foundations', questId: 'keck', prereq: null },
+    { id: 'geology-5', code: 'GEOL 102', levelBand: 100, coreObjective: 'CO4', title: 'Historical Geology & Earth Time', questId: 'planetarium', prereq: 'geology-1' },
+    { id: 'geology-2', code: 'GEOL 211', levelBand: 200, coreObjective: null, title: 'Mineralogy & Field Methods', questId: 'library', prereq: 'geology-1' },
+    { id: 'geology-3', code: 'GEOL 332', levelBand: 300, coreObjective: null, title: 'Nevada Basin Field Lab', questId: 'planetarium', prereq: 'geology-2' },
+    { id: 'geology-6', code: 'GEOL 333', levelBand: 300, coreObjective: null, title: 'Structural Geology & Tectonics', questId: 'keck', prereq: 'geology-2' },
+    { id: 'geology-4', code: 'GEOL 451', levelBand: 400, coreObjective: 'CO13/CO14', title: 'Geological Sciences Capstone', questId: 'first-building', prereq: 'geology-3' },
+  ],
+  econ: [
+    { id: 'econ-1', code: 'ECON 102', levelBand: 100, coreObjective: 'CO6', title: 'Economic Principles', questId: 'advising', prereq: null },
+    { id: 'econ-5', code: 'ECON 103', levelBand: 100, coreObjective: 'CO6', title: 'Principles of Macroeconomics', questId: 'the-joe', prereq: 'econ-1' },
+    { id: 'econ-2', code: 'ECON 261', levelBand: 200, coreObjective: null, title: 'Quantitative Policy Methods', questId: 'library', prereq: 'econ-1' },
+    { id: 'econ-3', code: 'ECON 305', levelBand: 300, coreObjective: null, title: 'Regional Markets Studio', questId: 'the-joe', prereq: 'econ-2' },
+    { id: 'econ-6', code: 'ECON 441', levelBand: 400, coreObjective: null, title: 'Econometrics & Regression Analysis', questId: 'library', prereq: 'econ-2' },
+    { id: 'econ-4', code: 'ECON 495', levelBand: 400, coreObjective: 'CO13/CO14', title: 'Economics Senior Capstone', questId: 'first-building', prereq: 'econ-3' },
+  ],
+  english: [
+    { id: 'english-1', code: 'ENG 101', levelBand: 100, coreObjective: 'CO1', title: 'Composition & Rhetoric', questId: 'first-building', prereq: null },
+    { id: 'english-5', code: 'ENG 102', levelBand: 100, coreObjective: 'CO1/CO3', title: 'Composition II: Research & Argument', questId: 'library', prereq: 'english-1' },
+    { id: 'english-6', code: 'CH 201', levelBand: 200, coreObjective: 'CO5', title: 'Ancient & Medieval Cultures', questId: 'first-building', prereq: 'english-1' },
+    { id: 'english-8', code: 'CH 203', levelBand: 200, coreObjective: 'CO5/CO8', title: 'American Experiences & Constitutional Change', questId: 'advising', prereq: 'english-1' },
+    { id: 'english-7', code: 'CH 202', levelBand: 200, coreObjective: 'CO5', title: 'The Modern World', questId: 'library', prereq: 'english-6' },
+    { id: 'english-2', code: 'ENG 298', levelBand: 200, coreObjective: 'CO7', title: 'Literary Analysis Seminar', questId: 'library', prereq: 'english-1' },
+    { id: 'english-3', code: 'ENG 321', levelBand: 300, coreObjective: null, title: 'Editorial & Writing Workshop', questId: 'the-joe', prereq: 'english-2' },
+    { id: 'english-4', code: 'ENG 495', levelBand: 400, coreObjective: 'CO13/CO14', title: 'English Senior Capstone', questId: 'planetarium', prereq: 'english-3' },
+  ],
+  nres: [
+    { id: 'nres-1', code: 'NRES 100', levelBand: 100, coreObjective: 'CO4', title: 'Environmental Foundations', questId: 'keck', prereq: null },
+    { id: 'nres-5', code: 'NRES 210', levelBand: 200, coreObjective: 'CO4/CO9', title: 'Environmental Pollution & Water Quality', questId: 'year-august', prereq: 'nres-1' },
+    { id: 'nres-2', code: 'NRES 217', levelBand: 200, coreObjective: null, title: 'Watershed & Ecology Methods', questId: 'library', prereq: 'nres-1' },
+    { id: 'nres-3', code: 'NRES 345', levelBand: 300, coreObjective: null, title: 'Sierra Field Research Lab', questId: 'planetarium', prereq: 'nres-2' },
+    { id: 'nres-6', code: 'NRES 410', levelBand: 400, coreObjective: null, title: 'Forestry, Rangelands & Wildlife Habitat', questId: 'first-building', prereq: 'nres-2' },
+    { id: 'nres-4', code: 'NRES 495', levelBand: 400, coreObjective: 'CO13/CO14', title: 'Natural Resources Capstone', questId: 'first-building', prereq: 'nres-3' },
+  ],
+  'ed-studies': [
+    { id: 'ed-studies-1', code: 'EDU 110', levelBand: 100, coreObjective: 'CO6/CO10', title: 'Foundations of Education', questId: 'advising', prereq: null },
+    { id: 'ed-studies-5', code: 'HDFS 201', levelBand: 200, coreObjective: 'CO6', title: 'Human Development & Lifespan Learning', questId: 'the-joe', prereq: 'ed-studies-1' },
+    { id: 'ed-studies-2', code: 'EDU 201', levelBand: 200, coreObjective: null, title: 'Curriculum & Learning Lab', questId: 'library', prereq: 'ed-studies-1' },
+    { id: 'ed-studies-3', code: 'EDU 310', levelBand: 300, coreObjective: null, title: 'Community Teaching Practicum', questId: 'the-joe', prereq: 'ed-studies-2' },
+    { id: 'ed-studies-6', code: 'EDU 415', levelBand: 400, coreObjective: 'CO10', title: 'Assessment Design & Inclusive Pedagogy', questId: 'advising', prereq: 'ed-studies-2' },
+    { id: 'ed-studies-4', code: 'EDU 490', levelBand: 400, coreObjective: 'CO13/CO14', title: 'Educational Studies Capstone', questId: 'first-building', prereq: 'ed-studies-3' },
+  ],
+  nursing: [
+    { id: 'nursing-1', code: 'CHS 101', levelBand: 100, coreObjective: 'CO4/CO6', title: 'Health Sciences Foundations', questId: 'advising', prereq: null },
+    { id: 'nursing-5', code: 'NUTR 121', levelBand: 100, coreObjective: 'CO4', title: 'Human Nutrition & Preventive Health', questId: 'first-meal', prereq: 'nursing-1' },
+    { id: 'nursing-2', code: 'NURS 300', levelBand: 300, coreObjective: null, title: 'Clinical Practice Methods', questId: 'workout', prereq: 'nursing-1' },
+    { id: 'nursing-6', code: 'NURS 364', levelBand: 300, coreObjective: null, title: 'Pathophysiology & Pharmacology Foundations', questId: 'workout', prereq: 'nursing-2' },
+    { id: 'nursing-3', code: 'NURS 412', levelBand: 400, coreObjective: null, title: 'Community Health Practicum', questId: 'library', prereq: 'nursing-2' },
+    { id: 'nursing-4', code: 'NURS 490', levelBand: 400, coreObjective: 'CO13/CO14', title: 'Nursing Senior Capstone', questId: 'the-joe', prereq: 'nursing-3' },
+  ],
+  journalism: [
+    { id: 'journalism-1', code: 'JOUR 103', levelBand: 100, coreObjective: 'CO7', title: 'Newsroom Foundations', questId: 'first-building', prereq: null },
+    { id: 'journalism-5', code: 'JOUR 107', levelBand: 100, coreObjective: 'CO7', title: 'Visual & Digital Media Storytelling', questId: 'the-joe', prereq: 'journalism-1' },
+    { id: 'journalism-2', code: 'JOUR 207', levelBand: 200, coreObjective: 'CO3/CO7', title: 'Reporting & Media Methods', questId: 'the-joe', prereq: 'journalism-1' },
+    { id: 'journalism-3', code: 'JOUR 312', levelBand: 300, coreObjective: null, title: 'Documentary & Audio Studio', questId: 'library', prereq: 'journalism-2' },
+    { id: 'journalism-6', code: 'JOUR 402', levelBand: 400, coreObjective: 'CO12', title: 'Media Law, Ethics & Public Records', questId: 'first-building', prereq: 'journalism-2' },
+    { id: 'journalism-4', code: 'JOUR 495', levelBand: 400, coreObjective: 'CO13/CO14', title: 'Journalism Senior Capstone', questId: 'lawlor', prereq: 'journalism-3' },
+  ],
+});
+
+export const EXPANDED_COURSES = Object.freeze(
+  DEPARTMENTS.flatMap((dept) => {
+    const specs = EXPANDED_DEPT_SPECS[dept.id] || [];
+    return specs.map((spec, idx) => Object.freeze({
+      id: spec.id,
+      deptId: dept.id,
+      tier: idx + 1,
+      code: spec.code,
+      levelBand: spec.levelBand,
+      coreObjective: spec.coreObjective,
+      title: spec.title,
+      questId: spec.questId,
+      prereq: spec.prereq,
+      sessionsRequired: SESSIONS_PER_COURSE,
+      credits: COURSE_CREDITS,
+      sessionXp: SERVER_XP_RULES.sessionXp,
+      completionXp: SERVER_XP_RULES.courseXp,
+    }));
+  }),
 );
+
+export const COURSES = DEFAULT_CREDITS_120 ? EXPANDED_COURSES : BASE_COURSES;
+export const BASE_COURSE_IDS = Object.freeze(BASE_COURSES.map((c) => c.id));
+export const EXPANDED_COURSE_IDS = Object.freeze(EXPANDED_COURSES.map((c) => c.id));
+export const COURSE_IDS = Object.freeze(COURSES.map((c) => c.id));
+
+const BASE_COURSE_MAP = new Map(BASE_COURSES.map((c) => [c.id, c]));
+const EXPANDED_COURSE_MAP = new Map(EXPANDED_COURSES.map((c) => [c.id, c]));
+const BASE_COURSES_BY_DEPT = new Map(
+  DEPARTMENTS.map((d) => [d.id, Object.freeze(BASE_COURSES.filter((c) => c.deptId === d.id))]),
+);
+const EXPANDED_COURSES_BY_DEPT = new Map(
+  DEPARTMENTS.map((d) => [d.id, Object.freeze(EXPANDED_COURSES.filter((c) => c.deptId === d.id))]),
+);
+
+// 120-credit degree plans for every one of the 9 offered UNR majors (Silver Core + Major + Supporting + Electives = 120 cr).
+// Every plan has pairwise-disjoint Core / Major / Supporting blocks (24 courses = 72 cr) plus 16 University Electives (48 cr)
+// chosen from the remaining 32 courses (96 cr available), guaranteeing every major can reach 120+ credits.
+const DEGREE_PLAN_SPECS_120 = Object.freeze({
+  cse: {
+    coreIds: ['english-1', 'english-5', 'english-6', 'english-7', 'english-8', 'math-1', 'geology-1', 'nres-1', 'econ-1', 'journalism-1'],
+    majorIds: ['cse-1', 'cse-5', 'cse-2', 'cse-3', 'cse-6', 'cse-4'],
+    supportingIds: ['math-5', 'math-2', 'math-3', 'math-6', 'econ-5', 'econ-2', 'journalism-5', 'geology-5'],
+    electiveCount: 16,
+  },
+  math: {
+    coreIds: ['english-1', 'english-5', 'english-6', 'english-7', 'english-8', 'cse-1', 'geology-1', 'nres-1', 'econ-1', 'journalism-1'],
+    majorIds: ['math-1', 'math-5', 'math-2', 'math-3', 'math-6', 'math-4'],
+    supportingIds: ['cse-5', 'cse-2', 'cse-3', 'cse-6', 'econ-5', 'econ-2', 'econ-6', 'geology-5'],
+    electiveCount: 16,
+  },
+  geology: {
+    coreIds: ['english-1', 'english-5', 'english-6', 'english-7', 'english-8', 'math-1', 'nres-1', 'econ-1', 'journalism-1', 'cse-1'],
+    majorIds: ['geology-1', 'geology-5', 'geology-2', 'geology-3', 'geology-6', 'geology-4'],
+    supportingIds: ['math-5', 'math-2', 'math-3', 'nres-5', 'nres-2', 'nres-3', 'nres-6', 'econ-5'],
+    electiveCount: 16,
+  },
+  econ: {
+    coreIds: ['english-1', 'english-5', 'english-6', 'english-7', 'english-8', 'math-1', 'geology-1', 'nres-1', 'ed-studies-1', 'journalism-1'],
+    majorIds: ['econ-1', 'econ-5', 'econ-2', 'econ-3', 'econ-6', 'econ-4'],
+    supportingIds: ['math-5', 'math-2', 'math-3', 'math-6', 'cse-1', 'cse-5', 'journalism-2', 'journalism-6'],
+    electiveCount: 16,
+  },
+  english: {
+    coreIds: ['english-6', 'english-7', 'english-8', 'math-1', 'geology-1', 'nres-1', 'econ-1', 'ed-studies-1', 'nursing-1', 'journalism-1'],
+    majorIds: ['english-1', 'english-5', 'english-2', 'english-3', 'english-4'],
+    supportingIds: ['journalism-5', 'journalism-2', 'journalism-3', 'journalism-6', 'ed-studies-5', 'ed-studies-2', 'econ-5', 'cse-1', 'math-2'],
+    electiveCount: 16,
+  },
+  nres: {
+    coreIds: ['english-1', 'english-5', 'english-6', 'english-7', 'english-8', 'math-1', 'geology-1', 'econ-1', 'journalism-1', 'nursing-1'],
+    majorIds: ['nres-1', 'nres-5', 'nres-2', 'nres-3', 'nres-6', 'nres-4'],
+    supportingIds: ['geology-5', 'geology-2', 'geology-3', 'geology-6', 'math-5', 'math-2', 'econ-5', 'nursing-5'],
+    electiveCount: 16,
+  },
+  'ed-studies': {
+    coreIds: ['english-1', 'english-5', 'english-6', 'english-7', 'english-8', 'math-1', 'geology-1', 'nres-1', 'econ-1', 'journalism-1'],
+    majorIds: ['ed-studies-1', 'ed-studies-5', 'ed-studies-2', 'ed-studies-3', 'ed-studies-6', 'ed-studies-4'],
+    supportingIds: ['english-2', 'english-3', 'math-2', 'nursing-1', 'nursing-5', 'journalism-5', 'journalism-2', 'cse-1'],
+    electiveCount: 16,
+  },
+  nursing: {
+    coreIds: ['english-1', 'english-5', 'english-6', 'english-7', 'english-8', 'math-1', 'nres-1', 'ed-studies-1', 'econ-1', 'journalism-1'],
+    majorIds: ['nursing-1', 'nursing-5', 'nursing-2', 'nursing-6', 'nursing-3', 'nursing-4'],
+    supportingIds: ['math-2', 'ed-studies-5', 'ed-studies-2', 'nres-5', 'nres-2', 'geology-1', 'cse-1', 'journalism-5'],
+    electiveCount: 16,
+  },
+  journalism: {
+    coreIds: ['english-1', 'english-5', 'english-6', 'english-7', 'english-8', 'math-1', 'geology-1', 'nres-1', 'econ-1', 'ed-studies-1'],
+    majorIds: ['journalism-1', 'journalism-5', 'journalism-2', 'journalism-3', 'journalism-6', 'journalism-4'],
+    supportingIds: ['english-2', 'english-3', 'econ-5', 'econ-2', 'math-2', 'cse-1', 'cse-5', 'ed-studies-5'],
+    electiveCount: 16,
+  },
+});
+
+export const DEGREE_PLANS_120 = Object.freeze(
+  Object.fromEntries(
+    DEPARTMENTS.map((dept) => {
+      const spec = DEGREE_PLAN_SPECS_120[dept.id];
+      const coreIds = Object.freeze([...spec.coreIds]);
+      const majorIds = Object.freeze([...spec.majorIds]);
+      const supportingIds = Object.freeze([...spec.supportingIds]);
+      const electiveCount = spec.electiveCount;
+      const coreCredits = coreIds.length * COURSE_CREDITS;
+      const majorCredits = majorIds.length * COURSE_CREDITS;
+      const supportingCredits = supportingIds.length * COURSE_CREDITS;
+      const electiveCredits = electiveCount * COURSE_CREDITS;
+      return [dept.id, Object.freeze({
+        deptId: dept.id,
+        coreIds,
+        majorIds,
+        supportingIds,
+        electiveCount,
+        coreCredits,
+        majorCredits,
+        supportingCredits,
+        electiveCredits,
+        totalCredits: coreCredits + majorCredits + supportingCredits + electiveCredits,
+      })];
+    }),
+  ),
+);
+
+function useExpandedCatalog(opts) {
+  if (opts && typeof opts === 'object' && 'credits120' in opts) return opts.credits120 === true;
+  if (typeof opts === 'boolean') return opts;
+  return DEFAULT_CREDITS_120;
+}
+
+export function coursesForCatalog(opts) {
+  return useExpandedCatalog(opts) ? EXPANDED_COURSES : BASE_COURSES;
+}
+
+export function formatCourseLabel(course, opts) {
+  if (!course) return '';
+  const showCode = opts && typeof opts === 'object' && 'credits120' in opts ? opts.credits120 === true : Boolean(course.code);
+  return showCode && course.code ? `${course.code} · ${course.title}` : course.title;
+}
+
+export function degreePlanForDepartment(deptId) {
+  return typeof deptId === 'string' && Object.hasOwn(DEGREE_PLANS_120, deptId) ? DEGREE_PLANS_120[deptId] : null;
+}
+
+/** Evaluate live 120-credit degree-plan progress (Silver Core / Major / Supporting / Electives) for a major. */
+export function evaluateDegreePlan(deptId, state = null) {
+  const plan = degreePlanForDepartment(deptId);
+  if (!plan) return null;
+  const completedIds = Array.isArray(state?.coursesCompleted) ? state.coursesCompleted : [];
+  const completedSet = new Set(completedIds.filter((id) => EXPANDED_COURSE_MAP.has(id)));
+  const assigned = new Set([...plan.coreIds, ...plan.majorIds, ...plan.supportingIds]);
+  const blockProgress = (ids) => {
+    let done = 0;
+    for (const id of ids) if (completedSet.has(id)) done++;
+    return {
+      done,
+      required: ids.length,
+      credits: done * COURSE_CREDITS,
+      requiredCredits: ids.length * COURSE_CREDITS,
+      complete: done >= ids.length,
+    };
+  };
+  const core = blockProgress(plan.coreIds);
+  const major = blockProgress(plan.majorIds);
+  const supporting = blockProgress(plan.supportingIds);
+  let electiveDoneAll = 0;
+  for (const id of completedSet) {
+    if (!assigned.has(id)) electiveDoneAll++;
+  }
+  const electiveDone = Math.min(plan.electiveCount, electiveDoneAll);
+  const electives = {
+    done: electiveDone,
+    totalCompleted: electiveDoneAll,
+    required: plan.electiveCount,
+    credits: electiveDone * COURSE_CREDITS,
+    requiredCredits: plan.electiveCredits,
+    complete: electiveDone >= plan.electiveCount,
+  };
+  const courseCredits = completedSet.size * COURSE_CREDITS;
+  const totalCredits = Number.isFinite(Number(state?.credits))
+    ? Math.max(0, Math.floor(Number(state.credits)))
+    : courseCredits;
+  return {
+    deptId: plan.deptId,
+    graduationCredits: GRADUATION_CREDITS,
+    totalCredits,
+    courseCredits,
+    creditsRemaining: Math.max(0, GRADUATION_CREDITS - totalCredits),
+    graduated: totalCredits >= GRADUATION_CREDITS,
+    planComplete: core.complete && major.complete && supporting.complete && electives.complete && totalCredits >= GRADUATION_CREDITS,
+    core,
+    major,
+    supporting,
+    electives,
+    plan,
+  };
+}
 
 const RENO_DAY_FMT = (() => {
   try {
@@ -367,21 +645,45 @@ export function renoDayKey(ms = Date.now()) {
   return new Date(t).toISOString().slice(0, 10);
 }
 
-export function courseById(id) {
-  return typeof id === 'string' ? COURSE_MAP.get(id) || null : null;
+export function courseById(id, opts) {
+  if (typeof id !== 'string') return null;
+  const map = useExpandedCatalog(opts) ? EXPANDED_COURSE_MAP : BASE_COURSE_MAP;
+  return map.get(id) || null;
 }
 
-export function validCourseId(id) {
-  return typeof id === 'string' && COURSE_MAP.has(id) ? id : null;
+export function validCourseId(id, opts) {
+  if (typeof id !== 'string') return null;
+  const map = useExpandedCatalog(opts) ? EXPANDED_COURSE_MAP : BASE_COURSE_MAP;
+  return map.has(id) ? id : null;
 }
 
-export function coursesForDepartment(deptId) {
-  return typeof deptId === 'string' ? COURSES_BY_DEPT.get(deptId) || [] : [];
+export function coursesForDepartment(deptId, opts) {
+  if (typeof deptId !== 'string') return [];
+  const map = useExpandedCatalog(opts) ? EXPANDED_COURSES_BY_DEPT : BASE_COURSES_BY_DEPT;
+  return map.get(deptId) || [];
+}
+
+/** Pick the next unlocked course in a department (preferring an enrolled unlocked course, then in-progress, then topological order). */
+export function selectNextDepartmentCourse(list, completedSet, sessionCountFn = null, preferredCourseId = null) {
+  if (!Array.isArray(list) || !list.length) return null;
+  const isUnlocked = (c) => !completedSet.has(c.id) && (!c.prereq || completedSet.has(c.prereq));
+  if (typeof preferredCourseId === 'string' && preferredCourseId) {
+    const preferred = list.find((c) => c.id === preferredCourseId && isUnlocked(c));
+    if (preferred) return preferred;
+  }
+  if (typeof sessionCountFn === 'function') {
+    const inProgress = list.find((c) => isUnlocked(c) && (Number(sessionCountFn(c.id)) || 0) > 0);
+    if (inProgress) return inProgress;
+  }
+  return list.find(isUnlocked) || list.find((c) => !completedSet.has(c.id)) || null;
 }
 
 /** Return the player's current next course and session/quest status at a given department building. */
-export function activeCourseForDepartment(deptId, state) {
-  const list = coursesForDepartment(deptId);
+export function activeCourseForDepartment(deptId, state, opts = null) {
+  const credits120 = state && typeof state === 'object' && 'credits120' in state
+    ? state.credits120 === true
+    : DEFAULT_CREDITS_120;
+  const list = coursesForDepartment(deptId, { credits120 });
   if (!list.length) return null;
   const noDailyCap = state?.noDailyCap === true;
   const completedSet = new Set(Array.isArray(state?.coursesCompleted) ? state.coursesCompleted : []);
@@ -390,7 +692,15 @@ export function activeCourseForDepartment(deptId, state) {
   const todayKey = typeof state?.todayKey === 'string' && state.todayKey ? state.todayKey : renoDayKey();
   const todaySessions = Math.max(0, Number(state?.todaySessions) | 0);
   const completedCount = list.filter((c) => completedSet.has(c.id)).length;
-  const next = list.find((c) => !completedSet.has(c.id)) || null;
+  const sessionCountOf = (cid) => {
+    const p = sessionsMap[cid];
+    return Math.max(0, Number(p?.count ?? p ?? 0) | 0);
+  };
+  const enrolledIds = Array.isArray(opts?.enrolledCourseIds) ? opts.enrolledCourseIds : null;
+  const preferredCourseId = typeof opts?.preferredCourseId === 'string' && opts.preferredCourseId
+    ? opts.preferredCourseId
+    : (enrolledIds ? (list.find((c) => enrolledIds.includes(c.id))?.id || null) : null);
+  const next = selectNextDepartmentCourse(list, completedSet, sessionCountOf, preferredCourseId);
   if (!next) {
     return {
       course: null,
@@ -582,10 +892,18 @@ export function formatCharacterSlotData(state) {
   const dept = departmentById(state?.department);
   const lvInfo = levelOfXp(state?.totalXp ?? totalXpForLevel(state?.level ?? 1, state?.xp ?? 0));
   const canDeclare = lvInfo.level >= DECLARE_MIN_LEVEL;
-  const creditsToNext = nextStanding ? Math.max(0, standing.nextCredits - credits) : 0;
+  const credits120 = state && typeof state === 'object' && 'credits120' in state
+    ? state.credits120 === true
+    : DEFAULT_CREDITS_120;
+  const catalog = coursesForCatalog({ credits120 });
+  const graduated = credits120 && credits >= GRADUATION_CREDITS;
+  const creditsToNext = nextStanding
+    ? Math.max(0, standing.nextCredits - credits)
+    : (credits120 ? Math.max(0, GRADUATION_CREDITS - credits) : 0);
   const coursesCompleted = Array.isArray(state?.coursesCompleted) ? state.coursesCompleted.length : 0;
   const todaySessions = Math.max(0, Number(state?.todaySessions) | 0);
   const noDailyCap = state?.noDailyCap === true;
+  const degreePlan = credits120 && dept ? evaluateDegreePlan(dept.id, state) : null;
   let note = '';
   if (!dept && !canDeclare) {
     note = noDailyCap
@@ -598,7 +916,11 @@ export function formatCharacterSlotData(state) {
       ? (noDailyCap
         ? `Complete department courses (${SESSIONS_PER_COURSE} sessions + linked quest = +${COURSE_CREDITS} cr each) for ${creditsToNext} more credit${creditsToNext === 1 ? '' : 's'} to reach ${nextStanding.label}.`
         : `Complete department courses (${SESSIONS_PER_COURSE} real days + linked quest = +${COURSE_CREDITS} cr each) for ${creditsToNext} more credit${creditsToNext === 1 ? '' : 's'} to reach ${nextStanding.label}.`)
-      : 'Senior standing reached (90+ credits). Switching departments at another building never wipes progress.';
+      : (credits120
+        ? (graduated
+          ? `Graduation milestone reached (${credits} / ${GRADUATION_CREDITS} credits)! Switching departments never wipes progress.`
+          : `Senior standing reached (90+ credits) — earn ${creditsToNext} more credit${creditsToNext === 1 ? '' : 's'} to reach ${GRADUATION_CREDITS}-credit Graduation.`)
+        : 'Senior standing reached (90+ credits). Switching departments at another building never wipes progress.');
   }
   return {
     standing: standing.label,
@@ -613,8 +935,12 @@ export function formatCharacterSlotData(state) {
     creditsNextThreshold: standing.nextCredits,
     creditsToNext,
     nextStanding: nextStanding ? nextStanding.label : null,
+    graduationCredits: GRADUATION_CREDITS,
+    graduated,
+    credits120,
+    degreePlan,
     coursesCompleted,
-    coursesTotal: COURSES.length,
+    coursesTotal: catalog.length,
     todaySessions,
     maxDailySessions: noDailyCap ? null : MAX_DAILY_SESSIONS,
     noDailyCap,

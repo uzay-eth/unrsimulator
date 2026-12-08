@@ -1,0 +1,745 @@
+// The Inventory window (spec section 11): page tabs I / II, a 5x9 grid, a Pending strip, the money (Wolf Bucks) and Sort, and the tabs
+// Inventory | Finds (Finds = the hunt bag of src/ui/bag.js, unchanged). Desktop: right-click uses, left-drag moves,
+// a drop on the same kind merges, Shift+drag splits, arrows / Enter / Delete on the keyboard. Phone (a finger): a long
+// press of 450 ms uses (a ring fills under the finger), a tap selects and shows Use / Destroy; no drag, Sort instead.
+// CI3-1: every item action carries the id of the item the player sees in that slot. One lookup (itemOf / heldItem)
+// serves every place an item action starts: right-click, a long press (and its pointer-down), a tap or click (select),
+// the action bar's Use / Move in / Destroy, Enter / Delete, a drag (its item and the slot it lands on) and the Pending
+// strip. It returns the painted item only while it is the stored one: a slot whose chest lid still animates (it shows
+// the chest, while the slot already holds what came out) is inert, and so is any slot whose painting differs from the
+// state. Nothing is sent and nothing is queued then. (A double click has no handler: two clicks select.)
+import { h } from '../ui/util.js';
+import { SLOTS_PER_PAGE, BAG_COLS, BAG_ROWS, MAX_PAGES } from '../../shared/econ.js';
+import { fillMoney, money, moneyName } from './money.js';
+import { itemInfo, gridCells, pendingItems, pageTabs, nextPage, joeModel, moveFocus, dropAction } from './model.js';
+import { createPress } from './press.js';
+
+export const OPEN_ANIM_MS = 600;
+const DRAG_PX = 4;
+const TOUCH_CLICK_GUARD_MS = 600;
+/** Said when a click finds its action still unanswered (CI3-2: the client holds the key until the server's answer). */
+export const WAIT_TEXT = 'Still waiting for the campus server. Try again in a moment.';
+
+const ICON = {
+  chest: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-lid" d="M5 13a6 6 0 0 1 6-6h10a6 6 0 0 1 6 6v1H5z"/><rect class="ei-body" x="5" y="14" width="22" height="12" rx="2"/><rect class="ei-lock" x="14" y="12" width="4" height="6" rx="1"/></svg>',
+  box: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-lid" d="M4 9h24v5H4z"/><rect class="ei-body" x="6" y="14" width="20" height="12" rx="1.5"/><path class="ei-lock" d="M15 9h2v17h-2z"/></svg>',
+  book: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-body" d="M7 5h15a3 3 0 0 1 3 3v19H10a3 3 0 0 1-3-3z"/><path class="ei-page" d="M10 24h15v3H10a1.5 1.5 0 0 1 0-3z"/><path class="ei-lock" d="M12 10h9M12 13.5h7"/></svg>',
+  top: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-body" d="M11 5l5 3 5-3 7 5-3 5-3-2v14H10V13l-3 2-3-5z"/></svg>',
+  bottom: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-body" d="M9 5h14l2 22h-6l-3-14-3 14H7z"/></svg>',
+  shoes: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-body" d="M5 18l3-8h6l2 5 9 3a3 3 0 0 1 2 3v2H5z"/></svg>',
+  hat: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-body" d="M8 19a8 8 0 0 1 16 0zM4 20h24v3H4z"/></svg>',
+  unknown: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="ei-body" cx="16" cy="16" r="9"/></svg>',
+};
+export function iconFor(info) {
+  if (info.category === 'wear') return ICON[info.wearSlot] || ICON.top;
+  return ICON[info.category] || ICON.unknown;
+}
+
+/** What ECON windows say while connected but this holder's econ_state has not come (a sign-in, a switch, the lock). */
+export const NO_STATE_TEXT = 'Loading your save…';
+
+/** "2× Nursing Skill Book, 1× English Skill Book" */
+export function openedText(opened) {
+  // only entries the server could mean ({ kind, qty }): a null or a string in the list is skipped, never thrown on
+  return (Array.isArray(opened) ? opened : []).filter((o) => o && typeof o === 'object' && typeof o.kind === 'string')
+    .map((o) => `${Math.max(1, o.qty | 0)}× ${itemInfo(o.kind).name}`).join(', ');
+}
+
+export function createInventory({
+  client, layers, toast = () => {}, openFinds = () => {}, findsOn = () => false, reducedMotion = () => false,
+  vibrate = (ms) => { try { globalThis.navigator?.vibrate?.(ms); } catch {} },
+  doc = document, win = window, setTimer = setTimeout, clearTimer = clearTimeout, autoFocus = () => true,
+} = {}) {
+  let page = 0;
+  let focus = 0;
+  // the selected item, by its id and where it was when selected; it stays selected only while that item is still there
+  let selected = null; // { place: 'bag', id, slot } | { place: 'pending', id }
+  let opened = false;
+  let cells = new Array(SLOTS_PER_PAGE).fill(null);
+  let pend = [];
+  let lastTouch = -1e9;
+  let drag = null;
+  let tipArmed = false, park = null, quietFocus = false; // the tooltip waits for a real pointer move (open())
+  const painted = new WeakMap(); // slot element -> the item painted in it (null: empty): what the player sees there
+  const now = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now());
+
+  // ---- frame
+  const el = h('section', 'mmo-win econ-inv');
+  el.setAttribute('data-win', 'econ-inventory');
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', 'Inventory');
+  const head = h('header', 'mmo-win-head econ-inv-head');
+  const tabs = h('div', 'econ-tabs');
+  tabs.setAttribute('role', 'tablist');
+  const tabInv = h('button', 'econ-tab is-on', 'Inventory');
+  tabInv.type = 'button';
+  tabInv.setAttribute('role', 'tab');
+  tabInv.setAttribute('aria-selected', 'true');
+  const tabFinds = h('button', 'econ-tab', 'Finds');
+  tabFinds.type = 'button';
+  tabFinds.setAttribute('role', 'tab');
+  tabFinds.setAttribute('aria-selected', 'false');
+  tabs.append(tabInv, tabFinds);
+  const x = h('button', 'mmo-x', '×');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'Close Inventory');
+  head.append(tabs, x);
+
+  const body = h('div', 'mmo-win-body econ-inv-body allow-scroll');
+  const pendWrap = h('div', 'econ-pending');
+  pendWrap.hidden = true;
+  const pendHead = h('div', 'econ-pend-head');
+  pendHead.append(h('strong', '', 'Pending'), h('small', '', 'Your inventory was full. Tap one to move it in.'));
+  const pendStrip = h('div', 'econ-pend-strip');
+  pendWrap.append(pendHead, pendStrip);
+
+  // Joe's (only while the server says the player stands there): the bookstore counter and the campus-store rack
+  const joe = h('section', 'econ-joe');
+  joe.hidden = true;
+  joe.setAttribute('aria-label', 'Joe\'s bookstore');
+
+  const pages = h('div', 'econ-pages');
+  pages.setAttribute('role', 'tablist');
+  pages.setAttribute('aria-label', 'Inventory pages');
+  const pageBtns = Array.from({ length: MAX_PAGES }, (_, p) => {
+    const b = h('button', 'econ-page');
+    b.type = 'button';
+    b.setAttribute('role', 'tab');
+    b.setAttribute('data-econ-page', String(p));
+    b.addEventListener('click', () => pickPage(p));
+    pages.append(b);
+    return b;
+  });
+
+  const grid = h('div', 'econ-grid');
+  grid.setAttribute('role', 'grid');
+  grid.setAttribute('aria-label', 'Inventory page I');
+  grid.style.setProperty('--econ-cols', String(BAG_COLS));
+  const slotEls = [];
+  for (let r = 0; r < BAG_ROWS; r++) {
+    for (let c = 0; c < BAG_COLS; c++) {
+      const i = r * BAG_COLS + c;
+      const s = h('button', 'econ-slot is-empty');
+      s.type = 'button';
+      s.setAttribute('data-econ-slot', String(i));
+      s.setAttribute('role', 'gridcell');
+      s.tabIndex = i === 0 ? 0 : -1;
+      wireSlot(s, () => ({ place: 'bag', index: i }));
+      slotEls.push(s);
+      grid.append(s);
+    }
+  }
+
+  const act = h('div', 'econ-act');
+  act.hidden = true;
+  const actName = h('strong', 'econ-act-name');
+  const actDoes = h('small', 'econ-act-does');
+  const actInfo = h('div', 'econ-act-info');
+  actInfo.append(actName, actDoes);
+  const actUse = h('button', 'econ-btn econ-act-use', 'Use');
+  actUse.type = 'button';
+  const actDestroy = h('button', 'econ-btn is-warn econ-act-destroy', 'Destroy');
+  actDestroy.type = 'button';
+  act.append(actInfo, actUse, actDestroy);
+  actUse.addEventListener('click', () => { const it = selectedItem(); if (it) useItem(it); });
+  actDestroy.addEventListener('click', () => { const it = selectedItem(); if (it) destroyDialog(it); });
+
+  const foot = h('div', 'econ-foot');
+  const silver = h('span', 'econ-silver');
+  const sortBtn = h('button', 'econ-btn econ-sort', 'Sort');
+  sortBtn.type = 'button';
+  sortBtn.addEventListener('click', () => { if (!guardOnline()) return; sent(client.sort(), 'sort'); });
+  foot.append(silver, sortBtn);
+
+  const empty = h('p', 'econ-empty', 'Connecting to the campus server…');
+  body.append(pendWrap, joe, pages, grid, act, empty);
+
+  const tip = h('div', 'econ-tip');
+  tip.hidden = true;
+  tip.setAttribute('role', 'tooltip');
+  const ring = h('div', 'econ-ring');
+  ring.hidden = true;
+  // the money and Sort stand under the scrolling body, so Joe's long sections never push them out of sight (QA L3)
+  el.append(head, body, foot, tip, ring);
+
+  x.addEventListener('click', () => close());
+  tabFinds.addEventListener('click', () => {
+    if (!findsOn()) { toast('Finds show while a treasure hunt is on.'); return; }
+    close();
+    openFinds();
+  });
+
+  // keyboard: arrows move focus, Enter uses, Delete asks to destroy (Esc is the layer stack's)
+  grid.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key;
+    if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') {
+      setFocus(moveFocus(focus, k), true);
+    } else if (k === 'Enter') {
+      if (e.repeat) { e.preventDefault(); e.stopPropagation(); return; } // a held key acts once
+      const it = itemOf({ place: 'bag', index: focus });
+      if (it) useItem(it);
+    } else if (k === 'Delete' || k === 'Backspace') {
+      if (e.repeat) { e.preventDefault(); e.stopPropagation(); return; }
+      const it = itemOf({ place: 'bag', index: focus });
+      if (it) destroyDialog(it);
+    } else return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+
+  // ---- presses (a finger)
+  const press = createPress({
+    setTimer, clearTimer,
+    onStart: (p) => showRing(p.x0, p.y0),
+    onEnd: () => hideRing(),
+    onHold: (target) => {
+      lastTouch = now(); // the browser's own long-press contextmenu / click that may follow is not a second use
+      // the item the finger went down on, and only while it is still in that place: a state that moved it (Sort, a
+      // claim, a new chest) during the hold cancels the press (render), and this check holds even without a render
+      const it = heldItem(target);
+      if (!it) return;
+      vibrate(15);
+      useItem(it);
+    },
+    onTap: (target) => select(target),
+  });
+
+  function wireSlot(s, targetOf) {
+    s.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (now() - lastTouch < TOUCH_CLICK_GUARD_MS || press.active) return; // a long press's own menu event
+      const it = itemOf(targetOf());
+      if (it) useItem(it);
+    });
+    s.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+        lastTouch = now();
+        hideTip();
+        // bound to the item under the finger now (its id and place), never to the slot: no hold on an empty slot (a tap
+        // there only clears the selection)
+        const t = targetOf();
+        const it = itemOf(t);
+        if (!it) { press.cancel(); select(t); return; }
+        press.down(e.pointerId, e.clientX, e.clientY, { ...t, id: it.id, slot: it.place === 'bag' ? it.slot : null });
+        return;
+      }
+      if (e.button !== 0) return;
+      const t = targetOf();
+      const it = itemOf(t);
+      if (!it || t.place !== 'bag') return;
+      // a second pointerdown before the pointerup (another button, a lost up): the old drag ends first, its window
+      // listeners and ghost with it, so they never stack
+      if (drag) endDrag();
+      drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, item: it, shift: !!e.shiftKey, active: false, ghost: null };
+      win.addEventListener?.('pointermove', onDragMove);
+      win.addEventListener?.('pointerup', onDragUp);
+      win.addEventListener?.('pointercancel', onDragCancel);
+    });
+    s.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' || e.pointerType === 'pen') { press.move(e.pointerId, e.clientX, e.clientY); return; }
+      if (drag?.active) return;
+      // the Bag opens under a parked pointer: the browser's own move events there (the pointer did not move) show no
+      // tooltip; the first move to another spot inside a slot does
+      if (!tipArmed) {
+        if (!park) { park = { x: e.clientX, y: e.clientY }; return; }
+        if (e.clientX === park.x && e.clientY === park.y) return;
+        tipArmed = true;
+      }
+      showTip(itemOf(targetOf()), s);
+    });
+    s.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'touch' || e.pointerType === 'pen') { lastTouch = now(); press.up(e.pointerId); }
+    });
+    s.addEventListener('pointercancel', () => press.cancel());
+    s.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') hideTip(); });
+    s.addEventListener('click', () => {
+      if (now() - lastTouch < TOUCH_CLICK_GUARD_MS) return; // the tap was already handled by the press
+      const t = targetOf();
+      if (t.place === 'pending') { const it = itemOf(t); if (it) useItem(it); return; }
+      setFocus(t.index, false);
+      select(t);
+    });
+    s.addEventListener('focus', () => {
+      const t = targetOf();
+      if (t.place === 'bag') { focus = t.index; syncTabIndex(); if (!quietFocus) showTip(itemOf(t), s); }
+    });
+    s.addEventListener('blur', () => hideTip());
+  }
+
+  // ---- mouse drag
+  function onDragMove(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.active) {
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) <= DRAG_PX) return;
+      drag.active = true;
+      hideTip();
+      const info = itemInfo(drag.item.kind);
+      const g = h('div', 'econ-ghost');
+      g.innerHTML = iconFor(info);
+      g.style.setProperty('--econ-c', info.color);
+      if (drag.item.qty > 1) g.append(h('span', 'econ-qty', String(drag.shift ? Math.floor(drag.item.qty / 2) : drag.item.qty)));
+      (doc.body || el).append(g);
+      drag.ghost = g;
+      el.classList.add('is-dragging');
+      doc.body?.classList?.add('econ-dragging');
+    }
+    if (drag.ghost) { drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px'; }
+  }
+  function endDrag() {
+    win.removeEventListener?.('pointermove', onDragMove);
+    win.removeEventListener?.('pointerup', onDragUp);
+    win.removeEventListener?.('pointercancel', onDragCancel);
+    drag?.ghost?.remove?.();
+    el.classList.remove('is-dragging');
+    doc.body?.classList?.remove('econ-dragging');
+    drag = null;
+  }
+  function onDragCancel() { endDrag(); }
+  function onDragUp(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    endDrag();
+    if (!d.active) return;
+    drop(d.item, resolveTarget(e.clientX, e.clientY), d.shift || !!e.shiftKey);
+  }
+  function resolveTarget(cx, cy) {
+    const at = doc.elementFromPoint?.(cx, cy);
+    if (!at?.closest) return null;
+    const s = at.closest('[data-econ-slot]');
+    if (s && el.contains?.(s)) return { type: 'slot', slot: page * SLOTS_PER_PAGE + Number(s.getAttribute('data-econ-slot')), index: Number(s.getAttribute('data-econ-slot')) };
+    const w = at.closest('[data-econ-wear]');
+    if (w) return { type: 'wear', wearSlot: w.getAttribute('data-econ-wear') };
+    return null;
+  }
+  /** Drop `item` on a target ({type:'slot', slot} | {type:'wear', wearSlot}); returns the req or null. */
+  function drop(item, target, shift = false) {
+    if (!item || !target) return null;
+    // the dragged item as it is now (still painted and stored where the drag began), and the slot it lands on as the
+    // player sees it: a lid that animates there, or a painting that differs from the state, refuses the drop
+    item = heldItem({ place: 'bag', id: item.id, slot: item.slot });
+    if (!item) return null;
+    let occupant = null;
+    if (target.type === 'slot' && Number.isInteger(target.index)) {
+      if (target.index < 0 || target.index >= SLOTS_PER_PAGE) return null;
+      occupant = itemOf({ place: 'bag', index: target.index });
+      if (!occupant && (cells[target.index] || painted.get(slotEls[target.index]) || slotEls[target.index] === openingEl)) return null;
+    }
+    const a = dropAction(item, target, { shift, occupant });
+    if (!a) {
+      if (target.type === 'wear') toast('That does not go there.');
+      return null;
+    }
+    if (!guardOnline()) return null;
+    if (a.t === 'use') return sent(client.use(item.id, { slot: item.slot, kind: item.kind }), 'use:' + item.id);
+    return sent(client.move(item.id, a.slot, a.qty), 'move:' + item.id);
+  }
+
+  // ---- helpers
+  /** The item the player sees at a target ({ place: 'bag', index } | { place: 'pending', id }), or null (CI3-1). */
+  function itemOf(t) {
+    if (!t) return null;
+    if (t.place === 'pending') return heldItem({ place: 'pending', id: t.id });
+    const it = cells[t.index];
+    return it ? heldItem({ place: 'bag', id: it.id, slot: it.slot }) : null;
+  }
+  /**
+   * The item a press or a selection was made on ({ place, id, slot }), from the current state, only while it is still
+   * in the same place (Pending, or the same bag slot); null once it is gone or has moved. Never whatever now sits in
+   * that slot. CI3-1: and only while the player sees it there: its slot is on this page, painted with this item, and
+   * not a chest lid still animating (inert).
+   */
+  function heldItem(ref) {
+    if (!ref || ref.id == null) return null;
+    if (ref.place === 'pending') {
+      const shown = pend.find((p) => p.id === ref.id);
+      const it = shown && (client.state?.items || []).find((x) => x.id === ref.id);
+      return it && it.place === 'pending' ? it : null;
+    }
+    const it = (client.state?.items || []).find((x) => x.id === ref.id);
+    if (!it || it.place !== 'bag' || it.slot !== ref.slot) return null;
+    const s = slotEls[it.slot - page * SLOTS_PER_PAGE];
+    if (!s || s === openingEl || painted.get(s)?.id !== it.id) return null;
+    return it;
+  }
+  const selectedItem = () => heldItem(selected);
+  function select(t) {
+    const it = itemOf(t);
+    if (!it) { selected = null; renderAct(); return; }
+    selected = it.place === 'pending' ? { place: 'pending', id: it.id } : { place: 'bag', id: it.id, slot: it.slot };
+    renderAct();
+  }
+  function guardOnline() {
+    if (client.canAct) return true;
+    toast('Not connected to the campus server right now.');
+    return false;
+  }
+  /** An action that did not go because the same one is still unanswered (CI3-2) says so; returns the req. */
+  function sent(req, key) {
+    if (req == null && client.canAct && client.isBusy?.(key) && client.waiting) toast(WAIT_TEXT);
+    return req;
+  }
+  function useItem(it) {
+    if (!it) return null;
+    if (!guardOnline()) return null;
+    if (it.place === 'pending') return sent(client.claimPending(it.id), 'claim:' + it.id);
+    const info = itemInfo(it.kind);
+    if (!info.usable) return null;
+    return sent(client.use(it.id, { slot: it.slot, kind: it.kind }), 'use:' + it.id);
+  }
+  function setFocus(i, move) {
+    focus = Math.max(0, Math.min(SLOTS_PER_PAGE - 1, i));
+    syncTabIndex();
+    if (move) slotEls[focus].focus?.();
+  }
+  function syncTabIndex() { slotEls.forEach((s, i) => { s.tabIndex = i === focus ? 0 : -1; }); }
+  function pickPage(p) {
+    const tab = pageTabs(client.state)[p];
+    if (!tab) return;
+    if (tab.locked) { buyPageDialog(p); return; }
+    page = p;
+    selected = null;
+    render();
+  }
+
+  function showTip(it, anchor) {
+    if (!it) { hideTip(); return; }
+    const info = itemInfo(it.kind, { bound: it.bound });
+    tip.replaceChildren();
+    const name = h('strong', 'econ-tip-name', it.qty > 1 ? `${info.name} ×${it.qty}` : info.name);
+    tip.style.setProperty('--econ-c', info.color);
+    tip.append(name);
+    if (info.does) tip.append(h('span', 'econ-tip-does', info.does));
+    tip.append(h('small', 'econ-tip-trade ' + (info.tradeable ? 'is-trade' : 'is-bound'), info.tradeable ? 'Tradeable' : 'Bound: cannot be traded'));
+    tip.append(h('small', 'econ-tip-keys', 'Right-click: ' + (info.verb || 'Use')));
+    tip.hidden = false;
+    const r = anchor?.getBoundingClientRect?.(), f = el.getBoundingClientRect?.();
+    if (r && f) {
+      tip.style.left = Math.round(r.left - f.left + r.width / 2) + 'px';
+      tip.style.top = Math.round(r.top - f.top) + 'px';
+    }
+  }
+  function hideTip() { tip.hidden = true; }
+  function showRing(cx, cy) {
+    const f = el.getBoundingClientRect?.();
+    ring.style.left = Math.round(cx - (f?.left || 0)) + 'px';
+    ring.style.top = Math.round(cy - (f?.top || 0)) + 'px';
+    ring.hidden = false;
+    ring.classList.remove('is-on');
+    void ring.offsetWidth;
+    ring.classList.add('is-on');
+  }
+  function hideRing() { ring.hidden = true; ring.classList.remove('is-on'); }
+
+  // ---- dialogs (on the layer stack: Esc closes only the dialog)
+  function dialog({ id, title, text, okLabel, warn = false, qty = 0, okDisabled = false, note = '', onOk }) {
+    const d = h('section', 'mmo-win econ-confirm');
+    d.setAttribute('data-win', id);
+    d.setAttribute('role', 'alertdialog');
+    d.setAttribute('aria-label', title);
+    const hd = h('header', 'mmo-win-head');
+    hd.append(h('h2', 'mmo-win-title', title));
+    const bd = h('div', 'mmo-win-body');
+    const p = h('p', 'mmo-p econ-confirm-text', text(qty));
+    bd.append(p);
+    let n = qty;
+    if (qty > 1) {
+      const step = h('div', 'econ-step');
+      const minus = h('button', 'econ-btn econ-step-minus', '−');
+      const plus = h('button', 'econ-btn econ-step-plus', '+');
+      const val = h('span', 'econ-step-n', String(n));
+      minus.type = plus.type = 'button';
+      const set = (v) => { n = Math.max(1, Math.min(qty, v)); val.textContent = String(n); p.textContent = text(n); };
+      minus.addEventListener('click', () => set(n - 1));
+      plus.addEventListener('click', () => set(n + 1));
+      step.append(minus, val, plus);
+      bd.append(step);
+    }
+    if (note) bd.append(h('small', 'econ-confirm-note', note));
+    const row = h('div', 'econ-confirm-acts');
+    const cancel = h('button', 'econ-btn econ-cancel', 'Cancel');
+    const ok = h('button', 'econ-btn econ-ok' + (warn ? ' is-warn' : ''), okLabel);
+    cancel.type = ok.type = 'button';
+    ok.disabled = okDisabled;
+    cancel.addEventListener('click', () => layers.close(id));
+    ok.addEventListener('click', () => { layers.close(id); onOk(n); });
+    row.append(cancel, ok);
+    bd.append(row);
+    d.append(hd, bd);
+    layers.open(d, id);
+    if (autoFocus()) (okDisabled ? cancel : ok).focus?.();
+    return d;
+  }
+  function destroyDialog(it) {
+    const info = itemInfo(it.kind);
+    const plural = (n) => (n === 1 ? info.name : info.name.replace(/(Book|Chest|Box)$/, '$1' + (/(Box)$/.test(info.name) ? 'es' : 's')));
+    return dialog({
+      id: 'econ-destroy',
+      title: 'Destroy',
+      okLabel: 'Destroy',
+      warn: true,
+      qty: it.qty,
+      text: (n) => `Destroy ${n === 1 && it.qty === 1 ? 'your' : n} ${plural(n)}? This cannot be undone.`,
+      onOk: (n) => {
+        // CI3-1: the item the confirm names, still where the player saw it (else nothing goes)
+        const cur = heldItem(it.place === 'pending' ? { place: 'pending', id: it.id } : { place: 'bag', id: it.id, slot: it.slot });
+        if (!cur || !guardOnline()) return;
+        sent(client.destroy(cur.id, cur.qty > 1 ? Math.min(n, cur.qty) : 1), 'destroy:' + cur.id);
+      },
+    });
+  }
+  /** Offers the next page at its price (pages unlock in order: a click on page III first offers page II). */
+  function buyPageDialog(clicked) {
+    const next = nextPage(client.state);
+    if (!next) return null;
+    const { price, label } = next;
+    const have = client.state?.silver || 0;
+    const notes = [];
+    if (Number.isInteger(clicked) && clicked !== next.page) notes.push(`Page ${label} comes first.`);
+    if (have < price) notes.push(`You have ${money(have)}.`);
+    return dialog({
+      id: 'econ-page',
+      title: `Inventory page ${label}`,
+      okLabel: 'Buy for ' + money(price),
+      text: () => `Buy inventory page ${label} (${SLOTS_PER_PAGE} more slots) for ${money(price)}?`,
+      okDisabled: have < price,
+      note: notes.join(' '),
+      onOk: () => { if (guardOnline()) sent(client.pageBuy({ page: next.page }), 'page'); },
+    });
+  }
+
+  // ---- Joe's
+  /** A Joe's button; `key` is its action's busy key (CI3-2): disabled while that action is unanswered. */
+  function joeBtn(label, cls, disabled, key, onClick) {
+    const b = h('button', 'econ-btn ' + cls, label);
+    b.type = 'button';
+    b.disabled = !!disabled || !!client.isBusy?.(key);
+    b.addEventListener('click', () => { if (!b.disabled && guardOnline()) sent(onClick(), key); });
+    return b;
+  }
+  function renderJoe(st) {
+    const m = joeModel(st);
+    joe.hidden = !m;
+    joe.replaceChildren();
+    if (!m) return;
+    if (m.counter) {
+      const c = m.counter;
+      const box = h('div', 'econ-joe-part econ-counter');
+      const head = h('div', 'econ-joe-head');
+      head.append(h('strong', '', 'Bookstore counter'), h('small', 'econ-counter-left', `${money(c.price)} a book · ${c.left} left today`));
+      box.append(head);
+      if (!c.rows.length) box.append(h('p', 'econ-joe-empty', 'Joe buys Skill Books you can trade. You have none in your inventory.'));
+      for (const r of c.rows) {
+        const row = h('div', 'econ-joe-row');
+        row.setAttribute('data-sell', r.kind);
+        row.style.setProperty('--econ-c', r.color);
+        row.append(h('span', 'econ-joe-name', `${r.name} ×${r.qty}`));
+        row.append(joeBtn('Sell 1', 'econ-sell-1', c.left < 1, 'counter:' + r.kind, () => client.counterSell(r.kind, 1)));
+        if (r.qty > 1) {
+          const all = joeBtn(`Sell ${r.sellAll || r.qty}`, 'econ-sell-all', r.sellAll < 2, 'counter:' + r.kind, () => client.counterSell(r.kind, r.sellAll));
+          all.setAttribute('aria-label', `Sell ${r.sellAll} for ${money(r.sellAll * c.price)}`);
+          row.append(all);
+        }
+        box.append(row);
+      }
+      joe.append(box);
+    }
+    const store = h('div', 'econ-joe-part econ-store');
+    const sh = h('div', 'econ-joe-head');
+    sh.append(h('strong', '', 'Campus store'), h('small', '', 'This week\'s rack'));
+    store.append(sh);
+    if (!m.rack.length) store.append(h('p', 'econ-joe-empty', 'The rack is empty this week.'));
+    for (const r of m.rack) {
+      const row = h('div', 'econ-joe-row');
+      row.setAttribute('data-buy', r.kind);
+      row.style.setProperty('--econ-c', r.color);
+      row.append(h('span', 'econ-joe-name', r.name), h('small', 'econ-joe-price', money(r.price)));
+      const b = joeBtn('Buy', 'econ-buy', !r.afford, 'store:' + r.kind, () => client.storeBuy(r.kind));
+      b.setAttribute('aria-label', `Buy ${r.name} for ${money(r.price)}${r.afford ? '' : ` (not enough ${moneyName})`}`);
+      row.append(b);
+      store.append(row);
+    }
+    joe.append(store);
+  }
+
+  // ---- render
+  let openingEl = null; // the slot whose chest lid is opening: left as it is until its OPEN_ANIM_MS end
+  let openTimer = null; // its OPEN_ANIM_MS timer (the toast of what came out is said when it fires)
+  function stopOpening() {
+    if (openTimer != null) { clearTimer(openTimer); openTimer = null; }
+    if (openingEl) openingEl.classList.remove('is-opening');
+    openingEl = null;
+    el.classList.remove('is-opening');
+  }
+  function paintSlot(s, it) {
+    if (s === openingEl) return; // keeps its chest (and stays inert) until the lid's OPEN_ANIM_MS end
+    painted.set(s, it || null);
+    s.replaceChildren();
+    s.classList.toggle('is-empty', !it);
+    s.classList.remove('is-chest', 'is-box', 'is-book', 'is-wear', 'is-bound', 'is-opening');
+    s.removeAttribute('data-kind');
+    if (!it) { s.setAttribute('aria-label', 'Empty slot'); s.style.removeProperty?.('--econ-c'); return; }
+    const info = itemInfo(it.kind, { bound: it.bound });
+    s.setAttribute('data-kind', it.kind);
+    s.classList.add('is-' + info.category);
+    if (info.bound) s.classList.add('is-bound');
+    s.style.setProperty('--econ-c', info.color);
+    const ico = h('span', 'econ-ico');
+    ico.innerHTML = iconFor(info);
+    s.append(ico);
+    if (it.qty > 1) s.append(h('span', 'econ-qty', String(it.qty)));
+    s.setAttribute('aria-label', `${info.name}${it.qty > 1 ? ' ×' + it.qty : ''}. ${info.does}`);
+  }
+  function renderAct() {
+    const it = selectedItem();
+    for (const s of slotEls) s.classList.remove('is-sel');
+    if (!it) { act.hidden = true; return; }
+    if (it.place === 'bag') {
+      const i = it.slot - page * SLOTS_PER_PAGE;
+      if (i >= 0 && i < SLOTS_PER_PAGE) slotEls[i].classList.add('is-sel');
+    }
+    const info = itemInfo(it.kind, { bound: it.bound });
+    actName.textContent = it.qty > 1 ? `${info.name} ×${it.qty}` : info.name;
+    actDoes.textContent = `${info.does}${info.does ? ' · ' : ''}${info.tradeable ? 'Tradeable' : 'Bound'}`;
+    actUse.textContent = it.place === 'pending' ? 'Move in' : info.verb || 'Use';
+    actUse.disabled = !info.usable && it.place !== 'pending';
+    act.hidden = false;
+  }
+  function render() {
+    const st = client.state;
+    empty.hidden = !!st;
+    // no state: the socket is down, or another holder's state has not come yet (client.js resetIdentity)
+    if (!st) empty.textContent = client.connected ? NO_STATE_TEXT : 'Connecting to the campus server…';
+    grid.hidden = pages.hidden = foot.hidden = !st;
+    if (!st) {
+      // nothing of a previous holder stays in the DOM either (hidden or not): the Joe counter, the pending strip, the
+      // slots and the money are emptied
+      pendWrap.hidden = true; act.hidden = true; joe.hidden = true;
+      press.cancel(); selected = null; // nothing is pressed or selected without a state
+      joe.replaceChildren(); pendStrip.replaceChildren(); pend = []; cells = new Array(SLOTS_PER_PAGE).fill(null);
+      slotEls.forEach((s) => paintSlot(s, null));
+      silver.replaceChildren(); silver.removeAttribute('aria-label');
+      return;
+    }
+    renderJoe(st);
+    const tabsModel = pageTabs(st);
+    if (!tabsModel[page] || tabsModel[page].locked) page = 0;
+    pageBtns.forEach((b, i) => { b.hidden = i >= tabsModel.length; }); // page III only once the server grants it
+    for (const t of tabsModel) {
+      const b = pageBtns[t.page];
+      b.replaceChildren();
+      b.append(h('span', 'econ-page-n', t.label));
+      b.classList.toggle('is-on', t.page === page);
+      b.classList.toggle('is-locked', t.locked);
+      b.setAttribute('aria-selected', String(t.page === page));
+      if (t.locked) {
+        b.append(h('span', 'econ-lock', ''), h('small', 'econ-page-price', money(t.price)));
+        b.setAttribute('aria-label', `Page ${t.label}: locked, ${money(t.price)}`);
+      } else b.setAttribute('aria-label', `Page ${t.label}`);
+    }
+    grid.setAttribute('aria-label', `Inventory page ${tabsModel[page].label}`);
+    cells = gridCells(st, page);
+    slotEls.forEach((s, i) => paintSlot(s, cells[i]));
+    pend = pendingItems(st);
+    // a press or a selection whose item is gone or has moved ends here: a hold in progress never lands on what now
+    // sits in its slot, and Use / Destroy never act on it
+    if (press.target && !heldItem(press.target)) press.cancel();
+    if (selected && !heldItem(selected)) selected = null;
+    pendWrap.hidden = pend.length === 0;
+    pendStrip.replaceChildren();
+    for (const it of pend) {
+      const s = h('button', 'econ-slot econ-pend');
+      s.type = 'button';
+      paintSlot(s, it);
+      const id = it.id;
+      wireSlot(s, () => ({ place: 'pending', id }));
+      pendStrip.append(s);
+    }
+    fillMoney(silver, st.silver, { label: `You have ${money(st.silver)}` });
+    renderAct();
+  }
+
+  /** econ_result of an econ_use (or claim): the chest lid opens, then a toast lists what came out. */
+  function onUseResult(res) {
+    if (!res?.ok) return;
+    const kind = res.meta?.kind;
+    const info = itemInfo(kind);
+    if (Array.isArray(res.opened)) {
+      const msg = `Opened ${info.name || 'it'}: ${openedText(res.opened) || 'nothing'}`;
+      const i = Number.isInteger(res.meta?.slot) ? res.meta.slot - page * SLOTS_PER_PAGE : -1;
+      if (!opened || reducedMotion() || i < 0 || i >= SLOTS_PER_PAGE) { toast(msg); return; }
+      const s = slotEls[i];
+      s.classList.add('is-opening');
+      el.classList.add('is-opening');
+      // the econ_state that follows repaints the grid: this slot keeps its chest and the lid animation for the full
+      // OPEN_ANIM_MS (paintSlot leaves it alone), then shows what is there now
+      stopOpening(); // one lid at a time
+      openingEl = s;
+      openTimer = setTimer(() => {
+        openTimer = null;
+        if (openingEl === s) openingEl = null;
+        s.classList.remove('is-opening'); el.classList.remove('is-opening');
+        if (opened) render();
+        toast(msg);
+      }, OPEN_ANIM_MS);
+      return;
+    }
+    if (info.category === 'book') toast(`${info.name} read: ${info.does.replace(/^Read: /, '')}.`);
+    else if (info.category === 'wear') toast(`Wearing ${info.name}.`);
+  }
+
+  function open() {
+    if (opened || layers.blocked) return; // the Declare window or a class mini-game is up (layers.js modalShowing)
+    opened = true;
+    render();
+    layers.open(el, 'econ-inventory', () => { opened = false; selected = null; hideTip(); press.cancel(); endDrag(); });
+    tipArmed = false; park = null;
+    // the focus the Bag takes on open shows no tooltip (it would cover the tabs and the money); an arrow key's does
+    quietFocus = true;
+    try { if (autoFocus()) slotEls[focus].focus?.(); } finally { quietFocus = false; }
+  }
+  function close() {
+    if (!opened) return;
+    layers.close('econ-inventory');
+    opened = false;
+  }
+
+  /**
+   * Another holder (client.js resetIdentity: a sign-in, sign-out or account switch, YEAR's re-bind, the socket closing,
+   * ECON off): nothing of the old one stays. Its Destroy and Page II confirms close, a chest lid stops with its toast
+   * unsaid, the selection, page, focus, drag, press, tooltip and ring go, and the Bag repaints from no state.
+   */
+  function onHolder() {
+    layers.close('econ-destroy');
+    layers.close('econ-page');
+    stopOpening();
+    endDrag();
+    press.cancel();
+    hideTip();
+    hideRing();
+    selected = null;
+    page = 0;
+    focus = 0;
+    syncTabIndex();
+    tipArmed = false; park = null;
+    lastTouch = -1e9;
+    if (opened) render();
+  }
+  const offHolder = client.on?.('holder', onHolder);
+
+  return {
+    el,
+    get isOpen() { return opened; },
+    get page() { return page; },
+    open,
+    close,
+    toggle() { if (opened) close(); else open(); },
+    render() { if (opened) render(); },
+    onUseResult,
+    drop,
+    destroyDialog,
+    buyPageDialog,
+    _: { joe, slotEls, pageBtns, pendStrip, act, actUse, actDestroy, tip, ring, tabFinds, sortBtn, silver, press, grid, render, select: (i) => select({ place: 'bag', index: i }) },
+    dispose() { close(); endDrag(); press.cancel(); stopOpening(); offHolder?.(); },
+  };
+}

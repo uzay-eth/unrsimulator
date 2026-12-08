@@ -3,7 +3,10 @@
 // src/year/academics/advisor/** (compiled into the client bundle ONLY when VITE_ADVISOR=1).
 // Advising location verified 2026-12-06 against https://www.unr.edu/exploratory-professional and
 // https://www.unr.edu/building-directory/william-n-pennington-student-achievement-center.
-import { DEPARTMENTS, GRADUATION_CREDITS, coursesForDepartment, departmentById, hexColor } from './academics.js';
+import {
+  DEPARTMENTS, GRADUATION_CREDITS, coursesForDepartment, degreePlanForDepartment,
+  departmentById, formatCourseLabel, hexColor,
+} from './academics.js';
 
 export const ADVISOR_TRACKER_TEXT = 'Declare your major: see your academic advisor';
 export const ADVISOR_DECLARE_RADIUS_M = 18;
@@ -117,7 +120,7 @@ const MAJOR_ADVISING = Object.freeze({
 });
 
 /** View model for one UNR major in the Academic Advisor dialogue (1-line blurb + degree plan summary). */
-export function advisorMajorSummary(deptOrId) {
+export function advisorMajorSummary(deptOrId, { credits120 = false } = {}) {
   const d = typeof deptOrId === 'string' ? departmentById(deptOrId) : deptOrId;
   if (!d) return null;
   const adv = MAJOR_ADVISING[d.id] || {
@@ -125,9 +128,24 @@ export function advisorMajorSummary(deptOrId) {
     core: 'Writing, Quantitative, Natural Science, Social Science, Communication',
     supporting: 'Two supporting courses',
   };
-  const courses = coursesForDepartment(d.id);
-  const majorCredits = courses.reduce((sum, c) => sum + (c.credits || 3), 0);
-  const courseTitles = courses.map((c) => c.title);
+  const courses = coursesForDepartment(d.id, { credits120 });
+  const plan120 = credits120 ? degreePlanForDepartment(d.id) : null;
+  const majorList = plan120
+    ? courses.filter((c) => plan120.majorIds.includes(c.id))
+    : courses;
+  const majorCredits = majorList.reduce((sum, c) => sum + (c.credits || 3), 0);
+  const courseTitles = majorList.map((c) => formatCourseLabel(c, { credits120 }));
+  const planHeadline = plan120
+    ? `${plan120.majorIds.length} Major (${plan120.majorCredits} cr) · ${plan120.coreIds.length} Core (${plan120.coreCredits} cr) · ${plan120.supportingIds.length} Supporting (${plan120.supportingCredits} cr) · ${plan120.electiveCount} Electives (${plan120.electiveCredits} cr) → ${GRADUATION_CREDITS} cr`
+    : `${courses.length} Major (${majorCredits} cr) · 5 Core · 2 Supporting + Electives → ${GRADUATION_CREDITS} cr`;
+  const planCore = plan120
+    ? (d.id === 'english'
+      ? 'CH 201–203 Core Humanities (CO5/CO8), Math (CO2), Natural Science (CO4), Social Science (CO6), Health & Media'
+      : 'ENG 101 & ENG 102 Writing (CO1/CO3), CH 201–203 Core Humanities (CO5/CO8), Math (CO2), Natural & Social Sciences, Media')
+    : adv.core;
+  const planSupporting = plan120
+    ? `${plan120.supportingIds.length} cognate courses across partner UNR departments (${plan120.supportingCredits} cr) + ${plan120.electiveCount} electives (${plan120.electiveCredits} cr)`
+    : adv.supporting;
   return {
     id: d.id,
     name: d.name,
@@ -137,15 +155,17 @@ export function advisorMajorSummary(deptOrId) {
     building: d.building,
     color: hexColor(d.color),
     blurb: adv.blurb,
-    planHeadline: `${courses.length} Major (${majorCredits} cr) · 5 Core · 2 Supporting + Electives → ${GRADUATION_CREDITS} cr`,
-    planCore: adv.core,
-    planSupporting: adv.supporting,
+    planHeadline,
+    planCore,
+    planSupporting,
     courses: courseTitles,
     starter: courseTitles[0] || null,
+    credits120: !!credits120,
+    degreePlan: plan120,
   };
 }
 
 /** Ordered advising summaries for all 9 UNR majors. */
-export function allAdvisorMajors() {
-  return DEPARTMENTS.map((d) => advisorMajorSummary(d));
+export function allAdvisorMajors(opts = {}) {
+  return DEPARTMENTS.map((d) => advisorMajorSummary(d, opts));
 }

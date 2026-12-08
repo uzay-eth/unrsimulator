@@ -21,15 +21,18 @@ import {
   syncCharNightFallback,
 } from './nightMat.js';
 
-// Optional Part E costume module (owned by Neon C, src/costume/index.js).
-// Eager glob keeps vite build green before src/costume/index.js exists and activates
-// synchronously the moment Neon C lands createAdventurer / createHorse.
+// Optional costume module (src/costume/index.js) loaded lazily only if an adventurer look or horse mode is requested,
+// keeping it completely out of the initial bundle for the default student/real-campus experience.
 let _costumeMod = null;
-try {
-  const mods = import.meta.glob('../costume/index.js', { eager: true });
-  _costumeMod = mods['../costume/index.js'] || null;
-} catch {
-  _costumeMod = null;
+let _costumeLoading = null;
+function loadCostumeMod(onLoaded) {
+  if (_costumeMod) { onLoaded?.(); return; }
+  if (!_costumeLoading) {
+    _costumeLoading = import('../costume/index.js')
+      .then((m) => { _costumeMod = m || null; return _costumeMod; })
+      .catch(() => null);
+  }
+  if (onLoaded) _costumeLoading.then((m) => { if (m) onLoaded(); });
 }
 
 export const LOOK_OPTIONS = {
@@ -1273,6 +1276,15 @@ function createClassicAvatar(ctx, initialLook) {
   function canUseAdventurer() {
     return Boolean(_costumeMod && typeof _costumeMod.createAdventurer === 'function');
   }
+  function maybeLoadAdventurer(nextLook) {
+    if (nextLook?.style === 'adventurer' && !canUseAdventurer()) {
+      loadCostumeMod(() => {
+        if (!disposed && look.style === 'adventurer' && activeStyle !== 'adventurer' && canUseAdventurer()) {
+          mountImplementation(look);
+        }
+      });
+    }
+  }
 
   function mountImplementation(nextLook) {
     if (impl) {
@@ -1300,6 +1312,7 @@ function createClassicAvatar(ctx, initialLook) {
   }
 
   mountImplementation(look);
+  maybeLoadAdventurer(look);
 
   return {
     object,
@@ -1309,6 +1322,7 @@ function createClassicAvatar(ctx, initialLook) {
     setLook(nextLook) {
       if (disposed) return;
       const merged = sanitizeLook(nextLook, look);
+      maybeLoadAdventurer(merged);
       const wantStyle = merged.style === 'adventurer' && canUseAdventurer() ? 'adventurer' : 'student';
       look = merged;
       if (wantStyle !== activeStyle) {

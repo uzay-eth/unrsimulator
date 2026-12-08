@@ -2,7 +2,7 @@
 // Kept out of src/config.js to stay conflict-free with other Wave 3 lanes.
 // Behavior inspired by modern MOBA chat boxes (Enter opens/focuses, Enter sends and returns
 // control, Esc closes cleanly, recent lines float briefly with pointer pass-through then fade,
-// full scrollable history on open), styled in UNR Simulator's own Calm Glass and Ornate themes.
+// full scrollable history on open), styled in UNR Simulator's single flat dark theme.
 
 export const CHAT_BOX = !!(import.meta.env && import.meta.env.VITE_CHAT_BOX === '1');
 

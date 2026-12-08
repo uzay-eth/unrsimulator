@@ -38,7 +38,7 @@ const TIME_PRESETS = [['Morning', 8], ['Noon', 12], ['Golden hour', 17.5], ['Nig
 export function createHUD(api, model, ctrl) {
   const root = h('div', 'ui-hud'); root.hidden = true;
   const places = api.places && api.places.length ? api.places : ((api.world && api.world.places) || []);
-  let timeOverridden = timeFixedByAddress(typeof location !== 'undefined' ? location.search : ''), weatherOverridden = false, visible = false, chipClock = 0;
+  let timeOverridden = timeFixedByAddress(typeof location !== 'undefined' ? location.search : ''), weatherOverridden = false, visible = false, chipClock = 0, lastHasChat = null, lastChatOpen = null;
   api.events?.addEventListener('timeoverride', ({ detail }) => { timeOverridden = Number.isFinite(detail.hours); chipClock = 0; }); // @first-year
   const settingsHooks = { syncAdv: () => {}, read: () => ({ clickToMove: true, classicCamera: true, quickBar: true, targetSelect: true }) };
 
@@ -193,7 +193,10 @@ export function createHUD(api, model, ctrl) {
   huntWatch.on('season', () => { standing.refresh(); help.refresh(); });
   let bagNew = false;
   function noteNew() { if (!bag.isOpen) { bagNew = true; bagDot.hidden = false; } }
-  function refreshBag() { bagBtn.hidden = !huntActive(api); }
+  // VITE_ECON=1: the Bag button and the I key open the Inventory window (src/econ) whenever ECON is on, hunt or not
+  // (the same switch as ECON in src/config.js, written without ?. so the build folds it away when off; hud.js never runs in node)
+  const econOn = () => import.meta.env.VITE_ECON === '1' && !!api.econ?.active;
+  function refreshBag() { bagBtn.hidden = !huntActive(api) && !econOn(); }
 
   // ---- the shared campus stopped for good (banned, replaced in another tab, new version): one calm panel, the game stays playable
   const stopNote = createStopNote(api, { onChange: () => syncModal(), onStopped: (code, chip) => presence.setStopped(chip) });
@@ -226,7 +229,9 @@ export function createHUD(api, model, ctrl) {
   function openSettings() { fullMap.close(); about.close(); help.close(); bag.close(); standing.close(); wheel.close(); sheet.close(); settings.open(); settings.refresh(); syncModal(); }
   function openAbout() { fullMap.close(); settings.close(); help.close(); bag.close(); standing.close(); wheel.close(); sheet.close(); about.open(); syncModal(); }
   function openHelp(tab) { if (help.isOpen) { help.close(); return; } if (banner.isOpen || chat.modalOpen) return; closeAllExcept(); sheet.close(); helpHint.dismiss(); help.open(tab); syncModal(); }
-  function openBag(tab) { if (bag.isOpen) { bag.close(); return; } if (!huntActive(api) || banner.isOpen || chat.modalOpen) return; closeAllExcept(); sheet.close(); bagNew = false; bagDot.hidden = true; bag.open(tab); syncModal(); }
+  function openBag(tab) { if (econOn() && !bag.isOpen) { if (banner.isOpen || chat.modalOpen) return; bagNew = false; bagDot.hidden = true; api.econ.toggleInventory(tab); return; } openHuntBag(tab); }
+  // the hunt's bag: with ECON on it is the Inventory window's Finds tab
+  function openHuntBag(tab) { if (bag.isOpen) { bag.close(); return; } if (!huntActive(api) || banner.isOpen || chat.modalOpen) return; closeAllExcept(); sheet.close(); bagNew = false; bagDot.hidden = true; bag.open(tab); syncModal(); }
   function openStanding() { if (!huntActive(api)) return; closeAllExcept(); sheet.close(); standing.open(); syncModal(); }
   const satProbe = h('div', 'hud-sat-probe'); satProbe.setAttribute('aria-hidden', 'true'); satProbe.style.cssText = 'position:absolute;top:0;left:0;width:0;height:var(--sat,0px);visibility:hidden;pointer-events:none';
   function showCaption(text) {
@@ -279,6 +284,10 @@ export function createHUD(api, model, ctrl) {
     const t = e.target;
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
     if (e.key === 'Escape') {
+      // VITE_ECON=1 only (folded away otherwise): while an MMO or ECON window is open the HUD yields this key entirely
+      // (no preventDefault, no panel closed). That window is the top layer (z 31 over the HUD's panels): its own Esc
+      // listener closes it, and a HUD panel closes on a later Esc. The key goes on, so later listeners still hear it.
+      if (import.meta.env.VITE_ECON === '1' && (api.mmo?.windows?.top?.() || api.econ?.layersOpen)) return;
       // one Esc, one layer (esc.js): a key from inside a whisper window never also deselects the person or closes twice
       const plan = escPlan({ panelOpen: anyOpen(), typing, chatActive: !!chat.isActive, dialogueOpen: dlg.isOpen, targetOpen: target.isOpen, inThread: !!(t && t.closest && t.closest('.sw-thread')) });
       if (plan.act) e.preventDefault();
@@ -393,14 +402,15 @@ export function createHUD(api, model, ctrl) {
       minimap.update(dt);
       chat.update(dt); stopNote.update(); dlg.update();
       events.check(); progress.check(); huntWatch.check();
-      root.classList.toggle('has-chat', chat.isVisible);
-      root.classList.toggle('chat-open', chat.isOpen);
+      const hasChat = !!chat.isVisible, chatOpen = !!chat.isOpen;
+      if (hasChat !== lastHasChat) { lastHasChat = hasChat; root.classList.toggle('has-chat', hasChat); }
+      if (chatOpen !== lastChatOpen) { lastChatOpen = chatOpen; root.classList.toggle('chat-open', chatOpen); }
       qbar.update();
       chipClock -= dt;
       if (chipClock <= 0) { chipClock = 0.25; refreshChips(); }
     },
     prepare() { minimap.build(); },
-    openMap, closeAll, syncModal, openHelp, openBag, openStanding, openBanner,
+    openMap, closeAll, syncModal, openHelp, openBag, openHuntBag, openStanding, openBanner,
     get bag() { return bag; }, get standing() { return standing; }, get help() { return help; },
     showDialogue: (npc) => dlg.open(npc), closeDialogue: () => dlg.close(), setTalkHint: (t) => dlg.setTalkHint(t), showToast: (t) => dlg.showToast(t),
     get chat() { return chat; },
