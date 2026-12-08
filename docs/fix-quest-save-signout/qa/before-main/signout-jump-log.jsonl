@@ -1,0 +1,6 @@
+{"at":"2026-12-08T00:29:52.831Z","tag":"jump-1440x900","check":"D is a declared student on \"A first meal on campus\"","ok":true,"detail":{"current":"first-meal","level":6}}
+{"at":"2026-12-08T00:29:52.920Z","tag":"jump-1440x900","note":"first-meal spot","spot":{"x":-185,"z":470.51,"label":"Argenta Hall"}}
+{"at":"2026-12-08T00:30:05.449Z","tag":"jump-1440x900","check":"landed by a jump on the spot, the errand waits and the player is told to walk a few steps","ok":false,"detail":{"doneHere":true,"toast":"Today’s N on the hill is 0% fresh. Map: Trail to the N."}}
+{"at":"2026-12-08T00:30:05.793Z","tag":"jump-1440x900","check":"no claim was refused and nothing is on the server yet","ok":false,"detail":{"refusals":[{"code":"must_walk_to_quest","id":"first-meal"}],"deeds":["advising","collect-pebbles","first-building","keck","nevadafit"]}}
+{"at":"2026-12-08T00:30:17.111Z","tag":"jump-1440x900","check":"after a few steps on foot the errand finishes and the server records it, with no claim refused","ok":false,"detail":{"doneHere":true,"deeds":["advising","collect-pebbles","first-building","keck","nevadafit"],"refusals":[{"code":"must_walk_to_quest","id":"first-meal"}]}}
+{"at":"2026-12-08T00:30:17.285Z","done":"desktop","checks":4,"passed":1,"pageErrors":0}

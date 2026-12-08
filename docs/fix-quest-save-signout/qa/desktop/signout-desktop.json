@@ -1,0 +1,630 @@
+{
+  "gpu": "Studio (ws://127.0.0.1:9336/…)",
+  "viewport": "desktop",
+  "checks": [
+    {
+      "part": "share",
+      "name": "A finished NevadaFIT and \"Where it all began\" here",
+      "ok": true,
+      "detail": {
+        "done": [
+          "nevadafit",
+          "first-building"
+        ],
+        "current": "keck"
+      }
+    },
+    {
+      "part": "share",
+      "name": "the server recorded both for A",
+      "ok": true,
+      "detail": {
+        "deeds": [
+          "nevadafit",
+          "first-building"
+        ]
+      }
+    },
+    {
+      "part": "share",
+      "name": "A owns the save",
+      "ok": true,
+      "detail": {
+        "o": "a:21fkvqipyxl",
+        "g": 1,
+        "m": {
+          "guest": "0",
+          "a:21fkvqipyxl": ""
+        }
+      }
+    },
+    {
+      "part": "share",
+      "name": "Sign out clicked in the chat menu",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "part": "share",
+      "name": "the page started again after the sign-out",
+      "ok": true
+    },
+    {
+      "part": "share",
+      "name": "no quest, experience or First Year save of A is left in the save the game reads (A's stays in A's own slot)",
+      "ok": true,
+      "detail": {
+        "keys": [],
+        "trace": [],
+        "done": [],
+        "session": false,
+        "owner": {
+          "o": "guest",
+          "g": 2,
+          "m": {
+            "guest": "0",
+            "a:21fkvqipyxl": ""
+          }
+        },
+        "aside": [
+          "a:21fkvqipyxl"
+        ]
+      }
+    },
+    {
+      "part": "share",
+      "name": "the visitor after A sees none of A's quests (no quest in hand, nothing of A on screen)",
+      "ok": true,
+      "detail": {
+        "account": null,
+        "student": false,
+        "current": null,
+        "done": [],
+        "shown": [],
+        "tracker": null,
+        "level": 1
+      }
+    },
+    {
+      "part": "share",
+      "name": "B starts at the first quest with none of A's quests, experience, turn-ins or collect counts",
+      "ok": true,
+      "detail": {
+        "current": "nevadafit",
+        "done": [],
+        "trace": [],
+        "tracker": "NevadaFIT Go to the John Mackay statue 77 m",
+        "level": 1
+      }
+    },
+    {
+      "part": "share",
+      "name": "B owns the save",
+      "ok": true,
+      "detail": {
+        "o": "a:hvprn63woh",
+        "g": 3,
+        "m": {
+          "guest": "1",
+          "a:21fkvqipyxl": "",
+          "a:hvprn63woh": "0"
+        }
+      }
+    },
+    {
+      "part": "share",
+      "name": "A's new session is the same account",
+      "ok": true,
+      "detail": {
+        "same": true
+      }
+    },
+    {
+      "part": "share",
+      "name": "A signing in over B's save starts the page again with A's own progress (B's stays in B's own slot)",
+      "ok": true,
+      "detail": {
+        "navs": 2,
+        "owner": {
+          "o": "a:21fkvqipyxl",
+          "g": 4,
+          "m": {
+            "guest": "1",
+            "a:21fkvqipyxl": "",
+            "a:hvprn63woh": "0"
+          }
+        },
+        "aside": [
+          "a:hvprn63woh"
+        ]
+      }
+    },
+    {
+      "part": "share",
+      "name": "returning A is not moved back: A's server deeds are done here, the next quest is \"Minerals and silver\"",
+      "ok": true,
+      "detail": {
+        "done": [
+          "nevadafit",
+          "first-building"
+        ],
+        "current": "keck",
+        "tracker": "Minerals and silverGo to Mackay Mines133 m"
+      }
+    },
+    {
+      "part": "share",
+      "name": "an ended session on the next visit: the page starts again as a visitor with nothing of A's",
+      "ok": true,
+      "detail": {
+        "navs": 2,
+        "account": null,
+        "done": [],
+        "trace": [],
+        "owner": {
+          "o": "guest",
+          "g": 5,
+          "m": {
+            "guest": "1",
+            "a:21fkvqipyxl": "",
+            "a:hvprn63woh": "0"
+          }
+        },
+        "session": false,
+        "current": null
+      }
+    },
+    {
+      "part": "share",
+      "name": "a session past the end the server gave: the page starts as the visitor's at once, nothing of A's shown before or after the answer",
+      "ok": true,
+      "detail": {
+        "navs": 1,
+        "early": {
+          "done": [],
+          "trace": [],
+          "owner": {
+            "o": "guest",
+            "g": 5,
+            "m": {
+              "guest": "1",
+              "a:21fkvqipyxl": "",
+              "a:hvprn63woh": "0"
+            }
+          }
+        },
+        "account": null,
+        "done": [],
+        "owner": {
+          "o": "guest",
+          "g": 5,
+          "m": {
+            "guest": "1",
+            "a:21fkvqipyxl": "",
+            "a:hvprn63woh": "0"
+          }
+        }
+      }
+    },
+    {
+      "part": "share",
+      "name": "A signing in over the visitor's page gets A's own progress back",
+      "ok": true,
+      "detail": {
+        "navs": 2,
+        "done": [
+          "nevadafit",
+          "first-building"
+        ],
+        "owner": {
+          "o": "a:21fkvqipyxl",
+          "g": 6,
+          "m": {
+            "guest": "1",
+            "a:21fkvqipyxl": "",
+            "a:hvprn63woh": "0"
+          }
+        },
+        "aside": [
+          "guest",
+          "a:hvprn63woh"
+        ]
+      }
+    },
+    {
+      "part": "share",
+      "name": "the first page is replaced by the second (one session per account)",
+      "ok": true
+    },
+    {
+      "part": "share",
+      "name": "A signs out on the second page (chat menu) and it starts again",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "part": "share",
+      "name": "the first page, still open with A's quest line in memory, wrote none of it back: the save the game reads has nothing of A's",
+      "ok": true,
+      "detail": {
+        "firstOpen": true,
+        "keys": [
+          "unr.mmo.quests.v1"
+        ],
+        "trace": [],
+        "done": [],
+        "owner": {
+          "o": "guest",
+          "g": 7,
+          "m": {
+            "guest": "1",
+            "a:21fkvqipyxl": "",
+            "a:hvprn63woh": "0"
+          }
+        },
+        "aside": [
+          "a:21fkvqipyxl",
+          "a:hvprn63woh"
+        ]
+      }
+    },
+    {
+      "part": "declare",
+      "name": "C is at Level 5 with a major to declare, on \"Find the Advising Center\"",
+      "ok": true,
+      "detail": {
+        "current": "advising",
+        "advisor": "Declare your major: see your academic advisor164 mMap",
+        "level": 5
+      }
+    },
+    {
+      "part": "declare",
+      "name": "at PSAC without a major the quest waits: not finished here, and the player is told why",
+      "ok": true,
+      "detail": {
+        "done": [
+          "nevadafit",
+          "first-building",
+          "keck"
+        ],
+        "toast": "Find the Advising Center: declare your major first, then come back here to finish it."
+      }
+    },
+    {
+      "part": "declare",
+      "name": "nothing was lost on the server: no advising deed yet",
+      "ok": true,
+      "detail": {
+        "deeds": [
+          "first-building",
+          "keck",
+          "nevadafit"
+        ]
+      }
+    },
+    {
+      "part": "declare",
+      "name": "a claim sent while C has no major is held by the server, not paid and not lost",
+      "ok": true,
+      "detail": {
+        "sent": true,
+        "deeds": [
+          "q:first-building",
+          "q:keck",
+          "q:nevadafit",
+          "b:w404106339",
+          "l:pennington-sac",
+          "p:advising"
+        ]
+      }
+    },
+    {
+      "part": "declare",
+      "name": "C declared Computer Science and Engineering with Miriam",
+      "ok": true
+    },
+    {
+      "part": "declare",
+      "name": "declaring pays the held claim on the server at once",
+      "ok": true,
+      "detail": {
+        "deeds": [
+          "q:first-building",
+          "q:keck",
+          "q:nevadafit",
+          "b:w404106339",
+          "l:pennington-sac",
+          "p:advising",
+          "q:advising"
+        ]
+      }
+    },
+    {
+      "part": "declare",
+      "name": "after declaring, \"Find the Advising Center\" finishes and the server records it",
+      "ok": true,
+      "detail": {
+        "deeds": [
+          "first-building",
+          "keck",
+          "nevadafit",
+          "advising"
+        ]
+      }
+    },
+    {
+      "part": "jump",
+      "name": "D is a declared student on \"A first meal on campus\"",
+      "ok": true,
+      "detail": {
+        "current": "first-meal",
+        "level": 6
+      }
+    },
+    {
+      "part": "jump",
+      "name": "landed by a jump on the spot, the errand waits and the player is told to walk a few steps",
+      "ok": true,
+      "detail": {
+        "doneHere": false,
+        "toast": "A first meal on campus: walk a few steps on foot here to count it."
+      }
+    },
+    {
+      "part": "jump",
+      "name": "no claim was refused and nothing is on the server yet",
+      "ok": true,
+      "detail": {
+        "refusals": [],
+        "deeds": [
+          "advising",
+          "collect-pebbles",
+          "first-building",
+          "keck",
+          "nevadafit"
+        ]
+      }
+    },
+    {
+      "part": "jump",
+      "name": "after a few steps on foot the errand finishes and the server records it, with no claim refused",
+      "ok": true,
+      "detail": {
+        "doneHere": true,
+        "deeds": [
+          "advising",
+          "collect-pebbles",
+          "first-building",
+          "keck",
+          "nevadafit",
+          "first-meal"
+        ],
+        "refusals": []
+      }
+    },
+    {
+      "part": "offline",
+      "name": "E is a declared student on \"A first meal on campus\"",
+      "ok": true,
+      "detail": {
+        "current": "first-meal",
+        "level": 6
+      }
+    },
+    {
+      "part": "offline",
+      "name": "setup: the connection is down (the page is retrying)",
+      "ok": true,
+      "detail": {
+        "state": "retrying"
+      }
+    },
+    {
+      "part": "offline",
+      "name": "at the place while the connection is down, the errand waits and the player is told why",
+      "ok": true,
+      "detail": {
+        "doneHere": false,
+        "toast": "A first meal on campus: reconnecting to the campus server. It finishes once you are back online."
+      }
+    },
+    {
+      "part": "offline",
+      "name": "setup: the connection is back",
+      "ok": true,
+      "detail": {
+        "state": "online"
+      }
+    },
+    {
+      "part": "offline",
+      "name": "back online, the errand finishes and the server records it, with no claim refused",
+      "ok": true,
+      "detail": {
+        "doneHere": true,
+        "deeds": [
+          "advising",
+          "collect-pebbles",
+          "first-building",
+          "keck",
+          "nevadafit",
+          "first-meal"
+        ],
+        "refusals": []
+      }
+    },
+    {
+      "part": "cold",
+      "name": "setup: the page never connected, and G is on \"A first meal on campus\"",
+      "ok": true,
+      "detail": {
+        "state": "retrying",
+        "everOnline": false,
+        "year": false,
+        "current": "first-meal"
+      }
+    },
+    {
+      "part": "cold",
+      "name": "at the place before the page ever connected, the errand waits and the player is told why",
+      "ok": true,
+      "detail": {
+        "doneHere": false,
+        "toast": "A first meal on campus: reconnecting to the campus server. It finishes once you are back online."
+      }
+    },
+    {
+      "part": "cold",
+      "name": "setup: the page connects and the year server answers",
+      "ok": true,
+      "detail": {
+        "state": "online"
+      }
+    },
+    {
+      "part": "cold",
+      "name": "online, the errand finishes and the server records it, with no claim refused",
+      "ok": true,
+      "detail": {
+        "doneHere": true,
+        "deeds": [
+          "advising",
+          "collect-pebbles",
+          "first-building",
+          "keck",
+          "nevadafit",
+          "first-meal"
+        ],
+        "refusals": []
+      }
+    },
+    {
+      "part": "august",
+      "name": "First Year not begun: F is a new student on NevadaFIT, August not begun",
+      "ok": true,
+      "detail": {
+        "quest": {
+          "id": "nevadafit",
+          "place": "John Mackay"
+        },
+        "ticks": null,
+        "yearState": null
+      }
+    },
+    {
+      "part": "august",
+      "name": "First Year not begun: setup: the connection is down (the page is retrying)",
+      "ok": true,
+      "detail": {
+        "state": "retrying"
+      }
+    },
+    {
+      "part": "august",
+      "name": "First Year not begun: at the statue while the connection is down, NevadaFIT waits and the player is told why",
+      "ok": true,
+      "detail": {
+        "doneHere": false,
+        "ticks": null,
+        "toast": "NevadaFIT: reconnecting to the campus server. It finishes once you are back online."
+      }
+    },
+    {
+      "part": "august",
+      "name": "First Year not begun: setup: the connection is back",
+      "ok": true,
+      "detail": {
+        "state": "online"
+      }
+    },
+    {
+      "part": "august",
+      "name": "First Year not begun: back online, NevadaFIT counts and the server records it, with no claim refused",
+      "ok": true,
+      "detail": {
+        "doneHere": true,
+        "ticks": null,
+        "deeds": [
+          "nevadafit"
+        ],
+        "refusals": []
+      }
+    },
+    {
+      "part": "august",
+      "name": "August save at its first stop: F is a new student on NevadaFIT, with an August save at its first stop",
+      "ok": true,
+      "detail": {
+        "quest": {
+          "id": "nevadafit",
+          "place": "John Mackay"
+        },
+        "ticks": 0,
+        "yearState": null
+      }
+    },
+    {
+      "part": "august",
+      "name": "August save at its first stop: setup: the connection is down (the page is retrying)",
+      "ok": true,
+      "detail": {
+        "state": "retrying"
+      }
+    },
+    {
+      "part": "august",
+      "name": "August save at its first stop: at the statue while the connection is down, NevadaFIT waits and the player is told why",
+      "ok": true,
+      "detail": {
+        "doneHere": false,
+        "ticks": 0,
+        "toast": "NevadaFIT: reconnecting to the campus server. It finishes once you are back online."
+      }
+    },
+    {
+      "part": "august",
+      "name": "August save at its first stop: setup: the connection is back",
+      "ok": true,
+      "detail": {
+        "state": "online"
+      }
+    },
+    {
+      "part": "august",
+      "name": "August save at its first stop: back online, NevadaFIT counts and the server records it, with no claim refused",
+      "ok": true,
+      "detail": {
+        "doneHere": true,
+        "ticks": 0,
+        "deeds": [
+          "nevadafit"
+        ],
+        "refusals": []
+      }
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "stills": [
+    "share-1440x900-1-A-played.jpg",
+    "share-1440x900-2-visitor-after-A.jpg",
+    "share-1440x900-3-B-signed-in.jpg",
+    "share-1440x900-4-A-returns.jpg",
+    "share-1440x900-5-ended-session.jpg",
+    "share-1440x900-5b-session-past-its-end.jpg",
+    "share-1440x900-6-second-page-signed-out.jpg",
+    "declare-1440x900-1-at-psac-undeclared.jpg",
+    "declare-1440x900-2-finished-after-declaring.jpg",
+    "jump-1440x900-1-landed-on-the-spot.jpg",
+    "jump-1440x900-2-finished-after-walking.jpg",
+    "offline-1440x900-1-at-the-place-offline.jpg",
+    "offline-1440x900-2-finished-online.jpg",
+    "cold-1440x900-1-at-the-place-never-connected.jpg",
+    "cold-1440x900-2-finished-online.jpg",
+    "august-1440x900-1-at-the-statue-offline.jpg",
+    "august-1440x900-2-counted-online.jpg",
+    "august-running-1440x900-1-at-the-statue-offline.jpg",
+    "august-running-1440x900-2-counted-online.jpg"
+  ]
+}

@@ -1,0 +1,3 @@
+phone exit=0
+desktop exit=0
+done

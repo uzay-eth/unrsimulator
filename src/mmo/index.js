@@ -12,7 +12,7 @@ import { createBlockSync } from './sync.js';
 import { createInviteTracker, createCancelRace, duelIsOfOpenInvite } from './invites.js';
 import { createPeople, playerRows, npcRows } from './people.js';
 import { menuRows } from './menu-model.js';
-import { ERRANDS, COLLECT_QUESTS, NEXT_SCROLL_DELAY_MS, QUESTS_KEY, loadState, saveState, mergeQuestState, absorbQuestSave, buildQuestLine, currentQuest, carryOverState, scrollsFor, newScrolls, questProgress, isQuestDone, errandReached, collectProgress, collectInfoForKind, pickupForQuests, createHuntPatience } from './quests.js';
+import { ERRANDS, COLLECT_QUESTS, NEXT_SCROLL_DELAY_MS, QUESTS_KEY, loadState, saveState, mergeQuestState, absorbQuestSave, buildQuestLine, currentQuest, carryOverState, scrollsFor, newScrolls, questProgress, isQuestDone, errandReached, collectProgress, collectInfoForKind, pickupForQuests, createHuntPatience, mustDeclareFirst, serverAway, augustStepHeld, createWalkMeter, watchYearClaims, yearAuthoritative } from './quests.js';
 import { createQuestGuide, resolvePlaceTarget } from './guide/index.js';
 import { readYearSaves, readYearChapters, activeRunningYearChapter } from './guide/year.js';
 import { GUIDE } from './guide/switch.js';
@@ -29,6 +29,7 @@ import { DUEL, snowDuelAvailable, startDuel, activeDuel, clockText, endWords, ba
 import { createLevelUpFx, createBanner, sounds } from './fx.js';
 import { SVG, btn, frame, bar, row, personMenu, clampToView, inviteToast, questLetter } from './ui.js';
 import { appendBadge, isVerified, VERIFIED_LABEL } from '../ui/social/verified.js';
+import { ownerFitsAccount, personEvent } from '../onboard/owner.js';
 import { createBottomBar } from './hud.js';
 import { createActionBar } from './action-bar.js';
 import {
@@ -42,9 +43,11 @@ import {
   patchAboutModalForMenuEsc,
   patchLevelChipTitle,
 } from './menu-esc.js';
-import { STORY } from './story/switch.js';
+import { STORY, YEAR_CLIENT } from './story/switch.js';
 import { createStory } from './story/index.js';
-import { storyParts, migrateTurnIn, needsTurnIn, markReady, isReady as isTurnInReady } from './story/turnin.js';
+import { storyParts, migrateTurnIn, needsTurnIn, markReady, reopenObjective, isReady as isTurnInReady } from './story/turnin.js';
+import { createServerClaims } from './story/claim.js';
+import { QUEST_REWARDS } from '../../shared/academics.js';
 import { personGestures } from './gestures.js';
 import { helpFeatures, systemHelpRows } from '../ui/help-rows.js';
 
@@ -425,7 +428,9 @@ export function installMmo(engine, api, ui) {
   // Several tabs share the saved quests and the saved experience. A save first takes in what another tab saved, so a
   // quest finished there is never written over; and a quest's experience is paid through its key in the progress
   // record, which pays a key once however many tabs finish the quest (#51, #79).
-  function storeQ() { mergeQuestState(qstate, loadState()); return saveState(qstate); }
+  // a page replaced by a newer one (one tab per account: engine.haltForReplaced) writes the quest save no more: its old
+  // state would bring back what the live page changed since (a ready flag a refused hand-in cleared, a higher count)
+  function storeQ() { if (engine.halted) return false; mergeQuestState(qstate, loadState()); return saveState(qstate); }
   const questKey = (id) => 'quest:' + id;
   function payQuest(q) {
     if (!q?.xp) return false;
@@ -446,6 +451,9 @@ export function installMmo(engine, api, ui) {
   let acadBound = false, lastAutoActivateKey = '';
 
   function syncServerQuests(questsDone) {
+    // only into the keys of the account the server says this page is (src/onboard/owner.js): on a shared browser the
+    // keys can still be the previous person's until the sign-in is answered, and are then put aside under that person
+    if (!ownerFitsAccount(engine.net?.auth?.account)) return false;
     const merged = mergeServerQuestsDone(qstate, questsDone);
     const nfChanged = GUIDE ? syncReturningNevadafit(qstate, readYearSaves(), api.yearEvents?.state) : false;
     if (!merged && !nfChanged) return false;
@@ -461,10 +469,16 @@ export function installMmo(engine, api, ui) {
   function bindAcademics() {
     if (acadBound || !api.academics?.on) return;
     acadBound = true;
+    watchYearClaims(api.academics); // claims lost with a connection are sent again (src/mmo/quests.js)
     syncServerQuests(api.academics.getState?.()?.questsDone);
     api.academics.on('change', ({ state }) => {
       syncServerQuests(state?.questsDone);
     });
+    // the sign-in (or the end of a session) answered after the year state came: taken in now, once the owner record has
+    // followed it (watchOwner's own listener runs first; a hand-over starts the page again instead)
+    const again = () => setTimeout(() => syncServerQuests(api.academics.getState?.()?.questsDone), 0);
+    engine.net?.on?.('auth', again);
+    engine.net?.on?.('err', (e) => { if (e?.code === 'auth') again(); });
   }
   function ensureActiveYearChapter() {
     if (!engine.playing || !canStudy(engine.net) || pendingNext || !guideReady) return false;
@@ -515,6 +529,85 @@ export function installMmo(engine, api, ui) {
     return true;
   }
   const turnIn = (q) => STORY && needsTurnIn(q);
+  // STORY: the campus server records the arrival at an errand's place, and pays a hand-in, before the page counts
+  // either (server/year/index.js year_arrive / year_quest; src/mmo/story/claim.js). Without a server keeping this
+  // student's quests (no year server, offline) the page counts them itself, as before.
+  // a hand-in whose answer came after its wait (a reply lost on a reconnect): settled as paid then (story.latePaid)
+  // and one refused after its wait (not at the place, finds missing): the objective is asked for again then (story.lateRefused)
+  const claims = STORY ? createServerClaims({ net: engine.net, academics: () => api.academics, onLatePaid: (id) => story?.latePaid?.(id), onLateRefused: (id, r) => story?.lateRefused?.(id, r) }) : null;
+  let serverStoryOff = false; // the server answered unknown_quest: its STORY switch is off, the page counts alone
+  // ...until the page connects again: the server may have been started since with its switch on
+  if (STORY) engine.net?.on?.('state', (s) => { if (s === 'online') serverStoryOff = false; });
+  const arriveTried = new Map(); // quest id -> when its arrival was last sent
+  const serverKeeps = (q) => !!(claims && q && Object.hasOwn(QUEST_REWARDS, q.id) && yearAuthoritative(api.academics)
+    && !(serverStoryOff && (QUEST_REWARDS[q.id].kind === 'npc' || q.kind === 'errand')));
+  const toldOnce = new Set();
+  const toastOnce = (key, text) => { if (toldOnce.has(key)) return; toldOnce.add(key); toast(text); };
+  // An arrival or a hand-in the campus server pays waits, on a page with a presence server and the year client, until
+  // this connection has the year server's answer (connAway: src/year/academics state.online, set by its first year_state
+  // and cleared when the connection drops). Before it, the page cannot tell whether the server keeps this student's
+  // quests, and counting alone would finish a quest the server never records. No time limit: a server with STORY on
+  // always has its year server (STORY_ENABLED needs YEAR_ENABLED, deploy/public-build.env), which answers every hello.
+  // The same while the year client is missing on a page built with it (its lazy import has not finished, or failed:
+  // src/main.js VITE_YEAR_LABELS): with no academics the page cannot tell, and does not count alone either.
+  const awayKeeps = (q) => !!(claims && q && Object.hasOwn(QUEST_REWARDS, q.id) && (connAway() || yearMissing()));
+  function arriveErrand(q) {
+    if (awayKeeps(q)) {
+      toastOnce(`away:${q.id}`, net?.state === 'online'
+        ? `${q.title}: waiting for the campus server. It counts in a moment.`
+        : `${q.title}: reconnecting to the campus server. It counts once you are back online.`);
+      return;
+    }
+    if (!serverKeeps(q)) { objectiveDone(q); return; }
+    if (claims.pending(q.id)) return;
+    const now = Date.now();
+    if (now - (arriveTried.get(q.id) || 0) < 4000) return;
+    arriveTried.set(q.id, now);
+    claims.arrive(q.id).then((r) => {
+      const c = rawActiveQuest();
+      const still = c && c.id === q.id && turnIn(c) && !isTurnInReady(c, qstate);
+      if (r?.ok) { if (still) objectiveDone(c); return; }
+      if (r?.code === 'unknown_quest') { serverStoryOff = true; if (still) objectiveDone(c); return; }
+      if (r?.code === 'must_walk_to_quest') toastOnce(`walk:${q.id}`, `Walk a few steps on foot here to count ${q.place || 'it'}.`);
+      // not at the place by the server's reckoning, no answer, offline: tried again on a later check while here
+    });
+  }
+  /** STORY hand-in: -> { ok } once the campus server paid it (or keeps nothing for this quest), else why not. */
+  function handInClaim(q) {
+    // local: decided here, nothing sent (a hand-in still waiting for a late answer keeps waiting for it: story/index.js)
+    if (awayKeeps(q)) return Promise.resolve({ ok: false, local: true, code: net?.state === 'online' ? 'year_wait' : 'offline' });
+    if (!serverKeeps(q)) return Promise.resolve({ ok: true, local: true });
+    if (mustDeclareFirst(api.academics)) return Promise.resolve({ ok: false, local: true, code: 'must_declare_major' });
+    return claims.handIn(q.id).then((r) => {
+      if (r?.code === 'unknown_quest') { serverStoryOff = true; return { ok: true, local: true }; }
+      return r || { ok: false, code: 'timeout' };
+    });
+  }
+  function handInRefused(q, r) {
+    const who = q.giver || 'the quest giver';
+    const code = r?.code;
+    if (code === 'visitor') return; // src/year/academics/declare-ui.js says it
+    if (code === 'must_declare_major') { toast(`${q.title}: declare your major first, then come back to ${who}.`); return; }
+    if (code === 'collect_incomplete' || code === 'not_at_place') {
+      // the server does not see the objective met: the quest asks for it again (never a dead end); a refusal that came
+      // after its wait finds the quest done meanwhile (another tab) or another in hand: nothing to ask for then
+      const cur = rawActiveQuest();
+      if (!cur || cur.id !== q.id || isQuestDone(cur, qstate)) return;
+      reopenObjective(qstate, q, code === 'collect_incomplete' ? r.have : null, { load: () => loadState(), save: (s) => { if (!engine.halted) saveState(s); } });
+      if (code === 'collect_incomplete') net?.hunt?.requestBag?.();
+      toast(code === 'collect_incomplete'
+        ? `${q.title}: the campus server counts ${r.have ?? 0} of ${r.need ?? q.count ?? 3} in your bag. Find the rest, then come back to ${who}.`
+        : `${q.title}: go to ${q.place || 'the place'} first, then come back to ${who}.`);
+      renderTracker(); syncGuide();
+      return;
+    }
+    if (code === 'not_near_giver') { toast(`Stand next to ${who} to hand it in.`); return; }
+    if (code === 'must_walk_to_quest') { toast(`Walk a few steps on foot, then talk to ${who} again.`); return; }
+    if (code === 'offline') { toast(`Reconnecting to the campus server. Talk to ${who} again once you are back online.`); return; }
+    if (code === 'year_wait') { toast(`The campus server has not answered yet. Talk to ${who} again in a moment.`); return; }
+    toast(`No answer from the campus server. Talk to ${who} again in a moment.`);
+  }
+
   const isLiveQuestDone = (q) => ((q?.kind === 'year' && q.started && !q.done) ? false : isQuestDone(q, qstate));
   function isIntroQuest(q) {
     return !!(GUIDE && q && (q.id === NEVADAFIT_ID || q.unifiedFirst));
@@ -544,10 +637,11 @@ export function installMmo(engine, api, ui) {
   }
   function saveQ() { storeQ(); bottom?.refresh(); renderScrolls(); renderTracker(); syncGuide(); }
   // another tab saved the quests: take them in and show them
-  addEventListener('storage', (e) => {
-    if (e.key != null && e.key !== QUESTS_KEY) return;
+  addEventListener('storage', (ev) => {
+    const e = personEvent(ev); // this page's own slot only (src/onboard/owner.js)
+    if (!e || (e.key != null && e.key !== QUESTS_KEY)) return;
     const r = absorbQuestSave(qstate, e);
-    if (r.ahead) saveState(qstate);
+    if (r.ahead && !engine.halted) saveState(qstate);
     if (!r.changed) return;
     if (GUIDE && (noteDismissed(NEVADAFIT_ID) || qstate.done.includes(NEVADAFIT_ID))) introNote?.hide();
     bottom?.refresh(); renderScrolls(); renderTracker(); syncGuide();
@@ -722,7 +816,7 @@ export function installMmo(engine, api, ui) {
     if (res?.matched) {
       storeQ();
       if (res.completed && turnIn(res.quest)) { if (!objectiveDone(res.quest)) renderTracker(); }
-      else if (res.completed) completeQuest(res.quest);
+      else if (res.completed && !awayHold(res.quest)) completeQuest(res.quest); // held: finished by checkErrands once online
       else renderTracker();
     }
     res = withTurnIn(res);
@@ -1077,10 +1171,83 @@ export function installMmo(engine, api, ui) {
     engine.teleport?.(dest.x, dest.z, heading);
     hideLandPrompt();
   }
+  // An errand counts only after the walk the server asks for since the player last landed (createWalkMeter,
+  // src/mmo/quests.js): a jump, the land-here jump, a server correction, a new connection. Said once per quest.
+  const walkMeter = createWalkMeter();
+  let walkedEnough = false, walkNoteFor = null;
+  engine.events?.addEventListener?.('teleport', () => { walkMeter.jumped(); walkedEnough = false; });
+  net?.on?.('correction', () => { walkMeter.jumped(); walkedEnough = false; });
+  net?.on?.('welcome', () => { walkMeter.jumped(); walkedEnough = false; });
+  // The walk is measured on the positions the server got (net.sent, net.sentJumps: a congested socket skips some, and a
+  // move of more than 25 m between two it got is a jump to the server too); without a server, on the player's own.
+  let sentJumpsSeen = net?.sentJumps || 0;
+  function walkSample() {
+    if (!net?.url) return engine.player;
+    if ((net.sentJumps || 0) !== sentJumpsSeen) { sentJumpsSeen = net.sentJumps || 0; walkMeter.jumped(); }
+    const s = net.state === 'online' ? net.sent : null;
+    return s ? { x: s.x, z: s.z, grounded: s.grounded, mode: engine.player?.mode } : null;
+  }
+  // the server has the player's position where the page has it (within a few metres): a claim sent now is checked there
+  const SEEN_NEAR_M = 3;
+  function serverSees(me) {
+    if (!net?.url || !api.academics?.serverOn) return true;
+    const s = net.state === 'online' ? net.sent : null;
+    return !!(s && me && Number.isFinite(me.x) && Math.hypot(s.x - me.x, s.z - me.z) <= SEEN_NEAR_M);
+  }
+  function walkHold(q) {
+    if (walkedEnough || !api.academics?.serverOn) { walkNoteFor = null; return false; }
+    if (walkNoteFor !== q.id) {
+      walkNoteFor = q.id;
+      toast(`${q.title}: walk a few steps on foot here to count it.`);
+    }
+    return true;
+  }
+  // A quest whose goal is met while a major must be declared waits (mustDeclareFirst, src/mmo/quests.js): it finishes on
+  // the first check after the declaration, an errand once the player is at its place again. Said once per quest.
+  let declareNoteFor = null, awayNoteFor = null;
+  // the connection has no answer from the year server yet (down for the moment, or up without this connection's year
+  // state): a quest finished now waits for it (serverAway), however long that takes
+  function connAway() { return serverAway(api.academics, !!net?.url); }
+  function yearMissing() { return !!(YEAR_CLIENT && net?.url && !api.academics); }
+  function awayHold(q) {
+    if (!connAway()) { awayNoteFor = null; return false; }
+    if (awayNoteFor !== q.id) { awayNoteFor = q.id; toast(net?.state === 'online' ? `${q.title}: waiting for the campus server. It finishes in a moment.` : `${q.title}: reconnecting to the campus server. It finishes once you are back online.`); }
+    return true;
+  }
+  // The August steps that are claimed, NevadaFIT (ticks 0) and the lake (ticks 3), are counted by the First Year engine's
+  // samples (src/year/runtime.js), taken only while engine._visitorNoQuests() is false. While the connection is down for
+  // the moment they are not taken, so such a step is never done here with its claim lost: it counts on the first sample
+  // once back online. Said once each time.
+  // The same steps wait, as an errand does, for the walk the server asks for since the player last landed and for the
+  // server to have the player's position (walkedEnough, serverSees).
+  let augustNoteShown = '';
+  function augustAwayHold() {
+    const away = connAway();
+    const unseen = !away && !!api.academics?.serverOn && (!walkedEnough || !serverSees(engine.player));
+    if (!augustStepHeld(api.yearEvents?.state, away || unseen)) { augustNoteShown = ''; return false; }
+    const why = away ? 'away' : (!walkedEnough ? 'walk' : '');
+    if (why && augustNoteShown !== why) {
+      augustNoteShown = why;
+      toast(why === 'away' ? 'Reconnecting to the campus server. Your August step counts once you are back online.' : 'Walk a few steps on foot here to count your August step.');
+    }
+    return true;
+  }
+  engine._visitorNoQuests = () => !canStudy(engine.net) || augustAwayHold();
+  function declareHold(q) {
+    if (!mustDeclareFirst(api.academics)) { declareNoteFor = null; return false; }
+    if (declareNoteFor !== q.id) {
+      declareNoteFor = q.id;
+      toast(q.kind === 'collect'
+        ? `${q.title}: declare your major first. The quest finishes as soon as you have.`
+        : `${q.title}: declare your major first, then come back here to finish it.`);
+    }
+    return true;
+  }
   function checkErrands(dt) {
     qAcc -= dt; if (qAcc > 0) return; qAcc = 0.25;
     tickApproach();
     bindAcademics();
+    walkedEnough = walkMeter.sample(walkSample());
     if (!canStudy(engine.net)) { hideLandPrompt(); introNote?.hide(); completeCard?.hide(); guide?.setTarget(null); return; }
     const me = engine.player;
     if (pendingNext && heldAt && completeCard?.isOpen && me && Number.isFinite(me.x)) {
@@ -1128,16 +1295,15 @@ export function installMmo(engine, api, ui) {
       const building = buildingByRef(place?.ref);
       const groundY = typeof engine.ctx?.heightAt === 'function' ? engine.ctx.heightAt(me.x, me.z) : undefined;
       if (turnIn(cur)) {
-        if (!isTurnInReady(cur, qstate) && errandReached(cur, place, me, { groundY, building, spot, spotRadius: QUEST_SPOT_M })) objectiveDone(cur);
+        if (!isTurnInReady(cur, qstate) && errandReached(cur, place, me, { groundY, building, spot, spotRadius: QUEST_SPOT_M }) && !walkHold(cur) && serverSees(me)) arriveErrand(cur);
       } else if (errandReached(cur, place, me, { groundY, building, spot, spotRadius: QUEST_SPOT_M })) {
-        completeQuest(cur);
-        return;
+        if (!awayHold(cur) && !walkHold(cur) && !declareHold(cur) && serverSees(me)) { completeQuest(cur); return; }
       }
     } else if (cur && cur.kind === 'collect' && qstate.seen.includes(cur.id)) {
       const cp = collectProgress(cur, qstate, bagItemsNow());
       if (cp && cp.have >= cp.count) {
         if (turnIn(cur)) { if (!isTurnInReady(cur, qstate)) objectiveDone(cur); }
-        else { completeQuest(cur); return; }
+        else if (!awayHold(cur) && !declareHold(cur)) { completeQuest(cur); return; }
       }
     }
     renderTracker();
@@ -1866,8 +2032,11 @@ export function installMmo(engine, api, ui) {
         store: storeQ,
         sync: () => mergeQuestState(qstate, loadState()),
         complete: (q) => completeQuest(q),
+        claim: handInClaim,
+        refused: handInRefused,
         refresh: () => { renderScrolls(); renderTracker(); syncGuide(); },
-        // the finds handed in leave the bag (server/hunt `give`, only where the server offers it)
+        // finds handed in with no server keeping the quest leave the bag here (server/hunt `give`, where offered); a hand-in
+        // the server paid had them taken by the server with the payment (server/year takeFinds)
         giveItems: (kind, n) => (huntLive() === 'on' ? !!net?.hunt?.give?.(kind, n) : false),
       });
     }

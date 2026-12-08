@@ -36,9 +36,13 @@ const MAX_FRAME_ANSWER = 1024;
 const TOKEN_RE = /^[A-Za-z0-9_-]{22,64}$/;
 const YEAR_RE = /"t"\s*:\s*"(?:year_|lv")|\\u[0-9a-f]{4}/i;
 const PLACE_PAD_M = 14;
+const WALK_CLAIM_NEAR_M = 25; // a walk deed is counted when the player has walked within this far of the place's edge
 const DEPT_PAD_M = 18;
 const CLASS_STAY_PAD_M = 24;
 const WALK_AFTER_TP_M = 8;
+// STORY: a quest handed in to a campus character counts within this distance of where the server has that character
+// (the talk window closes 9 m from where the talk began: src/mmo/story/index.js WALK_AWAY_M)
+const GIVER_PAD_M = 16;
 const TELEPORT_JUMP_M = 25;
 const MINUTE_MS = 60_000;
 const ACTIVE_WINDOW_MS = 90_000;
@@ -114,6 +118,10 @@ export function attachYear(hub, env = process.env, opts = {}) {
   const studentGateEnv = bool(env?.STUDENT_GATE, false);
   const canStudy = (conn) => (hub.auth ? !!hub.auth.canStudy(conn) : !studentGateEnv);
   const advisorOn = opts.advisor != null ? !!opts.advisor : isAdvisorEnabled(env);
+  // Wave 3B STORY (STORY_ENABLED=1): errands are handed in to their giver, after the server has recorded the arrival at
+  // the errand's place (year_arrive); the six story-* quests count beside their character. Off: neither exists here.
+  const storyOn = opts.story != null ? !!opts.story : bool(env?.STORY_ENABLED, false);
+  const questKnown = (q) => !!q && (q.kind !== 'npc' || storyOn);
   const psacBuilding = campus.placeByName?.get(ADVISOR_NPC.place.toLowerCase())?.building || null;
   const [advisorX, advisorZ] = Array.isArray(opts.advisorPos) && opts.advisorPos.length === 2
     ? [Number(opts.advisorPos[0]), Number(opts.advisorPos[1])]
@@ -515,6 +523,8 @@ export function attachYear(hub, env = process.env, opts = {}) {
     if (acctRt) {
       acctRt.knownDeeds = store.knownDeeds(acctRow.id);
       if (merged?.completedCourses?.length) notifyCompletedCourses(acctRt, merged.completedCourses);
+      // quests the guest finished while a major was due: the account has declared one already
+      if (store.stateOf(acctRow.id)?.department) payHeldQuests(acctRt, t);
       syncHolder(acctRt, 'account_merged');
       // ECON (onHolderChange listeners only; nothing happens with none): every tab of the account hears once that the
       // merge committed, so ECON re-reads the account's looks and state.
@@ -585,6 +595,27 @@ export function attachYear(hub, env = process.env, opts = {}) {
       }
     } catch { /* hunt absent */ }
     return 0;
+  }
+
+  // STORY: a collect quest handed in to its giver (the story page's claim says handIn) gives its finds away. The server
+  // takes them from the hunt bag first, all or none, and records the quest (paid, or held while a major is due) only
+  // once they are taken; finds taken for a quest that then is not recorded go back. So a reply lost on a reconnect, a
+  // retry, a reload, a hold paid later on declaring, or a bag that cannot be written never leaves the reward and the
+  // finds apart. The page gives nothing itself for a hand-in the server paid. A claim without handIn (a page without
+  // the story, finishing a collect at its last find) takes nothing, as before.
+  function takeFinds(conn, kind, n) {
+    try {
+      if (typeof opts.takeItems === 'function') return Number(opts.takeItems(conn, kind, n)) || 0;
+      if (typeof hub.hunt?.takeItems === 'function') return Number(hub.hunt.takeItems(conn, kind, n)) || 0;
+    } catch { /* the bag could not be written */ }
+    return 0;
+  }
+  function returnFinds(conn, kind, n) {
+    try {
+      if (typeof opts.returnItems === 'function') return !!opts.returnItems(conn, kind, n);
+      if (typeof hub.hunt?.returnItems === 'function') return !!hub.hunt.returnItems(conn, kind, n);
+    } catch { /* logged by the hunt */ }
+    return false;
   }
 
   // ---- inbound handlers ----
@@ -673,17 +704,185 @@ export function attachYear(hub, env = process.env, opts = {}) {
     return { ok: true };
   }
 
+  // A quest paid after its claim (a held or a walk deed): the same grant as onYearQuest's. A place quest with ECON's hooks
+  // installed commits with the course completions it unlocks in one transaction; a collect, or no ECON, as main does.
+  // STATS counts it as any quest deed.
+  function grantLateQuest(rt, q, credits, t) {
+    const atomic = !!econGate && q.kind !== 'collect';
+    let res;
+    // a course reward that cannot be written (an ECON hook throws) rolls the deed back: it stays held for the next try
+    try { res = store.grantDeed(rt.id, 'q:' + q.id, q.xp, credits, t, ...(atomic ? [{ completeCourses: true }] : [])); }
+    catch { return { granted: false, failed: true }; }
+    if (res.granted) emitEvent('quest_deed', {});
+    return res;
+  }
+  // the courses a batch of late quests completed: ECON's grants completed them in their own transactions; without ECON,
+  // one check after the batch, as before
+  const lateCompletions = (rt, done, t) => (econGate ? done : store.checkCourseCompletions(rt.id, t).completedCourses);
+
+  // A quest finished while a major must be declared (fix/quest-save-signout): the client's quest is done for good, so the
+  // server keeps the claim, checked as any claim is, as a held deed ('p:<id>', no XP, not in the state), and pays it when
+  // the major is declared (payHeldQuests). The reply is still must_declare_major, now with the quest's id.
+  function holdQuest(st, q, t) {
+    const key = 'p:' + q.id;
+    let fresh = false;
+    if (!st.holder.knownDeeds.has(key)) {
+      const res = store.grantDeed(st.holder.id, key, 0, 0, t);
+      fresh = !!res.granted;
+      if (res.granted || !res.retired) st.holder.knownDeeds.add(key);
+    }
+    stats.rejected++;
+    const s = st.holder.state;
+    send(st.conn, { t: 'year_err', code: 'must_declare_major', need: DECLARE_MIN_LEVEL, level: s?.level, id: q.id, held: true });
+    return fresh;
+  }
+
+  // A place claim the server cannot pay yet (fix/quest-save-signout): the player landed by a jump (the map, the land-here
+  // jump, a page load), is in the air, the server has not yet seen the 8 m on foot the page has, or the server's position
+  // for them lags behind the page's. The page's quest is done for good, so the claim is kept as a walk deed ('w:<id>', no
+  // XP, not in the state) and counted on the first state where the player has walked 8 m on foot since landing and the
+  // server has them within WALK_CLAIM_NEAR_M of the place's edge (payWalkedQuests). The reply is still
+  // must_walk_to_quest, with the id and pending: true.
+  function keepWalkClaim(st, q, t) {
+    const key = 'w:' + q.id;
+    if (!st.holder.knownDeeds.has(key)) {
+      const res = store.grantDeed(st.holder.id, key, 0, 0, t);
+      if (res.granted || !res.retired) st.holder.knownDeeds.add(key);
+    }
+    st.holder.walkClear = null;
+    stats.rejected++;
+    send(st.conn, { t: 'year_err', code: 'must_walk_to_quest', id: q.id, pending: true });
+  }
+
+  /**
+   * The player has walked 8 m on foot since landing: count every walk deed whose place is still near (held instead while a
+   * major is due). A walk deed whose place is far waits for the next walk near it. rt.walkClear marks a deed set with
+   * nothing waiting, so the 500 ms scan costs nothing for everyone else.
+   */
+  function payWalkedQuests(st, t) {
+    const rt = st.holder;
+    if (!rt || rt.walkClear === rt.knownDeeds) return;
+    const { x, z } = st.conn.pos;
+    let paid = 0, waiting = false;
+    const done = [];
+    // whether a major is due, read again after each payment: one walk can pay two deeds, and the first can reach Lv 5
+    let due = !!rt.state?.needsDeclaration;
+    for (const key of [...rt.knownDeeds]) {
+      if (!key.startsWith('w:')) continue;
+      const id = key.slice(2);
+      const q = Object.hasOwn(QUEST_REWARDS, id) ? QUEST_REWARDS[id] : null;
+      if (!q || q.kind !== 'place') continue;
+      const qkey = 'q:' + q.id;
+      if (rt.knownDeeds.has(qkey)) continue;
+      if (!campus.isAtPlace(q.place, q.r, x, z, PLACE_PAD_M + WALK_CLAIM_NEAR_M, WALK_CLAIM_NEAR_M)) { waiting = true; continue; }
+      if (due) {
+        const pkey = 'p:' + q.id;
+        if (!rt.knownDeeds.has(pkey)) {
+          const res = store.grantDeed(rt.id, pkey, 0, 0, t);
+          if (res.granted || !res.retired) rt.knownDeeds.add(pkey);
+        }
+        continue; // paid by payHeldQuests as the major is declared
+      }
+      const credits = q.classLinked ? q.credits : 0;
+      const res = grantLateQuest(rt, q, credits, t);
+      if (res.retired) continue;
+      if (!res.granted && !store.hasDeed(rt.id, qkey)) { waiting = true; continue; } // rolled back (ECON): tried again
+      rt.knownDeeds.add(qkey);
+      if (!res.granted) continue;
+      stats.quests++;
+      paid++;
+      if (res.completedCourses) done.push(...res.completedCourses);
+      for (const c of rt.conns) send(c, { t: 'year_reward', kind: 'quest', id: q.id, title: q.title, xp: res.xp, credits });
+      due = !!store.stateOf(rt.id)?.needsDeclaration;
+    }
+    if (!waiting) rt.walkClear = rt.knownDeeds;
+    if (!paid) return;
+    const completed = lateCompletions(rt, done, t);
+    if (completed.length) notifyCompletedCourses(rt, completed);
+    syncHolder(rt, 'quest');
+  }
+
+  /** The major is declared: pay every quest held for it (to: the connections told of each reward). */
+  function payHeldQuests(rt, t, to = rt.conns) {
+    let paid = 0;
+    const done = [];
+    for (const key of store.knownDeeds(rt.id)) {
+      if (!key.startsWith('p:')) continue;
+      const id = key.slice(2);
+      const q = Object.hasOwn(QUEST_REWARDS, id) ? QUEST_REWARDS[id] : null;
+      if (!q) continue;
+      const qkey = 'q:' + q.id;
+      if (rt.knownDeeds.has(qkey) || store.hasDeed(rt.id, qkey)) { rt.knownDeeds.add(qkey); continue; }
+      const credits = q.kind !== 'collect' && q.classLinked ? q.credits : 0;
+      const res = grantLateQuest(rt, q, credits, t);
+      if (!res.granted) continue;
+      rt.knownDeeds.add(qkey);
+      stats.quests++;
+      paid++;
+      if (res.completedCourses) done.push(...res.completedCourses);
+      for (const c of to) send(c, { t: 'year_reward', kind: 'quest', id: q.id, title: q.title, xp: res.xp, credits });
+    }
+    if (!paid) return false;
+    const completed = lateCompletions(rt, done, t);
+    if (completed.length) notifyCompletedCourses(rt, completed);
+    return true;
+  }
+
+  /**
+   * STORY: the player reached an errand's place (kind 'place'), checked exactly as a claim there is. The arrival is kept
+   * as a deed with no XP ('a:<id>', not in the state); the errand is then handed in to its giver, wherever the giver
+   * stands. Answers year_arrive_ok {id} (also when it was recorded before, or the quest is done), or year_err with
+   * the id and step: 'arrive'.
+   */
+  function onYearArrive(st, msg, t) {
+    if (!st.actBucket.take(t) || !st.holder) { stats.rejected++; return; }
+    if (!canStudy(st.conn)) { stats.rejected++; send(st.conn, { t: 'year_err', code: 'visitor' }); return; }
+    const qid = typeof msg.id === 'string' ? msg.id.slice(0, 40) : '';
+    const q = storyOn && Object.hasOwn(QUEST_REWARDS, qid) && QUEST_REWARDS[qid].kind === 'place' ? QUEST_REWARDS[qid] : null;
+    if (!q) { stats.rejected++; send(st.conn, { t: 'year_err', code: 'unknown_quest', id: qid, step: 'arrive' }); return; }
+    const rt = st.holder;
+    const akey = 'a:' + q.id, qkey = 'q:' + q.id;
+    const done = rt.knownDeeds.has(qkey) || store.hasDeed(rt.id, qkey);
+    if (done || rt.knownDeeds.has(akey) || store.hasDeed(rt.id, akey)) {
+      if (!done) rt.knownDeeds.add(akey);
+      send(st.conn, { t: 'year_arrive_ok', id: q.id, done });
+      return;
+    }
+    if (syncTeleportState(st) || !st.conn.ready || !isGrounded(st.conn) || isFlying(st.conn) || st.sinceTp < WALK_AFTER_TP_M) {
+      stats.rejected++;
+      send(st.conn, { t: 'year_err', code: 'must_walk_to_quest', id: q.id, step: 'arrive' });
+      return;
+    }
+    if (!campus.isAtPlace(q.place, q.r, st.conn.pos.x, st.conn.pos.z, PLACE_PAD_M)) {
+      stats.rejected++;
+      send(st.conn, { t: 'year_err', code: 'not_at_place', id: q.id, place: q.place, step: 'arrive' });
+      return;
+    }
+    rt.lastActiveAt = t;
+    const res = store.grantDeed(rt.id, akey, 0, 0, t);
+    if (res.retired) return;
+    rt.knownDeeds.add(akey);
+    send(st.conn, { t: 'year_arrive_ok', id: q.id, done: false });
+  }
+
   function onYearQuest(st, msg, t) {
     if (!st.actBucket.take(t) || !st.holder) { stats.rejected++; return; }
-    if (refuseStudy(st)) return;
+    if (!canStudy(st.conn)) { stats.rejected++; send(st.conn, { t: 'year_err', code: 'visitor' }); return; }
+    const held = !!st.holder.state?.needsDeclaration;
     const qid = typeof msg.id === 'string' ? msg.id.slice(0, 40) : '';
-    const q = Object.hasOwn(QUEST_REWARDS, qid) ? QUEST_REWARDS[qid] : null;
-    if (!q) { stats.rejected++; send(st.conn, { t: 'year_err', code: 'unknown_quest' }); return; }
+    const q = Object.hasOwn(QUEST_REWARDS, qid) && questKnown(QUEST_REWARDS[qid]) ? QUEST_REWARDS[qid] : null;
+    if (!q) {
+      if (held) { refuseStudy(st); return; }
+      // with its id, so the page can tell which claim the server does not know (a story quest with STORY off here)
+      stats.rejected++; send(st.conn, { t: 'year_err', code: 'unknown_quest', ...(qid ? { id: qid } : {}) }); return;
+    }
     const key = 'q:' + q.id;
     if (st.holder.knownDeeds.has(key) || store.hasDeed(st.holder.id, key)) {
       st.holder.knownDeeds.add(key);
+      if (storyOn) send(st.conn, { t: 'year_quest_done', id: q.id }); // the story hand-in waits for an answer
       return; // idempotent
     }
+    if (held && (st.holder.knownDeeds.has('p:' + q.id) || store.hasDeed(st.holder.id, 'p:' + q.id))) { holdQuest(st, q, t); return; }
 
     if (q.kind === 'collect') {
       const count = huntBagCount(st.conn, q.collectKind);
@@ -693,27 +892,77 @@ export function attachYear(hub, env = process.env, opts = {}) {
         return;
       }
       st.holder.lastActiveAt = t;
-      // Collecting quests NEVER grant academic credits — strictly XP only.
-      const res = store.grantDeed(st.holder.id, key, q.xp, 0, t);
-      if (res.granted) {
+      // a story hand-in: the finds leave the bag first (all or none), then the hold or the payment records it
+      const debit = storyOn && msg.handIn === true;
+      if (debit && takeFinds(st.conn, q.collectKind, q.count) !== q.count) {
+        stats.rejected++;
+        send(st.conn, { t: 'year_err', code: 'try_again', id: q.id });
+        return;
+      }
+      let recorded = false;
+      try {
+        if (held) { recorded = holdQuest(st, q, t); return; }
+        // Collecting quests NEVER grant academic credits — strictly XP only.
+        const res = store.grantDeed(st.holder.id, key, q.xp, 0, t);
+        recorded = !!res.granted;
+        if (!res.granted) return;
         st.holder.knownDeeds.add(key);
         stats.quests++;
         emitEvent('quest_deed', {});
         send(st.conn, { t: 'year_reward', kind: 'quest', id: q.id, title: q.title, xp: res.xp, credits: 0 });
         syncHolder(st.holder, 'quest');
+      } finally {
+        // taken, but neither paid nor freshly held (a retired holder, a write that failed): the finds go back
+        if (debit && !recorded) returnFinds(st.conn, q.collectKind, q.count);
       }
       return;
     }
 
-    const foot = footCheckSt(st, q.place, q.r);
-    if (!foot.ok) {
-      stats.rejected++;
-      send(st.conn, foot.code === 'not_at_place'
-        ? { t: 'year_err', code: 'not_at_place', id: q.id, place: q.place }
-        : { t: 'year_err', code: 'must_walk_to_quest', id: q.id });
-      return;
+    // STORY: an errand whose arrival at its place is on record is handed in to its giver, wherever the giver stands
+    const arrived = storyOn && q.kind === 'place' && (st.holder.knownDeeds.has('a:' + q.id) || store.hasDeed(st.holder.id, 'a:' + q.id));
+    if (!arrived && q.kind === 'place' && !(storyOn && msg.handIn === true)) {
+      // A place claim the server cannot pay now (the walk after a landing is missing, the player is in the air, or the
+      // server does not have them at the place: footCheckSt, the test ECON's study tasks share) is kept as a walk deed and
+      // counted on the first state where the server has the player within the band of the place after walking 8 m on foot
+      // (payWalkedQuests). The page finishes an errand on what it sent; the server's position can lag behind it (position
+      // frames reaching it together, a landing the claim overtook), so a claim is never thrown away for that. Being kept
+      // pays nothing until the server sees the player there: it cannot skip the place, and it cannot be paid twice.
+      // STORY: a hand-in (handIn) is not such a claim: the page waits for its answer and asks for the place again on a
+      // refusal (not_at_place), so it is checked as below.
+      if (!footCheckSt(st, q.place, q.r).ok) {
+        keepWalkClaim(st, q, t);
+        return;
+      }
+    } else if (!arrived) {
+      const tpBusy = syncTeleportState(st) || !st.conn.ready;
+      if (tpBusy || !isGrounded(st.conn) || isFlying(st.conn) || st.sinceTp < WALK_AFTER_TP_M) {
+        // at the place, only the walk is missing: kept, and counted once the player has walked (payWalkedQuests). A jump
+        // whose landing position has not come in yet (the claim can overtake it) counts at the spot it lands on.
+        const landing = st.conn.ready ? st.conn.mv?.tp : null;
+        const at = landing || (tpBusy ? null : st.conn.pos);
+        if (q.kind === 'place' && at && campus.isAtPlace(q.place, q.r, at.x, at.z, PLACE_PAD_M)) { keepWalkClaim(st, q, t); return; }
+        stats.rejected++;
+        send(st.conn, { t: 'year_err', code: 'must_walk_to_quest', id: q.id });
+        return;
+      }
+      if (q.kind === 'npc') {
+        if (!campus.isNearNpc(q.npc, st.conn.pos.x, st.conn.pos.z, GIVER_PAD_M)) {
+          stats.rejected++;
+          send(st.conn, { t: 'year_err', code: 'not_near_giver', id: q.id, npcId: q.npc });
+          return;
+        }
+      } else if (!campus.isAtPlace(q.place, q.r, st.conn.pos.x, st.conn.pos.z, PLACE_PAD_M)) {
+        // near the place, within the band a walk deed is paid in: the page counted the place on its own position, which the
+        // movement check may not have taken in yet (frames that reach the server together). Kept as a walk deed and paid
+        // once the server has the player within that band after the walk (payWalkedQuests)
+        if (campus.isAtPlace(q.place, q.r, st.conn.pos.x, st.conn.pos.z, PLACE_PAD_M + WALK_CLAIM_NEAR_M, WALK_CLAIM_NEAR_M)) { keepWalkClaim(st, q, t); return; }
+        stats.rejected++;
+        send(st.conn, { t: 'year_err', code: 'not_at_place', id: q.id, place: q.place });
+        return;
+      }
     }
     st.holder.lastActiveAt = t;
+    if (held) { holdQuest(st, q, t); return; }
     const credits = q.classLinked ? q.credits : 0;
     // With ECON's hooks installed, the deed and the course completions it unlocks commit in one transaction (a course
     // reward that cannot be written rolls the deed back, spec 10.1); without them, main's two steps exactly.
@@ -1032,6 +1281,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
     for (const c of rt.conns) {
       send(c, { t: 'year_declared', deptId: res.deptId, prev: res.prev, changed: res.changed });
     }
+    payHeldQuests(rt, t, [st.conn]);
     syncHolder(rt, 'declare');
   }
 
@@ -1081,6 +1331,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
         case 'year_hello': onYearHello(st, msg, t); break;
         case 'year_talk': onYearTalk(st, msg, t); break;
         case 'year_quest': onYearQuest(st, msg, t); break;
+        case 'year_arrive': onYearArrive(st, msg, t); break;
         case 'year_class_start': onYearClassStart(st, msg, t); break;
         case 'year_class_answer': onYearClassAnswer(st, msg, t); break;
         case 'year_class_cancel': onYearClassCancel(st, msg, t); break;
@@ -1233,6 +1484,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
     // Server-side building & landmark discovery (grounded, on foot, >= 8 m net walk since teleport; zero DB writes for known deeds).
     if (!flying && grounded && st.sinceTp >= WALK_AFTER_TP_M && t - st.lastScanAt >= 500) {
       st.lastScanAt = t;
+      payWalkedQuests(st, t);
       let any = false;
       for (const b of campus.buildings) {
         const key = 'b:' + b.id;

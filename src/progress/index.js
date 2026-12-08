@@ -22,6 +22,7 @@
 // heard each other's saves. It is not exact in every order: see `takePlain` for the orders in which a page of the
 // version before, open next to tabs of this version, still leads to experience counted twice or lost.
 import { MAX_LEVEL } from '../../shared/protocol.js';
+import { personEvent } from '../onboard/owner.js';
 
 const KEY = 'unr.progress.v1';             // the plain record: what the version before reads and writes
 const PARTS_KEY = 'unr.progress.parts.v1'; // this version's parts
@@ -317,7 +318,9 @@ export function createProgress(ctx, landmarkTargets, env = browserEnv()) {
     settle(true);
   }
   // another tab wrote: take it in; write back only if this tab knows something that is not stored
-  function onStorage(e) {
+  function onStorage(ev) {
+    const e = personEvent(ev, env.storage); // this page's own slot only (src/onboard/owner.js)
+    if (ev && !e) return;
     if (e && e.key != null && e.key !== KEY && e.key !== PARTS_KEY) return;
     let ahead = false;
     try {

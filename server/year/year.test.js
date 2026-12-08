@@ -267,6 +267,463 @@ test('everyone starts Freshman & Undeclared; forged client hello.level and lv fr
   }
 });
 
+test('a quest finished while a major is due is held (checked as any claim), and paid once as the major is declared', async () => {
+  const bagCounts = new Map(); // conn.id -> { pebble: n }
+  const takes = []; // with STORY off the server takes no finds (the hand-in is the page's)
+  const ctx = await startTestServer({ getBagCount: (conn, kind) => bagCounts.get(conn.id)?.[kind] || 0, takeItems: (conn, kind, n) => { takes.push([kind, n]); return n; } });
+  const c = await connectClient(ctx.srv.url);
+  let c2 = null;
+  try {
+    c.send({ t: 'year_hello' });
+    const first = await c.waitFor(() => c.lastState, 5000, 'year_state');
+    const holderId = ctx.year.holderOf(c.id).holderId;
+    const MAX_U = totalXpForLevel(DECLARE_MIN_LEVEL);
+    ctx.year.store.grantDeed(holderId, 'q:first-building', MAX_U, 0, ctx.clock);
+    await c.close();
+    c2 = await connectClient(ctx.srv.url);
+    c2.send({ t: 'year_hello', token: first.token });
+    await c2.waitFor(() => c2.lastState?.needsDeclaration === true, 5000, 'undeclared at Lv 5');
+    const has = (k) => ctx.year.store.hasDeed(holderId, k);
+
+    // a collect claim is checked first: two finds short is refused as before, and nothing is held
+    bagCounts.set(c2.id, { pebble: 2 });
+    c2.clear();
+    c2.send({ t: 'year_quest', id: 'collect-pebbles' });
+    await c2.waitFor(() => c2.find((m) => m.t === 'year_err' && m.code === 'collect_incomplete'), 5000, 'collect_incomplete');
+    assert.equal(has('p:collect-pebbles'), false);
+    // with every find: held, with its id
+    bagCounts.set(c2.id, { pebble: 3 });
+    c2.clear();
+    c2.send({ t: 'year_quest', id: 'collect-pebbles' });
+    const held = await c2.waitFor(() => c2.find((m) => m.t === 'year_err' && m.code === 'must_declare_major'), 5000, 'held');
+    assert.equal(held.id, 'collect-pebbles');
+    assert.equal(held.held, true);
+    assert.equal(has('p:collect-pebbles'), true);
+    assert.equal(has('q:collect-pebbles'), false);
+    // the same claim again: still held once
+    ctx.advance(2500);
+    c2.clear();
+    c2.send({ t: 'year_quest', id: 'collect-pebbles' });
+    const again = await c2.waitFor(() => c2.find((m) => m.t === 'year_err' && m.code === 'must_declare_major'), 5000, 'held again');
+    assert.equal(again.id, 'collect-pebbles');
+    // a place quest claimed away from its place is not held: it is kept as a walk deed, paid (or held) only once the
+    // server has the player near the place after a walk (review round 6)
+    const cse = ctx.year.campus.departments.get('cse');
+    ctx.advance(2500);
+    await moveAndWalk(c2, ctx.hub, cse.x, cse.z, (ms) => ctx.advance(ms));
+    c2.clear();
+    c2.send({ t: 'year_quest', id: 'nevadafit' });
+    const away = await c2.waitFor(() => c2.find((m) => m.t === 'year_err' && m.code === 'must_walk_to_quest'), 5000, 'kept away');
+    assert.equal(away.pending, true);
+    assert.equal(has('p:nevadafit'), false);
+    assert.equal(has('q:nevadafit'), false);
+    // an unknown quest: must_declare_major without an id, as before
+    ctx.advance(2500);
+    c2.clear();
+    c2.send({ t: 'year_quest', id: 'no-such-quest' });
+    const unk = await c2.waitFor(() => c2.find((m) => m.t === 'year_err' && m.code === 'must_declare_major'), 5000, 'unknown while due');
+    assert.equal(unk.id, undefined);
+    // nothing is paid while the major is due; the held deed is not a quest in the state
+    const before = ctx.year.store.stateOf(holderId);
+    assert.equal(before.totalXp, MAX_U);
+    assert.equal(before.questsDone.includes('collect-pebbles'), false);
+
+    // declaring pays the held quest once (XP only for a collect), and nothing that was not held
+    ctx.advance(2500);
+    c2.clear();
+    c2.send({ t: 'year_declare', deptId: 'english' });
+    const rew = await c2.waitFor(() => c2.find((m) => m.t === 'year_reward' && m.id === 'collect-pebbles'), 5000, 'held quest paid');
+    assert.equal(rew.xp, QUEST_REWARDS['collect-pebbles'].xp);
+    assert.equal(rew.credits, 0);
+    await c2.waitFor(() => c2.lastState.department === 'english' && c2.lastState.questsDone.includes('collect-pebbles'), 5000, 'state after declaring');
+    assert.equal(c2.lastState.questsDone.includes('nevadafit'), false);
+    assert.equal(c2.lastState.totalXp, MAX_U + QUEST_REWARDS['collect-pebbles'].xp);
+    assert.equal(c2.all((m) => m.t === 'year_reward').length, 1);
+    // a later claim of the paid quest pays nothing again
+    ctx.advance(2500);
+    c2.clear();
+    c2.send({ t: 'year_quest', id: 'collect-pebbles' });
+    await sleep(80);
+    assert.equal(c2.find((m) => m.t === 'year_reward'), undefined);
+    assert.equal(ctx.year.store.stateOf(holderId).totalXp, MAX_U + QUEST_REWARDS['collect-pebbles'].xp);
+    assert.deepEqual(takes, [], 'STORY off: no finds taken by the server');
+  } finally {
+    await c2?.close();
+    await ctx.stop();
+  }
+});
+
+// Jump onto (x, z) (map, land-here, page load): the server sees the landing, nothing walked yet.
+async function jumpOnto(c, hub, x, z, seq) {
+  c.send({ t: 'tp', to: [x, z] });
+  await waitTeleportReady(hub, c.id, x, z);
+  c.send({ t: 's', p: [x, 0, z, 0, 0, FLAG_GROUNDED], seq });
+  await waitPos(hub, c.id, x, z, { requireTpClear: true });
+  hub.tickOnce();
+}
+// Walk 10 m on foot from (x, z) along +x, 2 m a step.
+async function walkOn(c, hub, x, z, seq, advance) {
+  for (let i = 1; i <= 5; i++) {
+    advance(400);
+    c.send({ t: 's', p: [x + i * 2, 0, z, 0, 3.6, FLAG_GROUNDED], seq: seq + i });
+    await waitPos(hub, c.id, x + i * 2, z);
+    hub.tickOnce();
+  }
+}
+
+test('a place claim short only on the walk is kept (w:, no XP) and counted once the player walks 8 m on foot near the place', async () => {
+  const ctx = await startTestServer();
+  const c = await connectClient(ctx.srv.url);
+  try {
+    c.send({ t: 'year_hello' });
+    await c.waitFor(() => c.lastState, 5000, 'year_state');
+    const holderId = ctx.year.holderOf(c.id).holderId;
+    const has = (k) => ctx.year.store.hasDeed(holderId, k);
+    await moveAndWalk(c, ctx.hub, 0, 0, (ms) => ctx.advance(ms));
+    const psac = ctx.year.campus.placeByName.get('william n pennington student achievement center');
+
+    // jump onto the place and claim at once: refused for the walk, with the id and pending, and kept as a walk deed
+    ctx.advance(2500);
+    await jumpOnto(c, ctx.hub, psac.x, psac.z, 300);
+    c.clear();
+    c.send({ t: 'year_quest', id: 'advising' });
+    const err = await c.waitFor(() => c.find((m) => m.t === 'year_err' && m.code === 'must_walk_to_quest'), 5000, 'walk refusal');
+    assert.equal(err.id, 'advising');
+    assert.equal(err.pending, true);
+    assert.equal(has('w:advising'), true);
+    assert.equal(has('q:advising'), false);
+    assert.equal(c.lastState.questsDone.includes('advising'), false);
+
+    // jumping away and walking there pays nothing: the place is far
+    ctx.advance(2500);
+    c.clear();
+    await moveAndWalk(c, ctx.hub, 0, 0, (ms) => ctx.advance(ms));
+    ctx.advance(600); ctx.hub.tickOnce(); await sleep(40);
+    assert.equal(c.find((m) => m.t === 'year_reward'), undefined);
+    assert.equal(has('q:advising'), false);
+
+    // back on the place by a jump, then 10 m on foot: counted once, with its XP
+    ctx.advance(2500);
+    await jumpOnto(c, ctx.hub, psac.x, psac.z, 400);
+    ctx.hub.tickOnce(); await sleep(40);
+    assert.equal(c.find((m) => m.t === 'year_reward'), undefined, 'not paid before the walk');
+    await walkOn(c, ctx.hub, psac.x, psac.z, 400, (ms) => ctx.advance(ms));
+    const rew = await c.waitFor(() => c.find((m) => m.t === 'year_reward' && m.id === 'advising'), 5000, 'walk deed paid');
+    assert.equal(rew.xp, QUEST_REWARDS.advising.xp);
+    assert.equal(has('q:advising'), true);
+    await c.waitFor(() => c.lastState.questsDone.includes('advising'), 5000, 'in the state');
+    // more walking pays nothing again
+    await walkOn(c, ctx.hub, psac.x + 10, psac.z, 500, (ms) => ctx.advance(ms));
+    await sleep(40);
+    assert.equal(c.all((m) => m.t === 'year_reward').length, 1);
+
+    // a claim away from the place right after a jump is kept, and not paid while the player walks far from the place
+    ctx.advance(2500);
+    await jumpOnto(c, ctx.hub, 0, 0, 600);
+    c.clear();
+    c.send({ t: 'year_quest', id: 'nevadafit' });
+    const far = await c.waitFor(() => c.find((m) => m.t === 'year_err' && m.code === 'must_walk_to_quest'), 5000, 'far walk refusal');
+    assert.equal(far.pending, true);
+    assert.equal(has('w:nevadafit'), true);
+    await walkOn(c, ctx.hub, 0, 0, 600, (ms) => ctx.advance(ms));
+    await sleep(40);
+    assert.equal(has('q:nevadafit'), false, 'not paid far from the statue');
+    assert.equal(c.find((m) => m.t === 'year_reward' && m.id === 'nevadafit'), undefined);
+  } finally {
+    await c.close();
+    await ctx.stop();
+  }
+});
+
+test('a place claim that overtakes its jump\'s landing is kept at the spot the jump lands on, and paid once walked there', async () => {
+  const ctx = await startTestServer();
+  const c = await connectClient(ctx.srv.url);
+  try {
+    c.send({ t: 'year_hello' });
+    await c.waitFor(() => c.lastState, 5000, 'year_state');
+    const holderId = ctx.year.holderOf(c.id).holderId;
+    const has = (k) => ctx.year.store.hasDeed(holderId, k);
+    await moveAndWalk(c, ctx.hub, 0, 0, (ms) => ctx.advance(ms));
+    const psac = ctx.year.campus.placeByName.get('william n pennington student achievement center');
+
+    // a jump to a far spot, its landing not in yet: a claim then is kept, and paid only near the place (below)
+    ctx.advance(2500);
+    c.send({ t: 'tp', to: [0, 40] });
+    await waitTeleportReady(ctx.hub, c.id, 0, 40);
+    c.clear();
+    c.send({ t: 'year_quest', id: 'advising' });
+    const far = await c.waitFor(() => c.find((m) => m.t === 'year_err' && m.code === 'must_walk_to_quest'), 5000, 'far refusal');
+    assert.equal(far.pending, true);
+    assert.equal(has('w:advising'), true);
+    assert.equal(has('q:advising'), false);
+    c.send({ t: 's', p: [0, 0, 40, 0, 0, FLAG_GROUNDED], seq: 200 });
+    await waitPos(ctx.hub, c.id, 0, 40, { requireTpClear: true });
+    ctx.hub.tickOnce();
+
+    // a jump onto the place, the claim sent before the landing position: kept as a walk deed
+    ctx.advance(2500);
+    c.send({ t: 'tp', to: [psac.x, psac.z] });
+    await waitTeleportReady(ctx.hub, c.id, psac.x, psac.z);
+    c.clear();
+    c.send({ t: 'year_quest', id: 'advising' });
+    const err = await c.waitFor(() => c.find((m) => m.t === 'year_err' && m.code === 'must_walk_to_quest'), 5000, 'walk refusal');
+    assert.equal(err.pending, true);
+    assert.equal(has('w:advising'), true);
+    assert.equal(has('q:advising'), false);
+    // the landing comes in, then 10 m on foot: counted once, with its XP
+    c.send({ t: 's', p: [psac.x, 0, psac.z, 0, 0, FLAG_GROUNDED], seq: 300 });
+    await waitPos(ctx.hub, c.id, psac.x, psac.z, { requireTpClear: true });
+    ctx.hub.tickOnce(); await sleep(40);
+    assert.equal(c.find((m) => m.t === 'year_reward'), undefined, 'not paid before the walk');
+    await walkOn(c, ctx.hub, psac.x, psac.z, 300, (ms) => ctx.advance(ms));
+    const rew = await c.waitFor(() => c.find((m) => m.t === 'year_reward' && m.id === 'advising'), 5000, 'walk deed paid');
+    assert.equal(rew.xp, QUEST_REWARDS.advising.xp);
+    assert.equal(c.all((m) => m.t === 'year_reward').length, 1);
+  } finally {
+    await c.close();
+    await ctx.stop();
+  }
+});
+
+test('August\'s lake counts within reach of its water, as the First Year engine measures it (not only 60 m from its centre); a walk deed is paid within 25 m of a place\'s radius too', async () => {
+  const ctx = await startTestServer();
+  const c = await connectClient(ctx.srv.url);
+  try {
+    c.send({ t: 'year_hello' });
+    await c.waitFor(() => c.lastState, 5000, 'year_state');
+    const holderId = ctx.year.holderOf(c.id).holderId;
+    const has = (k) => ctx.year.store.hasDeed(holderId, k);
+    const lake = ctx.year.campus.placeByName.get('manzanita lake');
+    // the reviewer's spot: on dry ground about 1 m from the shore, 82 m from the lake's centre
+    assert.ok(Math.hypot(42 - lake.x, 658 - lake.z) > 80);
+    // far from the water: not paid there (kept until the server has the player by the water after a walk)
+    await moveAndWalk(c, ctx.hub, 42, 760, (ms) => ctx.advance(ms));
+    c.clear();
+    c.send({ t: 'year_quest', id: 'year-august' });
+    const away = await c.waitFor(() => c.find((m) => m.t === 'year_err' && m.code === 'must_walk_to_quest'), 5000, 'far from the water');
+    assert.equal(away.pending, true);
+    await walkOn(c, ctx.hub, 42, 760, 900, (ms) => ctx.advance(ms));
+    await sleep(40);
+    assert.equal(has('q:year-august'), false);
+    ctx.advance(2500);
+    await moveAndWalk(c, ctx.hub, 42, 658, (ms) => ctx.advance(ms));
+    const rew = await c.waitFor(() => c.find((m) => m.t === 'year_reward' && m.id === 'year-august'), 5000, 'lake paid at the shore');
+    assert.equal(rew.xp, QUEST_REWARDS['year-august'].xp);
+    assert.equal(has('q:year-august'), true);
+
+    // NevadaFIT (a radius, no footprint): a claim right after a jump onto the statue is kept; the walk that ends 6 m
+    // beyond its 24 m radius pays it
+    const statue = ctx.year.campus.placeByName.get('john mackay');
+    ctx.advance(2500);
+    await jumpOnto(c, ctx.hub, statue.x, statue.z, 700);
+    c.clear();
+    c.send({ t: 'year_quest', id: 'nevadafit' });
+    await c.waitFor(() => c.find((m) => m.t === 'year_err' && m.code === 'must_walk_to_quest'), 5000, 'walk refusal');
+    assert.equal(has('w:nevadafit'), true);
+    ctx.advance(2500);
+    await jumpOnto(c, ctx.hub, statue.x + 20, statue.z, 800);
+    await walkOn(c, ctx.hub, statue.x + 20, statue.z, 800, (ms) => ctx.advance(ms));
+    await c.waitFor(() => c.find((m) => m.t === 'year_reward' && m.id === 'nevadafit'), 5000, 'walk deed paid near the radius');
+    assert.equal(has('q:nevadafit'), true);
+  } finally {
+    await c.close();
+    await ctx.stop();
+  }
+});
+
+// review round 5 (Codex): frames queued together can leave the server's position short of where the page counted the
+// place; such a claim near the place is kept as a walk deed and paid once the server has the player near it
+test('a place claim the server does not have at the place is kept, and paid once the server has the player near it after a walk (never far from it)', async () => {
+  const ctx = await startTestServer();
+  const c = await connectClient(ctx.srv.url);
+  try {
+    c.send({ t: 'year_hello' });
+    await c.waitFor(() => c.lastState, 5000, 'year_state');
+    const holderId = ctx.year.holderOf(c.id).holderId;
+    const has = (k) => ctx.year.store.hasDeed(holderId, k);
+    const statue = ctx.year.campus.placeByName.get('john mackay');
+    // 60 m out (beyond 24 + 25; review round 6: the server's position can lag 57.5 m behind the page's): kept, not paid
+    // while the server has the player there
+    await moveAndWalk(c, ctx.hub, statue.x + 60, statue.z, (ms) => ctx.advance(ms));
+    c.clear();
+    c.send({ t: 'year_quest', id: 'nevadafit' });
+    const far = await c.waitFor(() => c.find((m) => m.t === 'year_err' && m.code === 'must_walk_to_quest'), 5000, 'far');
+    assert.equal(far.pending, true);
+    assert.equal(has('w:nevadafit'), true);
+    await walkOn(c, ctx.hub, statue.x + 60, statue.z, 900, (ms) => ctx.advance(ms));
+    await sleep(40);
+    assert.equal(has('q:nevadafit'), false, 'not paid 60 m out');
+    // the server's position catches up: once it has the player 39 m out (the reviewer's 38.9 m, within the band) after
+    // the walk, the kept claim is paid, once
+    ctx.advance(2500);
+    c.clear();
+    await moveAndWalk(c, ctx.hub, statue.x + 39, statue.z, (ms) => ctx.advance(ms));
+    const rew = await c.waitFor(() => c.find((m) => m.t === 'year_reward' && m.id === 'nevadafit'), 5000, 'paid');
+    assert.equal(rew.xp, QUEST_REWARDS.nevadafit.xp);
+    assert.equal(has('q:nevadafit'), true);
+    await walkOn(c, ctx.hub, statue.x + 39, statue.z, 900, (ms) => ctx.advance(ms));
+    await sleep(40);
+    assert.equal(c.all((m) => m.t === 'year_reward' && m.id === 'nevadafit').length, 1);
+  } finally {
+    await c.close();
+    await ctx.stop();
+  }
+});
+
+test('a walk deed made while a major is due is held once walked, and paid as the major is declared', async () => {
+  const ctx = await startTestServer();
+  const c = await connectClient(ctx.srv.url);
+  let c2 = null;
+  try {
+    c.send({ t: 'year_hello' });
+    const first = await c.waitFor(() => c.lastState, 5000, 'year_state');
+    const holderId = ctx.year.holderOf(c.id).holderId;
+    const MAX_U = totalXpForLevel(DECLARE_MIN_LEVEL);
+    ctx.year.store.grantDeed(holderId, 'q:first-building', MAX_U, 0, ctx.clock);
+    await c.close();
+    c2 = await connectClient(ctx.srv.url);
+    c2.send({ t: 'year_hello', token: first.token });
+    await c2.waitFor(() => c2.lastState?.needsDeclaration === true, 5000, 'undeclared at Lv 5');
+    const has = (k) => ctx.year.store.hasDeed(holderId, k);
+    await moveAndWalk(c2, ctx.hub, 0, 0, (ms) => ctx.advance(ms));
+    const psac = ctx.year.campus.placeByName.get('william n pennington student achievement center');
+    ctx.advance(2500);
+    await jumpOnto(c2, ctx.hub, psac.x, psac.z, 300);
+    c2.clear();
+    c2.send({ t: 'year_quest', id: 'advising' });
+    await c2.waitFor(() => c2.find((m) => m.t === 'year_err' && m.code === 'must_walk_to_quest' && m.pending), 5000, 'kept');
+    await walkOn(c2, ctx.hub, psac.x, psac.z, 300, (ms) => ctx.advance(ms));
+    await until(() => has('p:advising'), 5000, 'held after the walk');
+    assert.equal(has('q:advising'), false);
+    assert.equal(c2.find((m) => m.t === 'year_reward'), undefined);
+    ctx.advance(2500);
+    c2.clear();
+    c2.send({ t: 'year_declare', deptId: 'english' });
+    const rew = await c2.waitFor(() => c2.find((m) => m.t === 'year_reward' && m.id === 'advising'), 5000, 'paid on declare');
+    assert.equal(rew.xp, QUEST_REWARDS.advising.xp);
+    assert.equal(has('q:advising'), true);
+    await walkOn(c2, ctx.hub, psac.x + 10, psac.z, 400, (ms) => ctx.advance(ms));
+    await sleep(40);
+    assert.equal(c2.all((m) => m.t === 'year_reward' && m.id === 'advising').length, 1);
+  } finally {
+    await c2?.close();
+    await ctx.stop();
+  }
+});
+
+// rebased onto release 69 (ECON, STATS): a quest paid after its claim (a walk or a held deed) takes onYearQuest's own
+// grant: with ECON's hooks installed a place quest commits with its course completions in one transaction, STATS hears
+// a quest deed, and a grant ECON rolls back leaves the deed kept for the next try
+test('with ECON installed, a walk deed and a held quest are paid through the one-transaction grant; one rolled back stays kept, and is paid next time', async () => {
+  const ctx = await startTestServer();
+  const c = await connectClient(ctx.srv.url);
+  let c2 = null;
+  try {
+    ctx.year.econHooks({ canStart: () => ({ ok: true }) });
+    const deedEvents = [];
+    ctx.year.onEvent((ev) => { if (ev === 'quest_deed') deedEvents.push(ev); });
+    const store = ctx.year.store;
+    const grant = store.grantDeed.bind(store);
+    const calls = [];
+    let failNext = false;
+    store.grantDeed = (h, key, xp, cr, at, opts) => {
+      calls.push({ key, opts });
+      if (failNext && key.startsWith('q:')) { failNext = false; throw new Error('econ hook refused'); }
+      return grant(h, key, xp, cr, at, opts);
+    };
+    c.send({ t: 'year_hello' });
+    const first = await c.waitFor(() => c.lastState, 5000, 'year_state');
+    const holderId = ctx.year.holderOf(c.id).holderId;
+    const has = (k) => store.hasDeed(holderId, k);
+    await moveAndWalk(c, ctx.hub, 0, 0, (ms) => ctx.advance(ms));
+    const psac = ctx.year.campus.placeByName.get('william n pennington student achievement center');
+    ctx.advance(2500);
+    await jumpOnto(c, ctx.hub, psac.x, psac.z, 300);
+    c.send({ t: 'year_quest', id: 'advising' });
+    await c.waitFor(() => c.find((m) => m.t === 'year_err' && m.code === 'must_walk_to_quest' && m.pending), 5000, 'kept');
+    assert.equal(has('w:advising'), true);
+    failNext = true; // ECON rolls the first payment back
+    await walkOn(c, ctx.hub, psac.x, psac.z, 300, (ms) => ctx.advance(ms));
+    await until(() => calls.some((x) => x.key === 'q:advising'), 5000, 'payment tried');
+    assert.equal(has('q:advising'), false, 'rolled back: not paid');
+    assert.equal(deedEvents.length, 0);
+    await walkOn(c, ctx.hub, psac.x + 10, psac.z, 400, (ms) => ctx.advance(ms));
+    const rew = await c.waitFor(() => c.find((m) => m.t === 'year_reward' && m.id === 'advising'), 5000, 'paid on the next walk');
+    assert.equal(rew.xp, QUEST_REWARDS.advising.xp);
+    assert.equal(has('q:advising'), true);
+    assert.deepEqual(calls.filter((x) => x.key === 'q:advising').map((x) => x.opts), [{ completeCourses: true }, { completeCourses: true }]);
+    assert.equal(deedEvents.length, 1, 'STATS hears one quest deed');
+
+    // a held quest paid on declaring takes the same grant
+    const MAX_U = totalXpForLevel(DECLARE_MIN_LEVEL);
+    grant(holderId, 'q:first-building', MAX_U, 0, ctx.clock);
+    await c.close();
+    c2 = await connectClient(ctx.srv.url);
+    c2.send({ t: 'year_hello', token: first.token });
+    await c2.waitFor(() => c2.lastState?.needsDeclaration === true, 5000, 'undeclared at Lv 5');
+    await moveAndWalk(c2, ctx.hub, 0, 0, (ms) => ctx.advance(ms));
+    const mines = ctx.year.campus.placeByName.get(QUEST_REWARDS.keck.place.toLowerCase());
+    ctx.advance(2500);
+    await jumpOnto(c2, ctx.hub, mines.x, mines.z, 500);
+    await walkOn(c2, ctx.hub, mines.x, mines.z, 500, (ms) => ctx.advance(ms));
+    c2.send({ t: 'year_quest', id: 'keck' });
+    await until(() => has('p:keck'), 5000, 'held');
+    ctx.advance(2500);
+    c2.clear();
+    c2.send({ t: 'year_declare', deptId: 'english' });
+    await c2.waitFor(() => c2.find((m) => m.t === 'year_reward' && m.id === 'keck'), 5000, 'paid on declare');
+    assert.deepEqual(calls.filter((x) => x.key === 'q:keck').map((x) => x.opts), [{ completeCourses: true }]);
+    assert.equal(deedEvents.length, 2);
+  } finally {
+    await c2?.close();
+    await c.close().catch(() => {});
+    await ctx.stop();
+  }
+});
+
+// review round 7 (Codex): one walk pays two walk deeds; the first reaches Lv 5 while undeclared, so the second is held
+// for the major (p:), not recorded paid for 0 XP
+test('two walk deeds paid by one walk: the one paid after Lv 5 is reached is held for the major, and paid in full on declaring', async () => {
+  const ctx = await startTestServer();
+  const c = await connectClient(ctx.srv.url);
+  let c2 = null;
+  try {
+    c.send({ t: 'year_hello' });
+    const first = await c.waitFor(() => c.lastState, 5000, 'year_state');
+    const holderId = ctx.year.holderOf(c.id).holderId;
+    const MAX_U = totalXpForLevel(DECLARE_MIN_LEVEL);
+    ctx.year.store.grantDeed(holderId, 'q:first-building', MAX_U - QUEST_REWARDS.keck.xp, 0, ctx.clock);
+    ctx.year.store.grantDeed(holderId, 'w:keck', 0, 0, ctx.clock);
+    ctx.year.store.grantDeed(holderId, 'w:nevadafit', 0, 0, ctx.clock);
+    await c.close();
+    c2 = await connectClient(ctx.srv.url);
+    c2.send({ t: 'year_hello', token: first.token });
+    await c2.waitFor(() => c2.lastState && c2.lastState.needsDeclaration === false, 5000, 'below Lv 5');
+    const has = (k) => ctx.year.store.hasDeed(holderId, k);
+    // between the statue and Mackay Mines: both places are within the walk-deed band
+    const a = ctx.year.campus.placeByName.get('john mackay');
+    const b = ctx.year.campus.placeByName.get('mackay mines');
+    await moveAndWalk(c2, ctx.hub, (a.x + b.x) / 2, (a.z + b.z) / 2, (ms) => ctx.advance(ms));
+    await until(() => (has('q:keck') || has('p:keck')) && (has('q:nevadafit') || has('p:nevadafit')), 5000, 'both walk deeds handled');
+    const paidFirst = has('q:keck') ? 'keck' : 'nevadafit';
+    const heldId = paidFirst === 'keck' ? 'nevadafit' : 'keck';
+    assert.equal(has('q:' + paidFirst), true);
+    assert.equal(has('p:' + heldId), true, 'the second is held for the major');
+    assert.equal(has('q:' + heldId), false, 'and not recorded paid');
+    await c2.waitFor(() => c2.lastState?.needsDeclaration === true, 5000, 'Lv 5, undeclared');
+    const before = ctx.year.store.stateOf(holderId).totalXp;
+    ctx.advance(2500);
+    c2.clear();
+    c2.send({ t: 'year_declare', deptId: 'english' });
+    const rew = await c2.waitFor(() => c2.find((m) => m.t === 'year_reward' && m.id === heldId), 5000, 'held deed paid on declaring');
+    assert.equal(rew.xp, QUEST_REWARDS[heldId].xp);
+    assert.equal(ctx.year.store.stateOf(holderId).totalXp, before + QUEST_REWARDS[heldId].xp);
+  } finally {
+    await c2?.close();
+    await ctx.stop();
+  }
+});
+
 test('XP vs credits & real-day course pacing: single session gives XP only (0 cr); 4 distinct Reno days + linked quest completes course ONCE (+3 cr); daily caps & Freshman->Senior verified', async () => {
   const bagCounts = new Map(); // conn.id -> { pebble: n }
   const ctx = await startTestServer({
@@ -544,6 +1001,8 @@ test('mandatory Level-5 declaration: blocked below Lv 5, XP capped at exact Lv 5
     const qErr = await until(() => c.find((m) => m.t === 'year_err' && m.code === 'must_declare_major'), 5000, 'quest must_declare_major');
     assert.equal(qErr.need, DECLARE_MIN_LEVEL);
     assert.equal(qErr.level, DECLARE_MIN_LEVEL);
+    assert.equal(qErr.id, blockedQuest, 'a quest claim checked at its place is held for the declaration');
+    assert.equal(qErr.held, true);
     assert.equal(c.lastState.questsDone.includes(blockedQuest), false);
     ctx.advance(2500);
     await moveAndWalk(c, ctx.hub, cse.x, cse.z, (ms) => ctx.advance(ms));
@@ -585,16 +1044,21 @@ test('mandatory Level-5 declaration: blocked below Lv 5, XP capped at exact Lv 5
     await until(() => c2.lastState.department === 'english' && c2.lastState.needsDeclaration === false, 5000, 'gate cleared');
     await until(() => c3.find((m) => m.t === 'year_declared' && m.deptId === 'english'), 5000, 'sibling tab got year_declared');
     await until(() => c3.lastState.needsDeclaration === false && c3.lastState.department === 'english', 5000, 'sibling tab gate cleared');
-    assert.equal(c2.lastState.totalXp, MAX_U, 'declaring never changes XP');
-
-    // XP unlocked: the refused quest now pays in full beyond Lv 5
+    // XP unlocked: the quest held while Undeclared pays in full beyond Lv 5 as the major is declared (the client
+    // finished it for good when it sent the claim), once
     const bq = QUEST_REWARDS[blockedQuest];
+    const heldReward = await until(() => c2.find((m) => m.t === 'year_reward' && m.id === blockedQuest), 5000, 'held quest paid on declaring');
+    assert.equal(heldReward.xp, bq.xp);
+    await until(() => c2.lastState.questsDone.includes(blockedQuest), 5000, 'held quest in questsDone');
+    assert.equal(c2.lastState.totalXp, MAX_U + bq.xp, 'declaring pays the held quest and nothing else');
     const bp = ctx.year.campus.placeByName.get(bq.place.toLowerCase());
     ctx.advance(2500);
     await moveAndWalk(c2, ctx.hub, bp.x, bp.z, (ms) => ctx.advance(ms));
+    c2.clear();
     c2.send({ t: 'year_quest', id: blockedQuest });
-    await until(() => c2.lastState.questsDone.includes(blockedQuest), 5000, 'quest after declaring');
-    assert.ok(c2.lastState.totalXp >= MAX_U + bq.xp, 'XP climbs past Lv 5 once declared');
+    await sleep(80);
+    assert.equal(c2.find((m) => m.t === 'year_reward'), undefined, 'a claim after the held pay pays nothing again');
+    assert.equal(c2.lastState.totalXp, MAX_U + bq.xp, 'XP climbs past Lv 5 once declared, once');
 
     const beforeSwitch = {
       level: c2.lastState.level,
@@ -1341,6 +1805,349 @@ test('same-tick teleport + position + claim cannot bypass WALK_AFTER_TP_M for qu
     c.send({ t: 'year_class_start', deptId: 'cse' });
     await until(() => c.find((m) => m.t === 'year_err' && m.code === 'must_walk_to_building'), 5000, 'same-tick tp+session blocked');
     assert.equal(c.lastState.todaySessions, 0);
+  } finally {
+    await c.close();
+    await ctx.stop();
+  }
+});
+
+// ---- Wave 3B STORY (STORY_ENABLED=1): errands handed in to their giver, the six story-* quests ----
+// review round 34 (Codex, Neon): the finds of a paid collect hand-in leave the bag on the server, with the payment or the
+// hold, so a lost reply, a retry, a reload or a hold paid on declaring cannot leave them there (nor take them twice)
+test('STORY: a collect handed in takes its finds with the payment, once; a held one takes them with the hold, and declaring takes nothing more', async () => {
+  const bagCounts = new Map(); // conn.id -> { pebble: n }
+  const takes = [];
+  const ctx = await startTestServer({
+    env: { STORY_ENABLED: '1' },
+    getBagCount: (conn, kind) => bagCounts.get(conn.id)?.[kind] || 0,
+    takeItems: (conn, kind, n) => {
+      takes.push([conn.id, kind, n]);
+      const b = bagCounts.get(conn.id) || {};
+      if ((b[kind] || 0) < n) return 0; // all or none, as the hunt's takeItems
+      b[kind] -= n;
+      bagCounts.set(conn.id, b);
+      return n;
+    },
+  });
+  const a = await connectClient(ctx.srv.url);
+  let c = null, c2 = null;
+  try {
+    // 1. a declared-or-not-yet-due student: paid, the three finds taken once
+    a.send({ t: 'year_hello' });
+    await a.waitFor(() => a.lastState, 5000, 'year_state a');
+    bagCounts.set(a.id, { pebble: 5 });
+    a.clear();
+    a.send({ t: 'year_quest', id: 'collect-pebbles', handIn: true });
+    await a.waitFor(() => a.find((m) => m.t === 'year_reward' && m.id === 'collect-pebbles'), 5000, 'paid');
+    assert.deepEqual(takes, [[a.id, 'pebble', 3]]);
+    assert.equal(bagCounts.get(a.id).pebble, 2);
+    // the reply was lost: the page asks again, the server says it knew, and takes nothing more
+    ctx.advance(2500);
+    a.clear();
+    a.send({ t: 'year_quest', id: 'collect-pebbles', handIn: true });
+    await a.waitFor(() => a.find((m) => m.t === 'year_quest_done' && m.id === 'collect-pebbles'), 5000, 'already paid');
+    assert.equal(takes.length, 1);
+
+    // 2. an undeclared Lv 5 student: the claim is held and the finds go with the hold
+    c = await connectClient(ctx.srv.url);
+    c.send({ t: 'year_hello' });
+    const first = await c.waitFor(() => c.lastState, 5000, 'year_state c');
+    const holderId = ctx.year.holderOf(c.id).holderId;
+    ctx.year.store.grantDeed(holderId, 'q:first-building', totalXpForLevel(DECLARE_MIN_LEVEL), 0, ctx.clock);
+    await c.close(); c = null;
+    c2 = await connectClient(ctx.srv.url);
+    c2.send({ t: 'year_hello', token: first.token });
+    await c2.waitFor(() => c2.lastState?.needsDeclaration === true, 5000, 'undeclared at Lv 5');
+    bagCounts.set(c2.id, { pebble: 3 });
+    c2.clear();
+    c2.send({ t: 'year_quest', id: 'collect-pebbles', handIn: true });
+    const held = await c2.waitFor(() => c2.find((m) => m.t === 'year_err' && m.code === 'must_declare_major'), 5000, 'held');
+    assert.equal(held.held, true);
+    assert.deepEqual(takes.slice(1), [[c2.id, 'pebble', 3]]);
+    assert.equal(bagCounts.get(c2.id).pebble, 0);
+    // asked again while due: still held, nothing more taken (the hold is checked before the bag)
+    ctx.advance(2500);
+    c2.clear();
+    c2.send({ t: 'year_quest', id: 'collect-pebbles', handIn: true });
+    await c2.waitFor(() => c2.find((m) => m.t === 'year_err' && m.code === 'must_declare_major'), 5000, 'held again');
+    assert.equal(takes.length, 2);
+    // declaring pays the held quest, and takes nothing more
+    ctx.advance(2500);
+    c2.clear();
+    c2.send({ t: 'year_declare', deptId: 'english' });
+    await c2.waitFor(() => c2.find((m) => m.t === 'year_reward' && m.id === 'collect-pebbles'), 5000, 'held quest paid');
+    assert.equal(takes.length, 2);
+    // a refused claim (finds short) takes nothing
+    const b = await connectClient(ctx.srv.url);
+    try {
+      b.send({ t: 'year_hello' });
+      await b.waitFor(() => b.lastState, 5000, 'year_state b');
+      bagCounts.set(b.id, { pebble: 2 });
+      b.clear();
+      b.send({ t: 'year_quest', id: 'collect-pebbles', handIn: true });
+      await b.waitFor(() => b.find((m) => m.t === 'year_err' && m.code === 'collect_incomplete'), 5000, 'short');
+      assert.equal(takes.length, 2);
+    } finally { await b.close(); }
+  } finally {
+    await a.close();
+    await c?.close();
+    await c2?.close();
+    await ctx.stop();
+  }
+});
+
+// review round 35 (Codex): the finds leave the bag before the quest is recorded, all or none; a take that fails records
+// nothing; finds taken for a quest that then is not recorded go back; a claim without handIn (a page without the story)
+// takes nothing, as on main
+test('STORY: a hand-in whose finds cannot be taken records nothing; one not recorded after the take gives them back; a claim without handIn takes nothing', async () => {
+  const bag = new Map(); // conn.id -> pebbles
+  const log = [];
+  let takeWorks = true;
+  const ctx = await startTestServer({
+    env: { STORY_ENABLED: '1' },
+    getBagCount: (conn) => bag.get(conn.id) || 0,
+    takeItems: (conn, kind, n) => {
+      log.push(['take', kind, n]);
+      if (!takeWorks || (bag.get(conn.id) || 0) < n) return 0;
+      bag.set(conn.id, bag.get(conn.id) - n);
+      return n;
+    },
+    returnItems: (conn, kind, n) => { log.push(['return', kind, n]); bag.set(conn.id, (bag.get(conn.id) || 0) + n); return true; },
+  });
+  const c = await connectClient(ctx.srv.url);
+  try {
+    c.send({ t: 'year_hello' });
+    await c.waitFor(() => c.lastState, 5000, 'year_state');
+    const holderId = ctx.year.holderOf(c.id).holderId;
+    const has = (k) => ctx.year.store.hasDeed(holderId, k);
+    bag.set(c.id, 3);
+    // 1. the bag cannot be written: refused with try_again and its id, nothing paid, nothing taken
+    takeWorks = false;
+    c.clear();
+    c.send({ t: 'year_quest', id: 'collect-pebbles', handIn: true });
+    const busy = await c.waitFor(() => c.find((m) => m.t === 'year_err' && m.code === 'try_again'), 5000, 'try_again');
+    assert.equal(busy.id, 'collect-pebbles');
+    assert.equal(has('q:collect-pebbles'), false);
+    assert.equal(bag.get(c.id), 3);
+    assert.equal(c.find((m) => m.t === 'year_reward'), undefined);
+    // 2. taken, then the deed is not written: the finds go back, nothing paid
+    takeWorks = true;
+    const grant = ctx.year.store.grantDeed;
+    ctx.year.store.grantDeed = (h, key, ...rest) => (key === 'q:collect-pebbles' ? { granted: false, retired: true } : grant.call(ctx.year.store, h, key, ...rest));
+    ctx.advance(2500);
+    log.length = 0;
+    c.clear();
+    c.send({ t: 'year_quest', id: 'collect-pebbles', handIn: true });
+    await until(() => log.length === 2, 5000, 'take then return');
+    assert.deepEqual(log, [['take', 'pebble', 3], ['return', 'pebble', 3]]);
+    assert.equal(bag.get(c.id), 3);
+    assert.equal(has('q:collect-pebbles'), false);
+    ctx.year.store.grantDeed = grant;
+    // 3. a claim without handIn (a page without the story finishing at its last find): paid, nothing taken
+    ctx.advance(2500);
+    log.length = 0;
+    c.clear();
+    c.send({ t: 'year_quest', id: 'collect-pebbles' });
+    await c.waitFor(() => c.find((m) => m.t === 'year_reward' && m.id === 'collect-pebbles'), 5000, 'paid without handIn');
+    assert.deepEqual(log, []);
+    assert.equal(bag.get(c.id), 3);
+  } finally {
+    await c.close();
+    await ctx.stop();
+  }
+});
+
+test('STORY: an errand counts at its giver only after the server recorded the arrival at its place; the arrival pays nothing', async () => {
+  const ctx = await startTestServer({ env: { STORY_ENABLED: '1' } });
+  const c = await connectClient(ctx.srv.url);
+  try {
+    c.send({ t: 'year_hello' });
+    await c.waitFor(() => c.lastState, 5000, 'year_state');
+    const holderId = ctx.year.holderOf(c.id).holderId;
+    const has = (k) => ctx.year.store.hasDeed(holderId, k);
+    const clara = ctx.year.campus.npcs.get('morrill-tour-guide');
+    const argenta = ctx.year.campus.placeByName.get('argenta hall');
+    // at Clara (Morrill Hall) with no arrival on record: refused as before, nothing recorded
+    await moveAndWalk(c, ctx.hub, clara.x, clara.z, (ms) => ctx.advance(ms));
+    c.clear();
+    c.send({ t: 'year_quest', id: 'first-meal', handIn: true });
+    await c.waitFor(() => c.find((m) => m.t === 'year_err' && m.code === 'not_at_place' && m.id === 'first-meal'), 5000, 'hand-in before the arrival');
+    // an arrival sent away from the place is refused, with its step
+    ctx.advance(2500);
+    c.clear();
+    c.send({ t: 'year_arrive', id: 'first-meal' });
+    const away = await c.waitFor(() => c.find((m) => m.t === 'year_err' && m.id === 'first-meal'), 5000, 'arrive away');
+    assert.equal(away.code, 'not_at_place');
+    assert.equal(away.step, 'arrive');
+    assert.equal(has('a:first-meal'), false);
+    // only quests with a place have an arrival
+    ctx.advance(2500);
+    c.clear();
+    c.send({ t: 'year_arrive', id: 'collect-pebbles' });
+    const notPlace = await c.waitFor(() => c.find((m) => m.t === 'year_err' && m.step === 'arrive'), 5000, 'arrive for a collect');
+    assert.equal(notPlace.code, 'unknown_quest');
+    // walked to Argenta Hall: recorded, XP unchanged, not a quest in the state
+    ctx.advance(2500);
+    await moveAndWalk(c, ctx.hub, argenta.x, argenta.z, (ms) => ctx.advance(ms));
+    c.clear();
+    const xpBefore = ctx.year.store.stateOf(holderId).totalXp; // walking pays its own flow XP
+    c.send({ t: 'year_arrive', id: 'first-meal' });
+    const ok = await c.waitFor(() => c.find((m) => m.t === 'year_arrive_ok' && m.id === 'first-meal'), 5000, 'arrive ok');
+    assert.equal(ok.done, false);
+    assert.equal(has('a:first-meal'), true);
+    const mid = ctx.year.store.stateOf(holderId);
+    assert.equal(mid.totalXp, xpBefore, 'the arrival pays nothing');
+    assert.equal(mid.questsDone.includes('first-meal'), false);
+    // the same arrival again: answered, still nothing paid
+    ctx.advance(2500);
+    c.clear();
+    c.send({ t: 'year_arrive', id: 'first-meal' });
+    await c.waitFor(() => c.find((m) => m.t === 'year_arrive_ok' && m.id === 'first-meal'), 5000, 'arrive again');
+    // back at Clara: the hand-in is paid once
+    ctx.advance(2500);
+    await moveAndWalk(c, ctx.hub, clara.x, clara.z, (ms) => ctx.advance(ms));
+    c.clear();
+    c.send({ t: 'year_quest', id: 'first-meal', handIn: true });
+    const rew = await c.waitFor(() => c.find((m) => m.t === 'year_reward' && m.id === 'first-meal'), 5000, 'hand-in paid');
+    assert.equal(rew.xp, QUEST_REWARDS['first-meal'].xp);
+    await c.waitFor(() => c.lastState.questsDone.includes('first-meal'), 5000, 'in questsDone');
+    assert.equal(ctx.year.store.hasDeed(holderId, 'q:first-meal'), true);
+    // a later hand-in is answered as done, and pays nothing
+    ctx.advance(2500);
+    c.clear();
+    c.send({ t: 'year_quest', id: 'first-meal', handIn: true });
+    await c.waitFor(() => c.find((m) => m.t === 'year_quest_done' && m.id === 'first-meal'), 5000, 'already done');
+    assert.equal(c.find((m) => m.t === 'year_reward'), undefined);
+    // and its arrival says done
+    ctx.advance(2500);
+    c.clear();
+    c.send({ t: 'year_arrive', id: 'first-meal' });
+    const after = await c.waitFor(() => c.find((m) => m.t === 'year_arrive_ok' && m.id === 'first-meal'), 5000, 'arrive after done');
+    assert.equal(after.done, true);
+    // a place claim that is not a hand-in (a page without the story, finishing the errand on its own position, which the
+    // server's can lag behind): kept as a walk deed far from the place, as with STORY off (#365), never paid here
+    ctx.advance(2500);
+    c.clear();
+    c.send({ t: 'year_quest', id: 'the-joe' });
+    const kept = await c.waitFor(() => c.find((m) => m.t === 'year_err' && m.id === 'the-joe'), 5000, 'the-joe kept');
+    assert.equal(kept.code, 'must_walk_to_quest');
+    assert.equal(kept.pending, true);
+    assert.equal(has('w:the-joe'), true);
+    assert.equal(has('q:the-joe'), false);
+    // the same claim as a hand-in with no arrival on record: refused (the page asks for the place again)
+    ctx.advance(2500);
+    c.clear();
+    c.send({ t: 'year_quest', id: 'library', handIn: true });
+    const lib = await c.waitFor(() => c.find((m) => m.t === 'year_err' && m.id === 'library'), 5000, 'library hand-in');
+    assert.equal(lib.code, 'not_at_place');
+    assert.equal(has('w:library'), false);
+  } finally {
+    await c.close();
+    await ctx.stop();
+  }
+});
+
+test('STORY: the six story quests count beside their character, XP only and once; with STORY off they do not exist here', async () => {
+  const ctx = await startTestServer({ env: { STORY_ENABLED: '1' } });
+  const c = await connectClient(ctx.srv.url);
+  try {
+    c.send({ t: 'year_hello' });
+    await c.waitFor(() => c.lastState, 5000, 'year_state');
+    // a declared student (520 XP of story crosses Level 5: an undeclared one would have them held for the major)
+    const holderId = ctx.year.holderOf(c.id).holderId;
+    assert.equal(ctx.year.store.declareDepartment(holderId, 'english', 1, ctx.clock).ok, true);
+    const ids = ['story-fireside', 'story-stairs', 'story-ducks', 'story-firsttour', 'story-trail', 'story-box'];
+    let xp = 0;
+    for (const id of ids) {
+      const q = QUEST_REWARDS[id];
+      assert.equal(q.kind, 'npc');
+      assert.equal(q.credits, 0);
+      const n = ctx.year.campus.npcs.get(q.npc);
+      assert.ok(n, `${id}: ${q.npc} is a character the server knows`);
+      // 40 m away from the character: refused
+      ctx.advance(2500);
+      await moveAndWalk(c, ctx.hub, n.x + 40, n.z, (ms) => ctx.advance(ms));
+      c.clear();
+      c.send({ t: 'year_quest', id, handIn: true });
+      const far = await c.waitFor(() => c.find((m) => m.t === 'year_err' && m.id === id), 5000, `${id} far`);
+      assert.equal(far.code, 'not_near_giver');
+      // beside the character: paid
+      ctx.advance(2500);
+      await moveAndWalk(c, ctx.hub, n.x + 2, n.z, (ms) => ctx.advance(ms));
+      c.clear();
+      c.send({ t: 'year_quest', id, handIn: true });
+      const rew = await c.waitFor(() => c.find((m) => m.t === 'year_reward' && m.id === id), 5000, `${id} paid`);
+      assert.equal(rew.xp, q.xp);
+      assert.equal(rew.credits, 0);
+      xp += q.xp;
+    }
+    assert.equal(xp, 520);
+    await c.waitFor(() => ids.every((id) => c.lastState.questsDone.includes(id)), 5000, 'all six in questsDone');
+    assert.equal(c.lastState.credits, 0);
+  } finally {
+    await c.close();
+    await ctx.stop();
+  }
+  const off = await startTestServer();
+  const d = await connectClient(off.srv.url);
+  try {
+    d.send({ t: 'year_hello' });
+    await d.waitFor(() => d.lastState, 5000, 'year_state');
+    const n = off.year.campus.npcs.get('jcsu-barista');
+    await moveAndWalk(d, off.hub, n.x, n.z, (ms) => off.advance(ms));
+    d.clear();
+    d.send({ t: 'year_quest', id: 'story-fireside', handIn: true });
+    const unk = await d.waitFor(() => d.find((m) => m.t === 'year_err' && m.code === 'unknown_quest'), 5000, 'unknown with STORY off');
+    assert.equal(unk.id, 'story-fireside', 'with its id: the page tells which claim the server does not know');
+    off.advance(2500);
+    d.clear();
+    d.send({ t: 'year_arrive', id: 'the-joe' });
+    const a = await d.waitFor(() => d.find((m) => m.t === 'year_err' && m.step === 'arrive'), 5000, 'no arrivals with STORY off');
+    assert.equal(a.code, 'unknown_quest');
+    // a claim of a quest already done answers nothing new with STORY off (as before)
+    off.advance(2500);
+    const sam = off.year.campus.placeByName.get('joe crowley student union');
+    await moveAndWalk(d, off.hub, sam.x, sam.z, (ms) => off.advance(ms));
+    d.send({ t: 'year_quest', id: 'the-joe' });
+    await d.waitFor(() => d.lastState.questsDone.includes('the-joe'), 5000, 'the-joe');
+    off.advance(2500);
+    d.clear();
+    d.send({ t: 'year_quest', id: 'the-joe' });
+    await sleep(80);
+    assert.equal(d.find((m) => m.t === 'year_quest_done'), undefined);
+  } finally {
+    await d.close();
+    await off.stop();
+  }
+});
+
+test('STORY: course fieldwork handed in to its giver completes the linked course (keck for Earth Sciences Foundations)', async () => {
+  const ctx = await startTestServer({ env: { STORY_ENABLED: '1' } });
+  const c = await connectClient(ctx.srv.url);
+  try {
+    c.send({ t: 'year_hello' });
+    await c.waitFor(() => c.lastState, 5000, 'year_state');
+    const holderId = ctx.year.holderOf(c.id).holderId;
+    const course = COURSES.find((x) => x.id === 'geology-1');
+    assert.equal(course.questId, 'keck');
+    for (let s = 0; s < course.sessionsRequired; s++) {
+      const r = ctx.year.store.recordCourseSession(holderId, course.id, 0, ctx.clock + (s + 1) * 86_400_000);
+      assert.equal(r.ok, true, `session ${s + 1}`);
+    }
+    assert.equal(ctx.year.store.stateOf(holderId).coursesCompleted.includes('geology-1'), false, 'waits for its fieldwork');
+    const mines = ctx.year.campus.placeByName.get('mackay mines');
+    await moveAndWalk(c, ctx.hub, mines.x, mines.z, (ms) => ctx.advance(ms));
+    c.send({ t: 'year_arrive', id: 'keck' });
+    await c.waitFor(() => c.find((m) => m.t === 'year_arrive_ok' && m.id === 'keck'), 5000, 'arrived at Mackay Mines');
+    const devon = ctx.year.campus.npcs.get('mackay-geology-student');
+    ctx.advance(2500);
+    await moveAndWalk(c, ctx.hub, devon.x, devon.z, (ms) => ctx.advance(ms));
+    c.clear();
+    c.send({ t: 'year_quest', id: 'keck', handIn: true });
+    await c.waitFor(() => c.find((m) => m.t === 'year_reward' && m.id === 'keck'), 5000, 'keck paid at Devon');
+    const done = await c.waitFor(() => c.find((m) => m.t === 'year_course' && m.courseId === 'geology-1'), 5000, 'course completed');
+    assert.equal(done.credits, COURSE_CREDITS);
+    assert.ok(ctx.year.store.stateOf(holderId).coursesCompleted.includes('geology-1'));
   } finally {
     await c.close();
     await ctx.stop();

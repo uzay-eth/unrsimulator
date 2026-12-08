@@ -1,0 +1,62 @@
+{
+  "gpu": "Studio (ws://127.0.0.1:9336/…)",
+  "viewport": "desktop",
+  "checks": [
+    {
+      "part": "offline",
+      "name": "E is a declared student on \"A first meal on campus\"",
+      "ok": true,
+      "detail": {
+        "current": "first-meal",
+        "level": 6
+      }
+    },
+    {
+      "part": "offline",
+      "name": "setup: the connection is down (the page is retrying)",
+      "ok": true,
+      "detail": {
+        "state": "retrying"
+      }
+    },
+    {
+      "part": "offline",
+      "name": "at the place while the connection is down, the errand waits and the player is told why",
+      "ok": false,
+      "detail": {
+        "doneHere": true,
+        "toast": "Today’s N on the hill is 0% fresh. Map: Trail to the N."
+      }
+    },
+    {
+      "part": "offline",
+      "name": "setup: the connection is back",
+      "ok": true,
+      "detail": {
+        "state": "online"
+      }
+    },
+    {
+      "part": "offline",
+      "name": "back online, the errand finishes and the server records it, with no claim refused",
+      "ok": false,
+      "detail": {
+        "doneHere": true,
+        "deeds": [
+          "advising",
+          "collect-pebbles",
+          "first-building",
+          "keck",
+          "nevadafit"
+        ],
+        "refusals": []
+      }
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "stills": [
+    "offline-1440x900-1-at-the-place-offline.jpg",
+    "offline-1440x900-2-finished-online.jpg"
+  ]
+}

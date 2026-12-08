@@ -222,7 +222,15 @@ export function createAuth({ store, hasher, cfg, mailer, log = () => {} }) {
 
   function logout(token) { if (typeof token === 'string') store.q.sessDel.run(hasher.token(token)); }
 
-  return { start, verify, startUnrVerify, verifyUnrCode, resolve, logout };
+  /** When the session of this token ends, with the server's clock now: { ends, now } (ms), or null. */
+  function sessionEnds(token) {
+    if (typeof token !== 'string' || token.length < 20 || token.length > 128) return null;
+    const s = store.q.sessGet.get(hasher.token(token));
+    const t = now();
+    return s && Number(s.expires) >= t ? { ends: Number(s.expires), now: t } : null;
+  }
+
+  return { start, verify, startUnrVerify, verifyUnrCode, resolve, logout, sessionEnds };
 }
 
 export function publicAccount(row, policy = null) {

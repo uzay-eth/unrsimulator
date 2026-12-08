@@ -1,0 +1,7 @@
+{"at":"2026-12-08T02:44:29.793Z","tag":"offline-1440x900","check":"E is a declared student on \"A first meal on campus\"","ok":true,"detail":{"current":"first-meal","level":6}}
+{"at":"2026-12-08T02:44:40.219Z","note":"place: could not jump to -185.0,500.5"}
+{"at":"2026-12-08T02:44:42.186Z","tag":"offline-1440x900","check":"setup: the connection is down (the page is retrying)","ok":true,"detail":{"state":"retrying"}}
+{"at":"2026-12-08T02:44:55.201Z","tag":"offline-1440x900","check":"at the place while the connection is down, the errand waits and the player is told why","ok":false,"detail":{"doneHere":true,"toast":"Today’s N on the hill is 0% fresh. Map: Trail to the N."}}
+{"at":"2026-12-08T02:44:57.273Z","tag":"offline-1440x900","check":"setup: the connection is back","ok":true,"detail":{"state":"online"}}
+{"at":"2026-12-08T02:45:10.045Z","tag":"offline-1440x900","check":"back online, the errand finishes and the server records it, with no claim refused","ok":false,"detail":{"doneHere":true,"deeds":["advising","collect-pebbles","first-building","keck","nevadafit"],"refusals":[]}}
+{"at":"2026-12-08T02:45:10.220Z","done":"desktop","checks":5,"passed":3,"pageErrors":0}

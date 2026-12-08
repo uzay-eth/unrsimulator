@@ -34,22 +34,63 @@ export function originOf(url) {
 
 // The session token is scoped to the server origin that issued it (review finding #2): the key includes the origin and
 // the stored value repeats it, so a token is never sent in hello.auth to any other server.
-function makeStore(origin, storage, prefix = SESSION_PREFIX) {
+// A token the storage has no room for (full) is kept in this tab's sessionStorage instead (its own room), so a sign-in
+// still holds when the page starts again in this tab (src/onboard/owner.js restarts the page on a sign-in).
+function makeStore(origin, storage, prefix = SESSION_PREFIX, tabStorage = undefined) {
   const st = () => { try { return storage !== undefined ? storage : (typeof localStorage !== 'undefined' ? localStorage : null); } catch { return null; } };
+  const tab = () => { try { return tabStorage !== undefined ? tabStorage : (typeof sessionStorage !== 'undefined' ? sessionStorage : null); } catch { return null; } };
   const key = origin ? prefix + origin : null;
   try { st()?.removeItem(LEGACY_SESSION_KEY); } catch { /* ignore */ }
-  return {
-    get() {
-      if (!key) return null;
-      try {
-        const raw = st()?.getItem(key);
-        const v = raw ? JSON.parse(raw) : null;
-        return v && v.o === origin && typeof v.t === 'string' && v.t.length <= 128 ? v.t : null;
-      } catch { return null; }
-    },
-    set(token) { if (key) { try { st()?.setItem(key, JSON.stringify({ o: origin, t: token })); } catch { /* ignore */ } } },
-    del() { if (key) { try { st()?.removeItem(key); } catch { /* ignore */ } } },
+  const entry = (s) => {
+    try {
+      const raw = s?.getItem(key);
+      const v = raw ? JSON.parse(raw) : null;
+      return v && v.o === origin && typeof v.t === 'string' && v.t.length <= 128 ? v : null;
+    } catch { return null; }
   };
+  const read = (s) => entry(s)?.t ?? null;
+  return {
+    get() { return key ? (read(st()) ?? read(tab())) : null; },
+    // the session's end on this browser's clock (the server's word, set with ends()), or null when not known
+    endsAt() {
+      if (!key) return null;
+      const v = entry(st()) ?? entry(tab());
+      return v && Number.isFinite(v.e) ? v.e : null;
+    },
+    ends(token, at) {
+      if (!key || typeof token !== 'string' || !Number.isFinite(at)) return;
+      for (const s of [st(), tab()]) {
+        const v = entry(s);
+        if (!v || v.t !== token) continue;
+        try { s.setItem(key, JSON.stringify({ o: origin, t: token, e: Math.round(at) })); } catch { /* no room: the end stays unknown */ }
+      }
+    },
+    set(token) {
+      if (!key) return;
+      const v = JSON.stringify({ o: origin, t: token });
+      let kept = false;
+      try { st()?.setItem(key, v); kept = read(st()) === token; } catch { kept = false; }
+      if (kept) { try { tab()?.removeItem(key); } catch { /* ignore */ } return; }
+      try { st()?.removeItem(key); } catch { /* ignore */ }
+      try { tab()?.setItem(key, v); } catch { /* ignore */ }
+    },
+    del() { if (key) { try { st()?.removeItem(key); } catch { /* ignore */ } try { tab()?.removeItem(key); } catch { /* ignore */ } } },
+  };
+}
+
+/** Tests: the session store of the server at url (get, set, del), over storage and the tab's sessionStorage. */
+export function _sessionStore(url, storage, tabStorage) { return makeStore(originOf(url), storage, SESSION_PREFIX, tabStorage); }
+
+// Does this browser hold a session token for the server at url (the one createLink would send in hello.auth)?
+// A session the server said ends before now (its end kept with the token, on this browser's clock) does not count: the
+// server would refuse it, so the page does not show its account's progress before that answer (src/onboard/owner.js).
+export function hasStoredSession(url, storage, tabStorage = undefined, now = Date.now()) {
+  const origin = url ? originOf(url) : null;
+  if (!origin) return false;
+  const st = makeStore(origin, storage, SESSION_PREFIX, tabStorage);
+  if (!st.get()) return false;
+  const end = st.endsAt();
+  return !(end !== null && end <= now);
 }
 
 export function newRemote(id) {
@@ -71,6 +112,10 @@ export function createLink({ url, getLook, getLevel, getName, getLookEdited, get
     selfId: null, name: null, count: 1, features: { chat: false, pm: false, stream: false, auth: false }, weather: null,
     players: new Map(), clock: new Clock(), onCorrection: null,
     self: { x: 0, y: 0, z: 0, heading: 0, bubble: null },
+    // the last position this connection sent the server, and how many times a sent position was more than 25 m from the
+    // one before (the server takes such a move for a jump: server/year TELEPORT_JUMP_M). The quest line measures the walk
+    // after a landing on these, as the server does (src/mmo createWalkMeter), not on positions a congested socket skipped.
+    sent: null, sentJumps: 0,
     level: 1, serverLevel: 1, banners: null, student: null, lastErr: null, stopped: null, attempts: 0, stats: { snapshots: 0, bytes: 0, joins: 0 },
   };
   const origin = url ? originOf(url) : null;
@@ -269,7 +314,7 @@ export function createLink({ url, getLook, getLevel, getName, getLookEdited, get
         link.count = Number.isInteger(m.count) && m.count > 0 ? m.count : 1;
         if (Number.isFinite(m.serverTime)) link.clock.init(m.serverTime, t);
         dropPlayers();
-        link.attempts = 0; sawWelcome = true; forceNext = true; lastSentKey = '';
+        link.attempts = 0; sawWelcome = true; forceNext = true; lastSentKey = ''; link.sent = null;
         if (Number.isInteger(m.level)) link.serverLevel = validLevel(m.level) || link.serverLevel;
         lastLvSent = -1e15; // a new connection on the server has no level-up history
         clearInterval(keepTimer);
@@ -440,6 +485,8 @@ export function createLink({ url, getLook, getLevel, getName, getLookEdited, get
         if (m.state === 'signed_in') {
           clearedGuestName = null;
           if (typeof m.token === 'string') { authToken = m.token; session.set(m.token); } // a resumed session has no new token
+          // when the session ends, moved onto this browser's clock (hasStoredSession)
+          if (authToken && Number.isFinite(m.sessionEnds) && Number.isFinite(m.serverNow)) session.ends(authToken, m.sessionEnds + (Date.now() - m.serverNow));
           const nextPid = typeof m.account?.pid === 'string' ? m.account.pid : null;
           const matchesProfile = !!(profilePid && (profilePid === '__welcome__' || (nextPid && profilePid === nextPid)));
           if (matchesProfile && profilePid === '__welcome__' && nextPid) profilePid = nextPid;
@@ -552,9 +599,13 @@ export function createLink({ url, getLook, getLevel, getName, getLookEdited, get
     const p = pack(pl);
     const key = p.join(',');
     if (!forceNext && key === lastSentKey && t - lastSend < IDLE_KEEPALIVE_MS) return;
-    if (ws && ws.bufferedAmount > 65536) return; // congested: skip, state is replaced by the next one anyway
+    // congested: skip, state is replaced by the next one anyway; never the landing after a jump (the server waits for it)
+    if (!forceNext && ws && ws.bufferedAmount > 65536) return;
     forceNext = false; lastSend = t; lastSentKey = key; lastPack = p;
-    send({ t: 's', p, seq: ++seq });
+    if (!send({ t: 's', p, seq: ++seq })) return;
+    const prev = link.sent;
+    if (prev && Math.hypot(p[0] - prev.x, p[2] - prev.z) > 25) link.sentJumps++;
+    link.sent = { x: p[0], z: p[2], grounded: !!(p[5] & FLAG_GROUNDED) };
   }
 
   function keepAlive() { // tab in the background: no frames, so no sendState; keep the server's idle timer quiet

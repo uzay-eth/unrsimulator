@@ -456,7 +456,11 @@ export function createChat(hub, env = process.env, opts = {}) {
     const s = meta(c);
     if (!s.account) return;
     const a = { ...s.account, name: displayNameOf(c, s.account.name) };
-    send(c, { t: 'auth', state: 'signed_in', ...(withToken ? { token: withToken } : {}), ...(extra || {}), account: a });
+    // when the session ends, on the server's clock: the page keeps it with the token, and a later visit after it does not
+    // show the account's progress before the server's answer (src/net/link.js hasStoredSession, src/onboard/owner.js)
+    const se = auth.sessionEnds?.(withToken || s.token);
+    const ends = se ? { sessionEnds: se.ends, serverNow: se.now } : {};
+    send(c, { t: 'auth', state: 'signed_in', ...(withToken ? { token: withToken } : {}), ...(extra || {}), ...ends, account: a });
     send(c, { t: 'blocked', ids: [...blocksOf(a.pid)] });
     if (feat.chat) sendBanner(c);
   }

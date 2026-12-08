@@ -1,0 +1,7 @@
+{"at":"2026-12-07T23:28:22.891Z","tag":"declare-1440x900","check":"C is at Level 5 with a major to declare, on \"Find the Advising Center\"","ok":true,"detail":{"current":"advising","advisor":"Declare your major: see your academic advisor164 mMap","level":5}}
+{"at":"2026-12-07T23:28:22.987Z","tag":"declare-1440x900","note":"advising spot","psac":{"x":43.48,"z":344.71,"label":"Pennington Student Center","underPin":"Academic Advisor · PSAC"}}
+{"at":"2026-12-07T23:28:39.827Z","tag":"declare-1440x900","check":"at PSAC without a major the quest waits: not finished here, and the player is told why","ok":false,"detail":{"done":["nevadafit","first-building","keck","advising"],"toast":"Today’s N on the hill is 0% fresh. Map: Trail to the N."}}
+{"at":"2026-12-07T23:28:39.828Z","tag":"declare-1440x900","check":"nothing was lost on the server: no advising deed yet","ok":true,"detail":{"deeds":["first-building","keck","nevadafit"]}}
+{"at":"2026-12-07T23:28:43.772Z","tag":"declare-1440x900","check":"C declared Computer Science and Engineering with Miriam","ok":true}
+{"at":"2026-12-07T23:28:53.786Z","tag":"declare-1440x900","check":"after declaring, \"Find the Advising Center\" finishes and the server records it","ok":false,"detail":{"deeds":["first-building","keck","nevadafit"]}}
+{"at":"2026-12-07T23:28:53.989Z","done":"desktop","checks":5,"passed":3,"pageErrors":0}

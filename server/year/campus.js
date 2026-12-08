@@ -8,6 +8,7 @@ import path from 'node:path';
 import { DEPARTMENTS } from '../../shared/academics.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const WATER_REACH_M = 34; // the First Year engine's 30 m from a lake's water, plus a margin
 export const DEFAULT_WORLD_FILE = path.resolve(HERE, '../../public/data/world.json');
 
 // The 10 scripted landmark NPCs from src/npc/talkables.js (ids + building refs / fallback positions).
@@ -144,7 +145,11 @@ export function loadYearCampus(worldOrPath = null) {
     const key = p.name.toLowerCase();
     const b = p.ref ? byId.get(p.ref) : null;
     if (!placeByName.has(key) || (b && !placeByName.get(key).building)) {
-      placeByName.set(key, { ...p, building: b || null });
+      // a lake (Manzanita Lake, August's last stop): its water, which the First Year engine measures from (within 30 m)
+      const water = p.kind === 'water'
+        ? (world.areas || []).filter((a) => a && a.kind === 'water' && Array.isArray(a.ring) && a.ring.length >= 3 && (a.id === p.ref || a.name === p.name)).map((a) => a.ring)
+        : [];
+      placeByName.set(key, { ...p, building: b || null, water: water.length ? water : null });
     }
     if (p.kind === 'building' && p.ref && b && !seenBuilding.has(p.ref)) {
       seenBuilding.add(p.ref);
@@ -216,11 +221,15 @@ export function loadYearCampus(worldOrPath = null) {
       return best;
     },
 
-    isAtPlace(placeName, radius, x, z, pad = 14) {
+    // extra: metres added to the radius and to the water's reach as well (the walk-deed band near the place)
+    isAtPlace(placeName, radius, x, z, pad = 14, extra = 0) {
       if (typeof placeName !== 'string' || !Number.isFinite(x) || !Number.isFinite(z)) return false;
       const p = placeByName.get(placeName.toLowerCase());
       if (!p) return false;
-      if (Math.hypot(x - p.x, z - p.z) <= (radius || 28)) return true;
+      if (Math.hypot(x - p.x, z - p.z) <= (radius || 28) + extra) return true;
+      // the First Year engine counts the lake within 30 m of its water (src/year/chapter/august.json, rule water): the
+      // server counts the same reach, with a margin for the position it last heard
+      if (p.water && p.water.some((ring) => distToFootprint(ring, x, z) <= WATER_REACH_M + extra)) return true;
       if (p.building?.fp) return distToFootprint(p.building.fp, x, z) <= pad;
       return false;
     },

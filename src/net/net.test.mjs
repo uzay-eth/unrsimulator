@@ -318,6 +318,42 @@ test('banned err / close 4001 / 4002 / 4003 stop retrying; other closes retry', 
   l.close();
 });
 
+test('the position the server got: net.sent follows only frames sent; a gap of more than 25 m between two counts as a jump', async () => {
+  let t = 1000;
+  const { l, ws } = await fakeOnline({ now: () => t });
+  const pl = (x, z) => ({ x, y: 0, z, heading: 0, speed: 1, mode: 'walk', grounded: true });
+  assert.equal(l.sent, null, 'nothing sent yet on this connection');
+  l.sendState(pl(0, 0));
+  assert.deepEqual(l.sent, { x: 0, z: 0, grounded: true });
+  assert.equal(l.sentJumps, 0);
+  // a congested socket skips frames: the walk goes on in the page, the server still has the first position
+  ws.bufferedAmount = 100_000;
+  for (let i = 1; i <= 40; i++) { t += 150; l.sendState(pl(i, 0)); }
+  assert.deepEqual(l.sent, { x: 0, z: 0, grounded: true }, 'skipped frames are not what the server got');
+  assert.equal(l.sentJumps, 0);
+  // the next frame that goes is 40 m from the last one the server got: to the server (and so to the walk) a jump
+  ws.bufferedAmount = 0;
+  t += 150; l.sendState(pl(41, 0));
+  assert.deepEqual(l.sent, { x: 41, z: 0, grounded: true });
+  assert.equal(l.sentJumps, 1);
+  t += 150; l.sendState(pl(43, 0));
+  assert.equal(l.sentJumps, 1, 'a step is not a jump');
+  // a new connection starts again (the server's walk does too)
+  ws.srv({ t: 'welcome', id: 1, name: 'Test Fox 01', features: {}, serverTime: Date.now(), count: 1 });
+  assert.equal(l.sent, null);
+  l.close();
+});
+
+test('the game\'s net (createNet) shows what the quest line reads: sent, sentJumps, auth.account', async () => {
+  const { createNet } = await import('./index.js');
+  const n = createNet({}, { url: null });
+  for (const k of ['sent', 'sentJumps']) assert.equal(typeof Object.getOwnPropertyDescriptor(n, k)?.get, 'function', k + ' follows the link');
+  assert.equal(n.sent, null);
+  assert.equal(n.sentJumps, 0);
+  assert.equal(n.auth.account, null);
+  n.dispose();
+});
+
 test('correction only when the accepted position is more than 5 m away', async () => {
   const { l, ws } = await fakeOnline();
   const corr = []; l.onCorrection = (x, y, z) => corr.push([x, y, z]);

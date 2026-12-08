@@ -217,14 +217,25 @@ export function openHuntStore({ env = process.env, file, now = Date.now } = {}) 
      * Only the items row changes: points, the season score, finds, pieces and unlocks stay as they are.
      * -> {ok: false} for a holder that is gone or merged, else {ok: true, taken, n} (taken may be less than asked, 0 too)
      */
-    give(holder, kind, n) {
+    give(holder, kind, n, { all = false } = {}) {
       return tx(() => {
         const hr = q.holder.get(holder);
         if (!hr || hr.merged_into != null) return { ok: false };
         const have = Number(q.itemGet.get(holder, kind)?.n || 0);
+        if (all && have < (n | 0)) return { ok: true, taken: 0, n: have }; // all or nothing (the year server's take)
         const taken = Math.max(0, Math.min(have, n | 0));
         if (taken > 0) { q.itemTake.run(taken, holder, kind, taken); q.itemDrop.run(holder, kind); }
         return { ok: true, taken, n: have - taken };
+      });
+    },
+
+    /** Finds taken for a quest that then was not recorded (server/year): they go back to the holder's bag. -> ok */
+    putBack(holder, kind, n) {
+      return tx(() => {
+        const hr = q.holder.get(holder);
+        if (!hr || hr.merged_into != null || !(n > 0)) return false;
+        q.itemAdd.run(holder, kind, n | 0);
+        return true;
       });
     },
 

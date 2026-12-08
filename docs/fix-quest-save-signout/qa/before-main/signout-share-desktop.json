@@ -1,0 +1,168 @@
+{
+  "gpu": "Studio (ws://127.0.0.1:9336/…)",
+  "viewport": "desktop",
+  "checks": [
+    {
+      "part": "share",
+      "name": "A finished NevadaFIT and \"Where it all began\" here",
+      "ok": true,
+      "detail": {
+        "done": [
+          "nevadafit",
+          "first-building"
+        ],
+        "current": "keck"
+      }
+    },
+    {
+      "part": "share",
+      "name": "the server recorded both for A",
+      "ok": true,
+      "detail": {
+        "deeds": [
+          "nevadafit",
+          "first-building"
+        ]
+      }
+    },
+    {
+      "part": "share",
+      "name": "A owns the save",
+      "ok": false,
+      "detail": null
+    },
+    {
+      "part": "share",
+      "name": "Sign out clicked in the chat menu",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "part": "share",
+      "name": "the page started again after the sign-out",
+      "ok": false
+    },
+    {
+      "part": "share",
+      "name": "no quest, experience or First Year save of A is left in the browser",
+      "ok": false,
+      "detail": {
+        "keys": [
+          "unr.mmo.quests.v1",
+          "unr.progress.v1",
+          "unr.progress.parts.v1"
+        ],
+        "trace": [
+          "unr.mmo.quests.v1",
+          "unr.progress.parts.v1"
+        ],
+        "done": [
+          "nevadafit",
+          "first-building"
+        ],
+        "session": false,
+        "owner": null
+      }
+    },
+    {
+      "part": "share",
+      "name": "the visitor after A sees none of A's quests (no quest in hand, nothing of A on screen)",
+      "ok": false,
+      "detail": {
+        "account": null,
+        "student": false,
+        "current": null,
+        "done": [
+          "nevadafit",
+          "first-building"
+        ],
+        "shown": [],
+        "tracker": null,
+        "level": 1
+      }
+    },
+    {
+      "part": "share",
+      "name": "B starts at the first quest with none of A's quests, experience, turn-ins or collect counts",
+      "ok": false,
+      "detail": {
+        "current": "keck",
+        "done": [
+          "nevadafit",
+          "first-building"
+        ],
+        "trace": [
+          "unr.mmo.quests.v1",
+          "unr.progress.parts.v1"
+        ],
+        "tracker": "Minerals and silver Go to Mackay Mines 133 m",
+        "level": 1
+      }
+    },
+    {
+      "part": "share",
+      "name": "B owns the save",
+      "ok": false,
+      "detail": null
+    },
+    {
+      "part": "share",
+      "name": "A's new session is the same account",
+      "ok": true,
+      "detail": {
+        "same": true
+      }
+    },
+    {
+      "part": "share",
+      "name": "A signing in over B's save starts the page again on a clean save",
+      "ok": false,
+      "detail": {
+        "navs": 1,
+        "owner": null
+      }
+    },
+    {
+      "part": "share",
+      "name": "returning A is not moved back: A's server deeds are done here, the next quest is \"Minerals and silver\"",
+      "ok": true,
+      "detail": {
+        "done": [
+          "nevadafit",
+          "first-building"
+        ],
+        "current": "keck",
+        "tracker": "Minerals and silverGo to Mackay Mines133 m"
+      }
+    },
+    {
+      "part": "share",
+      "name": "an ended session on the next visit: the page starts again as a visitor with nothing of A's",
+      "ok": false,
+      "detail": {
+        "navs": 1,
+        "account": null,
+        "done": [
+          "nevadafit",
+          "first-building"
+        ],
+        "trace": [
+          "unr.mmo.quests.v1",
+          "unr.progress.parts.v1"
+        ],
+        "owner": null,
+        "session": false,
+        "current": null
+      }
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "stills": [
+    "share-1440x900-1-A-played.jpg",
+    "share-1440x900-2-visitor-after-A.jpg",
+    "share-1440x900-3-B-signed-in.jpg",
+    "share-1440x900-4-A-returns.jpg",
+    "share-1440x900-5-ended-session.jpg"
+  ]
+}

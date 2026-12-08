@@ -1,0 +1,14 @@
+{"at":"2026-12-07T23:29:36.433Z","tag":"share-1440x900","check":"A finished NevadaFIT and \"Where it all began\" here","ok":true,"detail":{"done":["nevadafit","first-building"],"current":"keck"}}
+{"at":"2026-12-07T23:29:36.434Z","tag":"share-1440x900","check":"the server recorded both for A","ok":true,"detail":{"deeds":["nevadafit","first-building"]}}
+{"at":"2026-12-07T23:29:36.434Z","tag":"share-1440x900","check":"A owns the save","ok":false,"detail":null}
+{"at":"2026-12-07T23:29:38.328Z","tag":"share-1440x900","check":"Sign out clicked in the chat menu","ok":true,"detail":true}
+{"at":"2026-12-07T23:29:58.623Z","tag":"share-1440x900","check":"the page started again after the sign-out","ok":false}
+{"at":"2026-12-07T23:29:58.706Z","tag":"share-1440x900","check":"no quest, experience or First Year save of A is left in the browser","ok":false,"detail":{"keys":["unr.mmo.quests.v1","unr.progress.v1","unr.progress.parts.v1"],"trace":["unr.mmo.quests.v1","unr.progress.parts.v1"],"done":["nevadafit","first-building"],"session":false,"owner":null}}
+{"at":"2026-12-07T23:30:01.817Z","tag":"share-1440x900","check":"the visitor after A sees none of A's quests (no quest in hand, nothing of A on screen)","ok":false,"detail":{"account":null,"student":false,"current":null,"done":["nevadafit","first-building"],"shown":[],"tracker":null,"level":1}}
+{"at":"2026-12-07T23:30:12.425Z","tag":"share-1440x900","check":"B starts at the first quest with none of A's quests, experience, turn-ins or collect counts","ok":false,"detail":{"current":"keck","done":["nevadafit","first-building"],"trace":["unr.mmo.quests.v1","unr.progress.parts.v1"],"tracker":"Minerals and silver Go to Mackay Mines 133 m","level":1}}
+{"at":"2026-12-07T23:30:12.426Z","tag":"share-1440x900","check":"B owns the save","ok":false,"detail":null}
+{"at":"2026-12-07T23:30:12.736Z","tag":"share-1440x900","check":"A's new session is the same account","ok":true,"detail":{"same":true}}
+{"at":"2026-12-07T23:31:19.417Z","tag":"share-1440x900","check":"A signing in over B's save starts the page again on a clean save","ok":false,"detail":{"navs":1,"owner":null}}
+{"at":"2026-12-07T23:31:19.418Z","tag":"share-1440x900","check":"returning A is not moved back: A's server deeds are done here, the next quest is \"Minerals and silver\"","ok":true,"detail":{"done":["nevadafit","first-building"],"current":"keck","tracker":"Minerals and silverGo to Mackay Mines133 m"}}
+{"at":"2026-12-07T23:32:25.341Z","tag":"share-1440x900","check":"an ended session on the next visit: the page starts again as a visitor with nothing of A's","ok":false,"detail":{"navs":1,"account":null,"done":["nevadafit","first-building"],"trace":["unr.mmo.quests.v1","unr.progress.parts.v1"],"owner":null,"session":false,"current":null}}
+{"at":"2026-12-07T23:32:25.829Z","done":"desktop","checks":13,"passed":5,"pageErrors":0}

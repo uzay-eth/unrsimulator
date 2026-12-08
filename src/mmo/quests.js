@@ -471,6 +471,74 @@ function footprintDist(fp, x, z) {
   return Math.hypot(dx, dz);
 }
 
+// The connection has no answer from the year server yet: it is down for the moment (retrying, a network switch, a server
+// restart), or up without the year server's year state for this connection yet (a page just loaded, a reconnect whose
+// answer is slow). A claim sent now is dropped (src/year/academics sends one only once the year server has answered),
+// so a quest finished now would be done in this browser for good and missing on the account. So it waits, with no time
+// limit: a build with the year client (VITE_YEAR_LABELS=1) is served by a server with the year server on
+// (deploy/public-build.env), which answers every connection's hello with a year state.
+// academics: api.academics or null (no year client: nothing waits). expectServer: this page has a presence server.
+export function serverAway(academics, expectServer = false) {
+  if (!academics || !expectServer) return false;
+  let st = null;
+  try { st = academics.getState?.() || null; } catch { st = null; }
+  return !st?.online;
+}
+
+// The August steps the server pays, NevadaFIT (August ticks 0 to 1) and the lake (ticks 3 to 4), are counted by the First
+// Year engine (src/year) as the player arrives; while the connection is down for the moment (away) they must not be,
+// or the step is done in this browser and its claim lost. yearState: the year engine's state (api.yearEvents.state).
+export function augustStepHeld(yearState, away) {
+  if (!away || !yearState || yearState.month) return false;
+  return yearState.ticks === 0 || yearState.ticks === 3;
+}
+
+// An undeclared student at Level 5 gets no quest from the server (server/year refuseStudy: must_declare_major) until a
+// major is chosen, and with the Academic Advisor on nothing stops the player meanwhile. A quest finished then would be
+// done in this browser for good and missing on the account: its deed, its experience, a course's fieldwork. So it waits.
+// academics: api.academics (src/year/academics) or null; true only while the server says a declaration is due.
+/** The campus server keeps this student's quests (src/year/academics answered with a server state). */
+export function yearAuthoritative(academics) {
+  if (!academics?.serverOn) return false;
+  try { return !!academics.getState?.()?.serverAuthoritative; } catch { return false; }
+}
+
+export function mustDeclareFirst(academics) {
+  if (!academics?.serverOn) return false;
+  let st = null;
+  try { st = academics.getState?.() || null; } catch { st = null; }
+  return !!(st?.serverAuthoritative && st.needsDeclaration);
+}
+
+// The server counts an errand only once the player has gone 8 m on foot from where they last landed: a map jump, the
+// land-here jump beside a quest's spot, a server correction, or the start of the connection (server/year
+// WALK_AFTER_TP_M, the farthest point reached from that spot; a move of more than 25 m between two positions is a jump
+// too). A claim made sooner is refused (must_walk_to_quest) and never sent again, while the quest would be done in this
+// browser: its deed, its experience and a course's fieldwork would be missing on the account. So an errand waits for
+// the same walk, with a margin (10 m). The server also keeps a claim refused at the place only for the walk (a 'w:'
+// deed, from a page path that did not wait, a landing in the air or a different sampling) and counts it once the
+// player has walked 8 m on foot near the place.
+export const WALK_AFTER_JUMP_M = 10;
+export function createWalkMeter(need = WALK_AFTER_JUMP_M) {
+  let anchor = null, last = null, since = 0;
+  return {
+    /** The player landed somewhere (a jump, a correction, a new connection): the walk starts again from there. */
+    jumped() { anchor = null; last = null; since = 0; },
+    /** One position (x, z, mode, grounded); true once the player has walked far enough since landing. */
+    sample(pos) {
+      if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.z)) return false;
+      const p = { x: pos.x, z: pos.z };
+      if (!anchor) { anchor = p; last = p; since = 0; return false; }
+      const d = Math.hypot(p.x - last.x, p.z - last.z);
+      if (d > 25) { anchor = p; since = 0; }
+      else if (d > 0.05 && pos.mode !== 'broom' && pos.grounded !== false) since = Math.max(since, Math.hypot(p.x - anchor.x, p.z - anchor.z));
+      last = p;
+      return since >= need;
+    },
+    get walked() { return since; },
+  };
+}
+
 /**
  * Arrival check for an errand quest. A broom, horse or bike never completes it.
  * With `opts.spot` (the entrance), the player must be on foot within `opts.spotRadius` metres of that point.
@@ -520,4 +588,33 @@ export function yearQuest(chapter, saved) {
     ticks,
     totalTicks: chapter.ticks.length,
   };
+}
+
+// Quest claims sent to the year server (src/year/academics claimQuest: this page's quest line, the guide and the
+// department window) with no answer yet. A frame can be lost with its connection after the page counted the quest, and
+// nothing sent it again. Each is sent again on the first year state of the next connection unless that state has it
+// done; the server's answer for the id (a reward, or a refusal it keeps or says why) settles it. In memory, for this
+// page. acad: api.academics (its client is acad._.client). -> the ids not settled (tests)
+export function watchYearClaims(acad) {
+  const client = acad?._?.client;
+  if (!client || typeof client.claimQuest !== 'function' || typeof acad.on !== 'function') return null;
+  if (client.claimQuest.unsettled) return client.claimQuest.unsettled;
+  const unsettled = new Set();
+  const claim = client.claimQuest.bind(client);
+  const watched = (id) => {
+    if (typeof id === 'string' && id && !acad.getState?.()?.questsDone?.includes(id)) unsettled.add(id);
+    return claim(id);
+  };
+  watched.unsettled = unsettled;
+  client.claimQuest = watched;
+  acad.on('reward', (m) => { if (m?.kind === 'quest' && typeof m.id === 'string') unsettled.delete(m.id); });
+  acad.on('error', (m) => {
+    if (m?.code === 'visitor') unsettled.clear(); // a visitor's claims count nowhere
+    else if (typeof m?.id === 'string' && m.step !== 'arrive') unsettled.delete(m.id); // a refused arrival is not the claim's answer
+  });
+  acad.on('change', ({ state, prev } = {}) => {
+    for (const id of state?.questsDone || []) unsettled.delete(id);
+    if (state?.online && !prev?.online) for (const id of [...unsettled]) claim(id); // claims lost with the last connection
+  });
+  return unsettled;
 }

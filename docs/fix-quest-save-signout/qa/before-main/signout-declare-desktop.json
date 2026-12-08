@@ -1,0 +1,65 @@
+{
+  "gpu": "Studio (ws://127.0.0.1:9336/…)",
+  "viewport": "desktop",
+  "checks": [
+    {
+      "part": "declare",
+      "name": "C is at Level 5 with a major to declare, on \"Find the Advising Center\"",
+      "ok": true,
+      "detail": {
+        "current": "advising",
+        "advisor": "Declare your major: see your academic advisor164 mMap",
+        "level": 5
+      }
+    },
+    {
+      "part": "declare",
+      "name": "at PSAC without a major the quest waits: not finished here, and the player is told why",
+      "ok": false,
+      "detail": {
+        "done": [
+          "nevadafit",
+          "first-building",
+          "keck",
+          "advising"
+        ],
+        "toast": "Today’s N on the hill is 0% fresh. Map: Trail to the N."
+      }
+    },
+    {
+      "part": "declare",
+      "name": "nothing was lost on the server: no advising deed yet",
+      "ok": true,
+      "detail": {
+        "deeds": [
+          "first-building",
+          "keck",
+          "nevadafit"
+        ]
+      }
+    },
+    {
+      "part": "declare",
+      "name": "C declared Computer Science and Engineering with Miriam",
+      "ok": true
+    },
+    {
+      "part": "declare",
+      "name": "after declaring, \"Find the Advising Center\" finishes and the server records it",
+      "ok": false,
+      "detail": {
+        "deeds": [
+          "first-building",
+          "keck",
+          "nevadafit"
+        ]
+      }
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "stills": [
+    "declare-1440x900-1-at-psac-undeclared.jpg",
+    "declare-1440x900-2-finished-after-declaring.jpg"
+  ]
+}

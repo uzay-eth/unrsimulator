@@ -101,6 +101,8 @@ export function createNet(ctx, opts = {}) {
     get weather() { return link.weather; },
     get hunt() { return link.hunt; },          // docs/HUNT.md client seams: { on, season, bag, finds, pick, requestBag, requestStanding }     // server-relayed reading or null (docs/LAUNCH.md)
     get players() { return link.players; },
+    get sent() { return link.sent; },          // the last position the server got, and the jumps between two it got (src/mmo walk)
+    get sentJumps() { return link.sentJumps; },
     get url() { return url; },
     get level() { return link.level; },
     get banners() { return link.banners; },   // { [bannerIndex]: n } from the server's count message, or null

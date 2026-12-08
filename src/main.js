@@ -8,9 +8,22 @@ import { EMOTES, EMOTE_LABELS, PHRASES, CLASSES, BANNERS, STYLES, COLORWAYS } fr
 import { installPhoto } from './photo/boot.js';
 import { lifeOn } from './life/switch.js';
 import { createSingleTabGuard, makeTabId } from './net/single-tab.js';
+import { hasStoredSession } from './net/link.js';
+import { resolvePresenceUrl } from './net/index.js';
+import { settleOwnerAtStart, watchOtherPages, watchOwner } from './onboard/owner.js';
 
 document.title = TITLE;
 const params = new URLSearchParams(location.search);
+// Shared browsers (fix/quest-save-signout): before anything reads the quest, experience or First Year saves, put aside
+// the previous person's (an account that signed out here, or whose session is gone); from now on this page stops
+// writing them as soon as another page of this browser hands them to someone else. A build without a server can tell
+// nothing about sessions and touches nothing.
+let ownerPage = null, presenceUrl = null;
+try {
+  presenceUrl = resolvePresenceUrl();
+  ownerPage = settleOwnerAtStart(localStorage, { hasSession: presenceUrl ? hasStoredSession(presenceUrl, localStorage) : null });
+  watchOtherPages(ownerPage);
+} catch (e) { console.error('owner', e); }
 const uiRoot = document.getElementById('ui');
 const webgl2 = hasWebGL2(); // asked once, here, before anything lazy is requested: a browser that cannot play fetches none of it (issue #181)
 const calmUI = webgl2 && (params.get('ui') === 'calm' || (UI_CALM && params.get('ui') !== 'off')) ? import('./ui/calm/index.js') : null; // src/ui/calm: lazy, fetched only while the switch is on
@@ -117,6 +130,15 @@ async function boot() {
     ui.setProgress(0.01, 'Starting up');
     await engine.load((f, label) => ui.setProgress(f, label));
     if (sessionReplaced) { engine.haltForReplaced(); return; }
+    // signing out, or signing in as someone else, starts the page again on a clean save (src/onboard/owner.js); the net
+    // is made in load() and connects only later (title screen or Play), so no account frame has arrived yet
+    // a sign-in whose session has no room to be kept (storage full) does not restart the page: it would come back as the
+    // guest's every time; the player is told instead
+    watchOwner(engine.net, {
+      page: ownerPage, reload: () => location.reload(),
+      sessionKept: () => !!presenceUrl && hasStoredSession(presenceUrl, localStorage),
+      onNoRoom: () => ui.showToast('Your browser storage is full, so this sign-in cannot be kept here. Free up some site storage, then sign in again.'),
+    });
     const flyMod = flyP ? await flyP : null;
     if (sessionReplaced) { engine.haltForReplaced(); return; }
     engine.net?.on?.('stopped', (ev) => {

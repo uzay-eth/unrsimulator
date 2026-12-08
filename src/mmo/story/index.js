@@ -1,13 +1,16 @@
 // Wave 3B STORY: the turn-in loop wired to the game (VITE_STORY=1). src/mmo/index.js owns the quest line and its save;
 // this module owns what happens when the player talks to a quest giver, the hand-in window, and the head markers.
 //  - talking to the giver of the quest in hand opens a window of her lines; Next only, no timer;
-//  - the last Next of a hand-in pays the reward through the quest line (complete) and takes the items from the bag;
+//  - the last Next of a hand-in asks the campus server first (claim); once it pays, the reward goes through the quest
+//    line (complete); the server took the finds from the bag with the payment (server/year takeFinds), and only a
+//    hand-in counted here with no server keeping the quest takes them from the page; a refusal says why (refused) and
+//    keeps the quest;
 //  - the last Next of a fetch talk gives the item (the quest becomes "Return to <giver>");
 //  - on the broom nobody talks: "Land first";
 //  - walking away (more than WALK_AWAY_M from where the talk started) or Esc closes the window, nothing is handed in.
 import './story.css';
 import { h } from '../../ui/util.js';
-import { runHandIn, talkId, talkPlan, questView, markerStates, needsTurnIn, markReady, handInItems, migrateTurnIn, isReady } from './turnin.js';
+import { settleHandIn, claimThenHandIn, talkId, talkPlan, questView, markerStates, needsTurnIn, markReady, handInItems, migrateTurnIn, isReady } from './turnin.js';
 import { isQuestDone } from '../quests.js';
 import { mountedMode } from '../guide/land.js';
 import { createGiverMarkers } from './markers.js';
@@ -18,7 +21,9 @@ export function createStory({
   engine, api = null, openWin, stack, toast, btn, play = () => {},
   getQuest, getState, isSeen, bagItems = () => null, reachedNow = () => false,
   store, complete, refresh, giveItems = () => false, sync = () => {},
+  claim = null, refused = () => {},
 }) {
+  const asking = new Set(); // quest ids whose hand-in waits for the server's answer
   const markers = createGiverMarkers(engine);
   let talk = null; // { npcId, name, plan, idx, startX, startZ, render }
   let markerAcc = 0;
@@ -70,10 +75,47 @@ export function createStory({
       return;
     }
     if (plan.act !== 'handin') return;
-    // another tab may have handed it in already: read the save first, and take the items only when this hand-in is
-    // the one that finished the quest (two tabs never take the finds twice)
-    const r = runHandIn(q, { sync, isDone: () => isQuestDone(q, getState()), complete: () => complete(cur), give: giveItems });
-    if (r === 'already' || r === 'elsewhere') refresh();
+    if (typeof claim !== 'function') { handIn(q); return; }
+    claimThenHandIn(q, {
+      claim,
+      handIn: (hq, r) => { late.delete(hq.id); handIn(hq, r); },
+      // no answer in time: the server may have paid it all the same (latePaid settles it then)
+      // nothing sent now (offline, the year server's first answer not in yet, any refusal the page made itself: local)
+      // an earlier hand-in still waiting for its late answer stays watched
+      refused: (rq, r) => {
+        const code = r?.code;
+        if (code === 'timeout') late.set(rq.id, rq);
+        else if (!r?.local && code !== 'offline' && code !== 'year_wait') late.delete(rq.id);
+        refused(rq, r);
+      },
+      asking,
+    });
+  }
+  const late = new Map(); // quest id -> quest, for hand-ins whose answer did not come in time
+  /** The server paid a hand-in whose answer came after its wait (src/mmo/story/claim.js onLatePaid): settled as paid. */
+  function latePaid(id) {
+    const q = late.get(id);
+    if (!q) return false;
+    late.delete(id);
+    handIn(q, { ok: true });
+    return true;
+  }
+  /** The server refused a hand-in after its wait ran out (src/mmo/story/claim.js onLateRefused): refused as if in time. */
+  function lateRefused(id, r) {
+    const q = late.get(id);
+    if (!q) return false;
+    late.delete(id);
+    refused(q, r);
+    return true;
+  }
+
+  // r: the server's answer (src/mmo/story/claim.js). Another tab may have handed it in already: the save is read first,
+  // and the finds go only with the hand-in that finished the quest, or with the one the server paid (settleHandIn).
+  const givenFor = new Set(); // quests whose finds this page gave away
+  function handIn(q, r = null) {
+    const cur = getQuest();
+    const res = settleHandIn(q, { r, current: cur, sync, isDone: () => isQuestDone(q, getState()), complete: () => complete(cur), give: giveItems, given: givenFor });
+    if (res === 'moved' || res === 'already' || res === 'elsewhere') refresh();
   }
 
   function render(body) {
@@ -205,7 +247,7 @@ export function createStory({
   }
 
   return {
-    view, targetFor, onTalk, onKey, landFirst, update,
+    view, targetFor, onTalk, onKey, landFirst, update, latePaid, lateRefused,
     isTalking: () => !!talk,
     markersShown: () => markers.shown(),
     migrate: (line) => migrateTurnIn(getState(), line, { bagItems: bagItems() }),

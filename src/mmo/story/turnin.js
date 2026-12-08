@@ -7,7 +7,7 @@
 // quest). A `talk` quest's objective is the talk itself. Quests without a character giver (NevadaFIT, First Year
 // chapters) are untouched and keep finishing by themselves.
 import { GIVER_IDS, GIVER_SPOTS, HAND_IN, CRANES_ID, STORY_CRANES, STORY_QUESTS } from './data.js';
-import { isQuestDone, collectProgress } from '../quests.js';
+import { isQuestDone, collectProgress, mergeQuestState } from '../quests.js';
 
 const TURN_IN_KINDS = new Set(['errand', 'collect', 'talk', 'fetch']);
 const MAX_READY = 64;
@@ -56,6 +56,15 @@ export function markReady(state, id) {
   if (state.ready.includes(id) || state.ready.length >= MAX_READY) return false;
   if (Array.isArray(state.done) && state.done.includes(id)) return false;
   state.ready.push(id);
+  return true;
+}
+
+/** The server refused a hand-in because the objective is not met there after all: the quest asks for it again. */
+export function clearReady(state, id) {
+  if (!Array.isArray(state?.ready)) return false;
+  const i = state.ready.indexOf(id);
+  if (i < 0) return false;
+  state.ready.splice(i, 1);
   return true;
 }
 
@@ -214,6 +223,63 @@ export function handInItems(q) {
  * only when it finished the quest just now). Two tabs never both take the finds.
  * -> 'already' | 'elsewhere' | 'done' | 'given'
  */
+/**
+ * The campus server is asked first (claim -> { ok } | refusal); only an ok goes on to handIn (which finishes the quest
+ * and then gives the finds away); a refusal goes to refused and nothing changes. One ask per quest at a time (asking:
+ * a Set of ids). -> a promise of 'handed' | 'refused' | 'busy'.
+ */
+export function claimThenHandIn(q, { claim, handIn, refused = () => {}, asking = new Set() }) {
+  if (!q || asking.has(q.id)) return Promise.resolve('busy');
+  asking.add(q.id);
+  return Promise.resolve().then(() => claim(q)).then(
+    (r) => ({ r: r || { ok: false, code: 'timeout' } }),
+    () => ({ r: { ok: false, code: 'timeout' } }),
+  ).then(({ r }) => {
+    asking.delete(q.id);
+    if (r.ok) { handIn(q, r); return 'handed'; }
+    refused(q, r);
+    return 'refused';
+  });
+}
+
+/**
+ * The server refused a hand-in because it does not see the objective met (not_at_place, collect_incomplete): the quest
+ * asks for it again. The save is read in first and then written as it is here, not merged again: a merge keeps every
+ * ready flag and the highest count, which would bring the cleared flag straight back. A collect's count comes down to
+ * what the server counts in the bag (have). -> true when the state changed.
+ */
+export function reopenObjective(state, q, have, { load = () => null, save = () => {} } = {}) {
+  if (!state || !q) return false;
+  const saved = load();
+  if (saved) mergeQuestState(state, saved);
+  let changed = clearReady(state, q.id);
+  if (q.kind === 'collect' && Number.isFinite(have)) {
+    const n = Math.max(0, Math.floor(have));
+    if (Math.max(0, state.counts?.[q.id] | 0) > n) { state.counts[q.id] = n; changed = true; }
+  }
+  if (changed) save(state);
+  return changed;
+}
+
+/**
+ * After the server's answer (r, from claimThenHandIn): the hand-in as runHandIn does it. A hand-in the campus server
+ * paid gives nothing away here: the server took the finds from the bag with the payment (server/year onYearQuest,
+ * takeFinds), so a reply lost on a reconnect, a retry or a reload cannot leave them in the bag or take them twice. Only
+ * a hand-in the page counts alone (no server keeps this quest: r.local, or no answer object) gives them here, once per
+ * page (given: the ids whose finds this page gave away).
+ * -> 'moved' (the quest in hand is another) | runHandIn's result
+ */
+export function settleHandIn(q, { r = null, current, sync = () => {}, isDone, complete, give = () => false, given = new Set() }) {
+  const paid = !!(r?.ok && !r.local);
+  if (!current || current.id !== q.id) return 'moved';
+  const giveHere = (kind, n) => {
+    if (paid || given.has(q.id)) return false;
+    given.add(q.id);
+    return give(kind, n);
+  };
+  return runHandIn(q, { sync, isDone, complete, give: giveHere });
+}
+
 export function runHandIn(q, { sync = () => {}, isDone, complete, give = () => false }) {
   sync();
   if (isDone()) return 'already';

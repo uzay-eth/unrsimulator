@@ -69,7 +69,13 @@ test('e2e: sign-in, campus chat between two sockets, HTML stays text, admin CLI 
 
     // reconnect with the token on a new tab: signed in again without a new code; older tab is replaced (4001)
     const a2 = await connect({ auth: ra.token });
-    assert.equal((await a2.next((f) => f.t === 'auth')).state, 'signed_in');
+    const back = await a2.next((f) => f.t === 'auth');
+    assert.equal(back.state, 'signed_in');
+    // #365 round 7: every sign-in says when its session ends, on the server's clock (30 days by default)
+    for (const f of [ra, back]) {
+      assert.ok(Number.isFinite(f.sessionEnds) && Number.isFinite(f.serverNow), 'sessionEnds and serverNow');
+      assert.ok(Math.abs(f.sessionEnds - f.serverNow - 30 * 86400000) < 60000, 'the session ends 30 days after the sign-in');
+    }
     assert.deepEqual(await a.next((f) => f.t === 'session_replaced'), { t: 'session_replaced' });
     assert.equal(await a.closedP, 4001);
 

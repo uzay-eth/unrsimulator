@@ -1080,6 +1080,35 @@ export function createHunt(hub, env = process.env, opts = {}) {
       return Number(store.q.itemGet.get(h.id, kind)?.n || 0);
     },
 
+    /**
+     * year (wave 3B story): a collect quest handed in to its giver takes its finds from conn's holder's bag before the
+     * year server records it (paid, or held while a major is due), all of them or none. Every tab of the holder gets
+     * the new bag. -> how many were taken: n, or 0 (no holder, a bag without them all, or the write failed)
+     */
+    takeItems(conn, kind, n) {
+      const h = conn?.meta?.hunt?.holder;
+      if (!h?.id || h.retired || typeof kind !== 'string' || !kind || !Number.isInteger(n) || n < 1) return 0;
+      let r;
+      try { r = store.give(h.id, kind, n, { all: true }); } catch (e) { log('hunt_quest_take_failed', { id: conn.id, kind, err: String(e?.message || e) }); return 0; }
+      if (!r.ok || r.taken !== n) return 0;
+      const bag = bagOf(h);
+      for (const c of new Set([conn, ...(h.conns || [])])) send(c, { t: 'bag', bag });
+      log('hunt_quest_take', { id: conn.id, kind, taken: r.taken });
+      return r.taken;
+    },
+    /** year (wave 3B story): finds taken for a hand-in the year server then could not record go back. -> ok */
+    returnItems(conn, kind, n) {
+      const h = conn?.meta?.hunt?.holder;
+      if (!h?.id || typeof kind !== 'string' || !kind || !Number.isInteger(n) || n < 1) return false;
+      let ok = false;
+      try { ok = store.putBack(h.id, kind, n); } catch (e) { log('hunt_quest_return_failed', { id: conn.id, kind, n, err: String(e?.message || e) }); return false; }
+      if (!ok) return false;
+      const bag = bagOf(h);
+      for (const c of new Set([conn, ...(h.conns || [])])) send(c, { t: 'bag', bag });
+      log('hunt_quest_return', { id: conn.id, kind, n });
+      return true;
+    },
+
     /** chat: is this account excluded from the hunt (its deletion keeps a mark, docs/SAFETY.md §12) */
     excluded(pid) { return typeof pid === 'string' && store.q.byPid.get(pid)?.excluded != null; },
     /** chat: this account was deleted (chat committed first): forget its record and its live holder */

@@ -400,7 +400,7 @@ test('canStart refusal blocks year_class_start in CLASS game mode (CLASS_GAMES=1
   }
 });
 
-test('footCheck agrees with onYearQuest: no holder / teleported / flying / far are refused; on foot at the place is ok', async () => {
+test('footCheck agrees with onYearQuest: no holder / teleported / flying / far are not paid (the claim is kept until walked); on foot at the place is ok', async () => {
   const ctx = await startTestServer();
   const c = await connectClient(ctx.srv.url);
   try {
@@ -411,36 +411,57 @@ test('footCheck agrees with onYearQuest: no holder / teleported / flying / far a
     c.send({ t: 'year_hello' });
     await until(() => c.lastState, 2000, 'year_state');
     const pl = yearCampus.placeByName.get(q.place.toLowerCase());
+    const paid = {};
+    c.ws.on('message', (data, isBin) => {
+      if (isBin) return;
+      const m = JSON.parse(data.toString('utf8'));
+      if (m.t === 'year_reward' && typeof m.id === 'string') paid[m.id] = (paid[m.id] || 0) + 1;
+    });
+    const rewards = (id) => paid[id] || 0;
+    // A claim footCheck refuses is kept (must_walk_to_quest, pending) and paid only once the player walks to the place.
+    const kept = async (id, what) => {
+      c.clear();
+      c.send({ t: 'year_quest', id });
+      await until(() => c.find((m) => m.t === 'year_err' && m.code === 'must_walk_to_quest' && m.id === id && m.pending === true), 2000, what);
+      await sleep(40);
+      assert.equal(c.lastState.questsDone.includes(id), false, what + ': not paid');
+    };
 
     // Far away, on foot.
     await moveAndWalk(c, ctx, 0, 0);
     assert.deepEqual(ctx.year.footCheck(conn, q.place, q.r), { ok: false, code: 'not_at_place' });
-    c.clear();
-    c.send({ t: 'year_quest', id: 'advising' });
-    await until(() => c.find((m) => m.t === 'year_err' && m.code === 'not_at_place'), 2000, 'quest not_at_place');
+    await kept('advising', 'quest far');
 
     // Teleported onto the place in the same tick.
     c.send({ t: 'tp', to: [pl.x, pl.z] });
     c.send({ t: 's', p: [pl.x, 0, pl.z, 0, 0, FLAG_GROUNDED], seq: 50 });
     await sleep(40);
     assert.deepEqual(ctx.year.footCheck(conn, q.place, q.r), { ok: false, code: 'must_walk' });
-    c.clear();
-    c.send({ t: 'year_quest', id: 'advising' });
-    await until(() => c.find((m) => m.t === 'year_err' && m.code === 'must_walk_to_quest'), 2000, 'quest must_walk');
+    await kept('advising', 'quest teleported');
 
-    // Walked to the place on foot but flying (broom).
-    await moveAndWalk(c, ctx, pl.x, pl.z);
-    conn.meta.broom = true;
-    assert.deepEqual(ctx.year.footCheck(conn, q.place, q.r), { ok: false, code: 'must_walk' });
+    // Walked to the place on foot: the kept claim is paid once, and footCheck agrees.
     c.clear();
-    c.send({ t: 'year_quest', id: 'advising' });
-    await until(() => c.find((m) => m.t === 'year_err' && m.code === 'must_walk_to_quest'), 2000, 'quest must_walk (flying)');
+    await moveAndWalk(c, ctx, pl.x, pl.z);
+    assert.deepEqual(ctx.year.footCheck(conn, q.place, q.r), { ok: true });
+    await until(() => c.lastState.questsDone.includes('advising'), 2000, 'kept claim paid by the walk');
+    assert.equal(rewards('advising'), 1);
+
+    // At a place on foot but flying (broom): not paid; on foot again, paid at once.
+    const lq = QUEST_REWARDS.library;
+    const lp = yearCampus.placeByName.get(lq.place.toLowerCase());
+    await moveAndWalk(c, ctx, lp.x, lp.z);
+    conn.meta.broom = true;
+    assert.deepEqual(ctx.year.footCheck(conn, lq.place, lq.r), { ok: false, code: 'must_walk' });
+    await kept('library', 'quest flying');
 
     // On foot at the place.
     delete conn.meta.broom;
-    assert.deepEqual(ctx.year.footCheck(conn, q.place, q.r), { ok: true });
-    c.send({ t: 'year_quest', id: 'advising' });
-    await until(() => c.lastState.questsDone.includes('advising'), 2000, 'quest granted');
+    assert.deepEqual(ctx.year.footCheck(conn, lq.place, lq.r), { ok: true });
+    c.clear();
+    c.send({ t: 'year_quest', id: 'library' });
+    await until(() => c.lastState.questsDone.includes('library'), 2000, 'quest granted');
+    await sleep(40);
+    assert.equal(rewards('library'), 1);
   } finally {
     await c.close();
     await ctx.stop();

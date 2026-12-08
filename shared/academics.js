@@ -259,6 +259,33 @@ export const QUEST_REWARDS = Object.freeze({
     id: 'collect-cones', kind: 'collect', collectKind: 'cone', count: 3,
     xp: 100, credits: 0, classLinked: false, title: 'Devon needs three pine cones',
   }),
+  // Wave 3B STORY (STORY_ENABLED=1 on the server, VITE_STORY=1 in the page): "The Thousandth Crane". Each is handed in
+  // talking to a campus character, so it counts beside that character (`npc`: a server/year/campus.js talkable id).
+  // XP only, NEVER academic credits. The XP is src/mmo/story/data.js's.
+  'story-fireside': Object.freeze({
+    id: 'story-fireside', kind: 'npc', npc: 'jcsu-barista',
+    xp: 60, credits: 0, classLinked: false, title: 'Tuesdays by the fire',
+  }),
+  'story-stairs': Object.freeze({
+    id: 'story-stairs', kind: 'npc', npc: 'wiegand-fitness-instructor',
+    xp: 70, credits: 0, classLinked: false, title: 'Race you to the top',
+  }),
+  'story-ducks': Object.freeze({
+    id: 'story-ducks', kind: 'npc', npc: 'lake-groundskeeper',
+    xp: 70, credits: 0, classLinked: false, title: 'What the ducks saw',
+  }),
+  'story-firsttour': Object.freeze({
+    id: 'story-firsttour', kind: 'npc', npc: 'morrill-tour-guide',
+    xp: 80, credits: 0, classLinked: false, title: 'Where it began for them',
+  }),
+  'story-trail': Object.freeze({
+    id: 'story-trail', kind: 'npc', npc: 'lawlor-ticket-taker',
+    xp: 90, credits: 0, classLinked: false, title: 'Saving the trail',
+  }),
+  'story-box': Object.freeze({
+    id: 'story-box', kind: 'npc', npc: 'lawlor-ticket-taker',
+    xp: 150, credits: 0, classLinked: false, title: 'A box of cranes',
+  }),
 });
 
 // 36 non-repeatable 3-credit courses (4 progressive tiers across all 9 real UNR departments = 108 course credits + 1 cr NevadaFIT).
