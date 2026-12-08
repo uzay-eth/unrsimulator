@@ -36,15 +36,15 @@ function boot({ state = {}, account = null, features = { auth: true, openSignup:
 
 // ---- 1. the locked page is a price ----
 
-test('the locked page tab says what its price buys ("Page II: 2,000 Wolf Bucks"); the balance is the only money owned', () => {
+test('the locked page tab says what its price buys ("Page II locked: 2,000 Wolf Bucks"); the balance is the only money owned', () => {
   const t = boot({ state: { silver: 0, pages: 1 } });
   try {
     const p2 = t.inv._.pageBtns[1];
     assert.ok(p2.classList.contains('is-locked'));
     const price = p2.querySelector('.econ-page-price');
-    assert.equal(price.textContent, `Page II: 2,000 Wolf Bucks`);
+    assert.equal(price.textContent, `Page II locked: 2,000 Wolf Bucks`);
     assert.equal(p2.title, 'Page II is locked: 45 more slots for 2,000 Wolf Bucks');
-    assert.equal(p2.querySelector('.econ-page-n'), null, 'no bare numeral beside the lock');
+    assert.equal(p2.querySelector('.econ-page-n'), null, 'no bare numeral beside the price');
     // the open page says its name in words, never a bare numeral
     const p1 = t.inv._.pageBtns[0];
     assert.equal(p1.querySelector('.econ-page-n').textContent, 'Page I');

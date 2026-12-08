@@ -249,13 +249,15 @@ test('landscape phone: the buy and cancel dialogs stand between the joystick zon
   const get = (el, p) => cascade(el, ALL, p, { media: landscape });
   const cancel = t.el('section'); cancel.className = 'mmo-win econ-confirm econ-mkt-dlg'; t.layer.append(cancel); // as market.js builds it
   const base = cssRules(readCss('./econ.css')).find((r) => !r.media && r.sel.startsWith('.econ-inv, .econ-confirm') && /--econ-joy:/.test(r.body)); // the touch controls' zones
+  const room = cssRules(readCss('./econ.css')).find((r) => r.media && landscape(r.media) && /--econ-mid:/.test(r.body));
   for (const dlg of [t.dlg, cancel]) {
     assert.equal(get(dlg, 'transform'), 'none', 'not centred, and no .mmo-win + .mmo-win offset');
     assert.equal(get(dlg, 'top'), 'auto');
     assert.equal(get(dlg, 'overflow-y'), 'auto', 'a tall buy dialog scrolls inside its cap');
     for (const [vw, vh, sal, sar, sab, sat] of [[844, 390, 0, 0, 0, 0], [844, 390, 47, 47, 21, 0], [667, 375, 0, 0, 0, 0]]) {
       const vars = { '--sal': sal + 'px', '--sar': sar + 'px', '--sab': sab + 'px', '--sat': sat + 'px',
-        '--econ-joy': declOf(base.body, '--econ-joy'), '--econ-btn-col': declOf(base.body, '--econ-btn-col') };
+        '--econ-joy': declOf(base.body, '--econ-joy'), '--econ-btn-col': declOf(base.body, '--econ-btn-col'),
+        '--econ-joy-edge': declOf(room.body, '--econ-joy-edge'), '--econ-mid': declOf(room.body, '--econ-mid') };
       const L = (p) => evalLength(get(dlg, p), { vars, vw, vh });
       const left = L('left'), right = L('right'), maxW = L('max-width');
       const avail = vw - left - right;
@@ -271,7 +273,8 @@ test('landscape phone: the buy and cancel dialogs stand between the joystick zon
     }
   }
   // 844 x 390, sal = sar = 47, sab 21: x 285..613, bottom 33, at most 345 px tall
-  const vars = { '--sal': '47px', '--sar': '47px', '--sab': '21px', '--sat': '0px', '--econ-joy': declOf(base.body, '--econ-joy'), '--econ-btn-col': declOf(base.body, '--econ-btn-col') };
+  const vars = { '--sal': '47px', '--sar': '47px', '--sab': '21px', '--sat': '0px', '--econ-joy': declOf(base.body, '--econ-joy'), '--econ-btn-col': declOf(base.body, '--econ-btn-col'),
+    '--econ-joy-edge': declOf(room.body, '--econ-joy-edge'), '--econ-mid': declOf(room.body, '--econ-mid') };
   const L = (p) => evalLength(get(t.dlg, p), { vars, vw: 844, vh: 390 });
   assert.deepEqual([L('left'), 844 - L('right'), L('bottom'), L('max-height')], [285, 613, 33, 345]);
   t.econ.dispose();

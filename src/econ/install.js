@@ -219,8 +219,8 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
         return;
       }
       if (res.action?.t === 'econ_use') { inv.onUseResult(res); return; }
-      // a read: the bar as it is now, and "Course passed: +3 credits" for a course it passed (the server's answer)
-      if (res.action?.t === 'econ_read') { toast(readResultText(res, catalogOpts())); return; }
+      // a read: the bar as it is now, and "Course passed: …" with what each passed course paid (the server's answer)
+      if (res.action?.t === 'econ_read') { toast(readResultText(res, catalogOpts())); inv.sayPaid(res); return; }
       if (res.action?.t === 'econ_guide_done') return;
       toast(okText(res.action, res.meta, res, { credits120: !!year?.credits120Active }));
     }),

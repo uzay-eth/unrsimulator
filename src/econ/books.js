@@ -5,6 +5,7 @@
 // Fail closed: until this holder's econ_state with the bar list has come and YEAR names the holder, there are no
 // targets and no Read button (the dialog says the save is loading). A target is offered only when the server's own bar
 // list marks that course readable now (econ_state.courses[].target); the client's catalogue order only sorts them.
+// A passed course's toast names only what the server's answer to that read says it paid.
 import { h } from '../ui/util.js';
 import { coursesForDepartment, courseById, departmentById } from '../../shared/academics.js';
 import { BOOKS_PER_COURSE, COUNTER, MAX_ENROLLED, bookTargets, defaultBookTarget, itemById, noCourseText } from '../../shared/econ.js';
@@ -33,15 +34,19 @@ export function barText(code, books, per = BOOKS_PER_COURSE, next = null) {
 /**
  * The courses a Skill Book of `deptId` can be read for now.
  * -> { ready: false } before the state or YEAR; else { ready: true, targets: [{ courseId, code, title, books, per }],
- *    def (the default pick, or null), planFull (declared, 4 courses, none of this department) }.
+ *    def (the default pick, or null), closest (the default has more books read than every other course the server
+ *    would weigh), allPassed (every course of the department is passed), planFull (declared, 4 courses, none of this
+ *    department, and a course of it still to pass) }.
  */
 export function readTargets(state, yv, deptId) {
-  if (!state || state.books !== true || !yv || !departmentById(deptId)) return { ready: false, targets: [], def: null, planFull: false };
+  if (!state || state.books !== true || !yv || !departmentById(deptId)) return { ready: false, targets: [], def: null, closest: false, allPassed: false, planFull: false };
   const opts = { credits120: yv.credits120 };
   const per = state.booksPerCourse || BOOKS_PER_COURSE;
   const readable = new Set((state.courses || []).filter((c) => c.target).map((c) => c.courseId));
   const enrolled = (state.enrol || []).map((e) => e.courseId);
-  const all = bookTargets({ list: coursesForDepartment(deptId, opts), declared: yv.declared, enrolled, completed: yv.completed, progress: state.progress });
+  const list = coursesForDepartment(deptId, opts);
+  const allPassed = list.length > 0 && list.every((c) => yv.completed.includes(c.id));
+  const all = bookTargets({ list, declared: yv.declared, enrolled, completed: yv.completed, progress: state.progress });
   const targets = all.filter((t) => !t.full && readable.has(t.courseId)).map((t) => ({
     courseId: t.courseId,
     code: courseCode(t.courseId, opts),
@@ -54,15 +59,21 @@ export function readTargets(state, yv, deptId) {
     ready: true,
     targets,
     def: pick ? targets.find((t) => t.courseId === pick.courseId) : null,
-    planFull: !targets.length && yv.declared && enrolled.length >= MAX_ENROLLED,
+    // never on a tie: then the pick comes from the tier and the course id, not from being nearer to passing
+    closest: !!pick && targets.length > 1 && all.every((t) => t.courseId === pick.courseId || t.full || t.books < pick.books),
+    allPassed,
+    planFull: !targets.length && !allPassed && yv.declared && enrolled.length >= MAX_ENROLLED,
   };
 }
 
-/** Why a book has no course now (the Read dialog's text and the tooltip's): a full plan, or the general rule. */
-export function noTargetText(deptId, { planFull = false, bound = false } = {}) {
+/** Why a book has no course now (the Read dialog's text): every course passed, a full plan, or the general rule. */
+export function noTargetText(deptId, { planFull = false, bound = false, allPassed = false } = {}) {
+  const d = departmentById(deptId);
+  if (allPassed) {
+    return `You have passed every ${d ? d.name + ' ' : ''}course. ${bound ? 'This book is bound to you, so it cannot be sold.' : 'You can sell this book at the bookstore counter in the Joe.'}`;
+  }
   if (planFull) return planFullText(deptId);
   if (!bound) return noCourseText(deptId);
-  const d = departmentById(deptId);
   return `Enrol in a ${d ? d.name : 'matching'} course to read this. It is bound to you, so it cannot be sold.`;
 }
 
@@ -82,7 +93,19 @@ export function bookHint(state, yv, it) {
   return bound ? BOUND_HINT : COUNTER_HINT;
 }
 
-/** The toast after a read: the bar as it is now, and each course it passed (credits from the server's answer). */
+/** What a passed course paid, from its entry in the server's answer only: nothing it does not state is named. */
+function paidFor(c) {
+  const n = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
+  const credits = n(c.credits), xp = n(c.xp), silver = n(c.reward?.silver), boxes = n(c.reward?.boxes);
+  return [
+    credits && `+${credits} credit${credits === 1 ? '' : 's'}`,
+    xp && `+${xp} XP`,
+    silver && `+${money(silver)}`,
+    boxes && `+${boxes} ${itemById('box.wear').name}${boxes === 1 ? '' : 'es'}`,
+  ].filter(Boolean);
+}
+
+/** The toast after a read: the bar as it is now, and each course it passed with what that paid. */
 export function readResultText(res, opts) {
   const lines = [];
   const per = Number.isInteger(res?.booksPerCourse) && res.booksPerCourse > 0 ? res.booksPerCourse : BOOKS_PER_COURSE;
@@ -92,8 +115,8 @@ export function readResultText(res, opts) {
     lines.push(barText(courseCode(res.courseId, opts), res.books, per) + '.');
   }
   for (const c of done) {
-    const cr = Number.isInteger(c.credits) && c.credits > 0 ? `: +${c.credits} credits` : '';
-    lines.push(`Course passed${cr} (${courseCode(c.courseId, opts)}).`);
+    const paid = paidFor(c);
+    lines.push(`Course passed${paid.length ? ': ' + paid.join(', ') : ''} (${courseCode(c.courseId, opts)}).`);
   }
   return lines.join(' ') || null;
 }
@@ -160,7 +183,7 @@ export function createReader({ client, layers, year, toast = () => {}, autoFocus
       cancel.textContent = 'Close';
       row.append(cancel);
     } else if (!r.targets.length) {
-      bd.append(h('p', 'mmo-p econ-confirm-text econ-read-none', noTargetText(deptId, { planFull: r.planFull, bound: it.bound === true })));
+      bd.append(h('p', 'mmo-p econ-confirm-text econ-read-none', noTargetText(deptId, { planFull: r.planFull, bound: it.bound === true, allPassed: r.allPassed })));
       cancel.textContent = 'Close';
       row.append(cancel);
       if (it.bound !== true && typeof onShowJoe === 'function') {
@@ -171,7 +194,8 @@ export function createReader({ client, layers, year, toast = () => {}, autoFocus
         row.append(way);
       }
     } else {
-      bd.append(h('p', 'mmo-p econ-confirm-text', `It counts for one ${dept ? dept.name + ' ' : ''}course.`));
+      const per = client.state?.booksPerCourse || BOOKS_PER_COURSE;
+      bd.append(h('p', 'mmo-p econ-confirm-text econ-read-rule', `Each book adds 1 to a ${dept ? dept.name + ' ' : ''}course. ${per} books pass it. Uses 1 book.`));
       if (r.targets.length === 1) {
         const t = r.targets[0];
         const one = h('div', 'econ-read-t');
@@ -193,6 +217,7 @@ export function createReader({ client, layers, year, toast = () => {}, autoFocus
           inp.addEventListener('change', () => { if (inp.checked) choice = t.courseId; });
           const txt = h('span', 'econ-read-opt-t');
           txt.append(h('strong', 'econ-read-line', barText(t.code, t.books, t.per, t.books + 1)), h('small', 'econ-read-title', t.title), bookBar(t.books + 1, t.per, `${t.code}: books read after this one`));
+          if (r.closest && t.courseId === r.def.courseId) txt.append(h('small', 'econ-read-why', 'Selected: closest to passing'));
           lab.append(inp, txt);
           list.append(lab);
         }

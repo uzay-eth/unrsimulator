@@ -65,7 +65,7 @@ test('landscape phone: the side panel stands left of the button column; the task
   assert.match(panel.body, /right: var\(--econ-btn-col\)/);
   assert.match(panel.body, /width: min\(372px, var\(--econ-mid\)\)/);
   const mid = find('.compact .econ-inv', 'max-height: 520px').find((r) => /--econ-mid/.test(r.body) && /--e-slot/.test(r.body));
-  assert.match(mid.body, /--econ-mid: calc\(100vw - var\(--econ-joy\) - var\(--econ-btn-col\) - 16px\)/);
+  assert.match(mid.body, /--econ-mid: max\(calc\(100vw - var\(--econ-joy\) - var\(--econ-btn-col\) - 16px\),/);
 });
 
 test('the long-press ring does not sweep under reduced motion', () => {
@@ -190,9 +190,11 @@ test('landscape phone: a confirm (Destroy, page) stays clear of the joystick zon
   assert.equal(get('transform'), 'none', 'not centred on the screen (and no .mmo-win + .mmo-win offset)');
   assert.equal(get('top'), 'auto');
   const base = R.find((r) => !r.media && r.sel.startsWith('.econ-inv, .econ-confirm') && /--econ-joy:/.test(r.body)); // the touch controls' zones
+  const room = R.find((r) => r.media && landscape(r.media) && /--econ-mid:/.test(r.body));
   for (const [vw, vh, sal, sar, sab, sat] of [[844, 390, 0, 0, 0, 0], [844, 390, 47, 47, 21, 0], [667, 375, 0, 0, 0, 0]]) {
     const vars = { '--sal': sal + 'px', '--sar': sar + 'px', '--sab': sab + 'px', '--sat': sat + 'px',
-      '--econ-joy': decl(base.body, '--econ-joy'), '--econ-btn-col': decl(base.body, '--econ-btn-col') };
+      '--econ-joy': decl(base.body, '--econ-joy'), '--econ-btn-col': decl(base.body, '--econ-btn-col'),
+      '--econ-joy-edge': decl(room.body, '--econ-joy-edge'), '--econ-mid': decl(room.body, '--econ-mid') };
     const L = (p) => evalLength(get(p), { vars, vw, vh });
     const left = L('left'), right = L('right'), maxW = L('max-width');
     const avail = vw - left - right;

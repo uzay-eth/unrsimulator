@@ -258,7 +258,9 @@ test('a student: a lesson\'s books, read from the Bag, fill the bar; the 20th pa
   }
   assert.ok(passed, 'the 20th book passed the course');
   assert.equal(passed.books, BOOKS_PER_COURSE);
-  assert.equal(p.toasts.at(-1), `Course passed: +3 credits (${code}).`);
+  const xp = courseById('geology-1', { credits120: true }).completionXp;
+  assert.equal(p.toasts.at(-1), `Course passed: +3 credits, +${xp} XP, +100 Wolf Bucks, +1 Clothing Box (${code}).`);
+  assert.deepEqual(passed.completed.map((c) => [c.courseId, c.xp, c.reward]), [['geology-1', xp, { silver: 100, boxes: 1 }]]);
   assert.equal(ctx.year.store.stateOf(h).credits, credits0 + 3);
   assert.equal(courseById('geology-1', { credits120: true }).credits, 3);
   await until(() => p.yc.getState().coursesCompleted.includes('geology-1'), WAIT, 'YEAR on the page has it');

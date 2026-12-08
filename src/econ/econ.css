@@ -24,7 +24,8 @@
   border-radius: var(--e-rs); padding: 7px 12px; cursor: pointer; min-height: 32px;
 }
 .econ-btn:hover:not(:disabled) { background: var(--e-btn-hi); }
-.econ-btn:disabled { opacity: .45; cursor: default; }
+/* dimmed, and its words still read (4.5:1 or better on the panel and on a card in it) */
+.econ-btn:disabled { opacity: .58; cursor: default; }
 .econ-btn.is-warn { color: var(--e-warn); border-color: color-mix(in srgb, var(--e-warn) 45%, transparent); }
 .econ-btn:focus-visible, .econ-slot:focus-visible, .econ-tab:focus-visible, .econ-page:focus-visible { outline: 2px solid var(--e-acc); outline-offset: 2px; }
 
@@ -57,11 +58,9 @@
 }
 .econ-page.is-on { color: var(--e-ink); border-color: var(--e-acc); }
 .econ-page.is-locked { color: var(--e-dim); }
-/* a locked page's price ("Next page: 2,000 Wolf Bucks"): the dim ink and weight of a label, never the gold of the
+/* a locked page's price ("Page II locked: 2,000 Wolf Bucks"): the dim ink and weight of a label, never the gold of the
    balance (.econ-silver, the only money the player owns) */
 .econ-page-price { font: 500 11px/1.2 var(--e-font); color: var(--e-dim); white-space: normal; text-align: left; }
-.econ-lock { width: 9px; height: 8px; border: 1.6px solid currentColor; border-radius: 2px; position: relative; margin-top: 4px; }
-.econ-lock::before { content: ''; position: absolute; left: 1px; top: -6px; width: 3.5px; height: 5px; border: 1.6px solid currentColor; border-bottom: 0; border-radius: 4px 4px 0 0; }
 
 .econ-grid { display: grid; grid-template-columns: repeat(var(--econ-cols, 5), var(--e-slot)); gap: var(--e-gap); justify-content: center; }
 .econ-slot {
@@ -72,6 +71,13 @@
 /* a slot is the panel's own colour (--panel-bg-hi) lifted a touch, one flat fill: the scene never shows through it */
 .econ-slot.is-empty { cursor: default; background: color-mix(in srgb, var(--e-bg-hi) 97.5%, #fff); }
 .econ-slot:not(.is-empty):hover { background: color-mix(in srgb, var(--e-bg-hi) 89%, #fff); }
+/* the panel token is a little see-through: the same colours with the alpha closed, so nothing behind the window shows
+   in a slot (a browser without relative colours keeps the fills above) */
+@supports (color: rgb(from red r g b / 1)) {
+  .econ-slot { background: rgb(from color-mix(in srgb, var(--e-bg-hi) 95%, #fff) r g b / 1); }
+  .econ-slot.is-empty { background: rgb(from color-mix(in srgb, var(--e-bg-hi) 97.5%, #fff) r g b / 1); }
+  .econ-slot:not(.is-empty):hover { background: rgb(from color-mix(in srgb, var(--e-bg-hi) 89%, #fff) r g b / 1); }
+}
 .econ-slot.is-sel { border-color: var(--e-acc); box-shadow: 0 0 0 2px color-mix(in srgb, var(--e-acc) 50%, transparent); }
 .econ-slot.is-bound::after { content: ''; position: absolute; left: 4px; top: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--e-dim); }
 .econ-ico { width: 70%; height: 70%; display: block; pointer-events: none; }
@@ -110,6 +116,10 @@
 .econ-silver::before { content: ''; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #c9ced6 45%, #8b929c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
 .econ-empty { margin: 8px 0; color: var(--e-dim); font-size: 13px; }
 .econ-visitor-note { margin: 0; color: var(--e-dim); font-size: 12px; line-height: 1.35; }
+/* what the read that passed a course paid, first in the Bag's body: an open window is drawn over the game's toast */
+.econ-paid { margin: 0; padding: 8px 10px; border: 1px solid var(--e-line); border-radius: var(--e-rs); background: rgba(242, 207, 136, .07);
+  color: var(--e-ink); font-size: 12.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.econ-paid[hidden] { display: none; }
 .econ-visitor-note[hidden] { display: none; }
 
 .econ-tip {
@@ -414,20 +424,47 @@ body.econ-dragging .econ-wear-slot:not(.is-later) { border-color: var(--e-acc); 
 @media (max-height: 520px) and (orientation: landscape) {
   /* landscape: a side panel between the joystick (bottom left) and the button column (right), full height */
   .compact .econ-inv, .compact .econ-confirm {
-    --econ-mid: calc(100vw - var(--econ-joy) - var(--econ-btn-col) - 16px); /* room between the two control zones */
+    /* room between the two control zones. Where that is under the 232 px five slots need, the panel reaches on into the
+       left zone, as far as what is drawn there: nothing on a desktop window, the joystick on a phone */
+    --econ-joy-edge: calc(var(--sal, 0px) + 8px);
+    --econ-mid: max(calc(100vw - var(--econ-joy) - var(--econ-btn-col) - 16px),
+      min(232px, calc(100vw - var(--econ-joy-edge) - var(--econ-btn-col))));
     /* body padding 24, 4 gaps 24, borders 4; down to 36 px so the 245 px between the zones of a 667 x 375 phone hold 5 */
     --e-slot: max(36px, min(60px, calc((var(--econ-mid) - 52px) / 5)));
   }
+  .compact.is-mobile .econ-inv, .compact.is-mobile .econ-confirm { --econ-joy-edge: calc(var(--sal, 0px) + 138px); }
+  /* a phone too narrow even so takes fewer slots across */
+  .compact.is-mobile .econ-inv .econ-grid { grid-template-columns: repeat(auto-fill, var(--e-slot)); }
   .compact .econ-inv.mmo-win, .compact .mmo-win + .econ-inv.mmo-win {
     left: auto; top: calc(var(--sat, 0px) + 8px); bottom: calc(var(--sab, 0px) + 8px); right: var(--econ-btn-col);
     width: min(372px, var(--econ-mid)); max-height: none; border-radius: var(--e-r);
   }
   /* a confirm (Destroy, page) also sits low between the joystick and the buttons, never over either */
   .compact .econ-confirm.mmo-win {
-    left: calc(var(--econ-joy) + 8px); right: calc(var(--econ-btn-col) + 8px); top: auto; bottom: calc(var(--sab, 0px) + 12px);
+    left: calc(100vw - var(--econ-btn-col) - 8px - var(--econ-mid)); right: calc(var(--econ-btn-col) + 8px); top: auto; bottom: calc(var(--sab, 0px) + 12px);
     transform: none; width: auto; max-width: 420px; margin: 0 auto;
     max-height: calc(100vh - var(--sat, 0px) - var(--sab, 0px) - 24px); overflow-y: auto;
   }
+}
+
+/* the narrowest of these phones: everything in the panel wraps, nothing runs out of it */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 639px) {
+  .compact.is-mobile :is(.econ-inv, .econ-confirm) * { min-width: 0; overflow-wrap: anywhere; }
+  .compact.is-mobile :is(.econ-inv, .econ-confirm) :is(.mmo-win-head, .econ-pages, .econ-joe-head, .econ-joe-row, .econ-mkt-joe, .econ-foot, .econ-confirm-acts) { flex-wrap: wrap; }
+  .compact.is-mobile :is(.econ-inv, .econ-confirm) .econ-btn { white-space: normal; padding-left: 6px; padding-right: 6px; }
+  .compact.is-mobile .econ-inv .econ-joe-price { white-space: normal; }
+  .compact.is-mobile .econ-inv .econ-inv-head { padding: 6px; gap: 4px; font-size: 13px; }
+  .compact.is-mobile .econ-inv .econ-inv-title { font-size: 12px; }
+  .compact.is-mobile .econ-inv .mmo-x { width: 28px; height: 28px; }
+  .compact.is-mobile .econ-inv .econ-mkt-joe-t { flex-basis: 100%; }
+  .compact.is-mobile .econ-confirm { font-size: 12px; }
+  .compact.is-mobile .econ-confirm .mmo-win-title { font-size: 13px; }
+  .compact.is-mobile .econ-confirm :is(.mmo-win-head, .mmo-win-body) { padding: 6px; }
+  .compact.is-mobile .econ-confirm .mmo-p { font-size: 12px; }
+  .compact.is-mobile .econ-inv .econ-inv-body { padding: 6px; }
+  .compact.is-mobile .econ-inv .econ-foot { padding: 6px; gap: 4px; }
+  .compact.is-mobile .econ-inv .econ-silver { font-size: 12px; flex-wrap: wrap; gap: 4px; }
+  .compact.is-mobile .econ-inv .econ-foot .econ-btn { font-size: 12px; min-height: 34px; padding: 6px; }
 }
 
 /* ---------- the ECON HUD slot on a phone, a tablet and a narrow window (.compact) ----------
@@ -748,6 +785,8 @@ body.econ-dragging .econ-wear-slot:not(.is-later) { border-color: var(--e-acc); 
 .econ-read-t, .econ-read-opt-t { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
 .econ-read-line { font: 600 14px/1.3 var(--e-head); }
 .econ-read-title { color: var(--e-dim); font-size: 12px; }
+/* why the course is pre-selected: only when it is the nearest to passing */
+.econ-read-why { color: var(--e-acc); font-size: 12px; line-height: 1.35; }
 .econ-read-opts { display: grid; gap: 6px; max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; }
 .econ-read-opt { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; padding: 8px 10px; border: 1px solid var(--e-line); border-radius: var(--e-rs); cursor: pointer; }
 .econ-read-opt:has(input:checked) { border-color: var(--e-acc); background: rgba(143, 194, 255, .08); }

@@ -173,7 +173,18 @@ export function createInventory({
   // an empty Bag says where books come from and what they do
   const bagHint = h('p', 'econ-bag-hint'); // its words only while it shows
   bagHint.hidden = true;
-  body.append(guideHost, pendWrap, joe, pages, visitor, bagHint, grid, act, empty);
+  // a course the last read passed and what it paid, said here too: an open window is drawn over the game's toast (on a
+  // phone the Bag hides it whole). It heads the scrolling body, so it covers nothing and squeezes nothing on any screen,
+  // until the next read, the Bag closing or another holder.
+  const paid = h('p', 'econ-paid');
+  paid.hidden = true;
+  const sayPaid = (res) => {
+    const text = opened && res?.completed?.length ? readResultText(res, catalogOpts()) : null;
+    paid.textContent = text || '';
+    paid.hidden = !text;
+    if (text) body.scrollTop = 0; // in sight at once, however far the Bag was scrolled
+  };
+  body.append(paid, guideHost, pendWrap, joe, pages, visitor, bagHint, grid, act, empty);
 
   const tip = h('div', 'econ-tip');
   tip.hidden = true;
@@ -750,9 +761,10 @@ export function createInventory({
       b.classList.toggle('is-locked', t.locked);
       b.setAttribute('aria-selected', String(t.page === page));
       if (t.locked) {
-        // a price, never a balance: named for what it buys ("Page II: 2,000 Wolf Bucks"), in the dim ink of a label
-        // (econ.css), no coin and no gold; the money the player owns is only the footer's .econ-silver
-        b.append(h('span', 'econ-lock', ''), h('small', 'econ-page-price', `Page ${t.label}: ${money(t.price)}`));
+        // a price, never a balance: named for what it buys and said to be locked in words ("Page II locked: 2,000 Wolf
+        // Bucks"; a drawn padlock this small read as "||"), in the dim ink of a label (econ.css), no coin and no gold;
+        // the money the player owns is only the footer's .econ-silver
+        b.append(h('small', 'econ-page-price', `Page ${t.label} locked: ${money(t.price)}`));
         b.title = `Page ${t.label} is locked: ${SLOTS_PER_PAGE} more slots for ${money(t.price)}`;
         b.setAttribute('aria-label', `Page ${t.label}: locked. ${t.page === next?.page ? 'The next page costs' : 'It costs'} ${money(t.price)}`);
       } else {
@@ -813,7 +825,7 @@ export function createInventory({
       }, OPEN_ANIM_MS);
       return;
     }
-    if (info.category === 'book') toast(readResultText(res, catalogOpts()) || `${info.name} read.`);
+    if (info.category === 'book') { toast(readResultText(res, catalogOpts()) || `${info.name} read.`); sayPaid(res); }
     else if (info.category === 'wear') toast(`Wearing ${info.name}.`);
   }
 
@@ -821,7 +833,7 @@ export function createInventory({
     if (opened || layers.blocked) return; // the Declare window or a class mini-game is up (layers.js modalShowing)
     opened = true;
     render();
-    layers.open(el, 'econ-inventory', () => { opened = false; selected = null; findSel = null; hideTip(); press.cancel(); endDrag(); });
+    layers.open(el, 'econ-inventory', () => { opened = false; selected = null; findSel = null; hideTip(); press.cancel(); endDrag(); sayPaid(null); });
     tipArmed = false; park = null;
     // the focus the Bag takes on open shows no tooltip (it would cover the tabs and the money); an arrow key's does
     quietFocus = true;
@@ -848,6 +860,7 @@ export function createInventory({
     hideRing();
     selected = null;
     findSel = null;
+    sayPaid(null);
     page = 0;
     focus = 0;
     syncTabIndex();
@@ -859,6 +872,7 @@ export function createInventory({
 
   return {
     el,
+    sayPaid,
     get isOpen() { return opened; },
     get page() { return page; },
     open,

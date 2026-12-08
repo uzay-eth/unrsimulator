@@ -808,11 +808,17 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     });
   }
 
+  // The course rewards the read now running pays its reader: { holder, paid: Map courseId -> { silver, boxes } }.
+  // courseRewardBody writes into it, readBody reports it. null outside a read.
+  let readRewards = null;
+
   /**
    * Read one Skill Book for a course: the book (`itemId`, or the holder's bag stack of `kind`, bound stacks first)
    * must be of the course's department and the course a valid target (targetsFor; `courseId` chooses one, otherwise
    * the default pick). In the caller's transaction: −1 book, books + 1 for the course, then YEAR's completion check
    * (yearStore.completeCoursesInTx), so a completion that fails rolls the read back too.
+   * A completed entry carries `reward: { silver, boxes }` only when this read paid that course's reward (silver: the
+   * Wolf Bucks really credited); a course rewarded before has none.
    * Refusals: bad_args, no_item, no_use (not a book), no_course { deptId }, not_target { courseId, deptId },
    * course_full { courseId }.
    */
@@ -860,7 +866,17 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
       if (reads >= 2) q.guideIns.run(holderId, t);
     }
     bump(holderId);
-    const completed = yearStore.completeCoursesInTx(holderId, t);
+    const outer = readRewards;
+    readRewards = { holder: holderId, paid: new Map() };
+    let completed;
+    try {
+      completed = yearStore.completeCoursesInTx(holderId, t).map((c) => {
+        const reward = readRewards.paid.get(c.courseId);
+        return reward ? { ...c, reward } : c;
+      });
+    } finally {
+      readRewards = outer;
+    }
     return {
       ok: true, kind: row.kind, deptId: item.deptId, courseId: target.courseId, books, booksPerCourse: BOOKS_PER_COURSE,
       bound: Number(row.bound) === 1, completed,
@@ -1633,6 +1649,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     const g = grantBody(holderId, 'box.wear', COURSE_REWARD.boxes, {
       ledgerKind: 'course_reward', silver: COURSE_REWARD.silver, note: courseId, system: true,
     });
+    if (g.ok && readRewards?.holder === holderId) readRewards.paid.set(courseId, { silver: g.silver, boxes: COURSE_REWARD.boxes });
     return g.ok ? { ok: true, granted: true, courseId, boxes: COURSE_REWARD.boxes, silver: g.silver } : g;
   }
 

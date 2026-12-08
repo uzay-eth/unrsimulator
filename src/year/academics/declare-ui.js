@@ -334,6 +334,9 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
     // Course session / fieldwork action button
     if (infoCourse && !infoCourse.course) {
       acts.append(h('span', 'yr-declared-tag', 'All courses done'));
+    } else if (ECON_BUILD && api?.econ?.active && infoCourse?.blockReason === 'needs_quest_only' && infoCourse.questDone) {
+      // ECON builds: lessons and the optional quest are both done, so only the Skill Books are left: offer nothing
+      acts.append(h('span', 'yr-declared-tag', 'Lessons done'));
     } else if (infoCourse?.blockReason === 'needs_quest_only' && infoCourse.quest) {
       // ECON builds: the lessons are done and the course passes at its Skill Books read; the campus quest is optional
       const qBtn = h('button', 'yr-btn yr-btn-sec', ECON_BUILD && api?.econ?.active
