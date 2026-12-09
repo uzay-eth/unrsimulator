@@ -609,6 +609,10 @@ const DRAW_R = { high: 420, medium: 330, low: 250 };
 const POOL_RADIUS = 10.5;
 const RES = 1.5;
 const REBUCKET_M = 20;
+const LAMP_HEAD_Y = 4.24;     // the globe's centre above the post's foot, before the post's own scale
+const LAMP_MIN_PX = 1.1;      // a globe is drawn at least this many pixels in radius
+const LAMP_FADE_M = 40;       // a globe's glow fades over the last metres before the posts stop being drawn
+export const LAMP_HEAD_GLOW = 1.4; // emissive strength of a lit globe at full night (it was 1.8)
 
 // Pure deterministic lamp placement using the shared hunt-proof geometry rules:
 // - On campus: wall-apron heritage UNR acorn posts strictly inside non-landmark building WALL_MARGIN (0.80 m)
@@ -763,11 +767,37 @@ export function createRealLamps(ctx) {
     emissive: 0xffc67a,
     emissiveIntensity: 0.04,
   });
+  // A far globe is smaller than a pixel: drawn as it is, it is hit by a pixel in one frame and missed in the next, so it
+  // blinks at full brightness while the camera moves. It is drawn at least LAMP_MIN_PX wide instead, with its glow
+  // divided by how much it was enlarged (the same light over more pixels), and the glow fades out over the last metres
+  // before the posts stop being drawn, so a globe never appears or vanishes lit.
+  const lampView = { value: new THREE.Vector3(450, 1e6, 2e6) }; // x: half the picture's height in pixels; y..z: the fade, metres
+  const _buf = new THREE.Vector2();
+  headMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uLampView = lampView;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uLampView;\nvarying float vLampK;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        {
+          vec3 lc = vec3(0.0, ${LAMP_HEAD_Y.toFixed(2)}, 0.0);
+          vec4 lv = modelViewMatrix * instanceMatrix * vec4(lc, 1.0);
+          float lpx = 0.2 * length(instanceMatrix[1].xyz) * uLampView.x * projectionMatrix[1][1] / max(0.1, -lv.z);
+          float grow = max(1.0, ${LAMP_MIN_PX.toFixed(1)} / max(lpx, 1e-4));
+          transformed = lc + (transformed - lc) * grow;
+          vec4 lw = modelMatrix * instanceMatrix * vec4(lc, 1.0);
+          vLampK = (1.0 - smoothstep(uLampView.y, uLampView.z, distance(lw.xz, cameraPosition.xz))) / (grow * grow);
+        }`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vLampK;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vLampK;');
+  };
+  headMat.customProgramCacheKey = () => 'real-lamp-head-far';
 
   const N = lamps.length;
   const posts = new THREE.InstancedMesh(postGeo, postMat, Math.max(1, N));
   const heads = new THREE.InstancedMesh(globeGeo, headMat, Math.max(1, N));
   posts.name = 'lamp-posts'; heads.name = 'lamp-heads';
+  heads.userData.headY = LAMP_HEAD_Y; // the night light reads the globe's place from here (the matrices hold the post's foot)
   posts.castShadow = ctx.quality !== 'low';
   posts.receiveShadow = true;
 
@@ -852,6 +882,9 @@ export function createRealLamps(ctx) {
   function applyQuality(qual) {
     shown = Math.max(0, Math.round(activeN * (FRACTION[qual] ?? 1)));
     drawR = DRAW_R[qual] || DRAW_R.medium;
+    // the posts within drawR of the camera are drawn, as of the last REBUCKET_M of travel: lit things end before that
+    heads.userData.drawR = drawR;
+    lampView.value.z = drawR - REBUCKET_M - 2; lampView.value.y = lampView.value.z - LAMP_FADE_M;
     paint();
     const c = camPos(); if (c) rebucket(c.x, c.z); else rebucket(0, 0);
   }
@@ -906,7 +939,7 @@ export function createRealLamps(ctx) {
       const n = ctx.nightFactor ? ctx.nightFactor() : NIGHT.value;
       NIGHT.value = n;
       const on = lampOn(n);
-      if (Math.abs(on - last) > 0.004) { last = on; headMat.emissiveIntensity = 0.04 + on * 1.8; }
+      if (Math.abs(on - last) > 0.004) { last = on; headMat.emissiveIntensity = 0.04 + on * LAMP_HEAD_GLOW; }
       const c = camPos();
       if (c) { const dx = c.x - lastCX, dz = c.z - lastCZ; if (dx * dx + dz * dz > REBUCKET_M * REBUCKET_M) rebucket(c.x, c.z); }
     },
@@ -917,7 +950,8 @@ export function createRealLamps(ctx) {
       if (ctx.__lamps === api) ctx.__lamps = null;
     },
   };
-  heads.onBeforeRender = () => api.update();
+  // each draw: the buckets follow the camera, and the globes' far-away rule gets the picture's height in pixels
+  heads.onBeforeRender = (renderer) => { lampView.value.x = renderer.getDrawingBufferSize(_buf).y / 2; api.update(); };
   ctx.__lamps = api;
   return api;
 }

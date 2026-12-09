@@ -51,6 +51,9 @@ import { QUEST_REWARDS } from '../../shared/academics.js';
 import { personGestures } from './gestures.js';
 import { helpFeatures, systemHelpRows } from '../ui/help-rows.js';
 
+const HAND_NOTE_MS = 900; // a story hand-in with no answer yet after this long says "Handing in…"
+
+
 const PREFS_KEY = 'unr.mmo.prefs.v1';
 const FRIENDS_KEY = 'unr.mmo.friends.v1';
 const readJSON = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? d; } catch { return d; } };
@@ -534,7 +537,7 @@ export function installMmo(engine, api, ui) {
   // student's quests (no year server, offline) the page counts them itself, as before.
   // a hand-in whose answer came after its wait (a reply lost on a reconnect): settled as paid then (story.latePaid)
   // and one refused after its wait (not at the place, finds missing): the objective is asked for again then (story.lateRefused)
-  const claims = STORY ? createServerClaims({ net: engine.net, academics: () => api.academics, onLatePaid: (id) => story?.latePaid?.(id), onLateRefused: (id, r) => story?.lateRefused?.(id, r) }) : null;
+  const claims = STORY ? createServerClaims({ net: engine.net, academics: () => api.academics, onLatePaid: (id) => story?.latePaid?.(id), onLateRefused: (id, r) => story?.lateRefused?.(id, r), onRetry: () => toast('The campus server is busy. Trying once more…') }) : null;
   let serverStoryOff = false; // the server answered unknown_quest: its STORY switch is off, the page counts alone
   // ...until the page connects again: the server may have been started since with its switch on
   if (STORY) engine.net?.on?.('state', (s) => { if (s === 'online') serverStoryOff = false; });
@@ -578,10 +581,14 @@ export function installMmo(engine, api, ui) {
     if (awayKeeps(q)) return Promise.resolve({ ok: false, local: true, code: net?.state === 'online' ? 'year_wait' : 'offline' });
     if (!serverKeeps(q)) return Promise.resolve({ ok: true, local: true });
     if (mustDeclareFirst(api.academics)) return Promise.resolve({ ok: false, local: true, code: 'must_declare_major' });
+    // the talk window is closed by now: if the answer takes more than a moment, say what is happening
+    const who = q.giver || 'the quest giver';
+    const slow = setTimeout(() => toast(`Handing in to ${who}…`), HAND_NOTE_MS);
     return claims.handIn(q.id).then((r) => {
+      clearTimeout(slow);
       if (r?.code === 'unknown_quest') { serverStoryOff = true; return { ok: true, local: true }; }
       return r || { ok: false, code: 'timeout' };
-    });
+    }, (e) => { clearTimeout(slow); throw e; });
   }
   function handInRefused(q, r) {
     const who = q.giver || 'the quest giver';
@@ -605,6 +612,8 @@ export function installMmo(engine, api, ui) {
     if (code === 'must_walk_to_quest') { toast(`Walk a few steps on foot, then talk to ${who} again.`); return; }
     if (code === 'offline') { toast(`Reconnecting to the campus server. Talk to ${who} again once you are back online.`); return; }
     if (code === 'year_wait') { toast(`The campus server has not answered yet. Talk to ${who} again in a moment.`); return; }
+    // the server could not record it, also on the second try it made by itself (src/mmo/story/claim.js)
+    if (code === 'internal' || code === 'try_again') { toast(`${q.title}: the campus server could not record that just now. Nothing is lost. Talk to ${who} again.`); return; }
     toast(`No answer from the campus server. Talk to ${who} again in a moment.`);
   }
 

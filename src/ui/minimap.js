@@ -12,7 +12,11 @@ export function createMinimap(api, model, { onOpen }) {
   const canvas = h('canvas', 'minimap-canvas');
   const north = h('div', 'minimap-n', 'N');
   const rot = h('button', 'minimap-rot'); rot.type = 'button'; rot.innerHTML = ICONS.compass;
-  wrap.append(canvas, north, rot);
+  // the pulse around the next quest step: an element animated by the style sheet, so the canvas is still redrawn only
+  // when something moved (it is placed where drawMinimapQuest drew the star or the edge arrow)
+  const pulse = h('i', 'minimap-pulse'); pulse.hidden = true; pulse.setAttribute('aria-hidden', 'true');
+  pulse.append(h('i', 'minimap-pulse-ring'));
+  wrap.append(canvas, pulse, north, rot);
   const g = canvas.getContext('2d');
 
   let headingUp = storageGet(KEY) !== 'north';
@@ -116,7 +120,16 @@ export function createMinimap(api, model, { onOpen }) {
 
     // quest destination marker or rim edge arrow
     const guide = api.questGuide?.get?.() || null;
-    if (guide) drawMinimapQuest(g, guide, { S, p, radius, theta });
+    const at = guide ? drawMinimapQuest(g, guide, { S, p, radius, theta }) : null;
+    // an area the player stands in has no single spot to pulse at
+    const pulseOn = !!at && !(guide.kind === 'area' && !at.edge);
+    if (pulseOn) pulse.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+    if (pulse.hidden === pulseOn) pulse.hidden = !pulseOn;
+    const pin = pulseOn && !!guide.isPin;
+    if (pulse.classList.contains('is-pin') !== pin) pulse.classList.toggle('is-pin', pin);
+    // a smaller ring around an arrow on the rim, so it does not run into the N chip or the compass button next to it
+    const edge = pulseOn && !!at.edge;
+    if (pulse.classList.contains('is-edge') !== edge) pulse.classList.toggle('is-edge', edge);
 
     // N marker on the rim
     const ang = -Math.PI / 2 + theta, r = S / 2 - 12;

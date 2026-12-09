@@ -54,6 +54,10 @@ function makeTransform(x, y, z, rotY = 0) {
   return new THREE.Matrix4().compose(_p, _q, _s);
 }
 
+export const XMAS_MIN_PX = 1.1;      // a far string light is drawn at least this many pixels in radius
+export const XMAS_NIGHT_GLOW = 1.6;  // a string light's glow at full night (it was 2.05)
+const _view = new THREE.Vector2();
+
 class BucketCollector {
   constructor() {
     this.matte = [];
@@ -68,6 +72,12 @@ class BucketCollector {
       const arr = new Float32Array(n);
       arr.fill(phase);
       g.setAttribute('aXmasPhase', new THREE.BufferAttribute(arr, 1));
+      // each light's own middle and size, for the far-away rule in the lights' shader (see lightsMat below)
+      g.computeBoundingSphere();
+      const c = g.boundingSphere.center, r = g.boundingSphere.radius;
+      const mid = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) mid.set([c.x, c.y, c.z, r], i * 4);
+      g.setAttribute('aXmasMid', new THREE.BufferAttribute(mid, 4));
     }
     this[bucket].push(g);
     rawGeo.dispose();
@@ -699,6 +709,7 @@ export function createXmasSceneMeshes(placements, { quality = 'high' } = {}) {
   const twinkleUniforms = {
     uXmasTime: { value: 0 },
     uXmasNight: { value: 0 },
+    uXmasView: { value: 450 }, // half the drawing buffer's height, pixels
   };
   const lightsMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -708,28 +719,41 @@ export function createXmasSceneMeshes(placements, { quality = 'high' } = {}) {
     emissive: new THREE.Color(0x000000),
     emissiveIntensity: 1.0,
   });
+  // A bulb is 5 cm: from across the Quad it is smaller than a pixel, so drawn as it is a pixel catches it in one frame
+  // and misses it in the next, and it flashes at full glow (with a flashing halo around it where the frame has bloom)
+  // while the camera moves. A far light is drawn at least XMAS_MIN_PX pixels in radius instead, with its glow divided
+  // by how much it was enlarged: the same light over more pixels, steady.
   lightsMat.onBeforeCompile = (shader) => {
     shader.uniforms.uXmasTime = twinkleUniforms.uXmasTime;
     shader.uniforms.uXmasNight = twinkleUniforms.uXmasNight;
+    shader.uniforms.uXmasView = twinkleUniforms.uXmasView;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aXmasPhase;\nvarying float vXmasPhase;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvXmasPhase = aXmasPhase;');
+      .replace('#include <common>', '#include <common>\nattribute float aXmasPhase;\nattribute vec4 aXmasMid;\nuniform float uXmasView;\nvarying float vXmasPhase;\nvarying float vXmasK;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vXmasPhase = aXmasPhase;
+{
+  vec4 xv = modelViewMatrix * vec4(aXmasMid.xyz, 1.0);
+  float xpx = aXmasMid.w * uXmasView * projectionMatrix[1][1] / max(0.1, -xv.z);
+  float grow = max(1.0, ${XMAS_MIN_PX.toFixed(1)} / max(xpx, 1e-4));
+  transformed = aXmasMid.xyz + (transformed - aXmasMid.xyz) * grow;
+  vXmasK = 1.0 / (grow * grow);
+}`);
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying float vXmasPhase;\nuniform float uXmasTime;\nuniform float uXmasNight;',
+        '#include <common>\nvarying float vXmasPhase;\nvarying float vXmasK;\nuniform float uXmasTime;\nuniform float uXmasNight;',
       )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
 {
   float tw = 0.78 + 0.22 * sin(uXmasTime * (1.8 + vXmasPhase * 1.5) + vXmasPhase * 6.28318);
-  float glow = mix(0.42, 2.05, smoothstep(0.08, 0.55, uXmasNight)) * tw;
-  totalEmissiveRadiance += diffuseColor.rgb * glow;
+  float glow = mix(0.42, ${XMAS_NIGHT_GLOW.toFixed(2)}, smoothstep(0.08, 0.55, uXmasNight)) * tw;
+  totalEmissiveRadiance += diffuseColor.rgb * glow * vXmasK;
 }`,
       );
   };
-  lightsMat.customProgramCacheKey = () => 'xmas_lights_twinkle_v2';
+  lightsMat.customProgramCacheKey = () => 'xmas_lights_twinkle_v3';
 
   const matteMesh = new THREE.Mesh(matteGeo, matteMat);
   matteMesh.name = 'xmas_matte';
@@ -741,6 +765,7 @@ export function createXmasSceneMeshes(placements, { quality = 'high' } = {}) {
 
   const lightsMesh = new THREE.Mesh(lightsGeo, lightsMat);
   lightsMesh.name = 'xmas_lights';
+  lightsMesh.onBeforeRender = (renderer) => { twinkleUniforms.uXmasView.value = renderer.getDrawingBufferSize(_view).y / 2; };
   lightsMesh.castShadow = false;
   lightsMesh.receiveShadow = false;
 

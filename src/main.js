@@ -1,3 +1,4 @@
+import { setNpcDialogHost } from './npcdialog/host.js'; // first on purpose: its key listener must be added before any other (src/npcdialog/host.js)
 import { FIRST_YEAR } from './config.js'; // @first-year
 import { TITLE, CREDITS, DISCLAIMER, SNOWBALL, SOCIAL_MENU, PAINT_N, PWA, UI_CALM, BROOM, MMO, ONBOARD } from './config.js';
 import { TRAILHEAD_PLACE, paintNOn, bootPaintN } from './paintn/place.js';
@@ -126,6 +127,8 @@ async function boot() {
     api.emote = (name) => engine.doEmote(name);
     api.phrase = (i) => engine.doPhrase(i);
     api.talk = () => engine.talk();
+    setNpcDialogHost({ root: uiRoot, isMobile: api.isMobile, getPlayer: () => engine.player }); // where the conversation box mounts on first use
+    if (params.has('npcdlg')) import('./npcdialog/index.js').then((m) => { window.__npcdialog = m; }).catch((e) => console.error('npcdialog', e)); // layout checks open the box directly
     engine.events.addEventListener('modechange', (e) => api.onModeChange?.(e.detail.mode));
     ui.setProgress(0.01, 'Starting up');
     await engine.load((f, label) => ui.setProgress(f, label));

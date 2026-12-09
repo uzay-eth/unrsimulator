@@ -175,7 +175,7 @@ test('one target everywhere: custom pin draws sky-cyan on big map, minimap (insi
   assert.equal(fmNone.calls.some(([k, a]) => k === 'setLineDash' && a[0]?.length > 0), false, 'mode=none draws zero route line');
   assert.ok(fmNone.calls.some(([k, a]) => k === 'fillText' && a[0] === 'Knowledge Center'), 'mode=none still draws destination pin + distance');
 
-  // 3. 3D world marker switches smoothly between gold quest and sky-cyan map pin (4 draw calls)
+  // 3. 3D world marker switches smoothly between the magenta quest beacon and the sky-cyan map pin (4 draw calls)
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1440 / 900, 0.3, 30000);
   camera.position.set(spawn.x, 4, spawn.z);
@@ -193,7 +193,7 @@ test('one target everywhere: custom pin draws sky-cyan on big map, minimap (insi
   const group = scene.getObjectByName('mmo:quest-marker');
   assert.equal(group.children[0].material.color.getHex(), 0x24b8ff, 'custom map pin renders sky-cyan 3D beacon');
   marker.update(0.016, { kind: 'point', id: 'nevadafit', label: 'John Mackay statue', x: statue.x, z: statue.z, fromYear: false });
-  assert.equal(group.children[0].material.color.getHex(), 0xebb226, 'clearing custom pin restores warm gold quest beacon');
+  assert.equal(group.children[0].material.color.getHex(), 0xf0258c, 'clearing custom pin restores the magenta quest beacon (the quest star\'s colour)');
   marker.dispose();
 });
 
@@ -248,10 +248,11 @@ test('PR #293 polish: one concise next step, non-truncating place names, no stac
   assert.doesNotMatch(pinCss, /\.mmo-on\.mmo-in-duel/);
   assert.match(pinCss, /\.compact \.mmo-on \.mmo-pin-card-title[\s\S]*?-webkit-line-clamp:\s*2/);
 
-  // 5. Switch-off marker.js keeps original gold beam gradient; guide/index.js keeps mmo-guide-year when pinning over Sept/Oct; search.js ArrowUp wraps cleanly
+  // 5. marker.js has one beam ramp tinted by the material; guide/index.js keeps mmo-guide-year when pinning over Sept/Oct; search.js ArrowUp wraps cleanly
   const markerSrc = readFileSync(new URL('./guide/marker.js', import.meta.url), 'utf8');
-  assert.match(markerSrc, /rgba\(245,190,62,0\.78\)/, 'gold quest beamTexture must preserve baseline amber gradient');
-  assert.match(markerSrc, /function pinBeamTexture\(/, 'custom pins use separate white-tinted beam texture');
+  assert.match(markerSrc, /function beamTexture\(\)[\s\S]*?rgba\(255,255,255,0\.82\)/, 'one white beam ramp: the material colour tints it (quest magenta, pin cyan)');
+  assert.doesNotMatch(markerSrc, /245,190,62|0xebb226|0xf5c654/, 'no gold left in the beacon: the quest beacon is the quest star\'s magenta');
+  assert.doesNotMatch(markerSrc, /function pinBeamTexture\(/, 'quest and pin share the one white ramp (no second texture)');
   const guideIdxSrc = readFileSync(new URL('./guide/index.js', import.meta.url), 'utf8');
   assert.match(guideIdxSrc, /mmo-guide-year',\s*!!\(cur\?\.fromYear \|\| questTarget\?\.fromYear\)/);
   const searchSrc = readFileSync(new URL('../ui/search.js', import.meta.url), 'utf8');

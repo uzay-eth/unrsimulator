@@ -1,5 +1,6 @@
 // Engine: renderer, ctx, world assembly, game loop. Contract for modules: docs/ENGINE-API.md.
 import * as THREE from 'three';
+import { createPhoneRes, PHONE_RATIOS } from './phone-res.js';
 import * as config from '../config.js';
 import { PALETTE } from '../atmosphere/palette.js';
 import { createAtmosphere } from '../atmosphere/index.js';
@@ -78,8 +79,13 @@ export class Engine {
     const defaultSkin = import.meta.env?.VITE_WORLD_SKIN;
     this.skin = ['real', 'realm', 'classic'].includes(sp) ? sp : (['real', 'realm'].includes(defaultSkin) ? defaultSkin : 'classic');
     this.isMobile = isMobile;
+    // a phone's picture starts at the sharpest step and comes down on a phone that cannot keep up (src/engine/phone-res.js);
+    // not with a pinned quality or a screenshot (their size is fixed), and ?pr=<number> fixes the ratio for a measurement
+    const prq = params.has('pr') ? Number(params.get('pr')) : NaN;
+    this.pixelRatioFixed = Number.isFinite(prq) && prq >= 0.25 && prq <= 3 ? prq : null;
+    this.phoneRes = isMobile && !this.qualityPinned && this.pixelRatioFixed == null ? createPhoneRes() : null;
     const renderer = new THREE.WebGLRenderer({ antialias: this.quality === 'high', powerPreference: 'high-performance', preserveDrawingBuffer: params.has('shot') });
-    renderer.setPixelRatio(Engine.pixelRatioFor(this.quality));
+    renderer.setPixelRatio(this.pixelRatio());
     renderer.setSize(innerWidth, innerHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -105,13 +111,21 @@ export class Engine {
     addEventListener('resize', () => this.resize());
     this.resize();
   }
-  static pixelRatioFor(q) { return Math.min(devicePixelRatio || 1, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1); }
-  // quality levels: high (AA, 2048 shadows, DPR<=2), medium (1024 shadows, DPR<=1.5), low (512 shadows, DPR<=1);
+  // lowCap: what the "low" level may draw per CSS pixel (a phone: the step its picture is at; otherwise 1)
+  static pixelRatioFor(q, lowCap = 1) { return Math.min(devicePixelRatio || 1, q === 'high' ? 2 : q === 'medium' ? 1.5 : lowCap); }
+  pixelRatio() {
+    if (this.pixelRatioFixed != null) return this.pixelRatioFixed;
+    // a pinned quality or a screenshot on a phone keeps the sharpest step (nothing steps it down)
+    const lowCap = this.phoneRes ? this.phoneRes.ratio : (this.isMobile ? PHONE_RATIOS[0] : 1);
+    return (this._ownRatio = Engine.pixelRatioFor(this.quality, lowCap));
+  }
+  // quality levels: high (AA, 2048 shadows, DPR<=2), medium (1024 shadows, DPR<=1.5), low (512 shadows, DPR<=1, on a
+  // phone DPR<=1.5 stepping down to 1);
   // modules listening to 'quality' drop their own detail (trees, NPCs, remote avatars, lamps, labels)
   setQuality(q) {
     if (q === this.quality || !['high', 'medium', 'low'].includes(q)) return;
     this.quality = q; if (this.ctx) this.ctx.quality = q;
-    this.renderer.setPixelRatio(Engine.pixelRatioFor(q));
+    this.renderer.setPixelRatio(this.pixelRatio());
     this.resize();
     const sun = this.atmosphere?.sun;
     if (sun) {
@@ -701,6 +715,11 @@ export class Engine {
         slowFor = rawDt > 0.033 ? slowFor + rawDt : Math.max(0, slowFor - rawDt * 2);
         if (slowFor > 3) { slowFor = 0; this.setQuality(this.quality === 'high' ? 'medium' : 'low'); this.ui?.showToast?.(`Graphics set to ${this.quality} for smoother play`); }
       }
+      // a phone's picture: one step less sharp when this phone keeps missing its frames with it. Only while the size on
+      // the renderer is still the one set here (a test tool that set its own keeps it).
+      if (this.phoneRes && this.quality === 'low' && this.playing && document.visibilityState === 'visible' && this.renderer.getPixelRatio() === this._ownRatio) {
+        if (this.phoneRes.frame(rawDt) != null) { this.renderer.setPixelRatio(this.pixelRatio()); this.resize(); }
+      }
       const t0 = performance.now();
       this.step(dt);
       renderScene();
@@ -711,7 +730,7 @@ export class Engine {
         calls: info.calls, triangles: info.triangles, frameMs: +(this.frameTimes.reduce((s, v) => s + v, 0) / this.frameTimes.length).toFixed(1),
         geometries: this.renderer.info.memory.geometries, textures: this.renderer.info.memory.textures,
         player: this.player ? { x: +this.player.x.toFixed(1), y: +this.player.y.toFixed(1), z: +this.player.z.toFixed(1) } : null,
-        camera: this.camera.position.toArray().map((v) => +v.toFixed(1)), quality: this.quality, skin: this.skin,
+        camera: this.camera.position.toArray().map((v) => +v.toFixed(1)), quality: this.quality, pixelRatio: this.renderer.getPixelRatio(), skin: this.skin,
         landmarks: this.landmarks,
         fps: +(1000 / Math.max(1, intervals.reduce((s, v) => s + v, 0) / intervals.length)).toFixed(1),
         frameIntervalMs: +(intervals.reduce((s, v) => s + v, 0) / intervals.length).toFixed(1),

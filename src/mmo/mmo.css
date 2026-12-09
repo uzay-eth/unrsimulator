@@ -322,8 +322,19 @@
 .compact .calm-hud .mmo-mb.mb-system { display: none; }
 /* the streaming-campus status moves out from under the phone bar */
 .unr-ui.compact.mmo-root .real-loading-status { left: auto; right: calc(var(--sar, 0px) + 12px); top: calc(var(--sat, 0px) + 152px); }
-/* 44 px touch targets on a phone */
-.compact .mmo-x { width: 44px; height: 44px; }
+/* ---------- the window-fit rule on a touch screen: no window lies over a touch control ----------
+   Every window of the shell (the Esc menu, Character, Quests, Options, Help, a giver's talk window, a letter) is placed
+   by --mmo-win-top / --mmo-win-bottom above, so one rule serves them all.
+   Upright or roomy: the stick, Run, Emote, Jump and Broom reach 236 px up from the bottom edge; a window ends above
+   them and its body scrolls, so the player can still walk with a window open and close it with its ×. */
+.unr-ui.compact.is-mobile .mmo-on,
+.unr-ui.compact.is-mobile .mmo-on.mmo-esc-on { --mmo-win-bottom: calc(var(--sab, 0px) + 236px); }
+/* the Character window on a phone: its rows take the window's width (the row of class years is 358 px in one line:
+   two pixels too wide at 390 px, 32 at 360 px; it wraps), and the body scrolls up and down only, never sideways */
+.compact .mmo-win[data-win="character"] .mmo-win-body { overflow-x: hidden; grid-template-columns: minmax(0, 1fr); }
+.compact .mmo-win[data-win="character"] .yr-standing-steps { flex-wrap: wrap; }
+/* 44 px touch targets on a phone; the × is drawn as a button, not a faint mark */
+.compact .mmo-x { width: 44px; height: 44px; font-size: 24px !important; background: var(--m-btn-hi); border-color: rgba(255, 255, 255, .38); }
 .compact .mmo-mb { width: 44px; height: 44px; }
 .compact .mmo-scroll { width: 44px; height: 44px; }
 .compact .mmo-pmenu-row, .compact .mmo-check, .compact .mmo-acts button, .compact .mmo-radio button, .compact .mmo-wopts button,
@@ -460,6 +471,12 @@
   }
 }
 
+/* The window-fit rule on a desktop: the key list (the first minute of a first visit, and H) wraps to three or four
+   rows by the font and the width, and a tall window (Character) reached into its top row. The list waits while a
+   window of the shell is open, as it already does on a phone; it is back when the window closes. (The Bag alone keeps
+   ECON's own rule: it ends above the list.) */
+.unr-ui:not(.compact) .mmo-on.mmo-has-win:has(.mmo-layer > .mmo-win:not(.econ-inv):not(.econ-mkt):not(.econ-confirm)) .hud-hint { visibility: hidden; }
+
 /* ---------- Esc menu (Character, Bag, Quests, Map, System in one window) ---------- */
 .unr-ui:not(.compact) .mmo-on.mmo-esc-on { --mmo-win-bottom: calc(var(--sab, 0px) + 168px); }
 .mmo-esc-on .mmo-win[data-win="system"] { width: min(392px, calc(100vw - 32px)); }
@@ -517,6 +534,29 @@
   .compact .mmo-esc-on .mmo-win[data-win="system"] {
     width: min(600px, calc(100vw - 32px));
   }
+  /* The window-fit rule on a phone held sideways: there is no height to spare, so a window keeps the whole height and
+     stays in the lane between the stick and the buttons, 12 px clear of the wider of the two (src/ui/ui.css says how
+     far each reaches: up to 420 px tall 134 and 152 px, above that 154 and 166 px); ECON's own windows keep ECON's
+     placement. */
+  .unr-ui.compact.is-mobile .mmo-on,
+  .unr-ui.compact.is-mobile .mmo-on.mmo-esc-on {
+    --mmo-win-bottom: calc(var(--sab, 0px) + 8px);
+    --mmo-win-lane: calc(100vw - 2 * (max(var(--touch-stick-w), var(--touch-btns-w)) + 12px + max(var(--sal, 0px), var(--sar, 0px))));
+  }
+  /* never narrower than 360 px (the Character window's rows need 358 px). From 700 px wide a 360 px window ends short
+     of the stick and the buttons; only with a deep notch on a phone under about 760 px wide can its edge come a few
+     pixels under the edge of a button, whose middle stays free */
+  .unr-ui.compact.is-mobile .mmo-on .mmo-win:not(.econ-inv):not(.econ-mkt):not(.econ-confirm) { max-width: max(var(--mmo-win-lane), 360px); }
+  .unr-ui.compact.is-mobile .mmo-esc-on .mmo-win[data-win="system"] .mmo-sysgrid { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
+}
+/* A sideways phone too narrow for that lane (under 700 px wide: the lane would be narrower than a window's rows): a
+   window takes the width, and the touch controls wait while it is open, as they do under the map and the other full
+   panels. Its × closes it and they are back. */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 699px) {
+  .unr-ui.compact.is-mobile .mmo-on .mmo-win:not(.econ-inv):not(.econ-mkt):not(.econ-confirm) { max-width: none; }
+  .unr-ui.compact.is-mobile .mmo-on.mmo-has-win .touch { visibility: hidden; pointer-events: none; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
   .compact .mmo-esc-on .mmo-win[data-win="system"] .mmo-win-head { padding: 5px 8px 5px 14px; }
   .compact .mmo-esc-on .mmo-win[data-win="system"] .mmo-win-body { padding: 6px 10px 8px; gap: 5px; }
   .compact .mmo-esc-on .mmo-sys-head { padding: 4px 8px; gap: 8px; }

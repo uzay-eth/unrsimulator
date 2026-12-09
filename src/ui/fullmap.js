@@ -49,7 +49,10 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
   const pickGo = h('button', 'btn btn-primary btn-sm fm-go', 'Go there'); pickGo.type = 'button';
   pickActs.append(pickMark, pickGo);
   pick.append(pickText, pickActs);
-  stage.append(canvas, tools, targetBar, pick);
+  // the same pulse as on the minimap, around the quest star (or the player's own pin) on this map
+  const pulse = h('i', 'fm-pulse'); pulse.hidden = true; pulse.setAttribute('aria-hidden', 'true');
+  pulse.append(h('i', 'minimap-pulse-ring'));
+  stage.append(canvas, pulse, tools, targetBar, pick);
   root.append(stage, side);
   isolateKeys(search.input);
   closeBtn.addEventListener('click', () => onClose());
@@ -246,6 +249,13 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
     const pl = api.getPlayer();
     const guide = api.questGuide?.get?.({ withRoute: true, player: pl }) || null;
     if (guide) drawFullMapQuest(g, guide, { toScreen, W, H, s, player: pl, small });
+    const pulseOn = !!guide && guide.kind === 'point' && Number.isFinite(guide.x) && Number.isFinite(guide.z);
+    if (pulseOn) {
+      const [gx, gz] = toScreen(guide.x, guide.z);
+      pulse.style.transform = `translate(${gx.toFixed(1)}px, ${gz.toFixed(1)}px)`;
+      pulse.classList.toggle('is-pin', !!guide.isPin);
+    }
+    pulse.hidden = !pulseOn;
     // player
     if (pl) {
       const [x, z] = toScreen(pl.x, pl.z);

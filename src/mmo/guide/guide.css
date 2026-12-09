@@ -163,9 +163,9 @@
   gap: 5px;
   padding: 3px 9px;
   border-radius: 999px;
-  background: rgba(18, 13, 7, .82);
-  border: 1.5px solid #f5c654;
-  color: #fff6dc;
+  background: rgba(34, 8, 22, .86);
+  border: 1.5px solid #f0258c; /* the quest star's magenta (QUEST_MARK in src/ui/mapdraw.js) */
+  color: #ffeef6;
   font: 700 12px/1.2 var(--m-font);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -175,7 +175,7 @@
 .mmo-world-pin[hidden] { display: none; }
 .mmo-world-pin-ic {
   font-style: normal;
-  color: #f5c654;
+  color: #ff6ab8;
   font-size: 11px;
 }
 

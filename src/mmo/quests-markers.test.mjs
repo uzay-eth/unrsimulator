@@ -64,15 +64,16 @@ for (const q of QUEST_LINE) {
       assert.doesNotThrow(() => drawMinimapQuest(g, tgt, { S: 148, p: { x: tgt.x - off, z: tgt.z }, radius: 220, theta: 0.7 }));
       assert.ok(calls.length > 4, `${q.id}: minimap drew nothing at ${off} m`);
     }
-    // full map: a pin with a route for a point, a dashed circle (never a pin) for an area
+    // full map: the quest star with a route for a point, a dashed circle (never a single spot) for an area
     const { g, calls } = recorder();
     const player = { x: tgt.x - 120, z: tgt.z + 80 };
     const withRoute = tgt.kind === 'point' ? { ...tgt, route: { mode: 'straight', pts: [[player.x, player.z], [tgt.x, tgt.z]] } } : tgt;
     assert.doesNotThrow(() => drawFullMapQuest(g, withRoute, { toScreen: (x, z) => [x * 0.5 + 720, z * 0.5 + 450], W: 1440, H: 900, s: 0.5, player, small: false }));
     assert.ok(calls.some(([k, a]) => k === 'fillText' && a[0] === tgt.label), `${q.id}: full map label missing`);
     const pin = calls.some(([k]) => k === 'bezierCurveTo');
+    const star = calls.filter(([k]) => k === 'lineTo').length >= 9; // ten corners; a straight route alone is one lineTo
     const dashed = calls.some(([k, a]) => k === 'setLineDash' && a[0]?.length > 0);
-    if (tgt.kind === 'point') assert.ok(pin, `${q.id}: no pin on the full map`);
-    else { assert.ok(dashed && !pin, `${q.id}: an area must be a dashed circle, never a pin`); }
+    if (tgt.kind === 'point') assert.ok(star && !pin, `${q.id}: a quest point is the star on the full map (the teardrop is a player's own pin)`);
+    else { assert.ok(dashed && !pin && !star, `${q.id}: an area must be a dashed circle, never a single spot`); }
   });
 }

@@ -155,16 +155,22 @@ export function drawMap(g, m, { pxPerM, view = null }) {
   }
 }
 
+// The next step of the quest line (a giver to walk back to, an errand's door, a place to search) is the one thing on
+// the maps drawn as a magenta star: no road, area, building, place dot, player or pin uses that colour or that shape.
+// The minimap, the full map and the beacon in the world (src/mmo/guide/marker.js) all use QUEST_MARK.
+export const QUEST_MARK = { shape: 'star', fill: '#f0258c', night: '#ff6ab8', dark: '#3d0522', light: '#fff1f8' };
 const QUEST_THEME = {
-  fill: '#f5c654',
-  dark: '#1f1404',
-  light: '#fff9e6',
-  glow: 'rgba(245, 198, 84, .32)',
-  halo: 'rgba(245, 198, 84, .28)',
-  ring: 'rgba(214, 150, 20, .85)',
-  routeEdge: 'rgba(28, 18, 4, .72)',
-  pillBg: 'rgba(18, 13, 7, .9)',
-  pillText: '#fff6dc',
+  fill: QUEST_MARK.fill,
+  dark: QUEST_MARK.dark,
+  light: QUEST_MARK.light,
+  glow: 'rgba(240, 37, 140, .30)',
+  halo: 'rgba(240, 37, 140, .24)',
+  ring: 'rgba(200, 16, 108, .9)',
+  routeEdge: 'rgba(52, 4, 28, .74)',
+  pillBg: 'rgba(34, 8, 22, .92)',
+  pillText: '#ffeef6',
+  area: 'rgba(240, 37, 140, .16)',
+  areaEdge: '#c8106c',
 };
 
 const PIN_THEME = {
@@ -177,6 +183,8 @@ const PIN_THEME = {
   routeEdge: 'rgba(6, 28, 52, .78)',
   pillBg: 'rgba(8, 20, 36, .92)',
   pillText: '#edf8ff',
+  area: 'rgba(56, 198, 255, .16)',
+  areaEdge: '#24aef0',
 };
 
 function guideTheme(guide) {
@@ -228,6 +236,36 @@ function drawQuestDiamond(g, x, y, r = 6.5, theme = QUEST_THEME) {
   g.restore();
 }
 
+// The quest star: five points, one up. The same outline at every size (minimap, full map).
+function starPath(g, x, y, r) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.46 : r;
+    const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+    if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+  }
+  g.closePath();
+}
+
+function drawQuestStar(g, x, y, r = 8, theme = QUEST_THEME) {
+  g.save();
+  g.beginPath();
+  g.arc(x, y, r * 1.55, 0, Math.PI * 2);
+  g.fillStyle = theme.glow;
+  g.fill();
+  g.lineJoin = 'round';
+  starPath(g, x, y, r);
+  g.lineWidth = 3.4;
+  g.strokeStyle = theme.light; // a light edge first: the star reads on dark roofs as well as on the pale ground
+  g.stroke();
+  g.fillStyle = theme.fill;
+  g.fill();
+  g.lineWidth = 1.2;
+  g.strokeStyle = theme.dark;
+  g.stroke();
+  g.restore();
+}
+
 function angleDiff(a, b) {
   let d = (a - b) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
@@ -235,52 +273,199 @@ function angleDiff(a, b) {
   return Math.abs(d);
 }
 
+/** "240 m", "1.3 km": the distance shown next to an edge arrow and on the full map. */
+export function distText(m) {
+  if (!Number.isFinite(m)) return '';
+  const d = Math.max(0, m);
+  return d < 995 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`;
+}
+
 /**
- * Minimap quest / map-target marker layer: destination marker when inside the minimap, directional arrow at the rim when outside.
- * Supports both point targets (`kind: 'point'`, gold for quests or sky-cyan for player pins) and search areas (`kind: 'area'`).
+ * Where the minimap shows a target, with no drawing: at its own place when that is inside the rim, otherwise on the
+ * rim in its direction (moved inward where the N chip sits). Screen pixels in the S x S minimap.
+ *   { x, y, edge, ang, dist }   edge: the target is outside (an arrow); ang: its direction on screen; dist: metres
+ * For an area (kind 'area') dist is to the area's edge, 0 inside it.
  */
-export function drawMinimapQuest(g, guide, { S, p, radius, theta }) {
-  if (!guide || !p || !S || !radius) return;
-  if (!Number.isFinite(guide.x) || !Number.isFinite(guide.z)) return;
-  const theme = guideTheme(guide);
+export function minimapTargetAt(guide, { S, p, radius, theta }) {
+  if (!guide || !p || !S || !radius) return null;
+  if (!Number.isFinite(guide.x) || !Number.isFinite(guide.z)) return null;
   const sc = S / (2 * radius);
-  const dx = (guide.x - p.x) * sc;
-  const dz = (guide.z - p.z) * sc;
+  const dx = (guide.x - p.x) * sc, dz = (guide.z - p.z) * sc;
   const cos = Math.cos(theta), sin = Math.sin(theta);
-  const rx = dx * cos - dz * sin;
-  const ry = dx * sin + dz * cos;
-  const dist = Math.hypot(rx, ry);
+  const rx = dx * cos - dz * sin, ry = dx * sin + dz * cos;
+  const d = Math.hypot(rx, ry);
   const rim = S / 2 - 11;
   const ang = Math.atan2(ry, rx);
   const nearNorth = angleDiff(ang, -Math.PI / 2 + theta) < 0.34;
-  const edgeR = nearNorth ? S / 2 - (S < 130 ? 23 : 26) : rim;
+  // the compass button at the bottom of the minimap covers the rim there: an arrow that would be under it is drawn
+  // just above it instead (as an arrow under the N chip is drawn just below the chip)
+  const rot = minimapRotBox(S), rotR = (rot[2] - rot[0]) / 2, arrowR = S < 130 ? 7.5 : 8.8;
+  const nearRot = angleDiff(ang, Math.PI / 2) < Math.asin(Math.min(1, (rotR + arrowR * 0.8) / (S / 2 - 3 - rotR)));
+  const edgeR = nearRot ? S / 2 - 3 - 2 * rotR - arrowR - 2 : nearNorth ? S / 2 - (S < 130 ? 23 : 26) : rim;
+  const metres = Math.hypot(guide.x - p.x, guide.z - p.z);
+  const dist = guide.kind === 'area' ? Math.max(0, metres - (guide.radius || 90)) : metres;
+  const edge = d > rim;
+  return {
+    x: S / 2 + (edge ? (rx / d) * edgeR : rx), y: S / 2 + (edge ? (ry / d) * edgeR : ry),
+    edge, ang, dist, rx, ry, d, rim, edgeR,
+  };
+}
+
+/** The compass button's box on a minimap S pixels wide (ui.css .minimap-rot: centred, 3 px above the bottom edge, 26 px
+ *  wide, 22 px on a phone's small minimap). */
+export function minimapRotBox(S) {
+  const b = S < 130 ? 22 : 26;
+  return [S / 2 - b / 2, S - 3 - b, S / 2 + b / 2, S - 3];
+}
+
+const boxesMeet = (p, q, pad = 0) => p[0] < q[2] + pad && p[2] > q[0] - pad && p[1] < q[3] + pad && p[3] > q[1] - pad;
+
+/**
+ * Where the distance plate of an edge arrow goes, with no drawing: an upright w x h box next to the arrow, on the side
+ * toward the minimap's middle line (below an arrow in the upper part, above one in the lower part), as near the arrow's
+ * own x as the round minimap allows. It never covers the arrow, the player's arrow in the middle or the N chip; where
+ * the first side cannot do that, the other side is used.
+ *   at     from minimapTargetAt (x, y, ang, edge)        size   the arrow's size        theta   the map's rotation
+ * Returns { cx, cy, box: [x0, y0, x1, y1], arrow: [..], north: [..], zone: [..], rot: [..] } (the boxes it kept apart: the
+ * arrow, the N chip, the player's arrow and the compass button), or null
+ * when no place is free (nothing is drawn then).
+ */
+export function edgePlateAt(at, { S, w, h, size, theta = 0 }) {
+  const ux = Math.cos(at.ang), uy = Math.sin(at.ang), mid = S / 2;
+  const ah = size * (0.72 * Math.abs(ux) + Math.abs(uy)), aw = size * (Math.abs(ux) + 0.72 * Math.abs(uy));
+  const arrow = [at.x - aw, at.y - ah, at.x + aw, at.y + ah];
+  const na = -Math.PI / 2 + theta, nr = mid - 12, nh = S < 130 ? 8 : 9.5; // the N chip, as the minimap places it
+  const north = [mid + Math.cos(na) * nr - nh, mid + Math.sin(na) * nr - nh, mid + Math.cos(na) * nr + nh, mid + Math.sin(na) * nr + nh];
+  const z = 9 * S / 180 + 2; // the player's arrow
+  const zone = [mid - z, mid - z, mid + z, mid + z];
+  const rot = minimapRotBox(S); // the compass button
+  const R = mid - 4;
+  const inside = (b) => [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]].every(([x, y]) => Math.hypot(x - mid, y - mid) <= R);
+  const free = (cx, cy) => {
+    const box = [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2];
+    return inside(box) && !boxesMeet(box, arrow) && !boxesMeet(box, north, 1) && !boxesMeet(box, zone) && !boxesMeet(box, rot, 1) ? { cx, cy, box, arrow, north, zone, rot } : null;
+  };
+  // 1, 2: below or above the arrow, slid along to stay in the circle and beside the player's arrow
+  const first = uy > 0.12 ? -1 : 1;
+  for (const dir of [first, -first]) {
+    const cy = at.y + dir * (ah + 3 + h / 2);
+    const reach = Math.abs(cy - mid) + h / 2;
+    if (reach >= R) continue;
+    const half = Math.sqrt(R * R - reach * reach) - w / 2; // how far from the middle the box's centre may be at this height
+    if (half < 0) continue;
+    let cx = Math.max(mid - half, Math.min(mid + half, at.x));
+    if (boxesMeet([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], zone)) {
+      cx = at.x >= mid ? Math.max(cx, zone[2] + w / 2) : Math.min(cx, zone[0] - w / 2);
+      if (Math.abs(cx - mid) > half) continue;
+    }
+    const hit = free(cx, cy);
+    if (hit) return hit;
+  }
+  // 3, 4: left or right of the arrow (the side toward the middle first), slid up or down to stay in the circle
+  const side = at.x >= mid ? -1 : 1;
+  for (const dir of [side, -side]) {
+    const cx = at.x + dir * (aw + 3 + w / 2);
+    const reach = Math.abs(cx - mid) + w / 2;
+    if (reach >= R) continue;
+    const half = Math.sqrt(R * R - reach * reach) - h / 2;
+    if (half < 0) continue;
+    for (const cy of [Math.max(mid - half, Math.min(mid + half, at.y)), at.y >= mid ? Math.max(mid - half, zone[1] - h / 2) : Math.min(mid + half, zone[3] + h / 2)]) {
+      const hit = free(cx, cy);
+      if (hit) return hit;
+    }
+  }
+  // 5: straight inward from the arrow
+  const ea = Math.abs(ux) * w / 2 + Math.abs(uy) * h / 2;
+  const back = size * 0.72 + 3 + ea;
+  // 6, 7: the small minimap of a phone with the arrow right next to the N chip leaves none of those free: then just
+  // under the player's arrow, or just over it (the side away from the target's arrow first)
+  const near = at.y >= mid ? -1 : 1;
+  const hit = free(at.x - ux * back, at.y - uy * back)
+    || free(mid, mid + near * (z + 2 + h / 2)) || free(mid, mid - near * (z + 2 + h / 2));
+  if (hit) return hit;
+  // 8: none of the usual places (a long text on a phone's minimap with the N chip and the compass button both near):
+  // the free place nearest the arrow, looked for on a 3 px grid
+  let best = null, bestD = Infinity;
+  for (let cy = mid - R + h / 2; cy <= mid + R - h / 2; cy += 3) {
+    for (let cx = mid - R + w / 2; cx <= mid + R - w / 2; cx += 3) {
+      const d = (cx - at.x) ** 2 + (cy - at.y) ** 2;
+      if (d >= bestD) continue;
+      const f = free(cx, cy);
+      if (f) { best = f; bestD = d; }
+    }
+  }
+  return best;
+}
+
+// The distance to a target that is off the minimap, in a small plate next to its arrow (upright, never rotated).
+function drawEdgeDistance(g, at, size, theme, S, theta) {
+  const text = distText(at.dist);
+  if (!text) return;
+  g.save();
+  g.font = (S < 130 ? '700 10.5px' : '700 11.5px') + ' system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  const tw = Number(g.measureText(text)?.width) || text.length * 6.2;
+  const w = tw + (S < 130 ? 7 : 8), h = S < 130 ? 14 : 15;
+  const place = edgePlateAt(at, { S, w, h, size, theta });
+  if (place) {
+    const { cx, cy } = place;
+    roundRectPath(g, cx - w / 2, cy - h / 2, w, h, h / 2);
+    g.fillStyle = theme.pillBg;
+    g.fill();
+    g.lineWidth = 1;
+    g.strokeStyle = theme.fill;
+    g.stroke();
+    g.fillStyle = theme.pillText;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, cx, cy + 0.5);
+  }
+  g.restore();
+}
+
+/**
+ * Minimap quest / map-target marker layer: destination marker when inside the minimap, directional arrow with the
+ * distance at the rim when outside.
+ * Point targets (`kind: 'point'`): the magenta quest star, or the sky-cyan diamond of a player's own pin.
+ * Search areas (`kind: 'area'`): a dashed circle in the same colour.
+ * Returns where it drew ({ x, y, edge, dist }, see minimapTargetAt) so the caller can put its pulse there; null if nothing.
+ */
+export function drawMinimapQuest(g, guide, { S, p, radius, theta }) {
+  const at = minimapTargetAt(guide, { S, p, radius, theta });
+  if (!at) return null;
+  const theme = guideTheme(guide);
+  const arrow = S < 130 ? 7.5 : 8.8;
 
   if (guide.kind === 'area') {
+    const sc = S / (2 * radius);
     const ar = Math.max(10, (guide.radius || 90) * sc);
-    if (dist - ar <= S / 2) {
+    if (at.d - ar <= S / 2) {
       g.save();
       g.beginPath();
-      g.arc(S / 2 + rx, S / 2 + ry, ar, 0, Math.PI * 2);
-      g.fillStyle = 'rgba(245, 198, 84, .24)';
+      g.arc(S / 2 + at.rx, S / 2 + at.ry, ar, 0, Math.PI * 2);
+      g.fillStyle = theme.area;
       g.fill();
       g.lineWidth = 2;
       g.setLineDash([5, 4]);
-      g.strokeStyle = '#d49415';
+      g.strokeStyle = theme.areaEdge;
       g.stroke();
       g.setLineDash([]);
       g.restore();
     }
-    if (dist > rim) {
-      drawEdgeArrow(g, S / 2 + (rx / dist) * edgeR, S / 2 + (ry / dist) * edgeR, ang, S < 130 ? 7.5 : 8.5, theme);
+    if (at.edge) {
+      drawEdgeArrow(g, at.x, at.y, at.ang, arrow, theme);
+      drawEdgeDistance(g, at, arrow, theme, S, theta);
     }
-    return;
+    return at;
   }
 
-  if (dist <= rim) {
-    drawQuestDiamond(g, S / 2 + rx, S / 2 + ry, S < 130 ? 5.6 : 6.6, theme);
+  if (!at.edge) {
+    if (guide.isPin) drawQuestDiamond(g, at.x, at.y, S < 130 ? 5.6 : 6.6, theme);
+    else drawQuestStar(g, at.x, at.y, S < 130 ? 7.4 : 8.6, theme);
   } else {
-    drawEdgeArrow(g, S / 2 + (rx / dist) * edgeR, S / 2 + (ry / dist) * edgeR, ang, S < 130 ? 7.5 : 8.8, theme);
+    drawEdgeArrow(g, at.x, at.y, at.ang, arrow, theme);
+    drawEdgeDistance(g, at, arrow, theme, S, theta);
   }
+  return at;
 }
 
 function roundRectPath(g, x, y, w, h, r) {
@@ -309,14 +494,14 @@ export function drawFullMapQuest(g, guide, { toScreen, W, H, s, player, small })
     g.save();
     g.beginPath();
     g.arc(px, py, ar, 0, Math.PI * 2);
-    g.fillStyle = 'rgba(245, 198, 84, .22)';
+    g.fillStyle = theme.area;
     g.fill();
     g.lineWidth = 3;
     g.setLineDash([8, 6]);
-    g.strokeStyle = 'rgba(36, 22, 4, .7)';
+    g.strokeStyle = theme.routeEdge;
     g.stroke();
     g.lineWidth = 2;
-    g.strokeStyle = '#f5c654';
+    g.strokeStyle = theme.fill;
     g.stroke();
     g.setLineDash([]);
     g.restore();
@@ -351,43 +536,50 @@ export function drawFullMapQuest(g, guide, { toScreen, W, H, s, player, small })
     g.restore();
   }
 
-  // 2. Destination pin (halo + teardrop pin)
+  // 2. Destination: the quest star on its own spot, or the teardrop of a player's own pin pointing onto it
   g.save();
   g.beginPath();
   g.arc(px, py, 19, 0, Math.PI * 2);
   g.fillStyle = theme.halo;
   g.fill();
-  g.beginPath();
-  g.arc(px, py, 11, 0, Math.PI * 2);
-  g.strokeStyle = theme.ring;
-  g.lineWidth = 2;
-  g.stroke();
+  if (!guide.isPin) {
+    g.restore();
+    drawQuestStar(g, px, py, 13, theme);
+  } else {
+    g.beginPath();
+    g.arc(px, py, 11, 0, Math.PI * 2);
+    g.strokeStyle = theme.ring;
+    g.lineWidth = 2;
+    g.stroke();
 
-  // Teardrop marker pointing onto (px, py)
-  g.beginPath();
-  g.moveTo(px, py);
-  g.bezierCurveTo(px - 10, py - 10, px - 12, py - 24, px, py - 26);
-  g.bezierCurveTo(px + 12, py - 24, px + 10, py - 10, px, py);
-  g.closePath();
-  g.fillStyle = theme.fill;
-  g.fill();
-  g.lineWidth = 2.2;
-  g.strokeStyle = theme.dark;
-  g.stroke();
-  g.beginPath();
-  g.arc(px, py - 16.5, 4, 0, Math.PI * 2);
-  g.fillStyle = theme.light;
-  g.fill();
-  g.restore();
+    // Teardrop marker pointing onto (px, py)
+    g.beginPath();
+    g.moveTo(px, py);
+    g.bezierCurveTo(px - 10, py - 10, px - 12, py - 24, px, py - 26);
+    g.bezierCurveTo(px + 12, py - 24, px + 10, py - 10, px, py);
+    g.closePath();
+    g.fillStyle = theme.fill;
+    g.fill();
+    g.lineWidth = 2.2;
+    g.strokeStyle = theme.dark;
+    g.stroke();
+    g.beginPath();
+    g.arc(px, py - 16.5, 4, 0, Math.PI * 2);
+    g.fillStyle = theme.light;
+    g.fill();
+    g.restore();
+  }
 
   // 3. Place name + live distance pill (place below pin when player approaches from north so it stays clear of player & route)
   const dist = player && Number.isFinite(player.x) && Number.isFinite(player.z)
     ? Math.round(Math.hypot(guide.x - player.x, guide.z - player.z))
     : null;
   const label = guide.label || guide.title || 'Destination';
-  const distText = dist != null ? `${dist} m` : '';
+  const distLine = dist != null ? distText(dist) : '';
   const below = !!(player && Number.isFinite(player.z) && player.z < guide.z && py + 62 < H - 64);
-  drawQuestPill(g, px, below ? py + 14 : py - 34, label, distText, { W, H, small, below, theme });
+  // the star sits on the spot (its points reach 13 px up and down); the teardrop stands 26 px above it
+  const up = guide.isPin ? 34 : 24, down = guide.isPin ? 14 : 20;
+  drawQuestPill(g, px, below ? py + down : py - up, label, distLine, { W, H, small, below, theme });
 }
 
 function drawQuestPill(g, anchorX, anchorY, line1, line2, { W, H, small, below = false, theme = QUEST_THEME }) {

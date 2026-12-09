@@ -262,6 +262,16 @@ html.unr-cam-look * {
   box-shadow: var(--panel-shadow); background: #d3d6cf; transform: translateZ(0);
 }
 .unr-ui .minimap-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* The pulse around the next quest step (the magenta star, or its arrow on the rim): a ring that grows and fades, drawn by
+   the compositor. .fm-pulse is the same ring on the full map. */
+.unr-ui .minimap-pulse, .unr-ui .fm-pulse { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.unr-ui .minimap-pulse[hidden], .unr-ui .fm-pulse[hidden] { display: none; }
+.unr-ui .minimap-pulse-ring { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%; border: 2.5px solid #f0258c; opacity: 0; animation: unr-quest-pulse 1.8s ease-out infinite; }
+.unr-ui .minimap-pulse.is-edge .minimap-pulse-ring { left: -10px; top: -10px; width: 20px; height: 20px; border-width: 2px; }
+.unr-ui .fm-pulse .minimap-pulse-ring { left: -22px; top: -22px; width: 44px; height: 44px; border-width: 3px; }
+.unr-ui .minimap-pulse.is-pin .minimap-pulse-ring, .unr-ui .fm-pulse.is-pin .minimap-pulse-ring { border-color: #38c6ff; }
+@keyframes unr-quest-pulse { 0% { transform: scale(.45); opacity: .95; } 70% { transform: scale(1); opacity: 0; } 100% { transform: scale(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .unr-ui .minimap-pulse-ring { animation: none; opacity: .6; transform: scale(.8); } }
 .unr-ui .minimap-n {
   position: absolute; left: 0; top: 0; width: 18px; height: 18px; border-radius: 50%; background: #c0392b; color: #fff;
   font: 800 11px/18px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); pointer-events: none; will-change: transform;
@@ -323,13 +333,26 @@ html.unr-cam-look * {
 .unr-ui .hud-hint.show { opacity: 1; }
 
 /* ---------- touch controls ---------- */
+/* Sizes and places of the stick and the buttons, and from them the room they take: what anything that must keep clear
+   of them reads (window rules in other files too). Measured from the screen's edges, safe-area insets not included:
+     --touch-stick-w / --touch-stick-h   the stick reaches this far in from the left edge / up from the bottom edge
+     --touch-btns-w  / --touch-btns-h    the buttons reach this far in from the right edge / up from the bottom edge
+   They are set here on .unr-ui (and changed below for small screens on the same element), never on the controls. */
+.unr-ui {
+  --joy-d: 128px; --joy-l: 26px; --joy-b: 30px;
+  --tj: 80px; --tr: 60px; --ts: 56px; --tg: 12px; --tb-b: 26px;
+  --touch-stick-w: calc(var(--joy-l) + var(--joy-d));
+  --touch-stick-h: calc(var(--joy-b) + var(--joy-d));
+  --touch-btns-w: calc(18px + var(--tj) + var(--tg) + var(--ts)); /* 18px: .touch-btns' own distance from the right edge */
+  --touch-btns-h: calc(var(--tb-b) + 3 * var(--ts) + 2 * var(--tg));
+}
 .unr-ui .touch { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .unr-ui .hud-tl, .unr-ui .hud-tc, .unr-ui .hud-tr { z-index: 2; }
 .unr-ui .hud-tc { z-index: 3; }
 .unr-ui .touch-look { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
 .unr-ui .joy-zone { position: absolute; left: 0; bottom: 0; width: calc(var(--sal) + 230px); height: calc(var(--sab) + 230px); pointer-events: auto; touch-action: none; }
 .unr-ui .joy-base {
-  position: absolute; left: calc(var(--sal) + 26px); bottom: calc(var(--sab) + 30px); width: 128px; height: 128px; border-radius: 50%;
+  position: absolute; left: calc(var(--sal) + var(--joy-l)); bottom: calc(var(--sab) + var(--joy-b)); width: var(--joy-d); height: var(--joy-d); border-radius: 50%;
   background: rgba(11, 18, 30, .42); border: 2px solid rgba(255, 255, 255, .35); box-shadow: var(--panel-shadow);
 }
 .unr-ui .joy-base.is-active { border-color: rgba(159, 208, 255, .9); background: rgba(45, 130, 230, .15); }
@@ -339,9 +362,9 @@ html.unr-cam-look * {
 }
 .unr-ui .touch-btns {
   /* thumb layout: Jump (big) bottom-right with Run above it; Bike, Horse and Emote in one column to its left. Every button is >= 48 px, gaps are >= 12 px,
-     and the column stays right of the joystick (which ends at 154 px) */
-  --tj: 80px; --tr: 60px; --ts: 56px; --tg: 12px;
-  position: absolute; right: calc(var(--sar) + 18px); bottom: calc(var(--sab) + 26px);
+     and the column stays right of the joystick (which ends at 154 px). --tj (Jump), --tr (Run), --ts (the column) and
+     --tg (the gap) are set on .unr-ui above */
+  position: absolute; right: calc(var(--sar) + 18px); bottom: calc(var(--sab) + var(--tb-b));
   width: calc(var(--tj) + var(--tg) + var(--ts)); height: calc(3 * var(--ts) + 2 * var(--tg)); pointer-events: none;
 }
 .unr-ui .touch-btn {
@@ -360,10 +383,10 @@ html.unr-cam-look * {
 .unr-ui .t-bike .touch-btn-label, .unr-ui .t-horse .touch-btn-label, .unr-ui .t-emote .touch-btn-label { font-size: 9.5px; }
 .unr-ui .touch-btn.is-down { transform: scale(.92); background: rgba(45, 130, 230, .75); }
 .unr-ui .touch-btn.is-on { background: rgba(45, 130, 230, .75); border-color: #cfe6ff; }
-@media (max-width: 340px) and (orientation: portrait) { .unr-ui .touch-btns { --tj: 72px; --tr: 52px; --ts: 50px; } }
+@media (max-width: 340px) and (orientation: portrait) { .unr-ui { --tj: 72px; --tr: 52px; --ts: 50px; } }
 @media (max-height: 420px) {
-  .unr-ui .joy-base { width: 108px; height: 108px; bottom: calc(var(--sab) + 18px); } .unr-ui .joy-knob { width: 48px; height: 48px; margin: -24px 0 0 -24px; }
-  .unr-ui .touch-btns { --tj: 72px; --tr: 52px; --ts: 50px; bottom: calc(var(--sab) + 14px); }
+  .unr-ui { --joy-d: 108px; --joy-b: 18px; --tj: 72px; --tr: 52px; --ts: 50px; --tb-b: 14px; }
+  .unr-ui .joy-knob { width: 48px; height: 48px; margin: -24px 0 0 -24px; }
 }
 
 /* ---------- modals ---------- */

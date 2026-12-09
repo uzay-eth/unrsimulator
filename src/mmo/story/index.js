@@ -84,7 +84,8 @@ export function createStory({
       // an earlier hand-in still waiting for its late answer stays watched
       refused: (rq, r) => {
         const code = r?.code;
-        if (code === 'timeout') late.set(rq.id, rq);
+        // (or the server could not record it, twice: still watched, its payment may yet be reported)
+        if (code === 'timeout' || code === 'internal' || code === 'try_again') late.set(rq.id, rq);
         else if (!r?.local && code !== 'offline' && code !== 'year_wait') late.delete(rq.id);
         refused(rq, r);
       },

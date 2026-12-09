@@ -1,10 +1,39 @@
-// In-world quest destination marker (3D golden beacon + floating distance readout that counts down).
+// In-world quest destination marker (3D beacon + floating distance readout that counts down). The quest beacon is the
+// magenta of the quest star on the minimap and the full map (QUEST_MARK in src/ui/mapdraw.js) with a star on top; a
+// player's own map pin is sky-cyan with a diamond, as on the maps.
 // Visible from ground and from a broom in the air, by day and at night.
 // At most 4 draw calls, no external textures, no shadow casting; safe-rect checked so the readout never covers HUD controls.
 import {
-  CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, OctahedronGeometry, RingGeometry, Vector3,
+  BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial,
+  OctahedronGeometry, RingGeometry, Vector3,
 } from 'three';
 import { h } from '../../ui/util.js';
+import { QUEST_MARK } from '../../ui/mapdraw.js';
+
+// Day and night colours of the two beacons: [outer beam, core beam, gem, ground ring]
+const hex = (c) => parseInt(c.slice(1), 16);
+export const BEACON_COLORS = {
+  quest: { day: [hex(QUEST_MARK.fill), 0xffd9ec, 0xff4fa3, hex(QUEST_MARK.fill)], night: [hex(QUEST_MARK.night), 0xffeaf4, 0xff8cc8, hex(QUEST_MARK.night)] },
+  pin: { day: [0x24b8ff, 0xc8f2ff, 0x38c6ff, 0x2ec0ff], night: [0x6ce0ff, 0xe0f8ff, 0x7ee6ff, 0x6ce0ff] },
+};
+
+// The quest gem: the five-point star of the maps, with a little depth so it reads from every side while it turns.
+function starGeometry(r = 1.5, depth = 0.42) {
+  const pos = [];
+  const rim = [];
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.46 : r;
+    rim.push([Math.cos(a) * rr, Math.sin(a) * rr]);
+  }
+  for (let i = 0; i < 10; i++) {
+    const a = rim[i], b = rim[(i + 1) % 10];
+    pos.push(0, 0, depth, a[0], a[1], 0, b[0], b[1], 0); // front
+    pos.push(0, 0, -depth, b[0], b[1], 0, a[0], a[1], 0); // back
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  return g;
+}
 
 // Controls the projected world distance readout must never overlap (desktop and 390x844 phone).
 const AVOID_SELECTORS = [
@@ -14,23 +43,8 @@ const AVOID_SELECTORS = [
 
 const AVOID_SEL = AVOID_SELECTORS.join(',');
 
+// The beam's fade along its height, in white: the material's colour tints it (quest magenta or pin cyan).
 function beamTexture() {
-  if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas');
-  c.width = 4; c.height = 128;
-  const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 128);
-  gr.addColorStop(0.0, 'rgba(255,232,140,0)');
-  gr.addColorStop(0.18, 'rgba(255,220,112,0.55)');
-  gr.addColorStop(0.65, 'rgba(245,190,62,0.78)');
-  gr.addColorStop(0.92, 'rgba(255,235,165,0.95)');
-  gr.addColorStop(1.0, 'rgba(255,235,165,0.15)');
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 4, 128);
-  return new CanvasTexture(c);
-}
-
-function pinBeamTexture() {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
   c.width = 4; c.height = 128;
@@ -60,23 +74,22 @@ export function createWorldMarker(engine, layer, { unifiedYear = false } = {}) {
   group.visible = false;
 
   const tex = beamTexture();
-  let pinTex = null;
   let lastIsPin = false;
   const outerMat = new MeshBasicMaterial({
-    color: 0xf5c654, map: tex, transparent: true, opacity: 0.62,
+    color: BEACON_COLORS.quest.day[0], map: tex, transparent: true, opacity: 0.62,
     depthWrite: false, fog: false, toneMapped: false, side: DoubleSide,
   });
   const coreMat = new MeshBasicMaterial({
-    color: 0xfff5cc, map: tex, transparent: true, opacity: 0.72,
+    color: BEACON_COLORS.quest.day[1], map: tex, transparent: true, opacity: 0.72,
     depthWrite: false, fog: false, toneMapped: false, side: DoubleSide,
   });
   const ringMat = new MeshBasicMaterial({
-    color: 0xf5c654, transparent: true, opacity: 0.85,
+    color: BEACON_COLORS.quest.day[3], transparent: true, opacity: 0.85,
     depthWrite: false, fog: false, toneMapped: false, side: DoubleSide,
   });
   const gemMat = new MeshBasicMaterial({
-    color: 0xffd25a, transparent: true, opacity: 0.96,
-    depthWrite: false, fog: false, toneMapped: false,
+    color: BEACON_COLORS.quest.day[2], transparent: true, opacity: 0.96,
+    depthWrite: false, fog: false, toneMapped: false, side: DoubleSide,
   });
 
   // Tapered skyward beam (wider at top so it reads clearly from a broom in the air as well as from the ground)
@@ -84,7 +97,8 @@ export function createWorldMarker(engine, layer, { unifiedYear = false } = {}) {
   const coreBeam = new Mesh(new CylinderGeometry(0.45, 0.28, 1, 10, 1, true), coreMat);
   const ring = new Mesh(new RingGeometry(2.2, 3.0, 36), ringMat);
   ring.rotation.x = -Math.PI / 2;
-  const gem = new Mesh(new OctahedronGeometry(1.15), gemMat);
+  const starGeo = starGeometry(), pinGeo = new OctahedronGeometry(1.15);
+  const gem = new Mesh(starGeo, gemMat); // one mesh either way: the star for a quest, the diamond for a pin
 
   for (const m of [outerBeam, coreBeam, ring, gem]) {
     m.frustumCulled = false;
@@ -96,13 +110,14 @@ export function createWorldMarker(engine, layer, { unifiedYear = false } = {}) {
   engine.scene?.add(group);
 
   // Projected in-world distance readout (small badge that counts down live as you approach)
-  let pin = null, pinDist = null;
+  let pin = null, pinDist = null, pinIcon = null;
   if (layer && typeof document !== 'undefined') {
     pin = h('div', 'mmo-world-pin');
     pin.hidden = true;
     pin.setAttribute('aria-hidden', 'true');
-    const ic = h('i', 'mmo-world-pin-ic', '◆');
+    const ic = h('i', 'mmo-world-pin-ic', '★');
     pinDist = h('span', 'mmo-world-pin-d');
+    pinIcon = ic;
     pin.append(ic, pinDist);
     layer.append(pin);
   }
@@ -224,28 +239,19 @@ export function createWorldMarker(engine, layer, { unifiedYear = false } = {}) {
     lastDist = dist;
     const night = typeof engine.ctx?.nightFactor === 'function' ? (engine.ctx.nightFactor() || 0) : 0;
 
-    // Day & night contrast adaptation: original warm gold gradient for quests, pure white tinted sky-cyan for custom map pins
+    // The quest beacon is magenta with the star, a player's own map pin sky-cyan with the diamond; both a step
+    // brighter at night
     const isPin = !!target.isPin;
     if (isPin !== lastIsPin) {
       lastIsPin = isPin;
-      if (isPin && !pinTex) pinTex = pinBeamTexture();
-      const map = isPin ? pinTex : tex;
-      outerMat.map = map;
-      coreMat.map = map;
-      outerMat.needsUpdate = true;
-      coreMat.needsUpdate = true;
+      gem.geometry = isPin ? pinGeo : starGeo;
+      if (pinIcon) pinIcon.textContent = isPin ? '◆' : '★';
     }
-    if (isPin) {
-      outerMat.color.setHex(night > 0.45 ? 0x6ce0ff : 0x24b8ff);
-      coreMat.color.setHex(night > 0.45 ? 0xe0f8ff : 0xc8f2ff);
-      gemMat.color.setHex(night > 0.45 ? 0x7ee6ff : 0x38c6ff);
-      ringMat.color.setHex(night > 0.45 ? 0x6ce0ff : 0x2ec0ff);
-    } else {
-      outerMat.color.setHex(night > 0.45 ? 0xffe07a : 0xebb226);
-      coreMat.color.setHex(night > 0.45 ? 0xfffbe0 : 0xfff4c2);
-      gemMat.color.setHex(night > 0.45 ? 0xffe68a : 0xf4bd34);
-      ringMat.color.setHex(night > 0.45 ? 0xffe07a : 0xf2b92e);
-    }
+    const col = (isPin ? BEACON_COLORS.pin : BEACON_COLORS.quest)[night > 0.45 ? 'night' : 'day'];
+    outerMat.color.setHex(col[0]);
+    coreMat.color.setHex(col[1]);
+    gemMat.color.setHex(col[2]);
+    ringMat.color.setHex(col[3]);
 
     const nearFade = Math.max(0.28, Math.min(1, (dist - 4) / 16));
     outerMat.opacity = (0.52 + night * 0.22) * nearFade;
@@ -288,8 +294,8 @@ export function createWorldMarker(engine, layer, { unifiedYear = false } = {}) {
       m.geometry.dispose();
       m.material.dispose();
     }
+    starGeo.dispose(); pinGeo.dispose();
     tex?.dispose();
-    pinTex?.dispose();
     pin?.remove();
   }
 

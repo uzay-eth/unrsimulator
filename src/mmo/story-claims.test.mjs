@@ -2,7 +2,7 @@
 // and a paid collect's finds leave the bag on the server with the payment (server/year takeFinds), not from the page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createServerClaims, CLAIM_TIMEOUT_MS } from './story/claim.js';
+import { createServerClaims, CLAIM_TIMEOUT_MS, HAND_TIMEOUT_MS, HAND_RETRY_MS } from './story/claim.js';
 import { clearReady, markReady, runHandIn, claimThenHandIn, reopenObjective, settleHandIn } from './story/turnin.js';
 import { readFileSync } from 'node:fs';
 import { yearAuthoritative, mustDeclareFirst } from './quests.js';
@@ -15,6 +15,7 @@ function fakeNet({ online = true } = {}) {
   return {
     sent,
     online,
+    auth: { account: null }, // where the game's net keeps the signed-in account (src/net/net.test.mjs holds createNet to it)
     on(ev, cb) { if (!h.has(ev)) h.set(ev, new Set()); h.get(ev).add(cb); return () => h.get(ev)?.delete(cb); },
     emit(ev, m) { for (const cb of [...(h.get(ev) || [])]) cb(m); },
     sendExt(obj) { if (!this.online) return false; sent.push(obj); return true; },
@@ -103,7 +104,8 @@ test('no answer in time is "timeout"; nothing sent is "offline"; dispose answers
   const net = fakeNet();
   const c = createServerClaims({ net, academics: fakeAcademics(), setTimer: timers.set, clearTimer: timers.clear });
   const p = c.handIn('planetarium');
-  assert.equal(timers.list[0].ms, CLAIM_TIMEOUT_MS);
+  assert.equal(timers.list[0].ms, HAND_TIMEOUT_MS, 'a hand-in waits its own, shorter time');
+  assert.ok(HAND_TIMEOUT_MS < CLAIM_TIMEOUT_MS);
   timers.fireAll();
   assert.equal((await p).code, 'timeout');
   net.online = false;
@@ -323,13 +325,13 @@ test('a hand-in asked again while offline keeps watching the earlier one; one ac
 
 test('the quest line: late answers go to the story; a replaced page writes no quest save; the story-off note ends on a new connection', () => {
   const src = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
-  assert.match(src, /createServerClaims\(\{ net: engine\.net, academics: \(\) => api\.academics, onLatePaid: \(id\) => story\?\.latePaid\?\.\(id\), onLateRefused: \(id, r\) => story\?\.lateRefused\?\.\(id, r\) \}\)/);
+  assert.match(src, /createServerClaims\(\{ net: engine\.net, academics: \(\) => api\.academics, onLatePaid: \(id\) => story\?\.latePaid\?\.\(id\), onLateRefused: \(id, r\) => story\?\.lateRefused\?\.\(id, r\), onRetry: [^}]*\}\)/);
   assert.match(src, /function storeQ\(\) \{ if \(engine\.halted\) return false;/);
   assert.match(src, /if \(r\.ahead && !engine\.halted\) saveState\(qstate\);/);
   assert.match(src, /if \(STORY\) engine\.net\?\.on\?\.\('state', \(s\) => \{ if \(s === 'online'\) serverStoryOff = false; \}\);/);
   const story = readFileSync(new URL('./story/index.js', import.meta.url), 'utf8');
   // review round 35: a refusal the page made itself (nothing sent) keeps an earlier hand-in's late watch
-  assert.match(story, /if \(code === 'timeout'\) late\.set\(rq\.id, rq\);\s*else if \(!r\?\.local && code !== 'offline' && code !== 'year_wait'\) late\.delete\(rq\.id\);\s*refused\(rq, r\);/);
+  assert.match(story, /if \(code === 'timeout' \|\| code === 'internal' \|\| code === 'try_again'\) late\.set\(rq\.id, rq\);\s*else if \(!r\?\.local && code !== 'offline' && code !== 'year_wait'\) late\.delete\(rq\.id\);\s*refused\(rq, r\);/);
   assert.match(story, /function lateRefused\(id, r\) \{\s*const q = late\.get\(id\);\s*if \(!q\) return false;\s*late\.delete\(id\);\s*refused\(q, r\);/);
   assert.match(story, /function latePaid\(id\) \{\s*const q = late\.get\(id\);\s*if \(!q\) return false;\s*late\.delete\(id\);\s*handIn\(q, \{ ok: true \}\);/);
 });
@@ -365,4 +367,226 @@ test('a refused arrival does not settle a lost quest claim of the same id', asyn
   net.sent.length = 0;
   connect();
   assert.deepEqual(claims(), ['keck'], 'still unanswered: sent again');
+});
+
+// ---------- a hand-in the server could not record: one quick retry by itself, then the answer at once ----------
+
+test('internal (no quest id): the hand-in is sent once more after HAND_RETRY_MS; the payment of the second try settles it', async () => {
+  const timers = fakeTimers();
+  const net = fakeNet();
+  const retries = [];
+  const c = createServerClaims({ net, academics: fakeAcademics(), setTimer: timers.set, clearTimer: timers.clear, onRetry: (id, code) => retries.push([id, code]) });
+  const p = c.handIn('keck');
+  let done = null; p.then((r) => { done = r; });
+  net.emit('message', { t: 'year_err', code: 'internal' });
+  await tick();
+  assert.equal(done, null, 'not answered yet: the retry is on its way');
+  assert.deepEqual(retries, [['keck', 'internal']]);
+  assert.equal(net.sent.length, 1, 'nothing sent before the retry time');
+  const retry = timers.list.find((e) => e.ms === HAND_RETRY_MS);
+  assert.ok(retry, 'the retry is HAND_RETRY_MS away');
+  timers.clear(retry); retry.fn();
+  assert.deepEqual(net.sent, [{ t: 'year_quest', id: 'keck', handIn: true }, { t: 'year_quest', id: 'keck', handIn: true }], 'the same frame, once more');
+  assert.equal(timers.list.filter((e) => e.ms === HAND_TIMEOUT_MS).length, 1, 'one wait, started afresh');
+  net.emit('message', { t: 'year_reward', kind: 'quest', id: 'keck' });
+  assert.deepEqual(await p, { ok: true });
+  assert.equal(timers.list.length, 0, 'no timer left');
+});
+
+test('internal twice: the answer is "internal" at once (no 8 s wait), the id stays watched, and a talk straight after asks again', async () => {
+  const timers = fakeTimers();
+  const net = fakeNet();
+  const latePaid = [];
+  const c = createServerClaims({ net, academics: fakeAcademics(), setTimer: timers.set, clearTimer: timers.clear, onLatePaid: (id) => latePaid.push(id) });
+  const p = c.handIn('keck');
+  net.emit('message', { t: 'year_err', code: 'internal' });
+  net.emit('message', { t: 'year_err', code: 'internal' }); // an echo before the retry is sent changes nothing
+  assert.equal(c.pending('keck'), true);
+  const retry = timers.list.find((e) => e.ms === HAND_RETRY_MS); timers.clear(retry); retry.fn();
+  net.emit('message', { t: 'year_err', code: 'internal' });
+  const r = await p;
+  assert.equal(r.ok, false); assert.equal(r.code, 'internal');
+  assert.equal(timers.list.length, 0, 'answered without waiting for any timer');
+  assert.equal(net.sent.length, 2, 'two tries, not three');
+  // the player talks to the giver again at once: a new request goes out (no cool-down)
+  const p2 = c.handIn('keck');
+  assert.equal(net.sent.length, 3);
+  net.emit('message', { t: 'year_quest_done', id: 'keck' }); // the server had it after all: paid once, said so
+  assert.deepEqual(await p2, { ok: true });
+  assert.deepEqual(latePaid, [], 'settled by the request itself, not twice');
+});
+
+test('internal twice, then the server\'s word that it paid arrives late: onLatePaid says so once', async () => {
+  const timers = fakeTimers();
+  const net = fakeNet();
+  const latePaid = [];
+  const c = createServerClaims({ net, academics: fakeAcademics(), setTimer: timers.set, clearTimer: timers.clear, onLatePaid: (id) => latePaid.push(id) });
+  const p = c.handIn('library');
+  net.emit('message', { t: 'year_err', code: 'internal' });
+  const retry = timers.list.find((e) => e.ms === HAND_RETRY_MS); timers.clear(retry); retry.fn();
+  net.emit('message', { t: 'year_err', code: 'internal' });
+  assert.equal((await p).code, 'internal');
+  net.emit('message', { t: 'year_reward', kind: 'quest', id: 'library' });
+  net.emit('message', { t: 'year_reward', kind: 'quest', id: 'library' });
+  assert.deepEqual(latePaid, ['library']);
+});
+
+test('try_again (a collect whose finds could not be taken) gets the same one retry; other refusals never do; an arrival is left alone', async () => {
+  const timers = fakeTimers();
+  const net = fakeNet();
+  const c = createServerClaims({ net, academics: fakeAcademics(), setTimer: timers.set, clearTimer: timers.clear });
+  const p = c.handIn('cones');
+  net.emit('message', { t: 'year_err', code: 'try_again', id: 'cones' });
+  assert.equal(c.pending('cones'), true);
+  const retry = timers.list.find((e) => e.ms === HAND_RETRY_MS); timers.clear(retry); retry.fn();
+  net.emit('message', { t: 'year_err', code: 'try_again', id: 'cones' });
+  assert.equal((await p).code, 'try_again');
+  // a refusal that means something is answered at once, with no retry
+  const q = c.handIn('keck');
+  const before = net.sent.length;
+  net.emit('message', { t: 'year_err', code: 'not_near_giver', id: 'keck' });
+  assert.equal((await q).code, 'not_near_giver');
+  assert.equal(net.sent.length, before);
+  assert.equal(timers.list.length, 0);
+  // an arrival waiting when an id-less internal comes keeps waiting (the page checks an arrival again by itself)
+  const a = c.arrive('stadium');
+  net.emit('message', { t: 'year_err', code: 'internal' });
+  assert.equal(c.pending('stadium'), true);
+  assert.equal(timers.list.some((e) => e.ms === HAND_RETRY_MS), false);
+  net.emit('message', { t: 'year_arrive_ok', id: 'stadium', done: false });
+  assert.equal((await a).ok, true);
+});
+
+test('the retry cannot be sent (the page went offline meanwhile): "offline", still watched; dispose clears a pending retry', async () => {
+  const timers = fakeTimers();
+  const net = fakeNet();
+  const latePaid = [];
+  const c = createServerClaims({ net, academics: fakeAcademics(), setTimer: timers.set, clearTimer: timers.clear, onLatePaid: (id) => latePaid.push(id) });
+  const p = c.handIn('keck');
+  net.emit('message', { t: 'year_err', code: 'internal' });
+  net.online = false;
+  const retry = timers.list.find((e) => e.ms === HAND_RETRY_MS); timers.clear(retry); retry.fn();
+  assert.equal((await p).code, 'offline');
+  assert.equal(timers.list.length, 0);
+  net.online = true;
+  net.emit('message', { t: 'year_reward', kind: 'quest', id: 'keck' });
+  assert.deepEqual(latePaid, ['keck']);
+  const q = c.handIn('library');
+  net.emit('message', { t: 'year_err', code: 'internal' });
+  assert.ok(timers.list.some((e) => e.ms === HAND_RETRY_MS));
+  c.dispose();
+  assert.equal((await q).code, 'offline');
+  assert.equal(timers.list.length, 0, 'the retry timer is gone with the request');
+});
+
+test('the second try belongs to the account that made the first: after a sign-out or another sign-in nothing is sent again', async () => {
+  // told: the net says so ('auth', as src/net/link.js does after it changed auth.account); untold: only the account changed
+  for (const told of [true, false]) for (const [before, after] of [[{ pid: 'p1' }, null], [null, { pid: 'p2' }], [{ pid: 'p1' }, { pid: 'p2' }]]) {
+    const timers = fakeTimers();
+    const net = fakeNet();
+    net.auth.account = before;
+    const latePaid = [];
+    const c = createServerClaims({ net, academics: fakeAcademics(), setTimer: timers.set, clearTimer: timers.clear, onLatePaid: (id) => latePaid.push(id) });
+    const p = c.handIn('keck');
+    net.emit('message', { t: 'year_err', code: 'internal' });
+    net.auth.account = after;
+    if (told) {
+      net.emit('auth', { t: 'auth', state: after ? 'signed_in' : 'signed_out' });
+      assert.equal(c.pending('keck'), false, 'answered the moment the account changes');
+      assert.equal(timers.list.length, 0, 'and its timers are gone');
+    } else {
+      const retry = timers.list.find((e) => e.ms === HAND_RETRY_MS); timers.clear(retry); retry.fn();
+    }
+    assert.equal(net.sent.length, 1, 'only the first send');
+    assert.equal((await p).code, 'offline');
+    assert.equal(timers.list.length, 0);
+    net.emit('message', { t: 'year_reward', kind: 'quest', id: 'keck' });
+    assert.deepEqual(latePaid, [], 'and a payment to the new account is not the old one\'s late answer');
+  }
+  // the same account (and a guest who stays a guest): the second try goes out, also after an 'auth' that changes nothing
+  for (const acct of [{ pid: 'p1' }, null]) {
+    const timers = fakeTimers();
+    const net = fakeNet();
+    net.auth.account = acct;
+    const c = createServerClaims({ net, academics: fakeAcademics(), setTimer: timers.set, clearTimer: timers.clear });
+    const p = c.handIn('keck');
+    net.emit('message', { t: 'year_err', code: 'internal' });
+    net.auth.account = acct ? { ...acct } : null;
+    net.emit('auth', { t: 'auth', state: acct ? 'signed_in' : 'signed_out' });
+    const retry = timers.list.find((e) => e.ms === HAND_RETRY_MS); timers.clear(retry); retry.fn();
+    assert.equal(net.sent.length, 2);
+    net.emit('message', { t: 'year_reward', kind: 'quest', id: 'keck' });
+    assert.equal((await p).ok, true);
+  }
+});
+
+test('what the server says to the next account is not the last one\'s answer: open requests end, watches are dropped', async () => {
+  // a hand-in and an arrival still waiting when the account changes; the new account's frames carry the same quest ids
+  for (const told of [true, false]) {
+    const timers = fakeTimers();
+    const net = fakeNet();
+    net.auth.account = { pid: 'p1' };
+    const acad = fakeAcademics();
+    const latePaid = [], lateRefused = [];
+    const c = createServerClaims({ net, academics: acad, setTimer: timers.set, clearTimer: timers.clear, onLatePaid: (id) => latePaid.push(id), onLateRefused: (id) => lateRefused.push(id) });
+    const late = c.handIn('library');
+    timers.fireAll(); // no answer in time: watched
+    assert.equal((await late).code, 'timeout');
+    const hand = c.handIn('keck');
+    const arrive = c.arrive('first-meal');
+    net.auth.account = { pid: 'p2' };
+    if (told) net.emit('auth', { t: 'auth', state: 'signed_in' });
+    net.emit('message', { t: 'year_reward', kind: 'quest', id: 'keck' });
+    net.emit('message', { t: 'year_arrive_ok', id: 'first-meal', done: true });
+    net.emit('message', { t: 'year_quest_done', id: 'library' });
+    net.emit('message', { t: 'year_err', code: 'not_at_place', id: 'library' });
+    acad.change({ serverAuthoritative: true, questsDone: ['keck', 'library'] });
+    assert.deepEqual(await hand, { ok: false, code: 'offline' });
+    assert.deepEqual(await arrive, { ok: false, code: 'offline' });
+    assert.deepEqual(latePaid, []);
+    assert.deepEqual(lateRefused, []);
+    assert.equal(timers.list.length, 0);
+    assert.equal(net.sent.length, 3);
+  }
+  // the new account's own request, made after the change, is answered as usual
+  const net = fakeNet();
+  net.auth.account = { pid: 'p1' };
+  const c = createServerClaims({ net, academics: fakeAcademics() });
+  const old = c.handIn('keck');
+  net.auth.account = { pid: 'p2' };
+  const mine = c.handIn('keck');
+  assert.notEqual(mine, old, 'not the old account\'s request');
+  assert.equal((await old).code, 'offline');
+  assert.equal(net.sent.length, 2);
+  net.emit('message', { t: 'year_reward', kind: 'quest', id: 'keck' });
+  assert.deepEqual(await mine, { ok: true });
+});
+
+test('a "could not record" late in the wait: the first wait ends there, the second try is sent and gets a whole wait of its own', async () => {
+  const timers = fakeTimers();
+  const net = fakeNet();
+  const retried = [];
+  const c = createServerClaims({ net, academics: fakeAcademics(), setTimer: timers.set, clearTimer: timers.clear, onRetry: (id) => retried.push(id) });
+  const p = c.handIn('keck');
+  assert.deepEqual(timers.list.map((e) => e.ms), [HAND_TIMEOUT_MS]);
+  net.emit('message', { t: 'year_err', code: 'internal' });
+  assert.deepEqual(timers.list.map((e) => e.ms), [HAND_RETRY_MS], 'only the second try is timed now: the first wait cannot run out before it');
+  assert.deepEqual(retried, ['keck']);
+  timers.fireAll();
+  assert.equal(net.sent.length, 2);
+  assert.deepEqual(timers.list.map((e) => e.ms), [HAND_TIMEOUT_MS]);
+  assert.equal(c.pending('keck'), true);
+  net.emit('message', { t: 'year_reward', kind: 'quest', id: 'keck' });
+  assert.deepEqual(await p, { ok: true });
+  assert.equal(timers.list.length, 0);
+});
+
+test('the page: a slow hand-in says so, a retry says so, and "could not record" is its own message; the story keeps watching', () => {
+  const src = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
+  assert.match(src, /const slow = setTimeout\(\(\) => toast\(`Handing in to \$\{who\}…`\), HAND_NOTE_MS\)/);
+  assert.match(src, /clearTimeout\(slow\)/);
+  assert.match(src, /onRetry: \(\) => toast\('The campus server is busy\. Trying once more…'\)/);
+  assert.match(src, /code === 'internal' \|\| code === 'try_again'\) \{ toast\(`\$\{q\.title\}: the campus server could not record that just now\. Nothing is lost\. Talk to \$\{who\} again\.`\)/);
+  const story = readFileSync(new URL('./story/index.js', import.meta.url), 'utf8');
+  assert.match(story, /code === 'timeout' \|\| code === 'internal' \|\| code === 'try_again'\) late\.set\(rq\.id, rq\)/);
 });
