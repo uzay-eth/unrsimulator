@@ -53,6 +53,11 @@
   color: #dff4ff;
   font-variant-numeric: tabular-nums;
 }
+/* owner perk: an infinity sign in place of "5/5", no wider than the count and no taller than the row's line */
+.unr-ui .snow-carry-row.is-infinite .snow-carry-num {
+  font-size: 13px;
+  line-height: 11px;
+}
 
 .unr-ui .snow-pile-hint {
   pointer-events: none;

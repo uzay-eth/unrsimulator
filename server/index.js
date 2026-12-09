@@ -37,6 +37,8 @@ let econ = null; // server/econ: inventory, Silver, chests, books, passes, study
 if (/^(1|true|yes|on)$/i.test(String(process.env.YEAR_ENABLED || '').trim())) {
   // attachYear, attachEcon, then chat's start-up reconcile, with no await between them (server/econ/boot.js).
   ({ year, econ } = (await import('./econ/boot.js')).bootYearEcon(srv.hub, cfg.env));
+  // owner snow perks (server/snow/perk-store.js): snow_perks is created in year.sqlite now, with no await before it
+  try { snow?.initPerks?.(); } catch (e) { console.error(`snow: ${e.message}`); }
 }
 
 let broom = null; // server/broom: the Broom Master (woods, +0..+9), off unless BROOM_UPGRADES=1 (needs YEAR_ENABLED=1 and ECON_ENABLED=1; client: VITE_BROOM_UPGRADES=1)

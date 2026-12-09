@@ -67,6 +67,9 @@ export function createSnowSystem(engine, api) {
   const THREE = ctx.THREE;
   const tally = createSessionTally();
   const carry = createCarryTracker(SNOW_CLIENT_CONSTS.maxCarry);
+  // The server's owner perk (snow_cfg / snow_carry `inf`): the carry never runs down. Only the server sets it; it is
+  // never stored and has no setter, and it ends with the connection.
+  let infiniteSnow = false;
   const pileStore = createPileStore(SNOW_PILES, SNOW_CLIENT_CONSTS.pileRegrowS);
   const poseCtrl = createSnowPoseController(ctx);
   const vfx = createSnowVFX(ctx);
@@ -742,7 +745,9 @@ export function createSnowSystem(engine, api) {
       // a fresh snow_cfg is a new connection: whatever duel the old one had on the server is gone
       if (duelCtrl?.handle?.active && duelCtrl.server) { duelCtrl.endedByServer = true; duelCtrl.handle.abort('left'); }
       endSoloDuelWithConnection(true);
+      infiniteSnow = cfg.inf === true;
       if (Number.isInteger(cfg.carry)) setLocalCarry(cfg.carry, true);
+      else if (infiniteSnow) setLocalCarry(carry.max, true);
       if (Array.isArray(cfg.piles)) {
         // Reset omitted piles to full stock before applying server's currently depleted entries
         for (const pl of pileStore.list) {
@@ -767,6 +772,8 @@ export function createSnowSystem(engine, api) {
     },
     onCarrySync(n, meta = null) {
       const prev = carry.count;
+      const prevInf = infiniteSnow;
+      if (typeof meta?.inf === 'boolean') infiniteSnow = meta.inf;
       // Apply confirmed pile stock FIRST so any emitted gather event or next-scoop check sees fresh stock!
       if (meta?.pid && Number.isInteger(meta.stock)) {
         pileStore.setStock(meta.pid, meta.stock);
@@ -818,7 +825,7 @@ export function createSnowSystem(engine, api) {
           poseCtrl.endScoopHold(engine.avatar?.object);
         }
         notifyUI();
-      } else if (n !== prev) {
+      } else if (n !== prev || infiniteSnow !== prevInf) {
         notifyUI();
       }
     },
@@ -832,6 +839,7 @@ export function createSnowSystem(engine, api) {
     // now: not at the next drawn frame, which in a hidden tab may be minutes away (by then the socket is back and
     // nothing would ever end it).
     onOffline() {
+      if (infiniteSnow) { infiniteSnow = false; notifyUI(); }
       dropPendingHits();
       if (duelCtrl?.handle?.active && duelCtrl.server) { duelCtrl.endedByServer = true; duelCtrl.handle.abort('left'); }
       endSoloDuelWithConnection();
@@ -992,6 +1000,7 @@ export function createSnowSystem(engine, api) {
   // ---- Gathering (Scoop & Pack at a snow pile) ----
 
   function canGatherNow() {
+    if (infiniteSnow) return false; // the owner perk: nothing to scoop
     if (!seasonActive || !optIn || !engine.playing || disposed) return false;
     const p = engine.player;
     if (!p || p.mode !== 'walk') return false;
@@ -1259,7 +1268,7 @@ export function createSnowSystem(engine, api) {
         pendingThrow = null;
         if (!pt || !seasonActive || !optIn || !carry.canThrow()) return;
         const prevCarry = carry.count;
-        if (!carry.spend()) return;
+        if (!infiniteSnow && !carry.spend()) return;
         if (throw2 && carry.count === 0 && desktopArmed) {
           desktopArmed = false;
           throw2UI?.hideReticle?.();
@@ -2676,6 +2685,7 @@ export function createSnowSystem(engine, api) {
       optIn,
       carry: carry.count,
       maxCarry: carry.max,
+      infinite: infiniteSnow,
       gathering,
       gatherProgress: gathering ? Math.min(1, gatherElapsed / SNOW_CLIENT_CONSTS.gatherDurationS) : 0,
       nearPile,
@@ -2710,6 +2720,7 @@ export function createSnowSystem(engine, api) {
     setOptIn,
     get maxCarry() { return carry.max; },
     get carryCount() { return carry.count; },
+    get infiniteSnow() { return infiniteSnow; },
     getCarryCount,
     canDuel,
     startDuel,

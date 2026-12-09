@@ -22,6 +22,7 @@ import {
   round1,
 } from './protocol.js';
 import { GOLEM_PILE_STOCK_RADIUS } from '../../shared/golem.js';
+import { SnowPerkSchemaError, openSnowPerkStore, validPerkPid } from './perk-store.js';
 
 const WS_OPEN = 1;
 // A target's positions are kept for the 400 ms a hit is matched against, and that much again before the earliest
@@ -31,6 +32,9 @@ const POS_HIST_MAX = Math.ceil(POS_KEEP_MS * TICK_HZ / 1000) + 2;
 const MAX_PENDING_BOT_THROWS = 32;
 const MAX_PENDING_BOT_IMPACTS = 32;
 const RELAY_SKIP_BYTES = 256 * 1024; // match hub snapSkipBytes so cosmetic snow relays never starve or kill slow readers
+// Owner snow perks (docs/designs/owner-snow-perk.md): how often the server reads snow_perks for grants and revokes
+// made by the admin tool while it runs.
+export const PERK_POLL_MS = 2000;
 
 export function isSnowEnabled(env = process.env) {
   return bool(env?.SNOW_ENABLED, false);
@@ -292,6 +296,8 @@ export function attachSnow(hub, env = process.env, opts = {}) {
       gatherBucket: new Bucket(SNOW_LIMITS.gatherRate, SNOW_LIMITS.gatherBurst, t),
       knownPiles: new Map(), // pileId -> last stock synced to this client
       posHist: [],
+      infiniteSnow: false, // owner perk (snow_perks): the carry stays full; only a signed-in account's connection
+      perkPid: null,       // the account pid the perk was last judged for (a change is a sign-in or a sign-out)
     };
     if (conn.ready && conn.pos) pushPosSample(st.posHist, conn.pos.x, conn.pos.y, conn.pos.z, t);
     connStates.set(conn.id, st);
@@ -357,8 +363,131 @@ export function attachSnow(hub, env = process.env, opts = {}) {
 
   function sendCarry(conn, n, extra = null) {
     if (!conn || conn.closing || conn.closed || conn.ws?.readyState !== WS_OPEN) return false;
-    const msg = extra ? { t: 'snow_carry', n, ...extra } : { t: 'snow_carry', n };
+    let msg = extra ? { t: 'snow_carry', n, ...extra } : { t: 'snow_carry', n };
+    // a perk holder's frames say so (`inf`); everyone else's are exactly as before
+    if (!(extra && 'inf' in extra)) {
+      const st = connStates.get(conn.id);
+      if (st && st.conn === conn && st.infiniteSnow === true) msg = { ...msg, inf: true };
+    }
     return hub.send(conn, msg);
+  }
+
+  // ---- Owner snow perks (snow_perks in year.sqlite; docs/designs/owner-snow-perk.md) ----
+  // Only a real signed-in connection (hub.conns, an account pid) can hold one: never a guest, never a simulated player.
+  // The perk changes the carry only: every throw, hit, duel and Golem gate stays exactly as it is.
+  const perkPollMs = Number.isFinite(opts.perkPollMs) && opts.perkPollMs > 0 ? opts.perkPollMs : PERK_POLL_MS;
+  const log = (ev, data) => { try { hub.log?.(ev, data); } catch { /* a log line never fails anything */ } };
+  let perkStore = null;
+  let perkStoreYear = null; // the year store perkStore was opened on
+  let perkRefused = false;  // something else is stored under snow_* names: perks stay off, snow works as ever
+  let perkPids = new Set(); // account pids holding infinite_snow (refreshed every perkPollMs)
+  let perkPolledAt = -Infinity;
+  let chatBound = null;
+  let unChat = null;
+
+  function ensurePerkStore() {
+    if (closed) return null;
+    if (opts.perkStore) return opts.perkStore;
+    const ys = opts.yearStore || hub.year?.store;
+    if (!ys?.db || typeof ys.tx !== 'function') return null;
+    if (perkStore && perkStoreYear === ys) return perkStore;
+    if (perkRefused) return null;
+    try {
+      perkStore = openSnowPerkStore({ yearStore: ys, now });
+      perkStoreYear = ys;
+      perkPolledAt = -Infinity; // read the rows at once
+    } catch (e) {
+      perkStore = null;
+      if (e instanceof SnowPerkSchemaError) { perkRefused = true; log('snow_perk_off', { why: 'schema', err: String(e.message).slice(0, 200) }); }
+      else log('snow_perk_err', { where: 'open', err: String(e?.message || e).slice(0, 160) });
+    }
+    return perkStore;
+  }
+
+  // Re-read the granted pids (a read that fails keeps the last list: a busy database never flips a perk).
+  function refreshPerks(t) {
+    const ps = ensurePerkStore();
+    perkPolledAt = t;
+    if (!ps) { perkPids = new Set(); return false; }
+    try { perkPids = ps.allInfinitePids(); return true; } catch (e) { log('snow_perk_err', { where: 'poll', err: String(e?.message || e).slice(0, 160) }); return false; }
+  }
+
+  // The account pid of a live, real connection, or null (a guest, a closing socket, a simulated player).
+  function accountPid(conn) {
+    if (!conn || conn.closing || conn.closed || hub.conns.get(conn.id) !== conn) return null;
+    const pid = conn.account?.pid;
+    return validPerkPid(pid) ? pid : null;
+  }
+
+  // Bring one connection's perk in line with its account and the granted list, telling the client of any change.
+  //   grant (off -> on): the carry is full (when snowball fights are on) and the client is told `inf: true`
+  //   revoke, same account still signed in: the carry stays what it was (at most full) and now runs down
+  //   sign-out, or another account without the perk: the carry is emptied (a guest never keeps an owner's snowballs)
+  function syncPerk(st) {
+    const c = st.conn;
+    const pid = accountPid(c);
+    const prevPid = st.perkPid;
+    st.perkPid = pid;
+    if (pid !== null && pid !== prevPid) {
+      const ps = ensurePerkStore();
+      if (ps) {
+        try { if (ps.hasPerk(pid)) perkPids.add(pid); else perkPids.delete(pid); } catch (e) { log('snow_perk_err', { where: 'sync', err: String(e?.message || e).slice(0, 160) }); }
+      }
+    }
+    const want = pid !== null && perkPids.has(pid);
+    if (want === st.infiniteSnow) return;
+    if (want) {
+      st.infiniteSnow = true;
+      if (st.optIn) { st.snowballs = SNOW_LIMITS.maxCarry; st.gather = null; }
+      sendCarry(c, st.snowballs);
+      tellDuelCarry(c.id, st.snowballs);
+      return;
+    }
+    st.infiniteSnow = false;
+    if (pid !== null && pid === prevPid) {
+      st.snowballs = Math.max(0, Math.min(st.snowballs, SNOW_LIMITS.maxCarry));
+      sendCarry(c, st.snowballs, { inf: false });
+      return;
+    }
+    st.snowballs = 0;
+    st.gather = null;
+    sendCarry(c, 0, { inf: false });
+    tellDuelCarry(c.id, 0);
+  }
+
+  function onChatEvent(ev, data) {
+    if (closed || (ev !== 'auth' && ev !== 'sign_out')) return;
+    const c = data?.conn;
+    const st = c ? connStates.get(c.id) : null;
+    if (!st || st.conn !== c) return;
+    if (ev === 'auth') {
+      // a sign-in is judged on the row now, not on the last poll
+      const pid = accountPid(c);
+      const ps = pid ? ensurePerkStore() : null;
+      if (ps) {
+        try { if (ps.hasPerk(pid)) perkPids.add(pid); else perkPids.delete(pid); } catch (e) { log('snow_perk_err', { where: 'auth', err: String(e?.message || e).slice(0, 160) }); }
+      }
+    }
+    syncPerk(st);
+  }
+
+  function bindChat() {
+    const ch = hub.chat;
+    if (closed || !ch || typeof ch.onEvent !== 'function' || chatBound === ch) return;
+    try { unChat?.(); } catch { /* ignore */ }
+    unChat = null;
+    try { unChat = ch.onEvent(onChatEvent); chatBound = ch; } catch (e) { log('snow_perk_err', { where: 'chat', err: String(e?.message || e).slice(0, 160) }); }
+  }
+
+  // server/index.js calls this right after bootYearEcon: the table exists from the start, and any connection that
+  // joined before YEAR was there is brought in line.
+  function initPerks() {
+    if (closed) return false;
+    bindChat();
+    const ok = !!ensurePerkStore();
+    refreshPerks(now());
+    for (const st of connStates.values()) syncPerk(st);
+    return ok;
   }
 
   // Authoritative per-recipient visibility check (anti-oracle guard for EVERY disclosed participant)
@@ -525,6 +654,10 @@ export function attachSnow(hub, env = process.env, opts = {}) {
     st.optInEpoch = ++optEpoch;
     stats.optsChanged++;
     hub.send(conn, { t: 'snow_opt', id: conn.id, on: true, seq: st.lastOptSeq });
+    if (st.infiniteSnow) {
+      st.snowballs = SNOW_LIMITS.maxCarry;
+      sendCarry(conn, st.snowballs);
+    }
   }
 
   // Unified gather validation & relay path shared by both real players and simulated ambient players.
@@ -861,7 +994,7 @@ export function attachSnow(hub, env = process.env, opts = {}) {
         st.optInEpoch = ++optEpoch;
         st.duelOptIn = true;
       }
-      st.snowballs = grant;
+      st.snowballs = st.infiniteSnow ? SNOW_LIMITS.maxCarry : grant; // an owner perk keeps its full carry
       st.gather = null;
       // (a duel does not join anyone in to the free fight: the opponent targets them by the duel itself, other
       // simulated players leave duelists alone, and afterwards only a ball they threw makes them fair game)
@@ -882,7 +1015,7 @@ export function attachSnow(hub, env = process.env, opts = {}) {
     if (hub.conns.has(idA)) sendCarry(entA, stA.snowballs);
     if (hub.conns.has(idB)) sendCarry(entB, stB.snowballs);
     const invId = typeof inv === 'string' && inv.length > 0 && inv.length <= 32 ? inv : null;
-    for (const id of [idA, idB]) sendDuelFrame(d, id, { ev: 'start', id: d.id, firstTo: targetHits, ms: durMs, go, n: grant, ...(invId ? { inv: invId } : {}) });
+    for (const id of [idA, idB]) sendDuelFrame(d, id, { ev: 'start', id: d.id, firstTo: targetHits, ms: durMs, go, n: id === idA ? stA.snowballs : stB.snowballs, ...(invId ? { inv: invId } : {}) });
     tellDuelCarry(idA, stA.snowballs);
     tellDuelCarry(idB, stB.snowballs);
     return true;
@@ -901,7 +1034,7 @@ export function attachSnow(hub, env = process.env, opts = {}) {
       st.lastSoloAt = t;
       st.soloUntil = t + SNOW_LIMITS.soloDuelMs;
       st.gather = null;
-      st.snowballs = Math.max(st.snowballs, SNOW_LIMITS.duelStartSnowballs);
+      st.snowballs = st.infiniteSnow ? SNOW_LIMITS.maxCarry : Math.max(st.snowballs, SNOW_LIMITS.duelStartSnowballs);
       sendCarry(conn, st.snowballs, { duel: true });
       return;
     }
@@ -987,7 +1120,7 @@ export function attachSnow(hub, env = process.env, opts = {}) {
     }
 
     st.gather = null;
-    st.snowballs = Math.max(0, st.snowballs - 1);
+    st.snowballs = st.infiniteSnow ? SNOW_LIMITS.maxCarry : Math.max(0, st.snowballs - 1);
     tellDuelCarry(actor.id, st.snowballs);
     st.lastThrowAt = t;
     st.lastSeq = v.s;
@@ -1519,6 +1652,20 @@ export function attachSnow(hub, env = process.env, opts = {}) {
     }
     conn.ws?.once?.('close', () => cleanupConn(conn));
 
+    // An owner perk is judged on its row now (not on the last poll): a perk holder joins with a full carry.
+    bindChat();
+    const pid = accountPid(conn);
+    st.perkPid = pid;
+    if (pid) {
+      const ps = ensurePerkStore();
+      let has = false;
+      if (ps) {
+        try { has = ps.hasPerk(pid) === true; } catch (e) { has = perkPids.has(pid); log('snow_perk_err', { where: 'join', err: String(e?.message || e).slice(0, 160) }); }
+      }
+      if (has) perkPids.add(pid); else perkPids.delete(pid);
+      if (has) { st.infiniteSnow = true; st.snowballs = SNOW_LIMITS.maxCarry; }
+    }
+
     // Include only currently depleted piles so join frames stay compact; record initial stock view
     const depleted = [];
     for (const pile of piles.values()) {
@@ -1534,11 +1681,16 @@ export function attachSnow(hub, env = process.env, opts = {}) {
       maxCarry: SNOW_LIMITS.maxCarry,
       piles: depleted,
       lateS: SNOW_LIMITS.maxHitLateS, // a hit claim may name its ball's flight time (`f`); see submitHit
+      ...(st.infiniteSnow ? { inf: true } : {}),
     });
   }
 
   function onTick(t) {
     if (closed) return;
+
+    // Owner perks: the granted list every perkPollMs; each connection's account checked every tick (sign-in / out)
+    bindChat();
+    if (t - perkPolledAt >= perkPollMs || t < perkPolledAt) refreshPerks(t);
 
     // Regrow depleted snow piles
     for (const pile of piles.values()) {
@@ -1567,6 +1719,7 @@ export function attachSnow(hub, env = process.env, opts = {}) {
         endDuelsForActor(id);
         continue;
       }
+      syncPerk(st);
       if (c.ready && c.pos) {
         // (a hidden player's positions are not kept: a late claim must not reach back into that time;
         // nor a player's who has sent nothing for a while: a claim made then is refused, so one made later for
@@ -1646,6 +1799,31 @@ export function attachSnow(hub, env = process.env, opts = {}) {
       return { id: p.id, stock: p.stock, maxStock: p.maxStock };
     },
     isSeasonActive,
+    /** Owner perk: does this real connection hold infinite snow now? */
+    isInfinite(actorId) {
+      const st = connStates.get(actorId);
+      return !!st && st.infiniteSnow === true;
+    },
+    initPerks,
+    /**
+     * An account was deleted: its snow_perks rows go, and a connection still holding its perk loses it (and its carry).
+     * -> true when a row was removed
+     */
+    forget(pid) {
+      if (closed || !validPerkPid(pid)) return false;
+      let removed = 0;
+      const ps = ensurePerkStore();
+      if (ps) {
+        try { removed = ps.forget(pid); } catch (e) { log('snow_perk_err', { where: 'forget', err: String(e?.message || e).slice(0, 160) }); }
+      }
+      perkPids.delete(pid);
+      for (const st of connStates.values()) {
+        if (!st.infiniteSnow || st.perkPid !== pid) continue;
+        st.perkPid = null; // judged as a sign-out: the deleted account's full carry is not kept
+        syncPerk(st);
+      }
+      return removed > 0;
+    },
     /**
      * SNOW GOLEM (server/golem): use this player's in-flight throw `seq` for a hit on the Golem. The same gates as a
      * snow_hit (not hidden, snowball fights on, the hit-claim bucket) and the same once-only use: the throw is marked
@@ -1688,6 +1866,10 @@ export function attachSnow(hub, env = process.env, opts = {}) {
       closed = true;
       unJoin?.();
       unTick?.();
+      try { unChat?.(); } catch { /* ignore */ }
+      unChat = null;
+      chatBound = null;
+      perkPids.clear();
       connStates.clear();
       botStates.clear();
       pendingBotThrows.length = 0;
@@ -1698,5 +1880,8 @@ export function attachSnow(hub, env = process.env, opts = {}) {
     },
   };
   if (!hub.snow) hub.snow = api;
+  // eager: the table is there from the start when YEAR already is (server/index.js calls initPerks after YEAR boots)
+  bindChat();
+  ensurePerkStore();
   return api;
 }

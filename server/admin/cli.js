@@ -19,6 +19,7 @@ import { accountHolderId, holderRefBeyondEcon, liveHolderRef, adjust as econAdju
 import { openPetStore } from '../pets/store.js';
 import { clearPetName, grantPet, hasPetTables, petSchema } from '../pets/admin.js';
 import { golemReport, golemSchema, requestSpawn } from '../golem/admin.js';
+import { forgetSnowPerkIfPresent, listSnowPerks, setSnowPerk, snowPerkSchema } from '../snow/admin.js';
 import { openStatsStore, KEEP_DAYS_DEFAULT } from '../stats/store.js';
 import { buildCliPayload, formatStatsTable } from '../stats/report.js';
 
@@ -63,6 +64,12 @@ snow golem (DATA_DIR/year.sqlite; never creates the golem tables, the server doe
                                       1 s; the request expires after 60 s); --warn: a countdown first (default 0);
                                       --force: abort an event already warning or fighting
   golem report [--days N] [--json]    events by outcome, players, rewards granted, recent events, invariants (default 14 days)
+
+snow (DATA_DIR/year.sqlite; never creates the snow_perks table, the server does on its first start with SNOW_ENABLED=1
+and YEAR_ENABLED=1; the running server applies a change within 2 s):
+  snow perk <pid> on                  unlimited snowballs for this account (it must be a live account in chat.sqlite)
+  snow perk <pid> off                 take the perk back (also for a deleted or unknown account, to clean a stale row)
+  snow perk list [--json]             every account holding the perk: pid, name, granted at, granted by
 
 hunt (DATA_DIR/hunt.sqlite; the season from this shell's SEASON_* variables, so load the server's env files, or
 --season ID for a season the server has stored; bans from DATA_DIR/chat.sqlite):
@@ -391,6 +398,17 @@ export function run(argv, { env = process.env, out = console.log, store: injecte
       case 'delete-account': {
         const yes = bool(args, '--yes');
         const pid = needPid(args[0]); if (!pid || !yes) return fail('delete-account <pid> --yes');
+        // the owner snow perk goes with the account (never creates snow_perks; a refused schema is left alone)
+        const snowForget = (deletedNow) => {
+          const Y = year();
+          if (!Y) return '';
+          try {
+            if (!deletedNow && store.accountStatus(pid) === 'live') return '';
+            const r = forgetSnowPerkIfPresent(Y, pid);
+            if (!r.ok) return `; snow perk: snow_perks not the released schema (${clean(r.found || r.code)}), left alone`;
+            return r.removed ? `; snow perk: removed ${r.removed}` : '';
+          } catch (err) { return `; snow perk: not removed (${clean(String(err?.code || err?.message || err))}), run snow perk ${pid} off`; }
+        };
         const H = hunt();
         // chat first (the authority; a hunt exclusion keeps the row as a mark like a mute), then the hunt record.
         // Snapshot the pre-deletion hunt row under chat.sqlite's write lock (before any concurrent sign-in can revive
@@ -417,13 +435,14 @@ export function run(argv, { env = process.env, out = console.log, store: injecte
           }
         }
         const hadHunt = !!hr && (hr.holders > 0 || hr.stripped > 1 || HOLDER_TABLES.some((tb) => hr[tb] > 0));
-        if (!res && !hadHunt) return fail('no such account');
+        const snowText = snowForget(!!res);
+        if (!res && !hadHunt) { if (snowText) out(`no chat account ${pid}${snowText}`); return fail('no such account'); }
         if (!res) store.audit(actor, 'hunt_forget', { pid }); // a hunt record left by an earlier deletion
         const huntText = hr ? `hunt: holders=${hr.holders} ${HOLDER_TABLES.map((tb) => `${tb}=${hr[tb]}`).join(' ')}${hr.stripped ? ' (the hunt exclusion holds: only the stripped hunt row with it stays)' : ''}`
           : wasStrippedHeld ? 'hunt: already stripped (the hunt exclusion holds: only the stripped hunt row with it stays)'
           : H ? 'hunt: no record' : 'hunt: no hunt.sqlite here';
-        if (!res) { out(`no chat account ${pid}; its leftover hunt record is deleted: ${huntText}`); return 0; }
-        out(`deleted ${pid}: sessions=${res.sessions} blocks=${res.blocks} messages=${res.messages} reports_filed_unlinked=${res.reportsFiled}${res.kept ? ` (${res.held ? 'a hunt exclusion' : 'a mute or ban'} is active: the row stays as a mark so it holds)` : ''}; ${huntText}; the running server signs it out within ${chatConfig(env).pollMs / 1000} s`);
+        if (!res) { out(`no chat account ${pid}; its leftover hunt record is deleted: ${huntText}${snowText}`); return 0; }
+        out(`deleted ${pid}: sessions=${res.sessions} blocks=${res.blocks} messages=${res.messages} reports_filed_unlinked=${res.reportsFiled}${res.kept ? ` (${res.held ? 'a hunt exclusion' : 'a mute or ban'} is active: the row stays as a mark so it holds)` : ''}; ${huntText}${snowText}; the running server signs it out within ${chatConfig(env).pollMs / 1000} s`);
         return 0;
       }
       case 'purge': {
@@ -638,6 +657,48 @@ export function run(argv, { env = process.env, out = console.log, store: injecte
           return 0;
         }
         return fail('golem spawn-now [--warn <seconds>] [--force] | golem report [--days N] [--json]');
+      }
+      case 'snow': {
+        const usage = 'snow perk <pid> on|off | snow perk list [--json]';
+        const sub = args.shift();
+        if (sub !== 'perk') return fail(usage);
+        const target = args.shift();
+        const isList = target === 'list';
+        const asJson = isList ? bool(args, '--json') : false;
+        const pid = isList ? null : needPid(target);
+        const mode = isList ? null : args.shift();
+        if (args.length || (!isList && (!pid || (mode !== 'on' && mode !== 'off')))) return fail(usage);
+        const Y = year();
+        if (!Y) return fail('no year.sqlite here (the server creates it with YEAR_ENABLED=1); nothing written');
+        let ss;
+        try { ss = snowPerkSchema(Y.db); } catch (err) { return fail(`could not read the snow tables in year.sqlite (${clean(String(err?.code || err?.message || err))}); nothing written, run it again`); }
+        if (ss.state === 'none') return fail('no snow_perks table in year.sqlite (the server creates it on its first start with SNOW_ENABLED=1 and YEAR_ENABLED=1); nothing written');
+        if (ss.state !== 'ok') return fail(`the snow tables in year.sqlite are not the snow-perk-1 schema (${clean(ss.found || 'unknown')}); nothing written`);
+        if (isList) {
+          let r;
+          try { r = listSnowPerks(Y); } catch (err) { return fail(`could not read snow_perks (${clean(String(err?.code || err?.message || err))}); run it again`); }
+          if (!r.ok) return fail(`snow perk list refused: ${r.code}`);
+          const nameRow = store.db.prepare('SELECT name, deleted FROM accounts WHERE pid = ?');
+          const rows = r.rows.map((p) => {
+            const a = nameRow.get(p.pid);
+            return { pid: p.pid, perk: p.perk, name: a && !a.deleted ? a.name : null, account: !a ? 'none' : a.deleted ? 'deleted' : 'live', grantedAt: p.grantedAt, grantedBy: p.grantedBy };
+          });
+          if (asJson) out(JSON.stringify(rows.map((p) => ({ ...p, name: p.name == null ? null : clean(p.name), grantedBy: clean(p.grantedBy) }))));
+          else {
+            if (!rows.length) out('no snow perks granted');
+            for (const p of rows) out(`${p.pid} ${p.perk} ${p.name == null ? `(${p.account === 'none' ? 'no account' : 'deleted account'})` : clean(p.name)} granted ${fmtTime(p.grantedAt)} by ${clean(p.grantedBy)}`);
+          }
+          return 0;
+        }
+        if (mode === 'on' && store.accountStatus(pid) !== 'live') return fail(`no live account ${pid}; nothing written`);
+        let r;
+        try { r = setSnowPerk(Y, pid, mode === 'on', { by: actor, at: Date.now() }); } catch (err) { return fail(`snow perk ${mode} failed: ${clean(String(err?.code || err?.message || err))}; nothing written, run it again`); }
+        if (!r.ok) return fail(`snow perk ${mode} refused: ${r.code}`);
+        // The row has committed: the audit line comes after, and a failure there never makes the command look failed.
+        if (mode === 'on') out(r.changed ? `snow perk on for ${pid}: unlimited snowballs (the running server applies it within 2 s)` : `snow perk already on for ${pid}`);
+        else out(r.changed ? `snow perk off for ${pid}: row removed (the running server applies it within 2 s)` : `snow perk was not on for ${pid}: no row removed`);
+        try { store.audit(actor, `snow_perk_${mode}`, { pid, changed: r.changed }); } catch (err) { out(`applied; audit log not written: ${clean(String(err?.code || err?.message || err))}`); }
+        return 0;
       }
       default:
         out(HELP);

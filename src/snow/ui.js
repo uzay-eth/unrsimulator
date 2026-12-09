@@ -242,11 +242,11 @@ export function createSnowUI({ api, snowApi, hudRoot, settingsBody, onSubscribe,
     pop.classList.add('go');
   }
 
-  function renderCard(t, carry, maxCarry) {
+  function renderCard(t, carry, maxCarry, infinite = false) {
     cardTitle.textContent = t.title;
     cardRows.textContent = '';
     const rows = [
-      ['Carrying', `${carry} / ${maxCarry}`],
+      ['Carrying', infinite ? '∞' : `${carry} / ${maxCarry}`],
       ['Session hits', String(t.hits)],
       ['Current streak', String(t.streak)],
       ['Best streak', String(t.bestStreak)],
@@ -276,13 +276,15 @@ export function createSnowUI({ api, snowApi, hudRoot, settingsBody, onSubscribe,
     scoopBtn.classList.toggle('is-scooping', !!gathering);
   }
 
-  function renderCarry(carry, maxCarry) {
-    carryRow.setAttribute('aria-label', `Snowballs carried: ${carry} of ${maxCarry}`);
-    carryCountTxt.textContent = `${carry}/${maxCarry}`;
+  function renderCarry(carry, maxCarry, infinite = false) {
+    // the server's owner perk: every slot full and an infinity sign in place of the count
+    carryRow.classList.toggle('is-infinite', infinite);
+    carryRow.setAttribute('aria-label', infinite ? 'Snowballs carried: unlimited' : `Snowballs carried: ${carry} of ${maxCarry}`);
+    carryCountTxt.textContent = infinite ? '∞' : `${carry}/${maxCarry}`;
     for (let i = 0; i < carrySlots.length; i++) {
-      carrySlots[i].classList.toggle('is-filled', i < carry);
+      carrySlots[i].classList.toggle('is-filled', infinite || i < carry);
     }
-    throwBtn.classList.toggle('is-empty', carry <= 0);
+    throwBtn.classList.toggle('is-empty', !infinite && carry <= 0);
   }
 
   function updateDuel(duel) {
@@ -311,18 +313,19 @@ export function createSnowUI({ api, snowApi, hudRoot, settingsBody, onSubscribe,
 
     const carry = snap.carry ?? 0;
     const maxCarry = snap.maxCarry ?? 5;
-    renderCarry(carry, maxCarry);
+    const infinite = snap.infinite === true;
+    renderCarry(carry, maxCarry, infinite);
     if (throw2) throwBtn.classList.toggle('is-armed', !!snap.armed);
     setGatherProgress(snap.gatherProgress || 0, snap.gathering);
     updateDuel(snap.activeDuel);
 
     // Show contextual Scoop button whenever near a snow pile (and not full)
     const np = snap.nearPile;
-    const showScoop = on && !!np && (np.stock > 0 || snap.gathering) && carry < maxCarry;
+    const showScoop = on && !infinite && !!np && (np.stock > 0 || snap.gathering) && carry < maxCarry;
     scoopBtn.hidden = !showScoop;
     scoopBtn.disabled = !np || (np.stock <= 0 && !snap.gathering);
 
-    if (on && np) {
+    if (on && np && !infinite) {
       if (carry >= maxCarry) {
         pileHint.hidden = false;
         pileHint.textContent = 'Carrying max (5/5)';
@@ -351,7 +354,7 @@ export function createSnowUI({ api, snowApi, hudRoot, settingsBody, onSubscribe,
     } else {
       pillStreak.hidden = true;
     }
-    renderCard(t, carry, maxCarry);
+    renderCard(t, carry, maxCarry, infinite);
 
     if (ev?.kind === 'hit') {
       if (ev.newTitle) showPop(`New title: ${ev.newTitle}!`);

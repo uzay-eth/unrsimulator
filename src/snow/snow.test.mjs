@@ -1263,3 +1263,274 @@ test('remote throw (no onRelease, releaseAt 0.02) shows the release pose on its 
   pr.dispose();
 });
 // ==== end fix/snow-pose block ====
+
+// ==== owner snow perk (docs/designs/owner-snow-perk.md section 5): the server's `inf` on snow_cfg / snow_carry ====
+
+// The few DOM pieces src/snow/ui.js uses, enough to read what it renders.
+class PerkFakeEl {
+  constructor(tag) {
+    this.tagName = String(tag).toUpperCase();
+    this.className = '';
+    this.children = [];
+    this.attrs = new Map();
+    this.hidden = false;
+    this.style = {};
+    this._sub = new Map();
+    const self = this;
+    this.classList = {
+      _set() { return new Set(self.className.split(/\s+/).filter(Boolean)); },
+      _put(s) { self.className = [...s].join(' '); },
+      add(...c) { const s = this._set(); for (const x of c) s.add(x); this._put(s); },
+      remove(...c) { const s = this._set(); for (const x of c) s.delete(x); this._put(s); },
+      contains(c) { return this._set().has(c); },
+      toggle(c, on) { const s = this._set(); const want = on === undefined ? !s.has(c) : !!on; if (want) s.add(c); else s.delete(c); this._put(s); return want; },
+    };
+  }
+  // like the DOM: setting the text drops the children (ui.js clears the tally card's rows this way)
+  set textContent(v) { this._text = String(v ?? ''); this.children = []; }
+  get textContent() { return this._text ?? ''; }
+  set innerHTML(v) { this._html = String(v); }
+  get innerHTML() { return this._html || ''; }
+  setAttribute(k, v) { this.attrs.set(k, String(v)); }
+  getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
+  append(...kids) { for (const k of kids) { if (k && typeof k === 'object') { k.parentNode = this; this.children.push(k); } } }
+  remove() { const p = this.parentNode; if (p) p.children = p.children.filter((k) => k !== this); }
+  addEventListener() {}
+  removeEventListener() {}
+  blur() {}
+  setPointerCapture() {}
+  querySelector(sel) {
+    // the SVG ring circles ui.js animates (inside innerHTML): a stand-in with a style
+    if (/circle$/.test(sel)) { if (!this._sub.has(sel)) this._sub.set(sel, { style: {} }); return this._sub.get(sel); }
+    return this.find((e) => sel.startsWith('.') && e.classList.contains(sel.slice(1)));
+  }
+  find(pred) {
+    for (const k of this.children) { if (pred(k)) return k; const d = k.find?.(pred); if (d) return d; }
+    return null;
+  }
+}
+
+function perkHarness() {
+  const prevWin = globalThis.window;
+  const prevDoc = globalThis.document;
+  const prevWS = globalThis.WebSocket;
+  const sentFrames = [];
+  const netListeners = new Map();
+  const winListeners = new Map();
+  const makeTarget = (map) => ({
+    addEventListener(ev, fn) { if (!map.has(ev)) map.set(ev, new Set()); map.get(ev).add(fn); },
+    removeEventListener(ev, fn) { map.get(ev)?.delete(fn); },
+    dispatch(ev, payload) { for (const fn of [...(map.get(ev) || [])]) fn(payload); },
+  });
+  const winTarget = makeTarget(winListeners);
+  globalThis.window = { addEventListener: winTarget.addEventListener, removeEventListener: winTarget.removeEventListener };
+  globalThis.document = { activeElement: null, querySelector: () => null, createElement: (tag) => new PerkFakeEl(tag) };
+  const wsUrl = `ws://test-snow-perk-${Math.random().toString(36).slice(2)}.local/ws`;
+  class FakeWS {
+    constructor(url) { this.url = url; this.readyState = 1; this.bufferedAmount = 0; }
+    addEventListener() {}
+    send(str) { sentFrames.push(JSON.parse(str)); }
+  }
+  globalThis.WebSocket = FakeWS;
+  installSnowSocketHook();
+  new globalThis.WebSocket(wsUrl);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 500);
+  camera.position.set(136, 20, 488);
+  camera.lookAt(135.5, 18.5, 486);
+  camera.updateMatrixWorld(true);
+  const avatarGroup = new THREE.Group();
+  scene.add(avatarGroup);
+  const emitNet = (ev, payload) => { for (const fn of [...(netListeners.get(ev) || [])]) fn(payload); };
+  const pile = SNOW_PILES.find((p) => p.id === 'quad-north-lawn');
+  const fakeEngine = {
+    playing: true,
+    params: new URLSearchParams('snowmonth=12'),
+    scene,
+    camera,
+    renderer: { domElement: makeTarget(new Map()) },
+    events: new EventTarget(),
+    player: { x: pile.x + 0.6, y: 18, z: pile.z, heading: Math.PI, speed: 0, mode: 'walk' }, // beside a full pile
+    avatar: { object: avatarGroup },
+    adventurer: () => false,
+    atmosphere: { getState: () => ({ weather: { code: 0 } }) },
+    _netUrl: wsUrl,
+    net: {
+      selfId: 10,
+      state: 'online',
+      players: new Map(),
+      on(ev, fn) {
+        if (!netListeners.has(ev)) netListeners.set(ev, new Set());
+        netListeners.get(ev).add(fn);
+        return () => netListeners.get(ev)?.delete(fn);
+      },
+    },
+    ctx: {
+      THREE,
+      scene,
+      quality: 'low',
+      heightAt: () => 18,
+      normalAt: () => new THREE.Vector3(0, 1, 0),
+      renoNow: () => new Date('2026-12-03T18:00:00Z'),
+      events: new EventTarget(),
+    },
+  };
+  const sys = createSnowSystem(fakeEngine, {});
+  const hud = new PerkFakeEl('div');
+  sys.api.mountUI(hud, null, null);
+  const q = (cls) => hud.find((e) => e.classList.contains(cls));
+  const hudView = () => {
+    const row = q('snow-carry-row');
+    const cardRow = q('snow-tally-card').find((e) => e.classList.contains('snow-card-row') && e.children[0]?.textContent === 'Carrying');
+    return {
+      num: q('snow-carry-num').textContent,
+      infinite: row.classList.contains('is-infinite'),
+      aria: row.getAttribute('aria-label'),
+      filled: row.children.filter((e) => e.classList.contains('snow-carry-ball') && e.classList.contains('is-filled')).length,
+      card: cardRow?.children[1]?.textContent ?? null,
+      throwEmpty: q('snow-throw-btn').classList.contains('is-empty'),
+      scoopHidden: q('snow-scoop-btn').hidden,
+      hintHidden: q('snow-pile-hint').hidden,
+      hint: q('snow-pile-hint').textContent,
+    };
+  };
+  const optIn = () => {
+    const optReq = sentFrames.filter((f) => f.t === 'snow_opt').pop();
+    assert.ok(optReq, 'client sends snow_opt');
+    emitNet('message', { t: 'snow_opt', id: 10, on: true, seq: optReq.seq });
+    sys.update(0.05);
+  };
+  // the client's own throw cooldown runs on performance.now(): each throw happens a second after the last one
+  let perfShift = 0;
+  const throwOnce = () => {
+    const origPerfNow = performance.now;
+    const base = origPerfNow.call(performance);
+    perfShift += 1000;
+    const shift = perfShift;
+    Object.defineProperty(performance, 'now', { value: () => base + shift, configurable: true });
+    try {
+      winTarget.dispatch('keydown', { code: 'KeyF', repeat: false, preventDefault() {} });
+      for (let i = 0; i < 4; i++) sys.update(0.05);
+      winTarget.dispatch('keyup', { code: 'KeyF', preventDefault() {} });
+      for (let i = 0; i < 20; i++) sys.update(0.05);
+    } finally {
+      Object.defineProperty(performance, 'now', { value: origPerfNow, configurable: true });
+    }
+  };
+  const thrown = () => sentFrames.filter((f) => f.t === 'snow_throw').length;
+  return {
+    sys, emitNet, hudView, optIn, throwOnce, thrown, sentFrames, winTarget,
+    restore() {
+      try { sys.dispose(); } catch { /* ignore */ }
+      globalThis.window = prevWin;
+      globalThis.document = prevDoc;
+      globalThis.WebSocket = prevWS;
+    },
+  };
+}
+
+test('owner snow perk: snow_cfg inf:true shows a full, unlimited carry (∞) and hides Scoop and the pile hint', () => {
+  const h = perkHarness();
+  try {
+    h.emitNet('message', { t: 'snow_cfg', on: true, opt: false, carry: 5, maxCarry: 5, piles: [], inf: true });
+    h.optIn();
+    assert.equal(h.sys.api.infiniteSnow, true);
+    assert.equal(h.sys.api.carryCount, 5);
+    assert.equal(h.sys.api.getState().infinite, true);
+    assert.ok(h.sys.api.getState().nearPile, 'standing beside a full pile');
+    assert.deepEqual(h.hudView(), {
+      num: '∞', infinite: true, aria: 'Snowballs carried: unlimited', filled: 5, card: '∞',
+      throwEmpty: false, scoopHidden: true, hintHidden: true, hint: '',
+    });
+    // holding Ctrl at the pile never starts a scoop
+    h.winTarget.dispatch('keydown', { code: 'KeyX', repeat: false, preventDefault() {} });
+    h.sys.update(0.05);
+    assert.equal(h.sys.api.getState().gathering, false, 'nothing to scoop with the perk');
+    h.winTarget.dispatch('keyup', { code: 'KeyX', preventDefault() {} });
+    assert.equal(h.sentFrames.filter((f) => f.t === 'snow_gather').length, 0, 'no gather frame sent');
+
+    // many throws: the carry never leaves 5 and the HUD never shows 4/5
+    for (let k = 1; k <= 6; k++) {
+      h.throwOnce();
+      assert.equal(h.thrown(), k, `throw ${k} went out`);
+      assert.equal(h.sys.api.carryCount, 5, `carry stays full after throw ${k}`);
+      assert.equal(h.hudView().num, '∞');
+      h.emitNet('message', { t: 'snow_carry', n: 5, inf: true }); // the server's answer
+      assert.equal(h.sys.api.carryCount, 5);
+    }
+    // opt out: server zeroes carry with inf:true and HUD hides; opt back in: refills to 5 with ∞
+    h.sys.api.setOptIn(false);
+    const outFrame = h.sentFrames.filter((f) => f.t === 'snow_opt' && f.on === false).at(-1);
+    h.emitNet('message', { t: 'snow_opt', id: 10, on: false, seq: outFrame.seq });
+    h.emitNet('message', { t: 'snow_carry', n: 0, inf: true });
+    assert.equal(h.sys.api.optIn, false);
+    assert.equal(h.sys.api.carryCount, 0, 'opted out carry stays 0');
+    assert.equal(h.sys.api.infiniteSnow, true);
+    h.sys.api.setOptIn(true);
+    const inFrame = h.sentFrames.filter((f) => f.t === 'snow_opt' && f.on === true).at(-1);
+    h.emitNet('message', { t: 'snow_opt', id: 10, on: true, seq: inFrame.seq });
+    h.emitNet('message', { t: 'snow_carry', n: 5, inf: true });
+    assert.equal(h.sys.api.optIn, true);
+    assert.equal(h.sys.api.carryCount, 5);
+    assert.equal(h.hudView().num, '∞');
+
+    // a client message cannot turn it on or off: only the server's frames carry it, and there is no setter
+    assert.throws(() => { 'use strict'; h.sys.api.infiniteSnow = false; }, TypeError);
+    assert.equal(h.sys.api.infiniteSnow, true);
+    for (const f of h.sentFrames) assert.equal('inf' in f, false, `no inf key on a sent ${f.t} frame`);
+  } finally { h.restore(); }
+});
+
+test('owner snow perk: a live revoke (snow_carry inf:false) and going offline turn the HUD back to a finite count', () => {
+  const h = perkHarness();
+  try {
+    h.emitNet('message', { t: 'snow_cfg', on: true, opt: false, carry: 5, maxCarry: 5, piles: [], inf: true });
+    h.optIn();
+    assert.equal(h.hudView().num, '∞');
+    // revoked while signed in: the server keeps the carry it had (5) and says inf:false
+    h.emitNet('message', { t: 'snow_carry', n: 5, inf: false });
+    assert.equal(h.sys.api.infiniteSnow, false);
+    let v = h.hudView();
+    assert.deepEqual([v.num, v.infinite, v.aria, v.filled, v.card], ['5/5', false, 'Snowballs carried: 5 of 5', 5, '5 / 5']);
+    assert.equal(v.hintHidden, false, 'the pile hint is back');
+    assert.equal(v.hint, 'Carrying max (5/5)');
+    h.throwOnce();
+    assert.equal(h.sys.api.carryCount, 4, 'the next throw spends one');
+    assert.equal(h.hudView().num, '4/5');
+
+    // granted again, then the connection drops: offline ends it at once
+    h.emitNet('message', { t: 'snow_carry', n: 5, inf: true });
+    assert.equal(h.sys.api.infiniteSnow, true);
+    assert.equal(h.hudView().num, '∞');
+    h.emitNet('state', 'offline');
+    assert.equal(h.sys.api.infiniteSnow, false);
+    v = h.hudView();
+    assert.deepEqual([v.num, v.infinite, v.filled], ['5/5', false, 5]);
+    // a snow_carry without inf (an older server, or a gather answer) changes nothing about the perk
+    h.emitNet('state', 'online');
+    h.emitNet('message', { t: 'snow_cfg', on: true, opt: false, carry: 0, maxCarry: 5, piles: [] });
+    assert.equal(h.sys.api.infiniteSnow, false);
+    h.emitNet('message', { t: 'snow_carry', n: 2 });
+    assert.equal(h.sys.api.infiniteSnow, false);
+    assert.equal(h.sys.api.carryCount, 2);
+  } finally { h.restore(); }
+});
+
+test('owner snow perk: a player without the perk is unchanged (0/5, Scoop at a pile, throws spend)', () => {
+  const h = perkHarness();
+  try {
+    h.emitNet('message', { t: 'snow_cfg', on: true, opt: false, carry: 0, maxCarry: 5, piles: [] });
+    h.optIn();
+    assert.equal(h.sys.api.infiniteSnow, false);
+    assert.equal(h.sys.api.getState().infinite, false);
+    let v = h.hudView();
+    assert.deepEqual([v.num, v.infinite, v.aria, v.filled, v.card, v.throwEmpty, v.scoopHidden, v.hintHidden],
+      ['0/5', false, 'Snowballs carried: 0 of 5', 0, '0 / 5', true, false, false]);
+    h.emitNet('message', { t: 'snow_carry', n: 2 });
+    h.throwOnce();
+    assert.equal(h.sys.api.carryCount, 1);
+    v = h.hudView();
+    assert.deepEqual([v.num, v.filled], ['1/5', 1]);
+  } finally { h.restore(); }
+});

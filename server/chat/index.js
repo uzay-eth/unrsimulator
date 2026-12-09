@@ -125,7 +125,7 @@ export function createChat(hub, env = process.env, opts = {}) {
     }
     // the hunt, character profiles, and academic year forget the record of every account deleted since the last look
     // (by the player or the admin tool), after its live connections went back to guest state above (docs/SAFETY.md §12)
-    for (const pid of gone) { huntForget(pid); profileForget(pid); yearForget(pid); }
+    for (const pid of gone) { huntForget(pid); profileForget(pid); yearForget(pid); snowForget(pid); }
     auditSeen = nextSeen;
   }
   function huntForget(pid) { try { hub.hunt?.accountGone?.(pid); } catch (e) { log('hunt_error', { where: 'accountGone', error: String(e && e.message).slice(0, 160) }); } }
@@ -148,6 +148,13 @@ export function createChat(hub, env = process.env, opts = {}) {
       hub.year?.forget?.(pid);
     } catch (e) { log('year_error', { where: 'forget', error: String(e && e.message).slice(0, 160) }); }
   }
+  // the owner snow perk (snow_perks in year.sqlite) of a deleted account goes with it
+  function snowForget(pid) {
+    try {
+      if (store.accountStatus(pid) === 'live') return false;
+      return hub.snow?.forget?.(pid) === true;
+    } catch (e) { log('snow_error', { where: 'forget', error: String(e && e.message).slice(0, 160) }); return false; }
+  }
   let reconciledYearRef = null;
   function reconcileYear(where = 'reconcile') {
     const y = hub.year;
@@ -161,6 +168,7 @@ export function createChat(hub, env = process.env, opts = {}) {
       const forgotten = [];
       for (const pid of cand) {
         if (store.accountStatus(pid) === 'live') continue;
+        snowForget(pid);
         if (y.forget(pid)) forgotten.push(pid);
       }
       if (forgotten.length) log('year_reconcile', { where, accounts: forgotten.length });

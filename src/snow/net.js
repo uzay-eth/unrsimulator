@@ -129,6 +129,7 @@ export function createSnowNet(engine, handlers = {}, transport = null) {
         carry: Number.isInteger(m.carry) ? m.carry : 0,
         maxCarry: Number.isInteger(m.maxCarry) ? m.maxCarry : 5,
         piles: Array.isArray(m.piles) ? m.piles : [],
+        inf: m.inf === true, // the server's owner perk: this account's carry never runs down
       });
       return;
     }
@@ -174,6 +175,7 @@ export function createSnowNet(engine, handlers = {}, transport = null) {
         pid: typeof m.pid === 'string' ? m.pid : null,
         stock: Number.isInteger(m.stock) && m.stock >= 0 ? m.stock : null,
         duel: typeof m.duel === 'boolean' ? m.duel : null, // the answer to a solo duel's start
+        inf: typeof m.inf === 'boolean' ? m.inf : null, // the owner perk now on (true) or taken back (false)
       };
       handlers.onCarrySync?.(m.n, meta);
       return;
