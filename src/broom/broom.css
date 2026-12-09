@@ -1,0 +1,1224 @@
+/* Broom Master panel and owned-broom picker (src/broom).
+   Flat dark panel matching the game's shared panel tokens (src/ui/ui.css --panel-*), read here and never defined.
+   Solid flat surfaces only; no external fonts or images. All class names start with broom-. */
+
+.broom-panel,
+.broom-picker {
+  --broom-ink: var(--m-ink, #f4f7fb);
+  --broom-dim: var(--m-dim, #b8c6da);
+  --broom-bg: var(--panel-bg, rgba(11, 18, 30, .95));
+  --broom-bg-hi: var(--panel-bg-hi, rgba(11, 18, 30, .98));
+  --broom-line: var(--panel-border, rgba(206, 220, 238, .24));
+  --broom-acc: var(--m-acc, #8fc2ff);
+  --broom-gold: var(--m-gold, #f2cf88);
+  --broom-warn: var(--m-warn, #ffb3a3);
+  --broom-good: #9fe0a8;
+  --broom-stay: #9db6d6;
+  --broom-drop: #f2a28b;
+  --broom-btn: var(--m-btn, rgba(255, 255, 255, .08));
+  --broom-btn-hi: var(--m-btn-hi, rgba(255, 255, 255, .16));
+  --broom-row: rgba(255, 255, 255, .04);
+  --broom-row-hi: rgba(255, 255, 255, .09);
+  --broom-r: var(--panel-radius, 10px);
+  --broom-rs: var(--panel-radius-sm, 6px);
+  --broom-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
+  --broom-font: var(--m-font, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  --broom-head: var(--m-head, var(--broom-font));
+  --broom-sat: var(--sat, env(safe-area-inset-top, 0px));
+  --broom-sar: var(--sar, env(safe-area-inset-right, 0px));
+  --broom-sab: var(--sab, env(safe-area-inset-bottom, 0px));
+  --broom-sal: var(--sal, env(safe-area-inset-left, 0px));
+  color: var(--broom-ink);
+  font-family: var(--broom-font);
+  box-sizing: border-box;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.broom-panel *,
+.broom-panel *::before,
+.broom-panel *::after,
+.broom-picker *,
+.broom-picker *::before,
+.broom-picker *::after {
+  box-sizing: border-box;
+}
+
+.broom-panel [hidden],
+.broom-picker [hidden] {
+  display: none !important;
+}
+
+.broom-panel button,
+.broom-picker button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.broom-panel button:focus-visible,
+.broom-picker button:focus-visible {
+  outline: 2px solid var(--broom-acc);
+  outline-offset: 2px;
+}
+
+.broom-panel:focus {
+  outline: none;
+}
+
+/* ---------- Main panel shell ---------- */
+.broom-panel {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(820px, calc(100vw - var(--broom-sal) - var(--broom-sar) - 16px));
+  max-width: calc(100vw - var(--broom-sal) - var(--broom-sar) - 16px);
+  max-height: calc(100vh - var(--broom-sat) - var(--broom-sab) - 20px);
+  max-height: calc(100dvh - var(--broom-sat) - var(--broom-sab) - 20px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  pointer-events: auto;
+  background: var(--broom-bg-hi);
+  border: 1px solid var(--broom-line);
+  border-top: 2px solid color-mix(in srgb, var(--broom-gold) 58%, var(--broom-line));
+  border-radius: var(--broom-r);
+  box-shadow: var(--broom-shadow);
+  z-index: 35;
+}
+
+.broom-panel.is-compact-state {
+  width: min(440px, calc(100vw - var(--broom-sal) - var(--broom-sar) - 16px));
+}
+
+.mmo-layer .broom-panel {
+  z-index: auto;
+}
+
+.broom-head {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid var(--broom-line);
+  background: rgba(255, 255, 255, .02);
+}
+
+.broom-title-group {
+  grid-column: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.broom-title {
+  margin: 0;
+  font: 700 17px/1.2 var(--broom-head);
+  letter-spacing: .01em;
+}
+
+.broom-sub {
+  font-size: 12px;
+  color: var(--broom-dim);
+}
+
+.broom-guest-pill {
+  border-color: color-mix(in srgb, var(--broom-gold) 48%, transparent);
+  background: color-mix(in srgb, var(--broom-gold) 12%, transparent);
+  color: var(--broom-gold);
+}
+
+.broom-wallet {
+  grid-column: 2;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--broom-gold) 40%, var(--broom-line));
+  background: color-mix(in srgb, var(--broom-gold) 10%, transparent);
+  color: var(--broom-gold);
+  font: 700 13.5px/1.2 var(--broom-head);
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.broom-wallet::before {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff6d6, var(--broom-gold) 55%, #a8823c);
+}
+
+.broom-close {
+  grid-column: 3;
+  justify-self: end;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid var(--broom-line);
+  background: var(--broom-btn);
+  color: var(--broom-ink);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.broom-close:hover {
+  background: var(--broom-btn-hi);
+}
+
+.broom-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: 14px 16px 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+}
+
+/* ---------- Empty / Wait / Closed / Guest states ---------- */
+.broom-state {
+  padding: 28px 16px;
+  text-align: center;
+  border: 1px solid var(--broom-line);
+  border-radius: var(--broom-rs);
+  background: var(--broom-row);
+}
+
+.broom-state-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--broom-dim);
+}
+
+.broom-state.is-loading .broom-state-text {
+  letter-spacing: .16em;
+  font-size: 16px;
+}
+
+/* ---------- Two-column desktop, single-column narrow ---------- */
+.broom-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.92fr);
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+
+.broom-bench,
+.broom-side {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+}
+
+.broom-bench {
+  padding: 14px;
+  border-radius: var(--broom-rs);
+  border: 1px solid var(--broom-line);
+  border-left: 3px solid var(--broom-wood, var(--broom-gold));
+  background: var(--broom-row);
+}
+
+.broom-sec-title {
+  margin: 0;
+  font: 700 11.5px/1.3 var(--broom-font);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--broom-dim);
+}
+
+.broom-label {
+  font: 700 11.5px/1.3 var(--broom-font);
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--broom-dim);
+}
+
+/* ---------- Selected broom header & perks ---------- */
+.broom-bench-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.broom-bench-ico {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--broom-rs);
+  border: 1px solid color-mix(in srgb, var(--broom-wood, var(--broom-line)) 45%, var(--broom-line));
+  background: rgba(0, 0, 0, .24);
+  font-size: 26px;
+}
+
+.broom-bench-ico svg,
+.broom-ico svg,
+.broom-find-ico svg {
+  width: 1em;
+  height: 1em;
+  display: block;
+}
+
+.broom-bench-titles {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.broom-bench-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.broom-bench-name {
+  margin: 0;
+  font: 700 16px/1.25 var(--broom-head);
+  overflow-wrap: anywhere;
+}
+
+.broom-lv {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--broom-line);
+  background: rgba(255, 255, 255, .07);
+  color: var(--broom-ink);
+  font: 700 12px/1.2 var(--broom-head);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.broom-lv.is-lg {
+  font-size: 13px;
+  padding: 3px 9px;
+}
+
+.broom-lv.is-glow-1 {
+  border-color: color-mix(in srgb, var(--broom-gold) 48%, transparent);
+  color: #f6dfaa;
+}
+
+.broom-lv.is-glow-2 {
+  border-color: color-mix(in srgb, var(--broom-gold) 70%, transparent);
+  background: color-mix(in srgb, var(--broom-gold) 15%, transparent);
+  color: #fae5b2;
+}
+
+.broom-lv.is-glow-3 {
+  border-color: #ffe89e;
+  background: color-mix(in srgb, var(--broom-gold) 24%, transparent);
+  color: #fff3ca;
+}
+
+.broom-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--broom-line);
+  background: rgba(255, 255, 255, .06);
+  color: var(--broom-dim);
+  font: 600 11px/1.2 var(--broom-font);
+  white-space: nowrap;
+}
+
+.broom-pill.is-riding {
+  border-color: color-mix(in srgb, var(--broom-acc) 60%, transparent);
+  background: color-mix(in srgb, var(--broom-acc) 18%, transparent);
+  color: #dcecff;
+}
+
+.broom-perks {
+  display: grid;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: var(--broom-rs);
+  background: rgba(0, 0, 0, .2);
+  border: 1px solid rgba(255, 255, 255, .08);
+}
+
+.broom-perks-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.broom-perk-glow {
+  color: var(--broom-dim);
+  font-weight: 600;
+}
+
+.broom-perk-glow.is-glow-1,
+.broom-perk-glow.is-glow-2,
+.broom-perk-glow.is-glow-3 {
+  color: var(--broom-gold);
+}
+
+.broom-perk-stat {
+  color: var(--broom-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.broom-perks-next {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--broom-dim);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Workbench cost, finds, rare selector ---------- */
+.broom-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+
+.broom-cost-sec,
+.broom-buy-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+.broom-cost-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.broom-cost-wb {
+  font: 700 14px/1.2 var(--broom-head);
+  color: var(--broom-gold);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.broom-cost-wb.is-short,
+.broom-wood-wb.is-short {
+  color: var(--broom-warn);
+}
+
+.broom-cost-rare-lbl {
+  font-size: 12.5px;
+  color: var(--broom-dim);
+}
+
+.broom-find-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: var(--broom-rs);
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .1);
+  font-size: 12.5px;
+  line-height: 1.25;
+  max-width: 100%;
+}
+
+.broom-find-chip.is-short,
+.broom-wood-find.is-short {
+  border-color: color-mix(in srgb, var(--broom-warn) 45%, transparent);
+  color: var(--broom-warn);
+}
+
+.broom-find-ico {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  line-height: 1;
+}
+
+.broom-find-ico.is-sm {
+  font-size: 14px;
+}
+
+.broom-find-txt {
+  overflow-wrap: anywhere;
+}
+
+.broom-find-have {
+  color: var(--broom-dim);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.broom-find-chip.is-short .broom-find-have {
+  color: var(--broom-warn);
+}
+
+.broom-rare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
+.broom-rare-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+  padding: 6px 8px;
+  text-align: left;
+  border-radius: var(--broom-rs);
+  border: 1px solid var(--broom-line);
+  background: var(--broom-btn);
+  font-size: 12.5px;
+  line-height: 1.25;
+}
+
+.broom-rare-btn:hover:not(:disabled) {
+  background: var(--broom-btn-hi);
+}
+
+.broom-rare-btn.is-selected {
+  border-color: var(--broom-acc);
+  background: color-mix(in srgb, var(--broom-acc) 18%, transparent);
+}
+
+.broom-rare-btn:disabled {
+  opacity: .42;
+  cursor: default;
+}
+
+.broom-rare-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.broom-rare-have {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--broom-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.broom-rare-btn.is-selected .broom-rare-have {
+  color: var(--broom-ink);
+}
+
+/* ---------- Chances meter & list ---------- */
+.broom-chances {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--broom-rs);
+  background: rgba(0, 0, 0, .24);
+  border: 1px solid rgba(255, 255, 255, .09);
+}
+
+.broom-meter {
+  display: flex;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, .08);
+  gap: 1px;
+}
+
+.broom-meter-seg {
+  flex: var(--broom-seg, 0) 0 0;
+  min-width: 0;
+}
+
+.broom-meter-seg.is-up { background: var(--broom-good); }
+.broom-meter-seg.is-stay { background: var(--broom-stay); }
+.broom-meter-seg.is-drop { background: var(--broom-drop); }
+
+.broom-chance-list {
+  margin: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.broom-chance-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+  min-width: 0;
+}
+
+.broom-chance-k {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--broom-ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.broom-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.broom-dot.is-up { background: var(--broom-good); }
+.broom-dot.is-stay { background: var(--broom-stay); }
+.broom-dot.is-drop { background: var(--broom-drop); }
+
+.broom-chance-v {
+  margin: 0;
+  flex: none;
+  font: 700 13.5px/1.2 var(--broom-head);
+  font-variant-numeric: tabular-nums;
+}
+
+.broom-chance-row.is-up .broom-chance-v { color: var(--broom-good); }
+.broom-chance-row.is-stay .broom-chance-v { color: var(--broom-ink); }
+.broom-chance-row.is-drop .broom-chance-v { color: var(--broom-drop); }
+
+.broom-patience {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--broom-gold);
+  overflow-wrap: anywhere;
+}
+
+.broom-nodrop {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--broom-dim);
+}
+
+/* ---------- Action buttons & disabled reasons ---------- */
+.broom-act-sec {
+  display: grid;
+  gap: 6px;
+}
+
+.broom-act-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.broom-plus-btn,
+.broom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  padding: 8px 16px;
+  border-radius: var(--broom-rs);
+  border: 1px solid var(--broom-line);
+  background: var(--broom-btn);
+  color: var(--broom-ink);
+  font: 700 14px/1.2 var(--broom-head);
+  white-space: normal;
+  text-align: center;
+}
+
+.broom-plus-btn,
+.broom-btn.is-primary {
+  background: color-mix(in srgb, var(--broom-gold) 28%, rgba(28, 36, 48, .94));
+  border-color: color-mix(in srgb, var(--broom-gold) 80%, var(--broom-line));
+  color: #fff8e2;
+}
+
+.broom-plus-btn:hover:not(:disabled),
+.broom-btn.is-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--broom-gold) 38%, rgba(28, 36, 48, .94));
+}
+
+.broom-btn:hover:not(:disabled) {
+  background: var(--broom-btn-hi);
+}
+
+.broom-buy-btn:not(:disabled) {
+  border-color: color-mix(in srgb, var(--broom-acc) 55%, var(--broom-line));
+  background: color-mix(in srgb, var(--broom-acc) 16%, var(--broom-btn));
+  color: #e8f3ff;
+}
+
+.broom-buy-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--broom-acc) 26%, var(--broom-btn));
+}
+
+.broom-plus-btn:disabled,
+.broom-btn:disabled {
+  opacity: .38;
+  cursor: default;
+}
+
+.broom-plus-sym {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--broom-gold) 28%, transparent);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.broom-plus-lbl {
+  overflow-wrap: anywhere;
+}
+
+.broom-why {
+  flex: 1 1 120px;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--broom-warn);
+  overflow-wrap: anywhere;
+}
+
+.broom-note,
+.broom-guest-inline {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--broom-dim);
+  overflow-wrap: anywhere;
+}
+
+.broom-guest-inline {
+  padding: 8px 10px;
+  border-radius: var(--broom-rs);
+  border: 1px solid color-mix(in srgb, var(--broom-gold) 36%, transparent);
+  background: color-mix(in srgb, var(--broom-gold) 8%, transparent);
+  color: var(--broom-ink);
+}
+
+.broom-finished {
+  padding: 14px 12px;
+  border-radius: var(--broom-rs);
+  border: 1px solid color-mix(in srgb, var(--broom-gold) 45%, transparent);
+  background: color-mix(in srgb, var(--broom-gold) 10%, transparent);
+}
+
+.broom-finished-line {
+  margin: 0;
+  font: 600 14.5px/1.35 var(--broom-head);
+  color: #fff2c8;
+}
+
+/* ---------- Result box & CSS-only workbench strike animation (<= 1.2s) ---------- */
+.broom-result {
+  min-width: 0;
+}
+
+.broom-result-card {
+  padding: 10px 12px;
+  border-radius: var(--broom-rs);
+  border: 1px solid var(--broom-line);
+  background: rgba(0, 0, 0, .28);
+  min-width: 0;
+}
+
+.broom-result-card.is-up {
+  border-color: color-mix(in srgb, var(--broom-good) 55%, transparent);
+  background: color-mix(in srgb, var(--broom-good) 10%, rgba(0, 0, 0, .28));
+}
+
+.broom-result-card.is-stay {
+  border-color: color-mix(in srgb, var(--broom-stay) 50%, transparent);
+}
+
+.broom-result-card.is-drop,
+.broom-result-card.is-error {
+  border-color: color-mix(in srgb, var(--broom-warn) 50%, transparent);
+  background: color-mix(in srgb, var(--broom-warn) 9%, rgba(0, 0, 0, .28));
+}
+
+.broom-strike-track {
+  height: 3px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .09);
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.broom-strike-bar {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: var(--broom-gold);
+}
+
+.broom-result-card.is-up .broom-strike-bar { background: var(--broom-good); }
+.broom-result-card.is-stay .broom-strike-bar { background: var(--broom-stay); }
+.broom-result-card.is-drop .broom-strike-bar { background: var(--broom-drop); }
+
+.broom-result-card.is-strike .broom-strike-bar {
+  animation: broom-strike-sweep .42s cubic-bezier(.22, .8, .25, 1) both;
+}
+
+.broom-result-card.is-strike .broom-result-copy {
+  animation: broom-result-reveal .32s ease-out .30s both;
+}
+
+@keyframes broom-strike-sweep {
+  0% { transform: scaleX(0); opacity: .7; }
+  70% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: .75; }
+}
+
+@keyframes broom-result-reveal {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+
+.broom-result-head {
+  margin: 0;
+  font: 700 13.5px/1.35 var(--broom-head);
+  overflow-wrap: anywhere;
+}
+
+.broom-result-card.is-up .broom-result-head { color: var(--broom-good); }
+.broom-result-card.is-drop .broom-result-head,
+.broom-result-card.is-error .broom-result-head { color: var(--broom-warn); }
+
+.broom-result-roll {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--broom-dim);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- All chances toggle & full table ---------- */
+.broom-table-bar {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.broom-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 2px;
+  background: none;
+  border: 0;
+  color: var(--broom-acc);
+  font: 600 13px/1.2 var(--broom-font);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.broom-link:hover {
+  color: #b7d8ff;
+}
+
+.broom-table-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+.broom-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+  line-height: 1.3;
+  background: rgba(0, 0, 0, .2);
+  border: 1px solid var(--broom-line);
+  border-radius: var(--broom-rs);
+  overflow: hidden;
+}
+
+.broom-table th,
+.broom-table td {
+  padding: 6px 6px;
+  text-align: left;
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.broom-table th {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--broom-dim);
+  background: rgba(255, 255, 255, .04);
+}
+
+.broom-table th:nth-child(1),
+.broom-table td:nth-child(1) { width: 11%; }
+.broom-table th:nth-child(2),
+.broom-table td:nth-child(2) { width: 27%; }
+.broom-table th:nth-child(3),
+.broom-table td:nth-child(3) { width: 18%; }
+.broom-table th:nth-child(4),
+.broom-table td:nth-child(4) { width: 18%; }
+.broom-table th:nth-child(5),
+.broom-table td:nth-child(5) { width: 26%; }
+
+.broom-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.broom-table tr.is-current td {
+  background: color-mix(in srgb, var(--broom-acc) 14%, transparent);
+}
+
+.broom-t-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.broom-table-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--broom-dim);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Six woods catalogue ---------- */
+.broom-woods {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+
+.broom-wood-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+  border-radius: var(--broom-rs);
+  border: 1px solid var(--broom-line);
+  border-left: 3px solid var(--broom-wood, var(--broom-line));
+  background: var(--broom-row);
+}
+
+.broom-wood-item.is-selected {
+  border-color: var(--broom-acc);
+  border-left-color: var(--broom-wood, var(--broom-acc));
+  background: color-mix(in srgb, var(--broom-acc) 12%, var(--broom-row));
+}
+
+.broom-wood-btn {
+  flex: 1 1 150px;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: none;
+  border: 0;
+  text-align: left;
+}
+
+.broom-wood-btn:hover {
+  background: var(--broom-row-hi);
+}
+
+.broom-ico {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+}
+
+.broom-wood-info {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.broom-wood-name {
+  font: 600 13.5px/1.25 var(--broom-head);
+  overflow-wrap: anywhere;
+}
+
+.broom-wood-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--broom-dim);
+  min-width: 0;
+}
+
+.broom-wood-wb {
+  color: var(--broom-gold);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.broom-wood-find {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.broom-wood-have {
+  color: var(--broom-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.broom-wood-find.is-short .broom-wood-have {
+  color: var(--broom-warn);
+}
+
+.broom-wood-badges {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.broom-wood-buy {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 4px 8px 4px 0;
+}
+
+.broom-buy-btn {
+  min-height: 44px;
+  min-width: 56px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
+/* ---------- Owned-broom picker (used in panel and later in Bag) ---------- */
+.broom-ride-sec {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--broom-line);
+  min-width: 0;
+}
+
+.broom-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+
+.broom-picker-msg,
+.broom-picker-status {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--broom-dim);
+  overflow-wrap: anywhere;
+}
+
+.broom-picker-status.is-error {
+  color: var(--broom-warn);
+}
+
+.broom-picker-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+
+.broom-pick-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 10px;
+  text-align: left;
+  border-radius: var(--broom-rs);
+  border: 1px solid var(--broom-line);
+  border-left: 3px solid var(--broom-wood, var(--broom-line));
+  background: var(--broom-btn);
+}
+
+.broom-pick-btn:hover:not(:disabled) {
+  background: var(--broom-btn-hi);
+}
+
+.broom-pick-btn.is-riding {
+  border-color: var(--broom-acc);
+  border-left-color: var(--broom-wood, var(--broom-acc));
+  background: color-mix(in srgb, var(--broom-acc) 16%, transparent);
+}
+
+.broom-pick-btn:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.broom-pick-name {
+  flex: 1 1 0;
+  min-width: 0;
+  font: 600 13px/1.25 var(--broom-head);
+  overflow-wrap: anywhere;
+}
+
+.broom-pick-meta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ---------- Accessible live region inside panel bounds ---------- */
+.broom-sr-live {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .broom-panel,
+  .broom-result-card.is-strike .broom-strike-bar,
+  .broom-result-card.is-strike .broom-result-copy {
+    animation: none;
+    transition: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Responsive narrow & phone layouts ---------- */
+@media (max-width: 739px) {
+  .broom-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
+@media (max-width: 519px) {
+  .broom-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 8px 10px 8px 12px;
+    gap: 6px 8px;
+  }
+  .broom-title-group {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .broom-close {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .broom-wallet {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 479px) {
+  .broom-body {
+    padding: 10px 10px 12px;
+  }
+  .broom-bench {
+    padding: 10px;
+  }
+  .broom-rare-btn {
+    padding: 6px 7px;
+    font-size: 12px;
+  }
+  .broom-wood-buy {
+    padding: 0 8px 8px 10px;
+  }
+  .broom-table {
+    font-size: 11px;
+  }
+  .broom-table th,
+  .broom-table td {
+    padding: 5px 3px;
+  }
+}
+
+@media (max-width: 349px) {
+  .broom-rare-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

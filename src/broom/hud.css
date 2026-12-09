@@ -1,0 +1,5 @@
+/* While the Master's panel is open, the game's "talk to" hint and the phone's Talk button are for the very window the
+   player is already in, and they would show beside or through it. They are hidden for that time only; nothing is
+   moved or measured, and both come back as they were when the panel is removed from the page. */
+.unr-ui .ui-hud:has(.broom-panel) .talk-hint,
+.unr-ui .ui-hud:has(.broom-panel) .talk-btn { display: none; }

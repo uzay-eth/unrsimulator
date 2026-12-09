@@ -2,6 +2,7 @@
 // Coordinate frame matches src/player/controller.js: heading 0 = east (+x), PI/2 = north (-z).
 import { WORLD, MAX_SPEED } from '../../shared/protocol.js';
 import { broomPitchClimb } from '../player/turn.js';
+import { MAX_LEVEL, accelMul as accelMulOf, speedMul as speedMulOf } from '../../shared/broom.js';
 
 export const FLY = Object.freeze({
   CRUISE_SPEED: 11.2,      // ~25.05 mph cruising airspeed (m/s)
@@ -29,6 +30,13 @@ export const FLY = Object.freeze({
 // Sanity guard: broom horizontal speed must stay safely below protocol MAX_SPEED
 if (FLY.MAX_H_SPEED >= MAX_SPEED) {
   throw new Error(`FLY.MAX_H_SPEED (${FLY.MAX_H_SPEED}) must be < protocol MAX_SPEED (${MAX_SPEED})`);
+}
+
+// Broom Master: the most an upgraded broom adds (shared/broom.js, +9). Dash at that level must still fit under the cap.
+export const MAX_SPEED_MUL = speedMulOf(MAX_LEVEL);
+export const MAX_ACCEL_MUL = accelMulOf(MAX_LEVEL);
+if (FLY.DASH_SPEED * MAX_SPEED_MUL > FLY.MAX_H_SPEED) {
+  throw new Error(`FLY.DASH_SPEED x ${MAX_SPEED_MUL} must be <= FLY.MAX_H_SPEED (${FLY.MAX_H_SPEED})`);
 }
 
 export function wrapAngle(a) {
@@ -201,7 +209,13 @@ export function stepFlight(state, rawDt, controls, camYaw, ctx, col) {
   }
 
   // ---- Horizontal speed & steering (eased acceleration, carving turns) ----
-  const topSpeed = dash ? FLY.DASH_SPEED : FLY.CRUISE_SPEED;
+  // Broom Master (shared/broom.js): an upgraded broom's small top-speed and acceleration gains. Both are 1 for a plain
+  // broom and when the caller passes none, and then every number below is exactly what it was. The gain is clamped
+  // here to the most the rules give (+9) and to the same hard cap as everything else (FLY.MAX_H_SPEED, below the
+  // server's budget), whatever is passed.
+  const speedMul = clamp(Number(controls?.speedMul) || 1, 1, MAX_SPEED_MUL);
+  const accelMul = clamp(Number(controls?.accelMul) || 1, 1, MAX_ACCEL_MUL);
+  const topSpeed = Math.min(FLY.MAX_H_SPEED, (dash ? FLY.DASH_SPEED : FLY.CRUISE_SPEED) * speedMul);
   if (il > 1e-3 && analog > 0.04) {
     const want = Math.atan2(-iz, ix);
     const diff = wrapAngle(want - state.heading);
@@ -221,7 +235,7 @@ export function stepFlight(state, rawDt, controls, camYaw, ctx, col) {
       // Pulling back brakes smoothly to hover so lining up roof landings feels effortless
       state.airSpeed = damp(state.airSpeed, 0, 6.2, dt);
     } else if (targetSpeed > state.airSpeed) {
-      const accelRate = dash ? 4.2 : 3.2;
+      const accelRate = (dash ? 4.2 : 3.2) * accelMul;
       state.airSpeed = damp(state.airSpeed, targetSpeed, accelRate, dt);
     } else {
       state.airSpeed = damp(state.airSpeed, targetSpeed, 3.0, dt);

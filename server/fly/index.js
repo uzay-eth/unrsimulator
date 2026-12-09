@@ -38,6 +38,14 @@ export function createFly(hub, env = process.env, opts = {}) {
     relaysSent: 0,
   };
 
+  // The "on" frame. With the Broom Master attached (server/broom, BROOM_UPGRADES=1) it carries what the flyer's broom
+  // looks like, { w, lv }; for the plain starter broom, and always without that module, it is the frame it always was.
+  function onFrame(flyer) {
+    let skin = null;
+    try { skin = hub.broom?.skinOf?.(flyer) || null; } catch { skin = null; }
+    return skin ? { t: BROOM_TYPE, id: flyer.id, on: true, w: skin.w, lv: skin.lv } : { t: BROOM_TYPE, id: flyer.id, on: true };
+  }
+
   function canSend(c) {
     return !!c && !c.closing && !c.closed && c.ws?.readyState === WS_OPEN && c.ws.bufferedAmount <= RELAY_SKIP_BYTES;
   }
@@ -86,7 +94,7 @@ export function createFly(hub, env = process.env, opts = {}) {
 
     conn.meta ||= {};
     const prev = Boolean(conn.meta.broom);
-    const frame = { t: BROOM_TYPE, id: conn.id, on: v.on };
+    const frame = v.on ? onFrame(conn) : { t: BROOM_TYPE, id: conn.id, on: false };
 
     if (prev === v.on) {
       // Idempotent toggle: still echo authoritative state to sender so client sync settles cleanly
@@ -134,7 +142,7 @@ export function createFly(hub, env = process.env, opts = {}) {
       flying.delete(bot.id);
       stats.dismounts++;
     }
-    relayState(bot, next, { t: BROOM_TYPE, id: bot.id, on: next });
+    relayState(bot, next, next ? onFrame(bot) : { t: BROOM_TYPE, id: bot.id, on: false });
     return true;
   }
 
@@ -180,7 +188,7 @@ export function createFly(hub, env = process.env, opts = {}) {
           }
           if (!set.has(fid)) {
             set.add(fid);
-            if (hub.send(c, { t: BROOM_TYPE, id: fid, on: true })) stats.relaysSent++;
+            if (hub.send(c, onFrame(flyer))) stats.relaysSent++;
           }
         }
       }
@@ -202,12 +210,26 @@ export function createFly(hub, env = process.env, opts = {}) {
     for (const set of viewerKnown.values()) set.delete(conn.id);
   }
 
+  // The flyer's broom changed its look in the air (server/broom: its holder changed): the viewers who know it flying
+  // are sent the "on" frame again with the new look. A viewer whose socket is congested keeps the old look until the
+  // flyer's next mount.
+  function reskin(flyer) {
+    if (closed || !flyer || flying.get(flyer.id) !== flyer) return;
+    const frame = onFrame(flyer);
+    for (const [vid, set] of viewerKnown) {
+      if (!set.has(flyer.id)) continue;
+      const c = hub.conns.get(vid);
+      if (c && canSend(c) && hub.send(c, frame)) stats.relaysSent++;
+    }
+  }
+
   const unTick = hub.onTick(onTick);
 
   return {
     handles: [BROOM_TYPE],
     onMessage,
     setAmbient,
+    reskin,
     onLeave,
     isFlying(id) { return flying.has(id); },
     stats,

@@ -2,6 +2,7 @@
 // Lazy-loaded ONLY when VITE_BROOM=1 or ?broom=1; zero bytes fetched when off.
 // Works in every skin (classic, realm, real) and for both Student and Adventurer looks.
 import { BROOM_TYPE } from '../../shared/protocol.js';
+import { STARTER_WOOD, accelMul, isLevel, speedMul, woodAt } from '../../shared/broom.js';
 import { FLY, createFlightState, startFlight, stepFlight, syncControllerFromFlight, faceCameraYaw } from './physics.js';
 import { createBroomVisual } from './broom.js';
 import { applyBroomRiderPose, clearBroomRiderPose } from './rider.js';
@@ -37,6 +38,22 @@ export function createFlySystem(engine, api) {
   const remoteVisuals = new Map();
   const remoteFlyersScratch = [];
 
+  // Broom Master (src/broom, docs/designs/broom-master.md): which broom each flyer rides, { wood, level }.
+  //   localSkin: set by src/broom from the server's broom_state (flyApi.setSkin); null = the plain starter.
+  //   remoteSkins: Map<id, skin> from the two optional fields of the relay's "on" frame, { w, lv }.
+  // Nothing is drawn from either until src/broom turns skins on (flyApi.setSkins): a build or a server without the
+  // Broom Master draws every broom, and flies every broom, exactly as before.
+  let skinsOn = false;
+  let localSkin = null;
+  const remoteSkins = new Map();
+  const skinOfFrame = (m) => {
+    const w = woodAt(m.w);
+    if (!w || !isLevel(m.lv) || (w.id === STARTER_WOOD && m.lv === 0)) return null;
+    return { wood: w.id, level: m.lv };
+  };
+  const shownSkin = (skin) => (skinsOn ? skin : null);
+  const remoteScratchPool = []; // reused entries of remoteFlyersScratch: no allocation per flyer per frame
+
   const sync = createBroomSync({
     send: (on) => Boolean(engine.net?.setBroom?.(on)),
     isOnline: () => engine.net?.state === 'online',
@@ -59,7 +76,7 @@ export function createFlySystem(engine, api) {
 
   function ensureLocalBroom() {
     if (!localBroom) {
-      localBroom = createBroomVisual(engine.look || null);
+      localBroom = createBroomVisual(engine.look || null, shownSkin(localSkin));
       localBroom.group.visible = false;
       engine.avatar?.object?.add(localBroom.group);
     } else if (engine.avatar?.object && localBroom.group.parent !== engine.avatar.object) {
@@ -172,8 +189,10 @@ export function createFlySystem(engine, api) {
     const dive = Boolean(ctrlDives(keys) || keys?.has('KeyX') || keys?.has('KeyZ') || touchDive);
     const dash = Boolean(input.running?.());
 
+    const lv = skinsOn && localSkin ? localSkin.level : 0;
     stepFlight(flight, dt, {
       moveX: mv.x, moveY: mv.y, analog: mv.analog, climb, dive, dash,
+      speedMul: speedMul(lv), accelMul: accelMul(lv),
       mouseAlt: !player.legacyTurn,
       camPitch: engine.follow?.pitch,
       pitchRest: engine.follow?.classic ? PITCH_REST_CLASSIC : PITCH_REST,
@@ -244,17 +263,25 @@ export function createFlySystem(engine, api) {
       if (!m || m.t !== BROOM_TYPE) return;
       if (!Number.isInteger(m.id) || typeof m.on !== 'boolean') return;
       if (sync.onMessage(m)) return;
-      if (m.on) remoteFlying.add(m.id);
-      else remoteFlying.delete(m.id);
+      if (m.on) {
+        remoteFlying.add(m.id);
+        // every "on" frame says the whole look: one without the fields is the plain starter
+        const skin = skinOfFrame(m);
+        if (skin) remoteSkins.set(m.id, skin);
+        else remoteSkins.delete(m.id);
+      } else {
+        remoteFlying.delete(m.id);
+        remoteSkins.delete(m.id);
+      }
     }));
 
     offs.push(engine.net.on('leave', (p) => {
-      if (p && Number.isInteger(p.id)) remoteFlying.delete(p.id);
+      if (p && Number.isInteger(p.id)) { remoteFlying.delete(p.id); remoteSkins.delete(p.id); }
     }));
 
     offs.push(engine.net.on('state', (st) => {
       sync.onNetState(st);
-      if (st !== 'online' && st !== 'connecting') remoteFlying.clear();
+      if (st !== 'online' && st !== 'connecting') { remoteFlying.clear(); remoteSkins.clear(); }
     }));
 
     offs.push(engine.net.on('err', (e) => {
@@ -320,10 +347,16 @@ export function createFlySystem(engine, api) {
         let rec = remoteVisuals.get(ch);
         if (!rec || rec.id !== rid) {
           if (rec) detachRemoteVisual(ch);
-          const visual = createBroomVisual(p.look || null);
+          const skin = shownSkin(remoteSkins.get(rid) || null);
+          const visual = createBroomVisual(p.look || null, skin);
           ch.add(visual.group);
-          rec = { id: rid, visual, lookRef: p.look, bank: 0, pitch: 0, t: (rid % 79) * 0.41 };
+          rec = { id: rid, visual, lookRef: p.look, skinRef: skin, bank: 0, pitch: 0, t: (rid % 79) * 0.41 };
           remoteVisuals.set(ch, rec);
+        }
+        const skinNow = shownSkin(remoteSkins.get(rid) || null);
+        if (skinNow !== rec.skinRef) {
+          rec.skinRef = skinNow;
+          rec.visual.setSkin(skinNow);
         }
         if (p.look !== rec.lookRef) {
           rec.lookRef = p.look;
@@ -342,7 +375,10 @@ export function createFlySystem(engine, api) {
         applyBroomRiderPose(ch, { speed: p.speed, vy: p.vy, bank: rec.bank, pitch: rec.pitch, grounded: p.grounded, dashing: remoteDashing, t: rec.t });
 
         if (!p.grounded) {
-          remoteFlyersScratch.push({ x: p.x, y: p.y, z: p.z, heading: p.heading, speed: p.speed, vy: p.vy });
+          const n = remoteFlyersScratch.length;
+          const e = remoteScratchPool[n] || (remoteScratchPool[n] = { x: 0, y: 0, z: 0, heading: 0, speed: 0, vy: 0, id: 0, skin: null });
+          e.x = p.x; e.y = p.y; e.z = p.z; e.heading = p.heading; e.speed = p.speed; e.vy = p.vy; e.id = rid; e.skin = rec.skinRef;
+          remoteFlyersScratch.push(e);
         }
       }
     }
@@ -408,7 +444,7 @@ export function createFlySystem(engine, api) {
       }
     }
     updateRemoteBrooms(dt);
-    vfx.update(dt, flight, isFlying, remoteFlyersScratch);
+    vfx.update(dt, flight, isFlying, remoteFlyersScratch, shownSkin(localSkin));
     uiCtrl?.sync({
       flying: isFlying,
       agl: flight.agl,
@@ -444,6 +480,19 @@ export function createFlySystem(engine, api) {
     dismount() { if (player.mode === 'broom') player.setMode('walk'); return player.mode !== 'broom'; },
     setTouchClimb(on) { touchClimb = Boolean(on); },
     setTouchDive(on) { touchDive = Boolean(on); },
+    /** Broom Master (src/broom): looks and level gains are drawn and flown from now on (or no more). */
+    setSkins(on) {
+      skinsOn = !!on;
+      localBroom?.setSkin(shownSkin(localSkin));
+    },
+    /** Broom Master: the broom the local player rides, { wood, level } from the server's broom_state; null = the plain starter. */
+    setSkin(skin) {
+      const w = skin && typeof skin.wood === 'string' && isLevel(skin.level) ? { wood: skin.wood, level: skin.level } : null;
+      if ((w?.wood || null) === (localSkin?.wood || null) && (w?.level || 0) === (localSkin?.level || 0)) return;
+      localSkin = w;
+      localBroom?.setSkin(shownSkin(localSkin));
+    },
+    get skin() { return shownSkin(localSkin); },
     mountUI,
     getState() {
       return {
@@ -461,6 +510,8 @@ export function createFlySystem(engine, api) {
         grounded: flight.grounded,
         dashing: flight.dashing,
         remoteFlyers: [...remoteFlying],
+        skin: shownSkin(localSkin),
+        remoteSkins: skinsOn ? Object.fromEntries(remoteSkins) : {},
         vfx: vfx.counts,
       };
     },
@@ -496,6 +547,7 @@ export function createFlySystem(engine, api) {
       }
       for (const [obj] of [...remoteVisuals]) detachRemoteVisual(obj);
       remoteFlying.clear();
+      remoteSkins.clear();
       flightCam.reset();
       vfx.dispose();
       uiCtrl?.dispose?.();

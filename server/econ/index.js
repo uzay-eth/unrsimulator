@@ -1744,6 +1744,33 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
     reconcileResult: null,
     /** For tests and the admin report: the invariant problems right now (also flips marketReadonly when not empty). */
     checkInvariants: () => checkInvariants('call'),
+    /**
+     * For another module that keeps things per holder (the Broom Master, server/broom): the holder of this connection's
+     * current sign-in, by the rule every econ frame is answered under (holderOf), or null.
+     */
+    holderFor: (conn) => (closed ? null : holderOf(conn)),
+    /**
+     * That module's one way to spend: what an econ action frame gets, in the same order (the holder of the current
+     * sign-in, the join step or the lock, the holder's rate bucket, then withRequest: a req that already committed
+     * returns its stored result and runs nothing). fn(holderId, spend) runs inside the request's transaction and
+     * savepoint; spend(silver, note) is store.spendInTx for this holder. A result that is not ok rolls back everything
+     * fn wrote. Never throws. -> fn's result, or { ok: false, code }
+     */
+    spendFor(conn, req, fn) {
+      if (closed || typeof fn !== 'function' || !validReq(req)) return fail('bad_args');
+      const holderId = holderOf(conn);
+      if (holderId == null || !entered(conn, holderId)) return fail('retired');
+      if (!holderRt(holderId).bucket.take(now())) { stats.rate++; return fail('rate'); }
+      let r;
+      try {
+        r = store.withRequest(holderId, req, () => fn(holderId, (silver, note) => store.spendInTx(holderId, silver, { note })));
+      } catch (err) {
+        log('econ_err', { id: conn.id, msg: 'spend', err: String(err?.message || err) });
+        return fail('internal');
+      }
+      if (r?.ok) pushState(holderId);
+      return r && typeof r === 'object' ? r : fail('internal');
+    },
     close() {
       if (closed) return;
       closed = true;

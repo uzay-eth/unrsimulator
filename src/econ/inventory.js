@@ -102,6 +102,10 @@ export function createInventory({
   joe.hidden = true;
   joe.setAttribute('aria-label', 'Joe\'s bookstore');
 
+  // a row other features may fill (the Broom Master's broom slot, on 'econ-bag-open' below); empty and hidden otherwise
+  const extras = h('div', 'econ-inv-extras');
+  extras.hidden = true;
+
   const pages = h('div', 'econ-pages');
   pages.setAttribute('role', 'tablist');
   pages.setAttribute('aria-label', 'Inventory pages');
@@ -184,7 +188,7 @@ export function createInventory({
     paid.hidden = !text;
     if (text) body.scrollTop = 0; // in sight at once, however far the Bag was scrolled
   };
-  body.append(paid, guideHost, pendWrap, joe, pages, visitor, bagHint, grid, act, empty);
+  body.append(paid, guideHost, pendWrap, joe, extras, pages, visitor, bagHint, grid, act, empty);
 
   const tip = h('div', 'econ-tip');
   tip.hidden = true;
@@ -834,6 +838,7 @@ export function createInventory({
     opened = true;
     render();
     layers.open(el, 'econ-inventory', () => { opened = false; selected = null; findSel = null; hideTip(); press.cancel(); endDrag(); sayPaid(null); });
+    try { el.dispatchEvent(new CustomEvent('econ-bag-open', { bubbles: true, detail: { extras } })); } catch { /* no listener, or no events here */ }
     tipArmed = false; park = null;
     // the focus the Bag takes on open shows no tooltip (it would cover the tabs and the money); an arrow key's does
     quietFocus = true;

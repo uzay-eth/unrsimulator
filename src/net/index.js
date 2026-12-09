@@ -5,6 +5,7 @@ import { createRemotes } from './render.js';
 import { createOverlay } from './overlay.js';
 
 const ECON_EXT = !!(import.meta.env && import.meta.env.VITE_ECON === '1'); // econ_* frames go out only from a VITE_ECON=1 build
+const BROOM_EXT = !!(import.meta.env && import.meta.env.VITE_BROOM_UPGRADES === '1'); // broom_* frames (the Broom Master) go out only from a VITE_BROOM_UPGRADES=1 build
 
 // ?server=ws://host:port/ws (runtime) overrides VITE_PRESENCE_URL (build time); neither means offline.
 // Security (review finding #2): a link like `?play&server=wss://evil/ws` must not be able to point a production build at
@@ -123,7 +124,7 @@ export function createNet(ctx, opts = {}) {
     phrase(i) { return link.phrase(i); },
     // src/mmo (MMO_ENABLED), src/year/academics (YEAR_ENABLED) and src/econ (ECON_ENABLED; only in a VITE_ECON=1 build). Replies of all
     // three (mmo_*, year_*, econ_*) are not link.js cases: they reach every net.on('message') listener, which picks its own prefix.
-    sendExt(obj) { return !!obj && typeof obj.t === 'string' && (obj.t.startsWith('mmo_') || obj.t.startsWith('year_') || (ECON_EXT && obj.t.startsWith('econ_'))) && link.state === 'online' && !!link.send(obj); },
+    sendExt(obj) { return !!obj && typeof obj.t === 'string' && (obj.t.startsWith('mmo_') || obj.t.startsWith('year_') || (ECON_EXT && obj.t.startsWith('econ_')) || (BROOM_EXT && obj.t.startsWith('broom_'))) && link.state === 'online' && !!link.send(obj); },
     setBroom(on) { return link.state === 'online' && link.send({ t: 'broom', on: !!on }); },
     ownLook() { return look; },
     setLevel(level) { link.setLevel(level); },

@@ -40,6 +40,7 @@ export const LEDGER_KINDS = Object.freeze([
   'counter_sell', 'store_buy', 'page_buy', 'destroy', 'course_reward', 'starter', 'welcome', 'merge_out', 'merge_in',
   'merge_cap', 'merge_drop', 'admin', 'session_chest', 'page_refund', 'unr_welcome',
   'lesson_books', 'progress', 'pass_refund',
+  'broom', // the Broom Master's burns (server/broom): written only by spendInTx below
 ]);
 /** Task bonus XP (spec D2, 9): a paid task_reward row's note is '<dayKey>#<seq> <deedKey>'; YEAR's deed for it. */
 const LEDGER_KIND_SET = new Set(LEDGER_KINDS);
@@ -1332,6 +1333,22 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     if (Number(q.walletPages.run(holderId, pages).changes) !== 1) throw new Error('econ: page race');
     bump(holderId);
     return { ok: true, pages: pages + 1, price };
+  }
+
+  /**
+   * Another module's Silver sink (the Broom Master, server/broom): burn `silver` from the holder's wallet as one ledger
+   * row of kind 'broom' with `note`. Nothing else is written and no other kind is accepted here. -> { ok, silver, ledgerId }
+   */
+  function spendBody(holderId, silver, opts) {
+    const { note = null } = asOpts(opts);
+    const no = holderRefusal(holderId);
+    if (no) return no;
+    if (!isPosInt(silver) || (note != null && !isStr(note))) return fail('bad_args');
+    const w = ensureWalletRow(holderId);
+    if (Number(w.silver) < silver) return fail('not_enough_silver');
+    const ledgerId = ledger(holderId, 'broom', { silver: -silver, note });
+    bump(holderId);
+    return { ok: true, silver, ledgerId };
   }
 
   /** Enrolment rules shared by enrol and merge; null when the course may be enrolled. */
@@ -2872,6 +2889,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   const counterSellInTx = inTx('counterSellInTx', counterSellBody);
   const storeBuyInTx = inTx('storeBuyInTx', storeBuyBody);
   const pageBuyInTx = inTx('pageBuyInTx', pageBuyBody);
+  const spendInTx = inTx('spendInTx', spendBody);
   const enrolInTx = inTx('enrolInTx', enrolBody);
   const unenrolInTx = inTx('unenrolInTx', unenrolBody);
   const fillTasksInTx = inTx('fillTasksInTx', fillTasksBody);
@@ -3070,6 +3088,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     counterSellInTx, counterSell: outer(counterSellInTx),
     storeBuyInTx, storeBuy: outer(storeBuyInTx),
     pageBuyInTx, pageBuy: outer(pageBuyInTx),
+    spendInTx,
     enrolInTx, enrol: outer(enrolInTx),
     unenrolInTx, unenrol: outer(unenrolInTx),
     fillTasksInTx, fillTasks: outer(fillTasksInTx),

@@ -285,3 +285,34 @@ bags, season, log). Every rule is checked on the server; a client that lies gain
 - `look` (hello and updates): fields the holder has not unlocked (`colorway` 4/5, `saddle` 0..2, `trim` 1) are reset to
   their defaults before the look is stored or sent to anyone.
 - `pick`, `bag`, `standing` answer `{t:'err', code:'disabled'}` when the server runs without `server/hunt`.
+
+## Broom Master additions (2026-12-08, additive; docs/designs/broom-master.md, server/broom)
+
+Only on a server with `BROOM_UPGRADES=1`. Without it no `broom_*` frame is answered (the hub treats them as unknown) and
+the broom relay's frames are byte for byte what they were. The names and limits are in `shared/broom.js`.
+
+Client to server (JSON, at most 256 bytes a frame, 2 a second per connection with a burst of 4; `req` is 8 to 29 of
+`[A-Za-z0-9_-]`, fresh for every action):
+
+| frame | meaning |
+|---|---|
+| `{t:'broom_hello'}` | answered with `broom_cfg` and then `broom_state`, always |
+| `{t:'broom_buy', req, wood}` | buy a wood (its price in Wolf Bucks and finds), at +0 |
+| `{t:'broom_up', req, wood, lv, fails, kind}` | one upgrade press; `lv` and `fails` are what the player was shown, `kind` the find kind to pay with |
+| `{t:'broom_equip', req, wood}` | ride an owned wood (free) |
+
+Server to client:
+
+| frame | when |
+|---|---|
+| `{t:'broom_cfg', on, v:1}` | at join, before the state on every hello, and within 5 s of the Master opening or closing |
+| `{t:'broom_state', ok:true, eq, owned:{<wood>:{lv,f}}, wb, finds:{<kind>:n}}` | on hello, after every action (to every tab of the holder), within 1 s of a holder change. The starter wood has no entry in `owned` before its first press. |
+| `{t:'broom_state', ok:false, why}` | `why` is `guest` (no account), `wait` (the sign-in is still being applied) or `closed` |
+| `{t:'broom_result', req, ok:true, act, wood, ...}` | the answer to buy, up (`from`, `to`, `outcome` of `up`, `stay` or `drop`, the rolls `r1`, `r2` and what they needed, `need`, `drop`, in 1/10000) and equip |
+| `{t:'broom_result', req, ok:false, code, ...}` | a refusal: `closed`, `wait`, `guest`, `rate`, `bad_args`, `flying`, `not_owned`, `owned`, `max_level`, `stale`, `not_enough_silver`, `no_finds` (with `kind`, `need`, `have`), `stale_req`, `internal` |
+
+A `req` the server already handled is answered with the stored result: nothing is charged or rolled twice.
+
+The broom relay's "on" frame gains two optional fields: `{t:'broom', id, on:true, w, lv}`, the wood's index (0 to 5, the
+order of `WOODS` in `shared/broom.js`) and the level (0 to 9). They are left out for the plain starter at +0, and by a
+server without the switch. A client that does not know them ignores them.

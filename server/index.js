@@ -39,6 +39,11 @@ if (/^(1|true|yes|on)$/i.test(String(process.env.YEAR_ENABLED || '').trim())) {
   ({ year, econ } = (await import('./econ/boot.js')).bootYearEcon(srv.hub, cfg.env));
 }
 
+let broom = null; // server/broom: the Broom Master (woods, +0..+9), off unless BROOM_UPGRADES=1 (needs YEAR_ENABLED=1 and ECON_ENABLED=1; client: VITE_BROOM_UPGRADES=1)
+if (/^(1|true|yes|on)$/i.test(String(process.env.BROOM_UPGRADES || '').trim())) {
+  try { broom = (await import('./broom/index.js')).attachBroom(srv.hub, cfg.env); } catch (e) { console.error(`broom: ${e.message}`); }
+}
+
 let ownerStats = null; // server/stats: owner-only daily aggregate counts (DATA_DIR/stats.sqlite + stats/latest.json), off unless STATS_ENABLED=1
 if (cfg.statsEnabled) {
   try { ownerStats = (await import('./stats/index.js')).attachStats(srv.hub, cfg.env); } catch (e) { console.error(`stats: ${e.message}`); }
@@ -52,6 +57,7 @@ async function shutdown(sig) {
   const force = setTimeout(() => process.exit(0), 4000);
   force.unref();
   try { snow?.close?.(); } catch { /* ignore */ }
+  try { broom?.close?.(); } catch { /* ignore */ }
   try { mmo?.close?.(); } catch { /* ignore */ }
   // ECON held (an ECON-off merge it could not replay, server/econ/index.js holdEcon): stop the retry; a retry that
   // attached left its api on hub.econ.

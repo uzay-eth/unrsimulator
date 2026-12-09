@@ -39,6 +39,11 @@ const econUI = import.meta.env.VITE_ECON === '1'
 const econMarketUI = import.meta.env.VITE_ECON === '1' && import.meta.env.VITE_ECON_MARKET === '1'
   ? () => import('./econ/market-index.js')
   : null;
+// src/broom (the Broom Master: broom woods and +0..+9 upgrades): lazy, and built only while VITE_BROOM_UPGRADES=1; decided
+// here at the top level for the same reason. Fetched only when broom flight itself is on.
+const broomUI = import.meta.env.VITE_BROOM_UPGRADES === '1'
+  ? () => import('./broom/index.js')
+  : null;
 
 function hasWebGL2() {
   // a build's first script (src/gl-gate.js) has already asked, before it let the early requests start; a page without
@@ -103,6 +108,8 @@ async function boot() {
     const broomOn = bp === '0' || bp === 'off' ? false : bp === '1' || bp === 'on' || bp === 'true' ? true : BROOM;
     const flyP = broomOn ? import('./fly/index.js') : null;
     flyP?.catch(() => {});
+    const broomUpP = broomUI && broomOn ? broomUI() : null;
+    broomUpP?.catch(() => {});
     const onboardParam = params.get('onboard');
     const onboardOn = onboardParam === '1' || onboardParam === 'true' || (ONBOARD && onboardParam !== '0' && onboardParam !== 'off');
     let preOnboardBody = null;
@@ -199,6 +206,7 @@ async function boot() {
     if (acadP) await acadP.then((m) => m.installAcademics(engine, api, ui)).catch((e) => console.error('academics', e)); // lazy, compiled & fetched only while VITE_YEAR_LABELS=1
     if (sessionReplaced) { engine.haltForReplaced(); return; }
     if (econP) await econP.then((m) => m.installEcon(engine, api, ui, { loadMarket: econMarketUI })).catch((e) => console.error('econ', e)); // after academics (it reads api.academics); never on a replaced tab (the halt above)
+    if (broomUpP) await broomUpP.then((m) => m.installBroom(engine, api, ui)).catch((e) => console.error('broom', e)); // after econ (the Bag) and mmo (its window stack); never on a replaced tab
     if (calmUI) await calmUI.then((m) => m.installCalm(engine, api, ui, uiRoot)).catch((e) => console.error('calm', e));
     if (onboardUI) await onboardUI.then((m) => m.installOnboard(engine, api, ui, uiRoot, params, { preBody: preOnboardBody })).catch((e) => console.error('onboard', e));
     // real look: Play becomes usable when the player's realistic body is ready, or after 2.5 s (then it fades in)

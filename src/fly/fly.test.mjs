@@ -628,3 +628,97 @@ test('a right-drag turns the broom to face the camera; a click with no drag does
   assert.equal(flightLookYaw(0.3, heading, false), heading);
   assert.equal(flightLookYaw(0.3, heading, true), 0.3);
 });
+
+// ---- Broom Master (docs/designs/broom-master.md section 3.3): an upgraded broom's small speed and acceleration gains
+import { MAX_LEVEL, SPEED_BONUS_MAX_PCT, accelMul as broomAccelMul, speedMul as broomSpeedMul } from '../../shared/broom.js';
+import { MAX_ACCEL_MUL, MAX_SPEED_MUL } from './physics.js';
+import { applyState as moverApply, createMover as moverCreate } from '../../server/core/movement.js';
+
+/** Fly straight north from a hover over the Quad for `frames` at 60 fps; -> { st, top (the highest air speed), t90 (the frame 90% of the plain target was reached) }. */
+function flyStraight(controls, frames = 900) {
+  const st = createFlightState();
+  startFlight(st, { x: 139.88, z: 507.26, y: heightAt(139.88, 507.26), heading: Math.PI / 2, speed: 0 }, ctx, col);
+  for (let i = 0; i < 120; i++) stepFlight(st, 1 / 60, { moveX: 0, moveY: 0, analog: 0, climb: true }, Math.PI / 2, ctx, col);
+  let top = 0, t90 = -1;
+  const target = (controls.dash ? FLY.DASH_SPEED : FLY.CRUISE_SPEED) * 0.9;
+  for (let i = 0; i < frames; i++) {
+    stepFlight(st, 1 / 60, { moveX: 0, moveY: 1, analog: 1, climb: false, dive: false, ...controls }, Math.PI / 2, ctx, col);
+    if (st.airSpeed > top) top = st.airSpeed;
+    if (t90 < 0 && st.airSpeed >= target) t90 = i;
+    assert.ok(st.airSpeed <= FLY.MAX_H_SPEED + 1e-9, `frame ${i}: ${st.airSpeed} over the hard cap`);
+  }
+  return { st, top, t90 };
+}
+
+test('Broom Master: a plain broom (no gains passed, or gains of 1) flies exactly as before', () => {
+  for (const dash of [false, true]) {
+    const a = flyStraight({ dash });
+    const b = flyStraight({ dash, speedMul: 1, accelMul: 1 });
+    const c = flyStraight({ dash, speedMul: broomSpeedMul(0), accelMul: broomAccelMul(0) });
+    const d = flyStraight({ dash, speedMul: undefined, accelMul: NaN });
+    assert.deepEqual(b.st, a.st);
+    assert.deepEqual(c.st, a.st);
+    assert.deepEqual(d.st, a.st);
+    assert.ok(Math.abs(a.top - (dash ? FLY.DASH_SPEED : FLY.CRUISE_SPEED)) < 0.02, `plain top speed ${a.top}`);
+  }
+});
+
+test('Broom Master: +9 adds 5% top speed and reaches speed sooner; no gain passes the hard cap, whatever is passed', () => {
+  assert.equal(MAX_SPEED_MUL, 1 + SPEED_BONUS_MAX_PCT / 100);
+  assert.equal(MAX_SPEED_MUL, broomSpeedMul(MAX_LEVEL));
+  assert.equal(MAX_ACCEL_MUL, broomAccelMul(MAX_LEVEL));
+  assert.ok(FLY.DASH_SPEED * MAX_SPEED_MUL <= FLY.MAX_H_SPEED && FLY.MAX_H_SPEED < MAX_SPEED);
+  let prevTop = 0;
+  for (let lv = 0; lv <= MAX_LEVEL; lv++) {
+    const r = flyStraight({ dash: true, speedMul: broomSpeedMul(lv), accelMul: broomAccelMul(lv) });
+    assert.ok(Math.abs(r.top - FLY.DASH_SPEED * broomSpeedMul(lv)) < 0.02, `+${lv}: top ${r.top}`);
+    assert.ok(r.top >= prevTop - 1e-9, `+${lv} is never slower than +${lv - 1}`);
+    prevTop = r.top;
+  }
+  const plain = flyStraight({ dash: true });
+  const best = flyStraight({ dash: true, speedMul: broomSpeedMul(9), accelMul: broomAccelMul(9) });
+  assert.ok(best.t90 < plain.t90, `+9 reaches 90% of dash speed sooner (${best.t90} vs ${plain.t90} frames)`);
+  assert.ok(best.top <= FLY.DASH_SPEED * 1.05 + 1e-9 && best.top <= FLY.MAX_H_SPEED);
+  // a caller that passes more than the rules give gets the rules' most, not more
+  const over = flyStraight({ dash: true, speedMul: 3, accelMul: 50 });
+  assert.deepEqual(over.st, best.st);
+  // and less than 1 is a plain broom, never a slower one
+  assert.deepEqual(flyStraight({ dash: true, speedMul: 0.2, accelMul: -4 }).st, plain.st);
+  // a steep dive at +9 still stops at the cap
+  const st = createFlightState();
+  startFlight(st, { x: 139.88, z: 507.26, y: heightAt(139.88, 507.26), heading: Math.PI / 2, speed: 0 }, ctx, col);
+  for (let i = 0; i < 400; i++) stepFlight(st, 1 / 60, { moveX: 0, moveY: 0, analog: 0, climb: true }, Math.PI / 2, ctx, col);
+  let top = 0;
+  for (let i = 0; i < 300; i++) {
+    stepFlight(st, 1 / 60, { moveX: 0, moveY: 1, analog: 1, dive: true, dash: true, speedMul: broomSpeedMul(9), accelMul: broomAccelMul(9) }, Math.PI / 2, ctx, col);
+    top = Math.max(top, st.airSpeed, Math.hypot(st.vx, st.vz));
+  }
+  assert.ok(top <= FLY.MAX_H_SPEED + 1e-9, `dive top ${top}`);
+});
+
+test('Broom Master: a +9 flight at full dash, sent at 10 Hz as the client sends it, is never corrected by the server\'s mover', () => {
+  const st = createFlightState();
+  startFlight(st, { x: 139.88, z: 507.26, y: heightAt(139.88, 507.26), heading: Math.PI / 2, speed: 0 }, ctx, col);
+  const mv = moverCreate();
+  let t = 5_000_000;
+  moverApply(mv, { x: st.x, y: st.y, z: st.z }, t);
+  let corrected = 0, sent = 0, fastest = 0, path = 0;
+  // 60 s: dash in a wide circle over campus (so the flight stays inside the world), climbing and diving on the way
+  for (let i = 0; i < 3600; i++) {
+    const phase = Math.floor(i / 300) % 3;
+    stepFlight(st, 1 / 60, {
+      moveX: 0.18, moveY: 1, analog: 1, dash: true, climb: phase === 0, dive: phase === 2,
+      speedMul: broomSpeedMul(9), accelMul: broomAccelMul(9),
+    }, st.heading, ctx, col);
+    fastest = Math.max(fastest, Math.hypot(st.vx, st.vz));
+    path += Math.hypot(st.vx, st.vz) / 60;
+    if (i % 6 === 5) {
+      t += 100; sent++;
+      if (moverApply(mv, { x: st.x, y: st.y, z: st.z }, t).corrected) corrected++;
+    }
+  }
+  assert.equal(sent, 600);
+  assert.ok(fastest > FLY.DASH_SPEED * 1.04, `the flight really was at +9 dash speed (fastest ${fastest.toFixed(2)} m/s)`);
+  assert.ok(path > 800, `and really moved (${path.toFixed(0)} m in 60 s)`);
+  assert.equal(corrected, 0);
+});

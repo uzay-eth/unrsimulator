@@ -1,0 +1,133 @@
+/* The Bag's broom slot (src/broom/bag-slot.js): one row naming the broom the player rides; it opens the list of owned
+   brooms. Flat, the game's shared panel tokens (read here, never defined), class names start with broom-. The slot
+   lives inside another window's scrolling body, so it only ever takes its own row: nothing is positioned or measured. */
+.broom-bag-slot {
+  --broom-ink: var(--m-ink, #f4f7fb);
+  --broom-dim: var(--m-dim, #b8c6da);
+  --broom-line: var(--panel-border, rgba(206, 220, 238, .24));
+  --broom-gold: var(--m-gold, #f2cf88);
+  --broom-acc: var(--m-acc, #8fc2ff);
+  --broom-row: rgba(255, 255, 255, .04);
+  --broom-row-hi: rgba(255, 255, 255, .09);
+  --broom-rs: var(--panel-radius-sm, 6px);
+  --broom-font: var(--m-font, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  --broom-head: var(--m-head, var(--broom-font));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+  margin: 0 0 8px;
+  color: var(--broom-ink);
+  font-family: var(--broom-font);
+  box-sizing: border-box;
+}
+
+.broom-bag-slot *,
+.broom-bag-slot *::before,
+.broom-bag-slot *::after {
+  box-sizing: border-box;
+}
+
+.broom-bag-slot [hidden] {
+  display: none !important;
+}
+
+.broom-bag-btn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--broom-line);
+  border-radius: var(--broom-rs);
+  background: var(--broom-row);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.broom-bag-btn:hover {
+  background: var(--broom-row-hi);
+}
+
+.broom-bag-btn:focus-visible {
+  outline: 2px solid var(--broom-acc);
+  outline-offset: 1px;
+}
+
+.broom-bag-ico {
+  display: inline-flex;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.broom-bag-label {
+  display: grid;
+  min-width: 0;
+}
+
+.broom-bag-kicker {
+  color: var(--broom-dim);
+  font: 600 11px/1.2 var(--broom-head);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.broom-bag-name {
+  overflow: hidden;
+  font: 600 14px/1.3 var(--broom-head);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.broom-bag-caret {
+  color: var(--broom-dim);
+  font-size: 12px;
+  transition: transform .12s ease;
+}
+
+.broom-bag-slot.is-open .broom-bag-caret {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .broom-bag-caret {
+    transition: none;
+  }
+}
+
+.broom-bag-slot .broom-lv {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border: 1px solid var(--broom-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .07);
+  font: 700 12px/1.2 var(--broom-head);
+  white-space: nowrap;
+}
+
+.broom-bag-slot .broom-lv.is-glow-1 {
+  border-color: color-mix(in srgb, var(--broom-gold) 48%, transparent);
+  color: #f6dfaa;
+}
+
+.broom-bag-slot .broom-lv.is-glow-2 {
+  border-color: color-mix(in srgb, var(--broom-gold) 70%, transparent);
+  background: color-mix(in srgb, var(--broom-gold) 15%, transparent);
+  color: #fae5b2;
+}
+
+.broom-bag-slot .broom-lv.is-glow-3 {
+  border-color: #ffe89e;
+  background: color-mix(in srgb, var(--broom-gold) 24%, transparent);
+  color: #fff3ca;
+}
+
+.broom-bag-drawer {
+  min-width: 0;
+}
