@@ -42,5 +42,5 @@ export function register(ctx) {
   // crowd: a scene.onBeforeRender adapter over the classic crowd layers (T0 decision 02:25Z; src/npc stays frozen)
   const crowd = installRealCrowd(ctx);
   if (ctx.real) ctx.real.people = createPeopleApi(crowd);
-  return { createAvatar: (c, look, classicFactory) => createRealAvatar(c, look, classicFactory) };
+  return { createAvatar: (c, look, classicFactory, opts) => createRealAvatar(c, look, classicFactory, opts) }; // opts: { backpack: false } for people who stand in a crowd
 }

@@ -198,8 +198,8 @@ export class Person {
       this.backpack = attachBackpack(this.object, this.bones.spine2, opts.backpack, this.g === 'f' ? 0.075 : 0.095, this.lod0);
       this.backpack.castShadow = opts.castShadow !== false;
     }
-    this.shadow = makeContactShadow();
-    this.object.add(this.shadow);
+    this.shadow = opts.shadow === false ? null : makeContactShadow();
+    if (this.shadow) this.object.add(this.shadow);
 
     this.mixer = new THREE.AnimationMixer(this.rig);
     this.actions = new Map();
@@ -439,7 +439,7 @@ export class Person {
       const plain = this.idleName === 'idle' || this.idleName === 'idle2';
       this.restHandsPose((handsBusy ? 1 - this.wEmote : 1) * (plain ? 1 : 1 - this.wIdle));
     }
-    if (this.shadow.visible) {
+    if (this.shadow?.visible) {
       this.bones.lFoot.getWorldPosition(_a); this.bones.rFoot.getWorldPosition(_b);
       _a.add(_b).multiplyScalar(0.5); this.object.worldToLocal(_a);
       this.shadow.position.set(_a.x, 0.015, _a.z + 0.03);
@@ -966,7 +966,7 @@ export class Person {
   poseBroom(avatar, metrics) {
     const b = this.bones;
     const target = (x, y, z) => avatar.localToWorld(_target.set(x, y, z));
-    this.shadow.visible = false;
+    if (this.shadow) this.shadow.visible = false;
     this.placePelvis(target(0, metrics.seatY + 0.075, metrics.seatZ));
     const right = this.axis(1, 0, 0, _axis);
     this.bend(b.spine, right, -0.65);

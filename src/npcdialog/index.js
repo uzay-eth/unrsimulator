@@ -72,6 +72,10 @@ function build(root, { isMobile = false, getPlayer = null } = {}) {
       return;
     }
     const conv = m.conversation;
+    // Only a conversation that starts shows the box. If another screen hid it since (the "session replaced" page
+    // hides everything), a later page of the same conversation, such as an answer that was still on its way, must
+    // not bring it back: the conversation is over
+    if (conv === shownConv && sec.hidden) { model.close(); return; }
     if (conv !== shownConv) {
       shownConv = conv;
       nameEl.textContent = conv.name; titleEl.textContent = conv.title; titleEl.hidden = !conv.title;

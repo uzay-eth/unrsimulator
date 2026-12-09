@@ -195,6 +195,17 @@ export function createStory({
   }
 
   /**
+   * What talking to this character would do for the quest in hand, without doing it (a conversation box shows it as a
+   * choice first). -> 'handin' | 'fetch' | 'remind' | null
+   */
+  function planAct(npc) {
+    const id = talkId(npc);
+    const q = id ? getQuest() : null;
+    const plan = q ? talkPlan(id, q, getState(), opts(q)) : null;
+    return plan ? plan.act : null;
+  }
+
+  /**
    * On a mount the engine does not pass a talk on (src/engine/engine.js talk()), so the reason is given here: a giver
    * with business for the quest in hand says "Land first". -> true when said.
    */
@@ -248,7 +259,7 @@ export function createStory({
   }
 
   return {
-    view, targetFor, onTalk, onKey, landFirst, update, latePaid, lateRefused,
+    view, targetFor, onTalk, planAct, onKey, landFirst, update, latePaid, lateRefused,
     isTalking: () => !!talk,
     markersShown: () => markers.shown(),
     migrate: (line) => migrateTurnIn(getState(), line, { bagItems: bagItems() }),

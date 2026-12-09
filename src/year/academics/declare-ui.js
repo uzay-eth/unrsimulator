@@ -12,6 +12,7 @@ import {
   departmentById, evaluateDegreePlan, formatCourseLabel, formatDeclareLockLabel, hexColor,
 } from '../../../shared/academics.js';
 import { ECON_BUILD } from '../../econ/build-flag.js';
+import { advisorWhere } from './advisor/where.js';
 
 const PROXIMITY_PAD_M = 18;
 
@@ -407,13 +408,13 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
       const label = st.department ? 'Switch major at Advisor' : 'Declare major at Advisor';
       const advBtn = h('button', 'yr-btn yr-btn-pri', label);
       advBtn.type = 'button';
-      advBtn.title = 'Visit your Academic Advisor at the Pennington Student Achievement Center to declare or switch majors.';
+      advBtn.title = `Visit your Academic Advisor at ${advisorWhere()} to declare or switch majors.`;
       advBtn.addEventListener('click', () => {
         advBtn.blur();
         const res = advisorBridge?.guideToAdvisor?.({ openMap: false });
-        if (res === 'pin') toast('Guided to your Academic Advisor at Pennington Student Achievement Center.');
-        else if (res === 'map') toast('Showing the Pennington Student Achievement Center on the map.');
-        else toast('Visit your Academic Advisor at the Pennington Student Achievement Center.');
+        if (res === 'pin') toast(`Guided to your Academic Advisor at ${advisorWhere({ the: false })}.`);
+        else if (res === 'map') toast(`Showing ${advisorWhere()} on the map.`);
+        else toast(`Visit your Academic Advisor at ${advisorWhere()}.`);
       });
       acts.append(advBtn);
     } else {
@@ -487,15 +488,15 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
       intro.textContent = visitorTitle(netOf(api, engine));
     } else if (curDept) {
       intro.textContent = client.advisorActive
-        ? `Declared: ${curDept.name} (${curDept.college}). Visit your Academic Advisor at the Pennington Student Achievement Center to switch majors anytime — changing never wipes progress. ${dailyNote}`
+        ? `Declared: ${curDept.name} (${curDept.college}). Visit your Academic Advisor at ${advisorWhere()} to switch majors anytime — changing never wipes progress. ${dailyNote}`
         : `Declared: ${curDept.name} (${curDept.college}). Visit another department's building to switch anytime — changing never wipes progress. ${dailyNote}`;
     } else if (st.level >= DECLARE_MIN_LEVEL) {
       intro.textContent = client.advisorActive
-        ? `Level ${st.level} reached — see your Academic Advisor at the Pennington Student Achievement Center to declare your major and keep earning XP. ${dailyNote}`
+        ? `Level ${st.level} reached — see your Academic Advisor at ${advisorWhere()} to declare your major and keep earning XP. ${dailyNote}`
         : `Level ${st.level} reached — declare your major to keep earning XP (switch later at any department building). ${dailyNote}`;
     } else {
       intro.textContent = client.advisorActive
-        ? `Currently Undeclared — reach Level ${DECLARE_MIN_LEVEL} (you are Level ${st.level}) to declare your major with your Academic Advisor at the Pennington Student Achievement Center. ${dailyNote}`
+        ? `Currently Undeclared — reach Level ${DECLARE_MIN_LEVEL} (you are Level ${st.level}) to declare your major with your Academic Advisor at ${advisorWhere()}. ${dailyNote}`
         : `Currently Undeclared — reach Level ${DECLARE_MIN_LEVEL} (you are Level ${st.level}) to declare a department at its campus building. ${dailyNote}`;
     }
     body.append(intro);
@@ -506,8 +507,8 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
       advGuideBtn.addEventListener('click', () => {
         const res = advisorBridge.guideToAdvisor({ openMap: false });
         closeDepartments();
-        if (res === 'pin') toast('Guided to your Academic Advisor at Pennington Student Achievement Center.');
-        else if (res === 'map') toast('Showing the Pennington Student Achievement Center on the map.');
+        if (res === 'pin') toast(`Guided to your Academic Advisor at ${advisorWhere({ the: false })}.`);
+        else if (res === 'map') toast(`Showing ${advisorWhere()} on the map.`);
       });
       advRow.append(advGuideBtn);
       body.append(advRow);
@@ -701,7 +702,7 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
       const msgs = {
         level_required: `Reach Level ${m.need || DECLARE_MIN_LEVEL} to declare a department (currently Level ${m.level || 1}).`,
         not_at_building: 'Walk to that department’s building on campus first.',
-        not_at_advisor: 'Walk up to your Academic Advisor at the Pennington Student Achievement Center first.',
+        not_at_advisor: `Walk up to your Academic Advisor at ${advisorWhere()} first.`,
         must_walk_to_building: 'Walk on foot up to the building entrance before attending a session.',
         must_be_on_foot: client.advisorActive
           ? 'Land on foot beside your Academic Advisor to declare your major.'
@@ -713,7 +714,7 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
         needs_course_quest: `All ${SESSIONS_PER_COURSE} sessions complete! Finish ${q ? `"${q.title}" at ${q.place}` : 'the linked campus quest'} to earn +${COURSE_CREDITS} credits.`,
         dept_courses_complete: 'You already completed every course in this department!',
         must_declare_major: client.advisorActive
-          ? `Level ${m.need || DECLARE_MIN_LEVEL} reached: visit your Academic Advisor at the Pennington Student Achievement Center to declare your major.`
+          ? `Level ${m.need || DECLARE_MIN_LEVEL} reached: visit your Academic Advisor at ${advisorWhere()} to declare your major.`
           : `Reach Level ${m.need || DECLARE_MIN_LEVEL}: declare your major to keep earning XP.`,
         visitor: openSignupOn(netOf(api, engine))
           ? 'Classes, quests, and credits are for signed-in students — sign up or sign in to start.'

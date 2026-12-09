@@ -71,7 +71,9 @@ export const SNOW_PILES = Object.freeze([
   Object.freeze({ id: 'quad-fort-west',   label: 'West Fort Snowbank',       x: 132.2, z: 516.8, radius: 1.45, maxStock: 8 }),
   Object.freeze({ id: 'quad-fort-south',  label: 'South Fort Snowbank',      x: 147.6, z: 520.2, radius: 1.45, maxStock: 8 }),
   Object.freeze({ id: 'quad-east-edge',   label: 'Quad East Lawn Edge',      x: 155.5, z: 513.5, radius: 1.50, maxStock: 8 }),
-  Object.freeze({ id: 'quad-east-south',  label: 'Quad South-East Drift',    x: 154.5, z: 541.0, radius: 1.50, maxStock: 8 }),
+  // behind the Advising stall of the Quad market, 17 m from the holiday tree: it lay inside the ring of stalls (7.7 m
+  // from the tree) before the market was built there
+  Object.freeze({ id: 'quad-east-south',  label: 'Quad South-East Drift',    x: 163.0, z: 537.0, radius: 1.50, maxStock: 8 }),
   Object.freeze({ id: 'quad-west-edge',   label: 'Quad West Lawn Edge',      x: 127.0, z: 506.0, radius: 1.45, maxStock: 8 }),
   Object.freeze({ id: 'quad-west-south',  label: 'Honor Court Lawn Edge',    x: 126.5, z: 542.5, radius: 1.45, maxStock: 8 }),
   Object.freeze({ id: 'quad-north-lawn',  label: 'Quad North Drift',         x: 135.5, z: 486.0, radius: 1.50, maxStock: 8 }),

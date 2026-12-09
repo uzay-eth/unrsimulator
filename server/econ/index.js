@@ -306,7 +306,9 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
     const foot = year.footCheck(conn, MARKET_FOOT_ANCHOR, Infinity);
     if (!foot?.ok) return { ok: false, code: foot?.code === 'must_walk' ? 'must_walk' : 'not_at_place' };
     const p = conn?.pos;
-    return atMarketPlace(Number(p?.x), Number(p?.z)) ? { ok: true } : { ok: false, code: 'not_at_place' };
+    const x = Number(p?.x), z = Number(p?.z);
+    const ok = atMarketPlace(x, z) || (year.campus?.hubMarket ? atMarketPlace(x, z, year.campus.hubMarket) : false);
+    return ok ? { ok: true } : { ok: false, code: 'not_at_place' };
   }
 
   // ---- reads ----

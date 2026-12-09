@@ -23,6 +23,11 @@ export function hasNpcAction(name) {
   return handlers.has(name);
 }
 
+/** The handler registered under a name, or null. For a check that puts a handler aside and back. */
+export function npcActionHandler(name) {
+  return handlers.get(name)?.fn || null;
+}
+
 /**
  * Run an action. ctx is passed to the handler as is (by convention { npcId, api, ui, engine } plus what the choice
  * adds, for example { tab: 'sell' }).

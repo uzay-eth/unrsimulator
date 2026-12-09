@@ -182,6 +182,7 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
   // the Market chunk: fetched once the server says the market is on (or read-only), never before
   let market = null;
   let marketLoad = null;
+  let marketSpot = null;
   let disposed = false;
   function wantMarket() {
     if (!loadMarket || market || marketLoad || disposed || !client.active || client.cfg.market === 'off') return marketLoad;
@@ -192,6 +193,7 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
         market = m.installMarket({ client, layers, inv, toast, doc, win, ...(timers || {}), autoFocus: () => !api.isMobile, closePanels: () => ui?.closeMap?.(),
           // the board's place: the player's position (display only), the catalogue for the search, the way there
           player: () => (typeof api?.getPlayer === 'function' ? api.getPlayer() : engine?.player) || null,
+          extraPlace: () => marketSpot, places: () => api?.places,
           catalogOpts, showPlace,
           onPrompt: () => dock.settle(), host: () => { dock.mount(); return dock.col; },
           windowOpen: () => layers.count > 0 || !!api.mmo?.windows?.top?.() || layers.blocked });
@@ -284,6 +286,12 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
     get inventoryOpen() { return inv.isOpen; },
     /** The Market window (VITE_ECON_MARKET=1 builds, once the server has the market on); tab: buy | sell | mine | hist. */
     openMarket(tab) { if (!market || layers.blocked) return false; ui?.closeMap?.(); return market.open(tab); },
+    /** Optional second trading spot for the Quad stall and 3D board ({ x, z, r }); null clears it. */
+    setMarketSpot(spot) {
+      marketSpot = spot && Number.isFinite(spot.x) && Number.isFinite(spot.z) && Number.isFinite(spot.r)
+        ? { x: spot.x, z: spot.z, r: spot.r } : null;
+      market?.setSpot?.(marketSpot);
+    },
     get marketReady() { return wantMarket(); },
     /** An ECON window or dialog is open (hud.js leaves Esc to it then: one Esc, one layer). */
     get layersOpen() { return layers.count > 0; },

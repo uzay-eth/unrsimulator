@@ -53,7 +53,7 @@ A page opened with `?npcdlg` loads the module at start and puts it on `window.__
 | --- | --- |
 | Click or tap a choice | Runs it. |
 | 1 to 9 | Runs that choice. A number the page does not have is left to the game. |
-| Up, Down | Move the focus through the choices. (Arrow keys do not walk while the box is open; W A S D do.) |
+| Up, Down | Move the focus through the choices. (Up and Down do not walk while the box is open; Left, Right and W A S D do, and walking away closes the box.) |
 | Enter, Space | Run the focused choice. Without a focus they are kept and do nothing (no chat line, no jump). |
 | Tab, then Enter or Space | Presses the button that has the keyboard focus: a choice, or the close button. |
 | A key held down | Its repeats are kept and choose nothing, so one long press cannot answer the next page too. |
@@ -81,6 +81,12 @@ narrower than 740 px on its side the box keeps the full width and covers the con
 screen the box stops growing at 560 px. Longer text scrolls inside the box; a long list of choices scrolls in its
 own area, which always leaves room for the head, 44 px of words and the foot line.
 
+On a screen too short for both gaps and a readable box (about 264 px: for example a 1024 x 600 touch screen or a
+320 x 480 phone) the bottom gap gives way first, then the top one, down to 8 px each. The box then covers controls
+while it is open. If another screen hides the box, the conversation ends; an answer that was still on its way does
+not bring the box back. A choice whose promise is rejected after the player has moved on changes nothing on screen;
+the error is still written to the console.
+
 ## Named actions
 
 A choice can reach a feature built in another module without importing it. The feature registers a handler; the
@@ -102,5 +108,5 @@ import { runNpcAction } from '../npcdialog/actions.js';
   name again replaces it.
 - `runNpcAction(name, ctx)` returns `true` when a handler ran and returned something truthy, else `false`: no
   handler, a falsy return, or a handler that threw. Always give the player a line for the `false` case.
-- `hasNpcAction(name)` tells whether a handler is registered.
+- `hasNpcAction(name)` tells whether a handler is registered; `npcActionHandler(name)` returns it, or null.
 - By convention `ctx` is `{ npcId, api, ui, engine }` plus whatever the choice adds.

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createDialogModel, normalizePage, isPage, MAX_CHOICES, LEAVE_FROM_START_M, LEAVE_FROM_PERSON_M } from './model.js';
-import { registerNpcAction, runNpcAction, hasNpcAction } from './actions.js';
+import { registerNpcAction, runNpcAction, hasNpcAction, npcActionHandler } from './actions.js';
 
 const bye = { label: 'Goodbye' };
 const conv = (page, extra = {}) => ({ id: 'who', name: 'Rosa', title: 'Market keeper', page, ...extra });
@@ -172,8 +173,10 @@ test('named actions: one handler per name, false without one, errors are contain
   assert.deepEqual(seen, ['buy']);
   off1(); // the first handler is no longer registered: removing it must not remove the second
   assert.equal(hasNpcAction('t-open'), true);
+  assert.equal(typeof npcActionHandler('t-open'), 'function');
   off2();
   assert.equal(hasNpcAction('t-open'), false);
+  assert.equal(npcActionHandler('t-open'), null);
 
   const origError = console.error; const errs = []; console.error = (...a) => errs.push(a);
   try {
@@ -258,6 +261,10 @@ test('keys: a held key chooses once; E is read by its place on the keyboard', ()
   assert.equal(m.key({ key: 'e', code: 'KeyD' }), false, 'another layout: the letter e on a walk key is left to the game');
   assert.equal(m.key({ key: 'E' }), true, 'no code at all: the letter decides');
   assert.equal(m.isOpen, true);
+  // the space bar is the space bar whatever text the browser reports for it (an input method may report "Process")
+  assert.equal(m.key({ key: 'Process', code: 'Space' }), true, 'kept: the game reads Space by its place and would jump');
+  assert.equal(m.key({ key: 'Process', code: 'KeyA' }), false);
+  assert.equal(m.isOpen, true);
 });
 
 test('named actions: the same function registered twice is two registrations', () => {
@@ -269,4 +276,47 @@ test('named actions: the same function registered twice is two registrations', (
   assert.equal(runNpcAction('t-twice'), true);
   off2();
   assert.equal(hasNpcAction('t-twice'), false);
+});
+
+test('phone dialog margins read .unr-ui touch-footprint variables and stay clear of stick and buttons', () => {
+  const ui = readFileSync(new URL('../ui/ui.css', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('./npcdialog.css', import.meta.url), 'utf8');
+  const vars = (block) => Object.fromEntries([...block.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  const px = (expr, v) => {
+    const e = expr
+      .replace(/var\((--[\w-]+)(?:,\s*([^)]+))?\)/g, (_, n, fb) => `(${px(v[n] ?? fb, v)})`)
+      .replace(/\bmax\(/g, 'Math.max(')
+      .replace(/calc/g, '')
+      .replace(/px/g, '');
+    assert.match(e, /^[\d\s+*(),.Mathmax]+$/, `unexpected token in ${e}`);
+    return Function(`"use strict"; return (${e});`)();
+  };
+  const base = vars(ui.match(/\/\* -+ touch controls -+ \*\/[\s\S]*?\n\.unr-ui \{([\s\S]*?)\n\}/)[1]);
+  const narrow = { ...base, ...vars(ui.match(/@media \(max-width: 340px\) and \(orientation: portrait\) \{ \.unr-ui \{([^}]*)\}/)[1]) };
+  const short = { ...base, ...vars(ui.match(/@media \(max-height: 420px\) \{\s*\.unr-ui \{([^}]*)\}/)[1]) };
+
+  const bottomExpr = css.match(/\.unr-ui\.compact \.npcdlg,\s*\.npcdlg\.is-touch\s*\{[\s\S]*?--npcdlg-bottom:\s*([^;]+);/)[1];
+  const landBlock = css.match(/@media \(orientation: landscape\) and \(max-height: 520px\) and \(min-width: 740px\)\s*\{[\s\S]*?\.unr-ui\.compact \.npcdlg,\s*\.npcdlg\.is-touch\s*\{([\s\S]*?)\}/)[1];
+  const leftExpr = landBlock.match(/left:\s*([^;]+);/)[1];
+  const rightExpr = landBlock.match(/right:\s*([^;]+);/)[1];
+
+  assert.match(bottomExpr, /var\(--touch-stick-h/, 'upright bottom reads --touch-stick-h');
+  assert.match(bottomExpr, /var\(--touch-btns-h/, 'upright bottom reads --touch-btns-h');
+  assert.match(leftExpr, /var\(--touch-stick-w/, 'landscape left reads --touch-stick-w');
+  assert.match(rightExpr, /var\(--touch-btns-w/, 'landscape right reads --touch-btns-w');
+
+  for (const [name, v] of [['full', base], ['narrow', narrow], ['short', short]]) {
+    const env = { ...v, '--sal': '0px', '--sar': '0px' };
+    const stickH = px(v['--touch-stick-h'], v);
+    const btnsH = px(v['--touch-btns-h'], v);
+    const stickW = px(v['--touch-stick-w'], v);
+    const btnsW = px(v['--touch-btns-w'], v);
+    const bottom = px(bottomExpr, env);
+    const left = px(leftExpr, env);
+    const right = px(rightExpr, env);
+    assert.ok(bottom > Math.max(stickH, btnsH), `${name}: bottom ${bottom} clears touch heights (${stickH}, ${btnsH})`);
+    assert.ok(left >= stickW + 12, `${name}: landscape left ${left} clears stick width ${stickW}`);
+    assert.ok(right >= btnsW + 12, `${name}: landscape right ${right} clears buttons width ${btnsW}`);
+    assert.ok(740 - left - right >= 250, `${name}: landscape box width ${740 - left - right} at 740 px is readable`);
+  }
 });

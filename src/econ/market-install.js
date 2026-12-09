@@ -49,8 +49,8 @@ export function installMarket({
   client, layers, inv = null, toast = () => {}, doc = document, win = window, autoFocus = () => true, closePanels = () => {}, setTimer, clearTimer,
   isCompact = null, windowOpen = () => (layers?.count || 0) > 0, onPrompt = null, host = null,
   // player(): the player's position ({ x, z }) or null; catalogOpts(): { credits120 }; showPlace(id, mapName, title):
-  // a guide pin to a place on the map (truthy when set)
-  player = () => null, catalogOpts = () => ({}), showPlace = null,
+  // a guide pin to a place on the map (truthy when set); extraPlace / places: optional Quad stall spot + map list
+  player = () => null, catalogOpts = () => ({}), showPlace = null, extraPlace = null, places = null,
 } = {}) {
   const offErrors = addErrorText(marketErrorText);
   const showWay = typeof showPlace === 'function' ? () => {
@@ -58,7 +58,32 @@ export function installMarket({
     if (!res) toast(`The ${MARKET_PLACE.name} is not on the map yet.`);
     return res;
   } : null;
-  const atMarket = () => { try { return playerAtMarket(player()); } catch { return false; } };
+  const readSpot = (s) => (s && Number.isFinite(s.x) && Number.isFinite(s.z) && Number.isFinite(s.r)
+    ? { x: s.x, z: s.z, r: s.r } : null);
+  let spot = readSpot(typeof extraPlace === 'function' ? extraPlace() : extraPlace);
+  let movedPlace = null;
+  function syncPlace(nextSpot) {
+    if (nextSpot) {
+      const list = typeof places === 'function' ? places() : places;
+      const entry = Array.isArray(list) ? list.find((p) => p && p.name === MARKET_PLACE.name) : null;
+      if (entry) {
+        if (!movedPlace || movedPlace.entry !== entry) movedPlace = { entry, x: entry.x, z: entry.z };
+        entry.x = nextSpot.x;
+        entry.z = nextSpot.z;
+      }
+    } else if (movedPlace) {
+      movedPlace.entry.x = movedPlace.x;
+      movedPlace.entry.z = movedPlace.z;
+      movedPlace = null;
+    }
+  }
+  syncPlace(spot);
+  const atMarket = () => {
+    try {
+      const p = player();
+      return playerAtMarket(p) || (!!spot && playerAtMarket(p, spot));
+    } catch { return false; }
+  };
   const base = createMarket({ client, layers, toast, doc, win, autoFocus, atMarket, catalogOpts, showWay, ...(setTimer ? { setTimer } : {}), ...(clearTimer ? { clearTimer } : {}) });
   // opening the window closes the HUD's panels (Settings, Map), as the inventory does: one Esc then closes one layer
   const market = Object.assign(Object.create(base), {
@@ -168,6 +193,7 @@ export function installMarket({
     atMarket,
     open: (tab) => { if (!on()) return false; market.open(tab); refresh(); return true; },
     close: () => { market.close(); refresh(); },
+    setSpot(nextSpot) { spot = readSpot(nextSpot); syncPlace(spot); refresh(); },
     refresh,
     update(dt) {
       acc += Number.isFinite(dt) ? dt : 0.016;
@@ -176,6 +202,7 @@ export function installMarket({
       refresh();
     },
     dispose() {
+      syncPlace(null);
       for (const off of offs) { try { off?.(); } catch {} }
       offErrors();
       market.dispose();

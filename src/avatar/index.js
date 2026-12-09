@@ -1258,8 +1258,8 @@ function createStudentAvatar(ctx, initialLook) {
 // Public createAvatar factory: stable outer Group supporting seamless switching
 // between 'student' (Neon A) and 'adventurer' (delegated to Neon C src/costume/)
 // ============================================================================
-export function createAvatar(ctx, initialLook = DEFAULT_LOOK) {
-  return ctx.real?.createAvatar ? ctx.real.createAvatar(ctx, initialLook, createClassicAvatar) : createClassicAvatar(ctx, initialLook);
+export function createAvatar(ctx, initialLook = DEFAULT_LOOK, opts) {
+  return ctx.real?.createAvatar ? ctx.real.createAvatar(ctx, initialLook, createClassicAvatar, opts) : createClassicAvatar(ctx, initialLook);
 }
 
 function createClassicAvatar(ctx, initialLook) {

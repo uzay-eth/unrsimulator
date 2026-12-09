@@ -18,7 +18,7 @@ import { readYearSaves, readYearChapters, activeRunningYearChapter } from './gui
 import { GUIDE } from './guide/switch.js';
 import { NEVADAFIT_ID, NEVADAFIT_QUEST, actionForQuest, formatCompletion, syncReturningNevadafit, mergeServerQuestsDone, applyAugustTick, watchOnboardDone, createIntroNote, createCompleteCard } from './guide/nevadafit.js';
 import { inLandZone, landBeside, mountedMode, QUEST_SPOT_M } from './guide/land.js';
-import { isStoryNpc, leftClickPlan, rightClickPlan, storyPersonKey, talkReady, withStoryDuel } from './guide/npc-talk.js';
+import { isStoryNpc, leftClickPlan, rightClickPlan, storyPersonKey, talkReady, withStoryDuel, talkOptionsFor } from './guide/npc-talk.js';
 import { canStudy, isVisitor, openEnroll, openSignupOn, enrollLabel } from '../ui/social/student.js';
 import { buildingAt, waterAt } from '../year/chapter/geometry.js';
 import { bagOf, huntActive, huntAvailability, signinAvailable, signedIn, createHuntWatch } from '../ui/huntutil.js';
@@ -1453,6 +1453,23 @@ export function installMmo(engine, api, ui) {
       : npc;
     return showDialogue.call(this, shown);
   };
+  // the same three answers for a conversation box that shows them as choices (api.mmo.talkOptions; the Quad market's
+  // box, src/quadhub/talk.js, asks here before it opens and then does not call the wrapper above)
+  function talkOptions(npc) {
+    if (!npc || typeof npc !== 'object') return null;
+    const blocked = blocks.has('npc:' + npc.name);
+    if (blocked) toast('You blocked ' + npc.name + '.');
+    const person = people.get(storyPersonKey(npc)) || null;
+    return talkOptionsFor({
+      blocked,
+      talking: !!(STORY && story?.isTalking()),
+      act: STORY ? story?.planAct(npc) || null : null,
+      openQuest: () => !!(STORY && story?.onTalk(npc)),
+      person,
+      duelOn: !!person && snowDuelAvailable(api, person),
+      startDuel: (p) => { ui.closeDialogue?.(); beginDuel(p); },
+    });
+  }
 
   // whisper to a simulated campus character: set lines out, scripted lines back
   function openSimWhisper(p) {
@@ -2105,6 +2122,7 @@ export function installMmo(engine, api, ui) {
   api.mmo = {
     version: 1,
     events,
+    talkOptions,
     people: { pick: (x, y) => people.pick(x, y), list: () => people.list(), get: (k) => people.get(k), register: (fn) => people.register(fn) },
     menu: {
       register(row) { if (!row || typeof row.id !== 'string' || typeof row.run !== 'function') return () => {}; registry.set(row.id, row); return () => registry.delete(row.id); },

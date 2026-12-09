@@ -257,6 +257,67 @@ test('Level 5 with advisorActive: blocking Declare window NEVER opens; non-block
   gate.dispose();
 });
 
+test('Advisor pin: a pin set while she stood at her office follows her to a later place, and still clears on declare', () => {
+  const { uiRoot } = fakeDom();
+  const net = fakeNet();
+  const client = createAcademicClient({ net, storage: fakeStorage(), onStorageEvent: () => () => {}, advisorBuildOn: true });
+  const pins = [];
+  let currentPin = null;
+  let clearedCount = 0;
+  const api = {
+    net,
+    onboard: { active: false },
+    getPlayer: () => ({ x: 130, z: 450, mode: 'walk' }),
+    guide: {
+      setPin(p) { currentPin = { ...p }; pins.push(currentPin); return currentPin; },
+      getPin: () => currentPin,
+      clearPin() { currentPin = null; clearedCount++; return true; },
+      openOnMap() { return true; },
+    },
+  };
+  const engine = { playing: true, net, player: { x: 130, z: 450, mode: 'walk' } };
+  const ui = { showToast() {}, syncModal() {} };
+  let advisorPos = { x: 57.0, z: 366.0 };
+  const tracker = mountAdvisorTracker({ engine, api, ui, client, uiRoot, getAdvisorPos: () => advisorPos });
+
+  net.emit('message', { t: 'year_cfg', on: true, advisor: true, advisorPos: { x: 57.0, z: 366.0 } });
+  net.emit('message', { t: 'year_state', token: 'guestToken0123456789abcd', totalXp: 360, credits: 0, department: null, needsDeclaration: true });
+  assert.equal(pins.length, 1);
+  assert.deepEqual([currentPin.x, currentPin.z], [57.0, 366.0], 'pinned at the office: she has no other place yet');
+
+  // she is given a place on the Quad after the pin was set (the square is installed a moment after Play)
+  advisorPos = { x: 146.0, z: 541.0 };
+  tracker.update();
+  assert.equal(pins.length, 2, 'the pin is put again, once');
+  assert.deepEqual([currentPin.x, currentPin.z], [146.0, 541.0]);
+  tracker.update();
+  assert.equal(pins.length, 2, 'and not again while she stays');
+
+  net.emit('message', { t: 'year_declared', deptId: 'cse', prev: null, changed: true });
+  net.emit('message', { t: 'year_state', totalXp: 360, credits: 0, department: 'cse', needsDeclaration: false });
+  assert.equal(currentPin, null, 'declaring clears the pin at her new place');
+  assert.ok(clearedCount >= 1);
+  tracker.dispose();
+
+  // a pin the player has put elsewhere in the meantime is left alone when she moves
+  const net2 = fakeNet();
+  const client2 = createAcademicClient({ net: net2, storage: fakeStorage(), onStorageEvent: () => () => {}, advisorBuildOn: true });
+  const pins2 = [];
+  let pin2 = null;
+  const api2 = { ...api, net: net2, guide: { setPin(p) { pin2 = { ...p }; pins2.push(pin2); return pin2; }, getPin: () => pin2, clearPin() { pin2 = null; return true; }, openOnMap() { return true; } } };
+  let pos2 = { x: 57.0, z: 366.0 };
+  const tracker2 = mountAdvisorTracker({ engine: { ...engine, net: net2 }, api: api2, ui, client: client2, uiRoot: fakeDom().uiRoot, getAdvisorPos: () => pos2 });
+  net2.emit('message', { t: 'year_cfg', on: true, advisor: true, advisorPos: { x: 57.0, z: 366.0 } });
+  net2.emit('message', { t: 'year_state', token: 'guestToken0123456789abce', totalXp: 360, credits: 0, department: null, needsDeclaration: true });
+  assert.equal(pins2.length, 1);
+  pin2 = { id: 'theirs', x: 300, z: 300 };
+  pos2 = { x: 146.0, z: 541.0 };
+  tracker2.update();
+  assert.deepEqual([pin2.id, pin2.x, pin2.z], ['theirs', 300, 300]);
+  assert.equal(pins2.length, 1);
+  tracker2.dispose();
+});
+
 test('Advisor dialogue: browse 9 majors + degree plans, dismissable (×, Esc, backdrop, walk-away), confirms once for first declare and major switch', () => {
   const { uiRoot, hud, press } = fakeDom();
   const net = fakeNet();

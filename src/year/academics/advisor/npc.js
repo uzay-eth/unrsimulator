@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { createAvatar } from '../../../avatar/index.js';
 import { angleDiff } from '../../../npc/rng.js';
 import { findSafePoint, makeWaterTester, walkableY } from '../../../npc/graph.js';
+import { npcPlace, onNpcPlace } from '../../../npc/places.js';
+import { restBody } from '../../../npc/rest.js';
 import {
   ADVISOR_NPC,
   ADVISOR_TALK_RANGE_M,
@@ -17,6 +19,7 @@ const MARKER_LIFT = 0.62; // metres above the nameplate point (matches STORY's m
 const MARKER_SCALE = 0.78;
 const MARKER_MAX_D = 160;
 const NPC_MAX_VIS_SQ = 175 * 175;
+const FAR_POSE_SQ = 25 * 25; // beyond this from the camera her pose is updated every third frame
 
 const _frustum = new THREE.Frustum();
 const _projScreen = new THREE.Matrix4();
@@ -143,9 +146,11 @@ export function mountAdvisorNpc({ engine, isActive = () => true, shouldShowMarke
   };
 
   let time = 0;
+  let baseHeading = ADVISOR_NPC.heading;
   let heading = ADVISOR_NPC.heading;
   let greeted = false;
   let waveT = 0;
+  let poseDt = 0, poseSkip = 0;
   let visible = false;
   let markerShown = false;
   let disposed = false;
@@ -193,13 +198,14 @@ export function mountAdvisorNpc({ engine, isActive = () => true, shouldShowMarke
     }
     visible = vis;
     avatar.object.visible = vis;
+    restBody(avatar.object, !vis); // hidden: her bones are not walked every frame (src/npc/rest.js)
     if (!vis) return;
 
     const px = pl?.x ?? 1e9;
     const pz = pl?.z ?? 1e9;
     const plD2 = (x - px) * (x - px) + (z - pz) * (z - pz);
 
-    let targetHeading = ADVISOR_NPC.heading;
+    let targetHeading = baseHeading;
     if (plD2 < 64) {
       targetHeading = Math.atan2(-(pz - z), px - x);
       if (plD2 < 30 && !greeted) {
@@ -213,7 +219,12 @@ export function mountAdvisorNpc({ engine, isActive = () => true, shouldShowMarke
     if (waveT > 0) waveT = Math.max(0, waveT - safeDt);
     heading += angleDiff(targetHeading, heading) * (1 - Math.exp(-safeDt * 6));
     avatar.object.rotation.y = heading - Math.PI * 0.5;
-    avatar.update(safeDt, {
+    // far from the camera her idle sway is a pixel or two: the pose is brought up to date every third frame there
+    poseDt += safeDt;
+    if (camD2 > FAR_POSE_SQ && waveT <= 0 && plD2 >= 64 && ++poseSkip < 3) return;
+    const stepDt = Math.min(0.05, poseDt);
+    poseDt = 0; poseSkip = 0;
+    avatar.update(stepDt, {
       speed: 0,
       vy: 0,
       grounded: true,
@@ -224,6 +235,30 @@ export function mountAdvisorNpc({ engine, isActive = () => true, shouldShowMarke
       emoteT: 2.0 - waveT,
     });
   }
+
+  // A place given by another module (the Quad market gives her a stall: src/npc/places.js). The spot is exact, so
+  // there is no search for a safe point. It may be given before this module mounts or after.
+  function standAt(place) {
+    if (!place || !Number.isFinite(place.x) || !Number.isFinite(place.z)) return;
+    x = place.x;
+    z = place.z;
+    const gy = ctx ? walkableY(ctx, x, z) : NaN;
+    y = Number.isFinite(gy) ? gy : (Number.isFinite(ctx?.heightAt?.(x, z)) ? ctx.heightAt(x, z) : y);
+    if (Number.isFinite(place.heading)) { baseHeading = place.heading; heading = place.heading; }
+    if (avatar) {
+      avatar.object.position.set(x, y, z);
+      avatar.object.rotation.y = heading - Math.PI * 0.5;
+      avatar.setBackpack?.(false);
+    }
+    tagEntry.x = x;
+    tagEntry.y = y + headTop;
+    tagEntry.z = z;
+    if (place.tag) Object.assign(tagEntry, place.tag);
+    if (markerSprite) markerSprite.position.set(x, tagEntry.y + MARKER_LIFT, z);
+    greeted = false;
+  }
+  standAt(npcPlace(ADVISOR_NPC.id));
+  const offPlace = onNpcPlace((id, place) => { if (id === ADVISOR_NPC.id && !disposed) standAt(place); });
 
   // Hook into engine.npcs without modifying src/npc/talkables.js or src/mmo/**
   const npcs = engine?.npcs || null;
@@ -286,6 +321,7 @@ export function mountAdvisorNpc({ engine, isActive = () => true, shouldShowMarke
     dispose() {
       if (disposed) return;
       disposed = true;
+      offPlace();
       if (npcs) {
         if (origTalkables) npcs.talkables = origTalkables;
         if (origTalkableNear) npcs.talkableNear = origTalkableNear;

@@ -3,10 +3,12 @@
 // MENU Character sheet slot, and building proximity class attendance + Level-5 department declaration with GUIDE pin seam.
 import './academics.css';
 import { formatAcademicDetail, formatNearbyPlate } from '../../../shared/academics.js';
+import { isHubLocalId } from '../../../shared/quad-hub-id.js';
 import { createAcademicClient } from './client.js';
 import { mountCharacterSlot } from './character-slot.js';
 import { mountAcademicHover } from './hover.js';
 import { mountDepartmentUI } from './declare-ui.js';
+import { advisorWhere } from './advisor/where.js';
 
 const DROP_REASONS = new Set([
   'offline',
@@ -165,7 +167,8 @@ export function installAcademics(engine, api, ui) {
     if (typeof pr.talked === 'function') {
       const origTalked = pr.talked.bind(pr);
       pr.talked = (npc) => {
-        if (npc?.id && !advisor?.isAdvisorNpc?.(npc)) client.claimTalk(String(npc.id));
+        // a character that exists only at the Quad market is not a campus deed: nothing is sent for it
+        if (npc?.id && !isHubLocalId(npc.id) && !advisor?.isAdvisorNpc?.(npc)) client.claimTalk(String(npc.id));
         return origTalked(npc);
       };
     }
@@ -184,7 +187,7 @@ export function installAcademics(engine, api, ui) {
     const st = client.getState();
     const note = level === 5 && st.needsDeclaration
       ? (client.advisorActive
-        ? ' See your academic advisor at Pennington Student Achievement Center to declare your major.'
+        ? ` See your academic advisor at ${advisorWhere({ the: false })} to declare your major.`
         : ' Choose your major to keep earning XP.')
       : '';
     ui?.showToast?.(`Level ${level}!${note}`);

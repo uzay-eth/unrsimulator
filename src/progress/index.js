@@ -22,6 +22,7 @@
 // heard each other's saves. It is not exact in every order: see `takePlain` for the orders in which a page of the
 // version before, open next to tabs of this version, still leads to experience counted twice or lost.
 import { MAX_LEVEL } from '../../shared/protocol.js';
+import { isHubLocalId } from '../../shared/quad-hub-id.js';
 import { personEvent } from '../onboard/owner.js';
 
 const KEY = 'unr.progress.v1';             // the plain record: what the version before reads and writes
@@ -386,7 +387,7 @@ export function createProgress(ctx, landmarkTargets, env = browserEnv()) {
     on(ev, cb) { if (!handlers.has(ev)) handlers.set(ev, new Set()); handlers.get(ev).add(cb); return () => handlers.get(ev).delete(cb); },
     // engine hooks
     talked(npc) {
-      if (!npc || npc.id == null || L.npcs.has(String(npc.id))) return;
+      if (!npc || npc.id == null || isHubLocalId(npc.id) || L.npcs.has(String(npc.id))) return; // a character of the Quad market is not one of the campus ten: no deed, no XP
       L.npcs.add(String(npc.id)); dirty = true;
       pay('n:' + npc.id, XP_RULES.npc, 'npc', npc.name);
     },

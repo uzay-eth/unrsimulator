@@ -6,6 +6,8 @@ import { h } from '../../../ui/util.js';
 import { isVisitor } from '../../../ui/social/student.js';
 import { netOf } from '../declare-gate.js';
 import { ADVISOR_NPC, ADVISOR_TRACKER_TEXT } from '../../../../shared/advisor.js';
+import { onNpcPlace } from '../../../npc/places.js';
+import { advisorPinPlace, advisorWhere } from './where.js';
 
 /** Pure: should the non-blocking Level-5 advisor tracker line be visible right now? */
 export function trackerShouldShow({ state, playing, onboardActive, visitor, advisorActive, blocked = false }) {
@@ -29,7 +31,7 @@ export function guideToAdvisorTarget(api, ui, pos, { openMap = false } = {}) {
     id: `advisor:${ADVISOR_NPC.id}`,
     kind: 'point',
     name: `${ADVISOR_NPC.name} · Academic Advisor`,
-    label: 'Academic Advisor · PSAC',
+    label: `Academic Advisor · ${advisorPinPlace()}`,
     action: ADVISOR_TRACKER_TEXT,
     x: pos.x,
     z: pos.z,
@@ -73,7 +75,9 @@ export function mountAdvisorTracker({ engine, api, ui, client, uiRoot, getAdviso
 
   const mapBtn = h('button', 'yr-adv-tracker-go', 'Map');
   mapBtn.type = 'button';
-  mapBtn.title = 'Show Academic Advisor at Pennington Student Achievement Center on the map';
+  const titleMap = () => { mapBtn.title = `Show Academic Advisor at ${advisorWhere({ the: false })} on the map`; };
+  titleMap();
+  const offPlace = onNpcPlace(titleMap); // she may be given a place on the Quad after this bar is built
 
   bar.append(mainBtn, mapBtn);
   root.append(bar);
@@ -82,16 +86,31 @@ export function mountAdvisorTracker({ engine, api, ui, client, uiRoot, getAdviso
   let lastDistText = '';
   let disposed = false;
 
+  // Where the last pin of ours was put. She may be given another place after it (the Quad market is installed a
+  // moment after Play): the pin is then still ours, and it follows her.
+  let pinnedAt = null;
+  const currentPin = () => api?.guide?.getPin?.() || api?.questGuide?.getPin?.() || null;
+  const pinIsAt = (cur, p) => !!(cur && p && Math.hypot(cur.x - p.x, cur.z - p.z) <= 2.5);
+
   function isOurPinActive() {
-    const cur = api?.guide?.getPin?.() || api?.questGuide?.getPin?.() || null;
-    if (!cur) return false;
-    const pos = getAdvisorPos();
-    return !!(pos && Math.hypot(cur.x - pos.x, cur.z - pos.z) <= 2.5);
+    const cur = currentPin();
+    return pinIsAt(cur, getAdvisorPos()) || pinIsAt(cur, pinnedAt);
   }
 
   function guideToAdvisor({ openMap = false } = {}) {
     const pos = getAdvisorPos();
-    return guideToAdvisorTarget(api, ui, pos, { openMap });
+    const res = guideToAdvisorTarget(api, ui, pos, { openMap });
+    if (res === 'pin' && pos) pinnedAt = { x: pos.x, z: pos.z };
+    return res;
+  }
+
+  /** A pin of ours that still marks the place she has left is put where she stands now. */
+  function followAdvisor() {
+    if (!pinnedAt) return;
+    const pos = getAdvisorPos();
+    if (!pos || pinIsAt(pos, pinnedAt)) return;
+    if (pinIsAt(currentPin(), pinnedAt)) guideToAdvisor({ openMap: false });
+    else pinnedAt = null; // the player has put the pin elsewhere, or cleared it: nothing of ours to move
   }
 
   mainBtn.addEventListener('click', (e) => {
@@ -100,7 +119,7 @@ export function mountAdvisorTracker({ engine, api, ui, client, uiRoot, getAdviso
     const alreadyPinned = isOurPinActive();
     const res = guideToAdvisor({ openMap: alreadyPinned });
     if (res === 'pin' && !alreadyPinned) {
-      ui?.showToast?.(`Guided to ${ADVISOR_NPC.name} (Academic Advisor) at ${ADVISOR_NPC.landmark}.`);
+      ui?.showToast?.(`Guided to ${ADVISOR_NPC.name} (Academic Advisor) at ${advisorWhere({ the: false })}.`);
     }
   });
 
@@ -118,6 +137,7 @@ export function mountAdvisorTracker({ engine, api, ui, client, uiRoot, getAdviso
 
   function evaluate() {
     if (disposed) return;
+    followAdvisor();
     const st = client.getState();
     const visitor = isVisitor(netOf(api, engine));
     const hud = root.querySelector?.('.ui-hud') || document.querySelector?.('.ui-hud');
@@ -178,6 +198,7 @@ export function mountAdvisorTracker({ engine, api, ui, client, uiRoot, getAdviso
     update: evaluate,
     dispose() {
       disposed = true;
+      offPlace();
       for (const off of offs) { try { off?.(); } catch {} }
       clearOurPinIfSet();
       bar.remove();

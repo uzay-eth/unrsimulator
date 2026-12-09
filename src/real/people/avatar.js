@@ -70,10 +70,13 @@ function lookColours(look) {
   };
 }
 
-export function createRealAvatar(ctx, initialLook, classicFactory) {
+export function createRealAvatar(ctx, initialLook, classicFactory, opts) {
   const object = new THREE.Group();
   object.name = 'RealAvatar';
   let look = initialLook;
+  let backpackOn = opts?.backpack !== false;
+  const packColor = () => (backpackOn ? 0x3b4452 : null);
+  const useShadow = () => backpackOn || ctx.quality !== 'low';
   // Nobody is drawn as the old block figure in the real look (classicFactory is not used). The local player (the
   // engine's first avatar, created before Play) fetches its own body at once instead of waiting for T0's loader,
   // so Customize and the first frame of play already show it; anyone else shows a loaded stand-in person or nothing
@@ -84,7 +87,11 @@ export function createRealAvatar(ctx, initialLook, classicFactory) {
   // saved look (src/ui/lookstore.js keeps it under this key) so the first body fetched is the right one
   if (isLocal) look = { ...look, ...savedLook() };
   let readyResolve; const ready = new Promise((r) => { readyResolve = r; });
-  object.userData.realPeople = { person: () => person, ready, isLocal };
+  // `ready` settles with the first body shown, which may be a stand-in (see mount). `own` settles when the look's own
+  // model stands (true) or the avatar is disposed first (false); standIn() tells which of the two is shown now.
+  let ownResolve; const own = new Promise((r) => { ownResolve = r; });
+  let standIn = false;
+  object.userData.realPeople = { person: () => person, ready, own, standIn: () => standIn, isLocal };
   let retries = 0;
   let person = null;
   let personId = null;
@@ -179,15 +186,18 @@ export function createRealAvatar(ctx, initialLook, classicFactory) {
       if (!person && !loadedPeople.has(id) && loadedPeople.size) {
         const g = id[0];
         const pick = [...loadedPeople.values()].find((a) => a.meta.g === g) || loadedPeople.values().next().value;
-        place(new Person(pick, { quality: ctx.quality, look: lookColours(lk), strides: stridesFor(ix, pick), seed: 3, backpack: 0x3b4452 }), pick.id);
+        standIn = true;
+        place(new Person(pick, { quality: ctx.quality, look: lookColours(lk), strides: stridesFor(ix, pick), seed: 3, backpack: packColor(), shadow: useShadow() }), pick.id);
       }
       const asset = await loadPerson(ctx, id, undefined, isLocal); // the player's own body: fetched at once
       if (disposed || token !== loadToken) return;
       strides = {};
       for (const [k, v] of Object.entries(ix.index.anims[asset.meta.g])) if (v.stride) strides[k] = v.stride;
-      const next = new Person(asset, { quality: ctx.quality, look: lookColours(lk), strides, seed: (lk?.top ?? 0) % 97, backpack: 0x3b4452 }); // the classic student always carries this slate pack
+      const next = new Person(asset, { quality: ctx.quality, look: lookColours(lk), strides, seed: (lk?.top ?? 0) % 97, backpack: packColor(), shadow: useShadow() }); // the classic student always carries this slate pack unless disabled
       if (ctx.quality !== 'low') addHairFins(next); // +1 draw on high/medium; phones keep their count
+      standIn = false;
       place(next, id);
+      ownResolve?.(true);
       retries = 0;
     } catch (e) {
       if (disposed || token !== loadToken) return;
@@ -213,6 +223,22 @@ export function createRealAvatar(ctx, initialLook, classicFactory) {
     get height() { return person ? person.asset.meta.height : 1.75; },
     /** Bone names of the real rig (for other lanes' tools). */
     bones: RIG_BONES,
+    setBackpack(on) {
+      if (disposed) return;
+      backpackOn = on !== false;
+      if (!backpackOn && person) {
+        if (person.backpack) {
+          if (person.fade?.held) person.fade.held = person.fade.held.filter((o) => o !== person.backpack);
+          person.backpack.removeFromParent();
+          person.backpack = null;
+        }
+        if (!useShadow() && person.shadow) {
+          if (person.fade?.held) person.fade.held = person.fade.held.filter((o) => o !== person.shadow);
+          person.shadow.removeFromParent();
+          person.shadow = null;
+        }
+      }
+    },
     setLook(next) {
       if (disposed) return;
       look = { ...look, ...next };
@@ -261,7 +287,7 @@ export function createRealAvatar(ctx, initialLook, classicFactory) {
       wasSitting = sitting;
       person.update(Math.min(dt, 0.1), state);
       // after the update (the fade may have just released it): walking only, never under a body still fading in
-      person.shadow.visible = mode === 'walk' && !person.fade?.held?.length;
+      if (person.shadow) person.shadow.visible = useShadow() && mode === 'walk' && !person.fade?.held?.length;
       // distance LOD for other players; the local player is always LOD0
       const cam = ctx.camera;
       if (cam) {
@@ -276,6 +302,7 @@ export function createRealAvatar(ctx, initialLook, classicFactory) {
       disposed = true;
       if (isLocal) { unwrapNet(); ctx.__realPlayerAvatar = false; } // a replacement avatar is the local one again
       readyResolve?.(false);
+      ownResolve?.(false);
       if (person) setHat(person, 'none'); // the hat's own material
       person?.dispose(); person = null;
 

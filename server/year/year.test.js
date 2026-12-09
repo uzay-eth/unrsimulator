@@ -2,7 +2,7 @@
 // two-tab deduplication & sync, forged-grant rejection, guest->account merge, account deletion, and bot distinction).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import WebSocket from 'ws';
@@ -2150,6 +2150,145 @@ test('STORY: course fieldwork handed in to its giver completes the linked course
     assert.ok(ctx.year.store.stateOf(holderId).coursesCompleted.includes('geology-1'));
   } finally {
     await c.close();
+    await ctx.stop();
+  }
+});
+
+// ---- The Quad market (shared/quad-hub.js): nine characters also stand on the square; a talk counts at either place ----
+const HUB_GIVERS = ['mackay-geology-student', 'lake-groundskeeper', 'psac-peer-tutor', 'kc-librarian', 'jcsu-barista',
+  'wiegand-fitness-instructor', 'lawlor-ticket-taker', 'planetarium-volunteer', 'stadium-coach'];
+
+test('QUAD MARKET: the first talk with each moved character is paid on the square and at the campus place, and refused 40 m from both', async () => {
+  const ctx = await startTestServer();
+  const a = await connectClient(ctx.srv.url);
+  const b = await connectClient(ctx.srv.url);
+  try {
+    assert.equal(ctx.year.campus.hasHub, true, 'the real map has the lawn outline');
+    for (const c of [a, b]) { c.send({ t: 'year_hello' }); await c.waitFor(() => c.lastState, 5000, 'year_state'); }
+    // declared students: walking the whole campus crosses Level 5, where an undeclared one is held for the major
+    const deeds = (c) => {
+      const h = ctx.year.holderOf(c.id).holderId;
+      assert.equal(ctx.year.store.declareDepartment(h, 'english', 1, ctx.clock).ok, true);
+      return (k) => ctx.year.store.hasDeed(h, k);
+    };
+    const hasA = deeds(a), hasB = deeds(b);
+    for (const id of HUB_GIVERS) {
+      const n = ctx.year.campus.npcs.get(id);
+      assert.ok(n.hub && Number.isFinite(n.hub.x) && Number.isFinite(n.hub.z), `${id} has a place on the square`);
+      assert.deepEqual(ctx.year.campus.hubSpot(id), n.hub);
+      assert.ok(Math.hypot(n.hub.x - n.x, n.hub.z - n.z) > 60, `${id}: the two places are far apart, so each is tested alone`);
+      // 40 m from the square place (and further from the campus place): refused, nothing recorded
+      ctx.advance(2500);
+      await moveAndWalk(a, ctx.hub, n.hub.x + 40, n.hub.z, (ms) => ctx.advance(ms));
+      a.clear();
+      a.send({ t: 'year_talk', npcId: id });
+      const far = await a.waitFor(() => a.find((m) => m.t === 'year_err' && m.npcId === id), 5000, `${id} far`);
+      assert.equal(far.code, 'not_near_npc');
+      assert.equal(hasA('n:' + id), false);
+      // on the square, 2 m from where the character stands: paid
+      ctx.advance(2500);
+      await moveAndWalk(a, ctx.hub, n.hub.x + 2, n.hub.z, (ms) => ctx.advance(ms));
+      const xp0 = a.lastState.totalXp;
+      a.clear();
+      a.send({ t: 'year_talk', npcId: id });
+      await until(() => hasA('n:' + id), 5000, `${id} paid on the square`);
+      await until(() => a.lastState.totalXp >= xp0 + SERVER_XP_RULES.npc, 5000, `${id} XP on the square`);
+      // another player at the campus place (a page opened before the market was released): paid as before
+      ctx.advance(2500);
+      await moveAndWalk(b, ctx.hub, n.x + 2, n.z, (ms) => ctx.advance(ms));
+      b.clear();
+      b.send({ t: 'year_talk', npcId: id });
+      await until(() => hasB('n:' + id) || b.find((m) => m.t === 'year_err'), 5000, `${id} answered at the campus place`);
+      assert.equal(hasB('n:' + id), true, `${id} at the campus place: ${JSON.stringify(b.find((m) => m.t === 'year_err'))} state ${JSON.stringify(b.lastState?.discovered)}`);
+    }
+    assert.equal(a.lastState.discovered.npcs, 9);
+    // the tour guide did not move: at the tree she is refused, at Morrill Hall she is paid
+    const clara = ctx.year.campus.npcs.get('morrill-tour-guide');
+    assert.equal(clara.hub, undefined);
+    assert.equal(ctx.year.campus.hubSpot('morrill-tour-guide'), null);
+    const coach = ctx.year.campus.npcs.get('stadium-coach'); // he stands at the tree
+    ctx.advance(2500);
+    await moveAndWalk(a, ctx.hub, coach.hub.x, coach.hub.z, (ms) => ctx.advance(ms));
+    assert.ok(Math.hypot(coach.hub.x - clara.x, coach.hub.z - clara.z) > 12);
+    a.clear();
+    a.send({ t: 'year_talk', npcId: 'morrill-tour-guide' });
+    const no = await a.waitFor(() => a.find((m) => m.t === 'year_err' && m.npcId === 'morrill-tour-guide'), 5000, 'the tour guide at the tree');
+    assert.equal(no.code, 'not_near_npc');
+    ctx.advance(2500);
+    await moveAndWalk(a, ctx.hub, clara.x + 2, clara.z, (ms) => ctx.advance(ms));
+    a.clear();
+    a.send({ t: 'year_talk', npcId: 'morrill-tour-guide' });
+    await until(() => hasA('n:morrill-tour-guide'), 5000, 'the tour guide at Morrill Hall');
+    // a character of the market itself is not one the server knows: no deed, the usual answer
+    ctx.advance(2500);
+    a.clear();
+    a.send({ t: 'year_talk', npcId: 'hub-market' });
+    const unk = await a.waitFor(() => a.find((m) => m.t === 'year_err'), 5000, 'a market character');
+    assert.equal(unk.code, 'unknown_npc');
+    assert.equal(hasA('n:hub-market'), false);
+  } finally {
+    await a.close();
+    await b.close();
+    await ctx.stop();
+  }
+});
+
+test('QUAD MARKET: a story talk quest is paid beside its character on the square, and refused away from both places', async () => {
+  const ctx = await startTestServer({ env: { STORY_ENABLED: '1' } });
+  const c = await connectClient(ctx.srv.url);
+  try {
+    c.send({ t: 'year_hello' });
+    await c.waitFor(() => c.lastState, 5000, 'year_state');
+    const holderId = ctx.year.holderOf(c.id).holderId;
+    assert.equal(ctx.year.store.declareDepartment(holderId, 'english', 1, ctx.clock).ok, true);
+    const moved = Object.values(QUEST_REWARDS).filter((q) => q.kind === 'npc' && HUB_GIVERS.includes(q.npc));
+    assert.ok(moved.length >= 4, 'story talk quests of moved characters exist');
+    for (const q of moved) {
+      const n = ctx.year.campus.npcs.get(q.npc);
+      ctx.advance(2500);
+      await moveAndWalk(c, ctx.hub, n.hub.x + 40, n.hub.z, (ms) => ctx.advance(ms));
+      c.clear();
+      c.send({ t: 'year_quest', id: q.id, handIn: true });
+      const far = await c.waitFor(() => c.find((m) => m.t === 'year_err' && m.id === q.id), 5000, `${q.id} far`);
+      assert.equal(far.code, 'not_near_giver');
+      ctx.advance(2500);
+      await moveAndWalk(c, ctx.hub, n.hub.x + 3, n.hub.z, (ms) => ctx.advance(ms));
+      c.clear();
+      c.send({ t: 'year_quest', id: q.id, handIn: true });
+      const rew = await c.waitFor(() => c.find((m) => m.t === 'year_reward' && m.id === q.id), 5000, `${q.id} paid on the square`);
+      assert.equal(rew.xp, q.xp);
+    }
+    // the tour guide's story quest is still hers alone: refused on the square
+    const hers = Object.values(QUEST_REWARDS).find((q) => q.kind === 'npc' && q.npc === 'morrill-tour-guide');
+    assert.ok(hers);
+    ctx.advance(2500);
+    c.clear();
+    c.send({ t: 'year_quest', id: hers.id, handIn: true });
+    const no = await c.waitFor(() => c.find((m) => m.t === 'year_err' && m.id === hers.id), 5000, 'the tour guide quest on the square');
+    assert.equal(no.code, 'not_near_giver');
+  } finally {
+    await c.close();
+    await ctx.stop();
+  }
+});
+
+test('QUAD MARKET: a map without the lawn outline has no square; the campus places work as before', async () => {
+  const w = JSON.parse(readFileSync(new URL('../../public/data/world.json', import.meta.url), 'utf8'));
+  w.areas = (w.areas || []).filter((x) => x.id !== 'w354410223');
+  const campus = loadYearCampus(w);
+  assert.equal(campus.hasHub, false);
+  assert.equal(campus.hubSpot('jcsu-barista'), null);
+  const sam = campus.resolveNpc('jcsu-barista'), real = loadYearCampus().resolveNpc('jcsu-barista');
+  assert.equal(sam.hub, undefined);
+  assert.deepEqual([sam.x, sam.z], [real.x, real.z], 'the campus place does not depend on the square');
+  assert.equal(campus.isNearNpc('jcsu-barista', sam.x + 3, sam.z, 12), true);
+  assert.equal(campus.isNearNpc('jcsu-barista', real.hub.x, real.hub.z, 12), false);
+  // the server starts on such a map and says so once in its log
+  const ctx = await startTestServer({ campus });
+  try {
+    assert.equal(ctx.year.campus.hasHub, false);
+    assert.equal(ctx.year.campus.hubSpot('psac-academic-advisor'), null);
+  } finally {
     await ctx.stop();
   }
 });

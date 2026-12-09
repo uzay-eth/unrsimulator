@@ -124,7 +124,7 @@ export function createDialogModel({ onChange = null, onError = null } = {}) {
       if (k === 'ArrowDown' || k === 'ArrowUp') { focus = focus < 0 ? (k === 'ArrowDown' ? 0 : n - 1) : (focus + (k === 'ArrowDown' ? 1 : n - 1)) % n; changed(); return true; }
       // Enter and Space run the focused choice. Without a focus they are still kept: Enter would otherwise put the
       // cursor in the chat line and Space would jump
-      if (k === 'Enter' || k === ' ' || k === 'Spacebar') { if (focus >= 0 && !e.repeat) api.choose(focus); return true; }
+      if (k === 'Enter' || k === ' ' || k === 'Spacebar' || e.code === 'Space') { if (focus >= 0 && !e.repeat) api.choose(focus); return true; }
       return false;
     },
 

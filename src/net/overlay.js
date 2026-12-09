@@ -41,6 +41,46 @@ export function rectOverlapsPlaced(placed, nPlaced, rect, pad = 6) {
   return false;
 }
 
+/**
+ * A talkable may limit its own name tag: `tagRange: [phone, desktop]` in metres. Returns the tag's strength at
+ * distance `d`: 1 for an entry without the field, 0 beyond the range, falling over the last quarter of it.
+ */
+export function tagRangeFade(n, d, small) {
+  const r = n && n.tagRange;
+  if (!r) return 1;
+  const max = Number(small ? r[0] : r[1]);
+  if (!(max > 0)) return 1;
+  if (!(d < max)) return 0;
+  return Math.min(1, (max - d) / (max * 0.25));
+}
+
+/** The cap of a talkable's tag group (`tagGroup`, `tagGroupMax: [phone, desktop]`), or 0 when it has none. */
+export function tagGroupCap(n, small) {
+  if (!n || n.tagGroup == null) return 0;
+  const m = n.tagGroupMax, cap = Number(Array.isArray(m) ? (small ? m[0] : m[1]) : m);
+  return cap >= 0 && Number.isFinite(cap) ? Math.floor(cap) : 0;
+}
+
+/**
+ * `tags` is sorted nearest first; each may carry `group` and `groupCap`. Of one group only the nearest `groupCap`
+ * stay; the rest are removed in place (order kept). `counts` is a Map the caller may reuse. Returns the new length.
+ */
+export function dropGroupOverflow(tags, counts = new Map()) {
+  counts.clear();
+  let w = 0;
+  for (let i = 0; i < tags.length; i++) {
+    const t = tags[i];
+    if (t.group != null && t.groupCap >= 0) {
+      const c = counts.get(t.group) || 0;
+      if (c >= t.groupCap) continue;
+      counts.set(t.group, c + 1);
+    }
+    tags[w++] = t;
+  }
+  tags.length = w;
+  return w;
+}
+
 export function createOverlay(ctx, link, net) {
   const canvas = typeof document !== 'undefined' ? document.getElementById('net-overlay') : null;
   const g = canvas && canvas.getContext ? canvas.getContext('2d') : null;
@@ -104,7 +144,8 @@ export function createOverlay(ctx, link, net) {
   let nTag = 0, nBub = 0;
   const placed = []; let nPlaced = 0; // flat x, y, w, h
   const occ = []; let nOcc = 0;       // flat x, y, w, h for visibly readable plates/bubbles (alpha >= PLATE_OCCLUDE_ALPHA)
-  function newTag() { let t = tagPool[nTag]; if (!t) { t = { sx: 0, sy: 0, d: 0, text: '', color: '', a: 1, kept: false, badge: null, kind: 'plain', accent: '#ffffff', verified: false }; tagPool[nTag] = t; } nTag++; tags.push(t); return t; }
+  function newTag() { let t = tagPool[nTag]; if (!t) { t = { sx: 0, sy: 0, d: 0, text: '', color: '', a: 1, kept: false, badge: null, kind: 'plain', accent: '#ffffff', verified: false, group: null, groupCap: -1 }; tagPool[nTag] = t; } t.group = null; t.groupCap = -1; nTag++; tags.push(t); return t; }
+  const groupCounts = new Map();
   function newBub() { let b = bubPool[nBub]; if (!b) { b = { sx: 0, sy: 0, b: null, d: 0, lift: 0, tag: null }; bubPool[nBub] = b; } nBub++; bubbles.push(b); return b; }
   function place(x, y, w, h, alpha = 1) {
     placed[nPlaced++] = x; placed[nPlaced++] = y; placed[nPlaced++] = w; placed[nPlaced++] = h;
@@ -222,6 +263,8 @@ export function createOverlay(ctx, link, net) {
         const n = npcs[i];
         const dx = n.x - cx, dz = n.z - cz, d = Math.hypot(dx, dz);
         if (d > NAME_RANGE) continue;
+        const fade = tagRangeFade(n, d, small); // people who stand close together limit their own tags
+        if (fade <= 0) continue;
         // talkables() gives y at tag height already (ground + avatar height + 0.4): never raise it again
         const y = Number.isFinite(n.y) ? n.y : (ctx.heightAt?.(n.x, n.z) ?? 0) + NPC_TAG_FALLBACK;
         if (!project(n.x, y, n.z)) continue;
@@ -232,10 +275,12 @@ export function createOverlay(ctx, link, net) {
           tag.kind = 'plain'; tag.badge = null;
           tag.text = tagText(n, n.name || '', n.level); tag.color = NPC_COLOR;
         }
-        tag.a = Math.max(0, Math.min(1, (NAME_RANGE - d) / NAME_FADE));
+        tag.a = Math.max(0, Math.min(1, (NAME_RANGE - d) / NAME_FADE)) * fade;
+        if (n.tagGroup != null) { tag.group = n.tagGroup; tag.groupCap = tagGroupCap(n, small); }
       }
     }
     tags.sort(byDist);
+    dropGroupOverflow(tags, groupCounts);
     for (let i = 0; i < tags.length; i++) tags[i].kept = i < maxNames;
     if (tags.length > maxNames) tags.length = maxNames;
     g.textAlign = 'center'; g.textBaseline = 'middle';

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { DEPARTMENTS } from '../../shared/academics.js';
+import { hubMarketPlace, hubSpots, quadOutline } from '../../shared/quad-hub.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WATER_REACH_M = 34; // the First Year engine's 30 m from a lake's water, plus a margin
@@ -182,10 +183,19 @@ export function loadYearCampus(worldOrPath = null) {
     }
   }
 
+  // The Quad market (shared/quad-hub.js): nine of the ten characters also stand on the square, and a talk counts at
+  // either place. A page opened before the market was released still shows them at their buildings and talks there;
+  // both are fixed public places. A map without the lawn's outline has no square: the campus places only.
+  const quadRing = quadOutline(world);
+  const hub = hubSpots(quadRing);
+  const hm = hubMarketPlace(quadRing);
+  const hubMarket = hm ? Object.freeze({ x: hm.x, z: hm.z, r: hm.radius }) : null;
   const npcs = new Map();
   for (const spec of TALKABLE_ANCHORS) {
     const [x, z] = resolveNpcPos(spec, byId, placeByName);
     const entry = { id: spec.id, name: spec.name, x, z };
+    const h = hub.get(spec.id);
+    if (h) entry.hub = { x: h.x, z: h.z };
     npcs.set(spec.id, entry);
     npcs.set(spec.name.toLowerCase(), entry);
   }
@@ -196,6 +206,11 @@ export function loadYearCampus(worldOrPath = null) {
     departments,
     placeByName,
     npcs,
+    hasHub: hub.size > 0,
+    /** Where the Quad market stall and board stand ({ x, z, r }), or null without the lawn outline. */
+    hubMarket,
+    /** Where someone of the Quad market stands ({ x, z }), or null: an unknown id, or a map without the lawn. */
+    hubSpot(id) { const h = hub.get(id); return h ? { x: h.x, z: h.z } : null; },
     buildingCount: buildings.length,
     landmarkCount: landmarks.length,
     npcCount: TALKABLE_ANCHORS.length,
@@ -242,7 +257,8 @@ export function loadYearCampus(worldOrPath = null) {
     isNearNpc(npcIdOrName, x, z, maxDist = 12) {
       const n = api.resolveNpc(npcIdOrName);
       if (!n || !Number.isFinite(x) || !Number.isFinite(z)) return false;
-      return Math.hypot(x - n.x, z - n.z) <= maxDist;
+      if (Math.hypot(x - n.x, z - n.z) <= maxDist) return true;
+      return !!n.hub && Math.hypot(x - n.hub.x, z - n.hub.z) <= maxDist;
     },
   };
 

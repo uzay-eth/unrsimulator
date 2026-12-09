@@ -126,8 +126,12 @@ export function attachYear(hub, env = process.env, opts = {}) {
   const [advisorX, advisorZ] = Array.isArray(opts.advisorPos) && opts.advisorPos.length === 2
     ? [Number(opts.advisorPos[0]), Number(opts.advisorPos[1])]
     : resolveAdvisorPos(psacBuilding);
+  // her office spot, or her stall at the Quad market (server/year/campus.js: both places count, for pages opened before
+  // the market was released)
+  const advisorHub = campus.hubSpot?.(ADVISOR_NPC.id) || null;
   const isNearAdvisor = (x, z, radius = ADVISOR_DECLARE_RADIUS_M) => (
-    Number.isFinite(x) && Number.isFinite(z) && Math.hypot(x - advisorX, z - advisorZ) <= radius
+    Number.isFinite(x) && Number.isFinite(z)
+    && (Math.hypot(x - advisorX, z - advisorZ) <= radius || (!!advisorHub && Math.hypot(x - advisorHub.x, z - advisorHub.z) <= radius))
   );
   const classGamesOn = opts.classGames != null ? !!opts.classGames : isClassGamesEnabled(env);
   // With ECON on, the first guest prune waits for econHooks({ store }) so guests already stale at boot reach forgetInTx.
@@ -1727,6 +1731,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
     loadedLog.lessonCourses = classGame ? classGame.lessonCourseIds().length : 0;
   }
   hub.log('year_loaded', loadedLog);
+  if (campus.hasHub === false) hub.log('year_no_quad_outline', { note: 'the map has no outline for the Quad lawn: campus places only' });
 
   const api = {
     stats,

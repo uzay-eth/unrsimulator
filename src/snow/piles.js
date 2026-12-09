@@ -29,8 +29,9 @@ const WINTER_EXTRA_DRIFTS = [
   { x: 128.5, z: 510.5, rx: 2.6, rz: 1.6, h: 0.12, yaw: -0.22 },
   { x: 156.2, z: 526.0, rx: 3.1, rz: 1.8, h: 0.14, yaw: 0.16 },
   { x: 124.2, z: 528.5, rx: 2.9, rz: 1.7, h: 0.13, yaw: -0.18 },
-  { x: 142.5, z: 534.0, rx: 2.8, rz: 1.8, h: 0.13, yaw: 0.35 },
-  { x: 151.0, z: 554.0, rx: 3.3, rz: 1.9, h: 0.14, yaw: 0.15 },
+  // these two lay around the holiday tree; they moved to the lawn's south-east, clear of the market ring there
+  { x: 168.0, z: 558.0, rx: 2.8, rz: 1.8, h: 0.13, yaw: 0.35 },
+  { x: 163.0, z: 567.0, rx: 3.3, rz: 1.9, h: 0.14, yaw: 0.15 },
   { x: 130.5, z: 556.0, rx: 3.0, rz: 1.8, h: 0.13, yaw: -0.14 },
   { x: 143.0, z: 568.0, rx: 3.5, rz: 2.0, h: 0.15, yaw: 0.08 },
   // Shaded north wall of Morrill Hall & Quad north

@@ -92,6 +92,12 @@ export function createNPCs(ctx) {
     // a campus character steered by another module for a while (snow: a duel); see TalkableManager.drive
     driveTalkable: (nameOrId, m) => (disposed ? false : talkableMgr.drive(nameOrId, m)),
     talkablePlace: (nameOrId) => (disposed ? null : talkableMgr.placeOf(nameOrId)),
+    // the Quad market (src/quadhub): people who stand on the square; see TalkableManager
+    placeOnHub: (id, spot, tag) => (disposed ? false : talkableMgr.placeOnHub(id, spot, tag)),
+    addHubPerson: (spec) => (disposed ? false : talkableMgr.addHubPerson(spec)),
+    setTalkableLines: (id, lines) => (disposed ? false : talkableMgr.setLines(id, lines)),
+    standers: () => (disposed ? [] : talkableMgr.standers()),
+    setCarded: (id, on) => (disposed ? false : talkableMgr.setCarded(id, on)),
     count,
     debugStats,
     dispose,

@@ -9,7 +9,7 @@ import { createPresenceServer } from '../core/server.js';
 import { loadConfig } from '../core/config.js';
 import { FLAG_GROUNDED, PROTOCOL_VERSION } from '../../shared/protocol.js';
 import { totalXpForLevel } from '../../shared/academics.js';
-import { ADVISOR_NPC, resolveAdvisorPos } from '../../shared/advisor.js';
+import { ADVISOR_DECLARE_RADIUS_M, ADVISOR_NPC, resolveAdvisorPos } from '../../shared/advisor.js';
 import { attachYear, isAdvisorEnabled } from './index.js';
 import { loadYearCampus } from './campus.js';
 
@@ -305,6 +305,51 @@ test('ADVISOR_ENABLED=1 + STUDENT_GATE=1: visitors are refused at advisor and ne
     const err = await c.waitFor((m) => m.t === 'year_err');
     assert.equal(err.code, 'visitor');
 
+    await c.close();
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('QUAD MARKET: a major is declared at the advisor\'s stall on the square or at her office, and refused away from both', async () => {
+  const ctx = await startTestServer({ advisor: true });
+  try {
+    const stall = ctx.year.campus.hubSpot(ADVISOR_NPC.id);
+    assert.ok(stall && Number.isFinite(stall.x) && Number.isFinite(stall.z), 'the advisor has a place on the square');
+    const office = ctx.year.advisorPos;
+    assert.ok(Math.hypot(stall.x - office.x, stall.z - office.z) > 60, 'the two places are far apart');
+    // year_cfg still names the office: a page opened before the market was released reads it from there
+    const c = await connectClient(ctx.url);
+    const cfg = await c.waitFor((m) => m.t === 'year_cfg');
+    assert.deepEqual(cfg.advisorPos, office);
+    c.send({ t: 'year_hello' });
+    await c.waitFor((m) => m.t === 'year_state');
+    const holderId = ctx.year.holderOf(c.id).holderId;
+    ctx.year.store.addFlow(holderId, { xp: totalXpForLevel(5, 0) + 50, at: ctx.now() });
+
+    // the far side of the tree from her stall: more than 18 m from both places
+    const coach = ctx.year.campus.npcs.get('stadium-coach').hub, west = ctx.year.campus.hubSpot('hub-prof-sci');
+    assert.ok(Math.hypot(west.x - stall.x, west.z - stall.z) > ADVISOR_DECLARE_RADIUS_M + 2);
+    await placeConnAt(c, ctx.hub, west.x, west.z);
+    c.send({ t: 'year_declare', deptId: 'cse' });
+    assert.equal((await c.waitFor((m) => m.t === 'year_err')).code, 'not_at_advisor');
+    // flying over her stall: refused as at the office
+    ctx.advance(2000);
+    await placeConnAt(c, ctx.hub, stall.x, stall.z, { grounded: false, flying: true });
+    c.send({ t: 'year_declare', deptId: 'cse' });
+    assert.equal((await c.waitFor((m) => m.t === 'year_err')).code, 'must_be_on_foot');
+    // on foot in front of her counter: declared
+    ctx.advance(2000);
+    await placeConnAt(c, ctx.hub, (stall.x + coach.x) / 2, (stall.z + coach.z) / 2);
+    assert.ok(Math.hypot((stall.x + coach.x) / 2 - stall.x, (stall.z + coach.z) / 2 - stall.z) <= ADVISOR_DECLARE_RADIUS_M);
+    c.send({ t: 'year_declare', deptId: 'cse' });
+    assert.equal((await c.waitFor((m) => m.t === 'year_declared')).deptId, 'cse');
+    // and a switch at her office still works
+    ctx.advance(2000);
+    await placeConnAt(c, ctx.hub, office.x + 1, office.z);
+    c.send({ t: 'year_declare', deptId: 'geology' });
+    const sw = await c.waitFor((m) => m.t === 'year_declared' && m.deptId === 'geology');
+    assert.equal(sw.prev, 'cse');
     await c.close();
   } finally {
     await ctx.close();

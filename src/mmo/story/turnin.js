@@ -8,6 +8,7 @@
 // chapters) are untouched and keep finishing by themselves.
 import { GIVER_IDS, GIVER_SPOTS, HAND_IN, CRANES_ID, STORY_CRANES, STORY_QUESTS } from './data.js';
 import { isQuestDone, collectProgress, mergeQuestState } from '../quests.js';
+import { storyVariant } from './variant.js';
 
 const TURN_IN_KINDS = new Set(['errand', 'collect', 'talk', 'fetch']);
 const MAX_READY = 64;
@@ -18,6 +19,18 @@ const GIVER_PLACES = {
   Nadia: 'Mathewson-IGT Knowledge Center', Sam: 'Joe Crowley Student Union', Jordan: 'E. L. Wiegand Fitness Center',
   Tessa: 'Lawlor Events Center', Kenji: 'Fleischmann Planetarium', Marcus: 'Mackay Stadium',
 };
+// the words in use: the variant's (variant.js, set while the givers stand somewhere else) or the game's own
+const giverPlace = (name) => storyVariant()?.places?.[name] ?? GIVER_PLACES[name];
+const giverSpot = (name) => storyVariant()?.spots?.[name] ?? GIVER_SPOTS[name];
+const text = (v) => (typeof v === 'string' && v ? v : null);
+const textList = (v) => (Array.isArray(v) && v.length ? v : null);
+
+/** What the quest asks for, in the words in use. */
+export function askOf(q) {
+  const lines = storyVariant()?.lines;
+  const other = lines && q ? text(q.id === CRANES_ID ? lines.cranes?.ask : lines.quests?.[q.id]?.ask) : null;
+  return other ?? q?.ask;
+}
 
 /** A copy of the quest that knows its giver's character id (or the quest itself when its giver is nobody on campus). */
 export function withGiver(q) {
@@ -93,14 +106,14 @@ export function talkTarget(q, state, opts = {}) {
 export function turnInAction(q, phase) {
   if (phase === 'fetch') return `Talk to ${q.fetchFrom}`;
   // a talk quest, or an errand whose giver stands at the errand's own place: she is right there
-  if (q.kind === 'talk' || (q.kind === 'errand' && GIVER_PLACES[q.giver] === q.place)) return `Talk to ${q.giver}`;
+  if (q.kind === 'talk' || (q.kind === 'errand' && giverPlace(q.giver) === q.place)) return `Talk to ${q.giver}`;
   return `Return to ${q.giver}`;
 }
 
 function returnAsk(q, phase) {
-  const spot = GIVER_SPOTS[q.giver] || q.place || '';
+  const spot = giverSpot(q.giver) || q.place || '';
   const at = spot ? ` at ${spot}` : '';
-  if (phase === 'fetch' || q.kind === 'talk') return q.ask;
+  if (phase === 'fetch' || q.kind === 'talk') return askOf(q);
   if (q.kind === 'collect') return `You have ${q.count} ${ITEM_NAMES[q.collectKind] || 'finds'}. Bring them back to ${q.giver}${at}.`;
   if (q.kind === 'fetch') return `You have the ${q.fetchItem || 'package'}. Bring it to ${q.giver}${at}.`;
   return `You found ${q.placeLabel || q.place}. Go and tell ${q.giver}${at}.`;
@@ -109,17 +122,21 @@ function returnAsk(q, phase) {
 /**
  * The quest as the HUD shows it right now. In a turn-in phase: the action says who to talk to, the search area is gone,
  * the place is the giver's landmark (fallback target), and `storyTalkTo` names the character the map points at.
- * Outside a turn-in phase the quest itself comes back unchanged (same object).
+ * Outside a turn-in phase the quest itself comes back unchanged (same object), unless the words in use ask for it
+ * differently (variant.js): then a copy with that ask.
  */
 export function questView(q, state, opts = {}) {
+  // already a view (the tracker hands its quest to the letter, which asks again): a second pass would read the
+  // giver's name and place as the errand's own ("You found Sam.", "Talk to Sam" for an errand to return from)
+  if (q && q.storyPhase) return q;
   const t = talkTarget(q, state, opts);
-  if (!t) return q;
+  if (!t) { const ask = askOf(q); return !q || ask === q.ask ? q : { ...q, ask }; }
   return {
     ...q,
     action: turnInAction(q, t.phase),
     ask: returnAsk(q, t.phase),
     area: null,
-    place: GIVER_PLACES[t.name] || q.place,
+    place: giverPlace(t.name) || q.place,
     placeLabel: t.name,
     storyTalkTo: t.name,
     storyTalkToId: t.id,
@@ -129,9 +146,11 @@ export function questView(q, state, opts = {}) {
 
 /** What the giver says when the quest is handed in. */
 export function handInLines(q) {
-  if (Array.isArray(q?.handIn) && q.handIn.length) return q.handIn.slice();
-  if (q?.id === CRANES_ID) return STORY_CRANES.handIn.slice();
-  const h = HAND_IN[q?.id];
+  const other = storyVariant()?.lines;
+  const own = textList(other?.quests?.[q?.id]?.handIn) || textList(q?.handIn);
+  if (own) return own.slice();
+  if (q?.id === CRANES_ID) return (textList(other?.cranes?.handIn) || STORY_CRANES.handIn).slice();
+  const h = other?.handIn?.[q?.id] || HAND_IN[q?.id];
   const fact = typeof q?.fact === 'string' && q.fact ? [q.fact] : [];
   if (h) return [...h.before, ...fact, ...h.after];
   return [...fact, 'Thank you. That is exactly what I needed.'];
@@ -141,16 +160,16 @@ export function handInLines(q) {
 export function remindLines(q, state, { bagItems = null } = {}) {
   if (q?.id === CRANES_ID) {
     const cp = collectProgress(q, state, bagItems);
-    const lines = STORY_CRANES.remind.slice();
+    const lines = (textList(storyVariant()?.lines?.cranes?.remind) || STORY_CRANES.remind).slice();
     if (cp && cp.have > 0) lines.push(`You have ${cp.have} of ${cp.count} so far.`);
     return lines;
   }
   if (q?.kind === 'collect') {
     const cp = collectProgress(q, state, bagItems);
-    return [q.ask, `You have ${cp ? cp.have : 0} of ${q.count}. Come back to me when you have them all.`];
+    return [askOf(q), `You have ${cp ? cp.have : 0} of ${q.count}. Come back to me when you have them all.`];
   }
-  if (q?.kind === 'fetch') return [q.ask];
-  return [q?.ask || '', 'Come back and tell me once you have been there.'].filter(Boolean);
+  if (q?.kind === 'fetch') return [askOf(q)];
+  return [askOf(q) || '', 'Come back and tell me once you have been there.'].filter(Boolean);
 }
 
 /**
@@ -172,7 +191,7 @@ export function talkId(npc) {
 export function talkPlan(npcId, q, state, { seen = true, bagItems = null, reachedNow = false } = {}) {
   if (!npcId || !seen || !needsTurnIn(q) || isQuestDone(q, state)) return null;
   if (q.kind === 'fetch' && !isReady(q, state)) {
-    if (npcId === q.fetchFromId) return { act: 'fetch', lines: q.fetchLines?.length ? q.fetchLines.slice() : [q.ask], q };
+    if (npcId === q.fetchFromId) return { act: 'fetch', lines: q.fetchLines?.length ? q.fetchLines.slice() : [askOf(q)], q };
     if (npcId === q.giverId) return { act: 'remind', lines: remindLines(q, state, { bagItems }), q };
     return null;
   }

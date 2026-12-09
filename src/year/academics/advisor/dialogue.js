@@ -8,6 +8,7 @@ import { enrollLabel, visitorTitle, openSignupOn, isVisitor } from '../../../ui/
 import { canEnroll, enrollFor, netOf } from '../declare-gate.js';
 import { DECLARE_MIN_LEVEL, departmentById } from '../../../../shared/academics.js';
 import { ADVISOR_NPC, allAdvisorMajors, advisorMajorSummary } from '../../../../shared/advisor.js';
+import { advisorDeskLine, advisorWelcome, advisorWhere } from './where.js';
 
 const PENDING_TIMEOUT_MS = 8000;
 const WALK_AWAY_M = 9;
@@ -50,7 +51,7 @@ export function mountAdvisorDialogue({ engine, api, ui, client, deptUI, uiRoot, 
   titleEl.id = 'yr-adv-title';
   const pillEl = h('span', 'yr-adv-pill', 'Advising');
   titleRow.append(titleEl, pillEl);
-  const subEl = h('div', 'yr-adv-sub', 'Exploratory & Pre-Professional Advising · Pennington Student Achievement Center');
+  const subEl = h('div', 'yr-adv-sub', advisorDeskLine());
   headInfo.append(titleRow, subEl);
   const closeBtn = h('button', 'yr-adv-x', '×');
   closeBtn.type = 'button';
@@ -326,23 +327,24 @@ export function mountAdvisorDialogue({ engine, api, ui, client, deptUI, uiRoot, 
     const visitor = isVisitor(net);
     const open = openSignupOn(net);
     const curDept = departmentById(st.department);
+    subEl.textContent = advisorDeskLine(); // she may have been given a place on the Quad since the window was built
     const offline = !st.online;
     const tooLow = !visitor && st.level < DECLARE_MIN_LEVEL;
 
     if (visitor) {
       pillEl.textContent = 'Visitor';
       speech.textContent = open
-        ? 'Welcome to Advising at the Pennington Student Achievement Center! You can browse all nine UNR majors and degree plans below. Sign up with any email to declare a major and earn credits.'
-        : 'Welcome to Advising at the Pennington Student Achievement Center! You can browse all nine UNR majors and degree plans below. Enroll with your UNR e-mail to declare a major and earn credits.';
+        ? `${advisorWelcome()} You can browse all nine UNR majors and degree plans below. Sign up with any email to declare a major and earn credits.`
+        : `${advisorWelcome()} You can browse all nine UNR majors and degree plans below. Enroll with your UNR e-mail to declare a major and earn credits.`;
     } else if (curDept) {
       pillEl.textContent = `Current: ${curDept.short}`;
       speech.textContent = `Welcome back! You are declared in ${curDept.name}. Browse any of our nine UNR majors below to review degree plans or switch majors — switching never resets your XP, credits, or completed courses.`;
     } else if (tooLow) {
       pillEl.textContent = `Level ${st.level} / ${DECLARE_MIN_LEVEL}`;
-      speech.textContent = `Welcome to Advising at the Pennington Student Achievement Center! Preview all nine UNR majors and degree plans below. Come back at Level ${DECLARE_MIN_LEVEL} to officially declare your major.`;
+      speech.textContent = `${advisorWelcome()} Preview all nine UNR majors and degree plans below. Come back at Level ${DECLARE_MIN_LEVEL} to officially declare your major.`;
     } else {
       pillEl.textContent = `Level ${st.level} · Declare Major`;
-      speech.textContent = 'Welcome to Advising at the Pennington Student Achievement Center! Let’s choose your major together. Browse all nine UNR majors below, review each degree plan, and confirm your choice when ready.';
+      speech.textContent = `${advisorWelcome()} Let’s choose your major together. Browse all nine UNR majors below, review each degree plan, and confirm your choice when ready.`;
     }
 
     for (const [id, item] of rows) {
@@ -506,7 +508,7 @@ export function mountAdvisorDialogue({ engine, api, ui, client, deptUI, uiRoot, 
       if (!open || !pending) return;
       setPending(false);
       const msgs = {
-        not_at_advisor: `Walk up to ${ADVISOR_NPC.name} at the Pennington Student Achievement Center to declare.`,
+        not_at_advisor: `Walk up to ${ADVISOR_NPC.name} at ${advisorWhere()} to declare.`,
         not_at_building: 'Walk to that department’s building on campus first.',
         must_be_on_foot: `Stand on foot beside ${ADVISOR_NPC.name} to declare your major.`,
         invalid_department: 'That major is not available. Choose another one.',

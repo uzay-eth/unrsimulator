@@ -3,17 +3,26 @@
    Where it sits, and what it must never cover, is one pair of numbers per screen kind:
      --npcdlg-bottom  the gap under the box (the bottom bar on a desktop; the whole touch cluster on a phone)
      --npcdlg-top     the gap above it (the minimap, the level bar and the quest tracker on a phone)
-   The box grows upward from --npcdlg-bottom and never past --npcdlg-top; longer text scrolls inside it. */
+   The box grows upward from --npcdlg-bottom and never past --npcdlg-top; longer text scrolls inside it.
+   On a screen too short for both gaps and a readable box (--npcdlg-need: the head, a few words, two choices, the
+   foot), the bottom gap gives way first and then the top one, down to 8 px each: for the length of a conversation a
+   box over the controls is better than a box with no choices in it. */
 .npcdlg {
   --npcdlg-ink: #f4f7fb; --npcdlg-dim: #b8c6da; --npcdlg-acc: #8fc2ff; --npcdlg-gold: #f2cf88;
   --npcdlg-bottom: 108px; --npcdlg-top: 180px; --npcdlg-side: 12px;
   /* in viewport units, not %: the choice list below takes a share of it, and a % there would mean the box's own height */
   --npcdlg-vh: 100vh;
-  --npcdlg-max: calc(var(--npcdlg-vh) - var(--sat, 0px) - var(--sab, 0px) - var(--npcdlg-top) - var(--npcdlg-bottom));
+  --npcdlg-need: 264px;
+  /* what the head, 44 px of words and the foot take of the box's height; the choice list gets the rest */
+  --npcdlg-fixed: 152px;
+  --npcdlg-avail: calc(var(--npcdlg-vh) - var(--sat, 0px) - var(--sab, 0px));
+  --npcdlg-b: max(8px, min(var(--npcdlg-bottom), calc(var(--npcdlg-avail) - var(--npcdlg-top) - var(--npcdlg-need))));
+  --npcdlg-t: max(8px, min(var(--npcdlg-top), calc(var(--npcdlg-avail) - var(--npcdlg-b) - var(--npcdlg-need))));
+  --npcdlg-max: calc(var(--npcdlg-avail) - var(--npcdlg-t) - var(--npcdlg-b));
   /* the tallest the box gets: the space between the two gaps, and on a large screen never more than 560 px */
   --npcdlg-cap: min(560px, var(--npcdlg-max));
   position: absolute; z-index: 44; box-sizing: border-box;
-  left: 50%; transform: translateX(-50%); bottom: calc(var(--sab, 0px) + var(--npcdlg-bottom));
+  left: 50%; transform: translateX(-50%); bottom: calc(var(--sab, 0px) + var(--npcdlg-b));
   width: min(460px, calc(100% - 2 * var(--npcdlg-side) - var(--sal, 0px) - var(--sar, 0px)));
   max-height: var(--npcdlg-cap);
   display: flex; flex-direction: column; overflow: hidden; pointer-events: auto;
@@ -54,9 +63,9 @@
 .npcdlg-card-v { min-width: 0; text-align: right; overflow-wrap: anywhere; }
 
 /* a long list of choices scrolls by itself, so the first choices are always on screen. Its share is counted from the
-   box's own largest height, and it always leaves room for the head, 44 px of words and the foot (152 px together);
+   box's own largest height, and it always leaves room for the head, 44 px of words and the foot (--npcdlg-fixed);
    it may also shrink, so nothing of the box is ever cut off below its edge */
-.npcdlg-choices { flex: 0 1 auto; min-height: 56px; max-height: min(calc(var(--npcdlg-cap) * .62), calc(var(--npcdlg-cap) - 152px)); list-style: none; margin: 0; padding: 8px 12px 12px; display: grid; gap: 4px; align-content: start; overflow-y: auto; overscroll-behavior: contain; }
+.npcdlg-choices { flex: 0 1 auto; min-height: 56px; max-height: min(calc(var(--npcdlg-cap) * .62), calc(var(--npcdlg-cap) - var(--npcdlg-fixed))); list-style: none; margin: 0; padding: 8px 12px 12px; display: grid; gap: 4px; align-content: start; overflow-y: auto; overscroll-behavior: contain; }
 .npcdlg-choices > li { min-width: 0; }
 .npcdlg-choice {
   width: 100%; min-width: 0; min-height: 38px; display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; text-align: left; font: inherit;
@@ -71,11 +80,12 @@
 .npcdlg-sub { flex: 0 1 auto; min-width: 0; max-width: 100%; color: var(--npcdlg-dim); font-size: 13px; line-height: 1.3; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .npcdlg-foot { flex: none; padding: 7px 12px; border-top: 1px solid var(--panel-border, rgba(206, 220, 238, .24)); color: var(--npcdlg-dim); font-size: 12px; }
 
-/* phone, upright: full width, above the whole touch cluster (the snowball row at its top included) and below the
-   minimap, the level bar and the quest tracker. Measured at 390x844, 412x915 and 360x640: the snowball row's top is
-   287 px above the bottom, the tracker's bottom 175 px below the top (tools/qa/npcdialog-layout.mjs keeps it so). */
+/* phone, upright: full width, above the whole touch cluster (derived from .unr-ui's --touch-stick-h / --touch-btns-h
+   plus 78 px for the snowball row above Run) and below the minimap, the level bar and the quest tracker. Measured at
+   390x844, 412x915 and 360x640: the snowball row's top is 287 px above the bottom, the tracker's bottom 175 px below
+   the top (tools/qa/npcdialog-layout.mjs keeps it so). */
 .unr-ui.compact .npcdlg, .npcdlg.is-touch {
-  --npcdlg-bottom: 296px; --npcdlg-top: 184px; --npcdlg-side: 10px;
+  --npcdlg-bottom: calc(max(var(--touch-stick-h, 158px), var(--touch-btns-h, 218px)) + 78px); --npcdlg-top: 184px; --npcdlg-side: 10px;
   --npcdlg-cap: var(--npcdlg-max);
   width: calc(100% - 2 * var(--npcdlg-side) - var(--sal, 0px) - var(--sar, 0px));
   background: var(--panel-bg-hi, rgba(11, 18, 30, .98));
@@ -83,8 +93,11 @@
 .unr-ui.compact .npcdlg-choice, .npcdlg.is-touch .npcdlg-choice { min-height: 44px; }
 .unr-ui.compact .npcdlg-portrait, .npcdlg.is-touch .npcdlg-portrait { width: 46px; height: 46px; }
 .unr-ui.compact .npcdlg-x, .npcdlg.is-touch .npcdlg-x { width: 44px; height: 44px; }
-/* a short phone: the touch controls win over the minimap; the box may rise to just under the top bar */
-@media (max-height: 699px) and (orientation: portrait) {
+/* a touch screen shows no key hints under the choices, and its head is lower */
+.npcdlg.is-touch { --npcdlg-fixed: 114px; }
+/* a short screen, upright or on its side: the touch controls win over the minimap; the box may rise to just under
+   the top bar */
+@media (max-height: 699px) {
   .unr-ui.compact .npcdlg, .npcdlg.is-touch { --npcdlg-top: 64px; }
 }
 /* phone on its side: under the top bar, down to the bottom edge */
@@ -93,12 +106,15 @@
   .unr-ui.compact .npcdlg-portrait, .npcdlg.is-touch .npcdlg-portrait { width: 36px; height: 36px; }
   .unr-ui.compact .npcdlg-head, .npcdlg.is-touch .npcdlg-head { padding: 6px 8px 6px 10px; }
 }
-/* ...and between the stick (left) and the buttons (right; the snowball row reaches 290 px in) where that leaves the
-   box 250 px or more. A narrower screen on its side keeps the full width: the box then covers the controls while it
-   is open, which is better than a box too narrow to read */
+/* ...and between the stick (left: --touch-stick-w + 12 px) and the buttons + snowball row (right: --touch-btns-w +
+   148 px, reaching 300 px at <=420 px tall and 314 px above that) where that leaves the box 250 px or more. A narrower
+   screen on its side keeps the full width: the box then covers the controls while it is open, which is better than a
+   box too narrow to read */
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 740px) {
   .unr-ui.compact .npcdlg, .npcdlg.is-touch {
-    left: calc(var(--sal, 0px) + 190px); right: calc(var(--sar, 0px) + 300px); width: auto; transform: none; animation: none;
+    left: calc(var(--sal, 0px) + var(--touch-stick-w, 154px) + 12px);
+    right: calc(var(--sar, 0px) + var(--touch-btns-w, 166px) + 148px);
+    width: auto; transform: none; animation: none;
   }
 }
 
@@ -108,3 +124,7 @@
 /* the holiday tree's own prompt sits where the box does on a desktop */
 .npcdlg-open .xmas-prompt { visibility: hidden; }
 .npcdlg-open .econ-col, .npcdlg-open .econ-task-dlg { visibility: hidden; }
+/* on a phone the chat log shares the box's part of the screen and grows with every line said nearby: it is not
+   drawn while the box is open, unless the player is typing in it (two rules: a browser without :has keeps the first) */
+.unr-ui.compact.npcdlg-open .chat:not(.is-active):not(.is-typing), .unr-ui.compact .npcdlg-open .chat:not(.is-active):not(.is-typing) { visibility: hidden; }
+.npcdlg-open:has(.npcdlg.is-touch) .chat:not(.is-active):not(.is-typing) { visibility: hidden; }

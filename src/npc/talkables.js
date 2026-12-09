@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { createAvatar } from '../avatar/index.js';
 import { PALETTE } from '../atmosphere/palette.js';
 import { angleDiff } from './rng.js';
+import { isHubLocalId } from '../../shared/quad-hub-id.js';
+import { restBody } from './rest.js';
 import { findSafePoint, walkableY } from './graph.js';
 
 const TALKABLE_SPECS = [
@@ -329,60 +331,151 @@ export class TalkableManager {
       const b = spec.buildingId ? ctx.building?.(spec.buildingId) : null;
       const raw = spec.anchor(ctx, b, graph.lake) || spec.fallbackPos;
       const [x, z] = findSafePoint(ctx, waterAt, raw[0], raw[1], 16, false);
-      const y0 = walkableY(ctx, x, z);
-      const y = Number.isFinite(y0) ? y0 : 0; // never let a NaN height reach the avatar or its tag
-
-      const avatar = createAvatar(ctx, spec.look);
-      avatar.object.name = `npc:talkable:${spec.id}`;
-      // the name a player reads and the MMO shell keys this person by ('npc:<name>'): other modules that find this
-      // object in the scene (snow) must be able to tell who it is
-      avatar.object.userData.npcName = spec.name;
-      avatar.object.userData.npcId = spec.id;
-      avatar.object.position.set(x, y, z);
-      avatar.object.rotation.y = spec.heading - Math.PI * 0.5;
-      ctx.scene.add(avatar.object);
-
-      const headTop = (avatar.height || 1.75) + 0.4;
-      const tagEntry = {
-        x,
-        y: y + headTop,
-        z,
-        name: spec.name,
-        role: spec.role,
-        level: spec.level,
-      };
-
-      const publicRecord = {
-        id: spec.id,
-        name: spec.name,
-        role: spec.role,
-        lines: spec.lines,
-      };
-
-      const item = {
-        id: spec.id,
-        name: spec.name,
-        role: spec.role,
-        level: spec.level,
-        landmark: spec.landmark,
-        x, y, z,
-        homeX: x, homeZ: z,
-        drive: null,   // { x, z, heading, speed } while another module steers this person (a snowball duel)
-        away: false,   // not at its place: walks back when nobody steers it
-        headTop,
-        baseHeading: spec.heading,
-        heading: spec.heading,
-        avatar,
-        publicRecord,
-        tagEntry,
-        greeted: false,
-        waveT: 0,
-        visible: false,
-      };
-      this.items.push(item);
-      this.anchors.push({ x, z });
-      this._tagList.push(tagEntry);
+      this._add(spec, x, z);
     }
+  }
+
+  // one person: the body, the name tag, the record a talk hands out
+  _add(spec, x, z, avatarOpts) {
+    const ctx = this.ctx;
+    const y0 = walkableY(ctx, x, z);
+    const y = Number.isFinite(y0) ? y0 : 0; // never let a NaN height reach the avatar or its tag
+
+    const avatar = createAvatar(ctx, spec.look, avatarOpts);
+    avatar.object.name = `npc:talkable:${spec.id}`;
+    // the name a player reads and the MMO shell keys this person by ('npc:<name>'): other modules that find this
+    // object in the scene (snow) must be able to tell who it is
+    avatar.object.userData.npcName = spec.name;
+    avatar.object.userData.npcId = spec.id;
+    avatar.object.position.set(x, y, z);
+    avatar.object.rotation.y = spec.heading - Math.PI * 0.5;
+    ctx.scene.add(avatar.object);
+
+    const headTop = (avatar.height || 1.75) + 0.4;
+    const tagEntry = {
+      x,
+      y: y + headTop,
+      z,
+      name: spec.name,
+      role: spec.role,
+      level: spec.level,
+    };
+    // A character who lives only on this device is known by id wherever the entry travels: a click on them reaches
+    // the talk through this entry, and their name alone would be taken for a campus character's (a first-talk deed,
+    // a message to the server). The campus characters' entries stay as they were.
+    if (isHubLocalId(spec.id)) tagEntry.id = spec.id;
+
+    const publicRecord = {
+      id: spec.id,
+      name: spec.name,
+      role: spec.role,
+      lines: spec.lines,
+      look: spec.look, // the colours of the body, for a portrait
+    };
+
+    const item = {
+      id: spec.id,
+      name: spec.name,
+      role: spec.role,
+      level: spec.level,
+      landmark: spec.landmark,
+      x, y, z,
+      homeX: x, homeZ: z,
+      drive: null,   // { x, z, heading, speed } while another module steers this person (a snowball duel)
+      away: false,   // not at its place: walks back when nobody steers it
+      headTop,
+      baseHeading: spec.heading,
+      heading: spec.heading,
+      avatar,
+      publicRecord,
+      tagEntry,
+      greeted: false,
+      waveT: 0,
+      visible: false,
+    };
+    this.items.push(item);
+    this.anchors.push({ x, z });
+    this._tagList.push(tagEntry);
+    return item;
+  }
+
+  // ---- The Quad market (src/quadhub): people who stand on the square ----
+
+  /**
+   * Give a campus character its place on the square: { x, z, heading }. The plan's spot is exact, so there is no
+   * search for a safe point. `tag`: extra fields for its name tag (the tag range and group). -> false: unknown id.
+   */
+  placeOnHub(id, spot, tag = null) {
+    const t = this.items.find((it) => it.id === id);
+    if (!t || !spot || !Number.isFinite(spot.x) || !Number.isFinite(spot.z)) return false;
+    t.homeX = spot.x; t.homeZ = spot.z;
+    if (Number.isFinite(spot.heading)) t.baseHeading = spot.heading;
+    if (!t.drive && !t.away) {
+      t.x = spot.x; t.z = spot.z; t.heading = t.baseHeading;
+      const gy = walkableY(this.ctx, t.x, t.z);
+      t.y = Number.isFinite(gy) ? gy : t.y;
+      t.avatar.object.position.set(t.x, t.y, t.z);
+      t.avatar.object.rotation.y = t.heading - Math.PI * 0.5;
+    }
+    t.tagEntry.x = t.x; t.tagEntry.y = t.y + t.headTop; t.tagEntry.z = t.z;
+    const a = this.anchors[this.items.indexOf(t)];
+    if (a) { a.x = t.homeX; a.z = t.homeZ; }
+    if (tag) Object.assign(t.tagEntry, tag);
+    t.hub = true; t.greeted = false;
+    t.avatar.setBackpack?.(false); // nobody on the square carries a pack (one draw call less per body)
+    return true;
+  }
+
+  /**
+   * Add a character that exists only on the square: { id, name, role, level, look, lines?, x, z, heading, tag? }.
+   * The same body, name tag, talk range and click handling as the ten campus characters. -> false: bad spec or a
+   * known id.
+   */
+  addHubPerson(spec) {
+    if (!spec || typeof spec.id !== 'string' || !spec.id || typeof spec.name !== 'string' || !spec.name) return false;
+    if (!Number.isFinite(spec.x) || !Number.isFinite(spec.z) || this.items.some((it) => it.id === spec.id || it.name === spec.name)) return false;
+    const heading = Number.isFinite(spec.heading) ? spec.heading : 0;
+    const t = this._add({ id: spec.id, name: spec.name, role: String(spec.role || ''), level: Number(spec.level) || 1, landmark: 'The Quad', look: spec.look, lines: Array.isArray(spec.lines) ? spec.lines : [], heading },
+      spec.x, spec.z, { backpack: false });
+    if (spec.tag) Object.assign(t.tagEntry, spec.tag);
+    t.hub = true; t.local = true;
+    return true;
+  }
+
+  /** Replace what a campus character says (three lines): on the square they no longer speak from their building. */
+  setLines(id, lines) {
+    const t = this.items.find((it) => it.id === id);
+    if (!t || !Array.isArray(lines) || !lines.length || !lines.every((l) => typeof l === 'string' && l)) return false;
+    t.publicRecord.lines = lines;
+    return true;
+  }
+
+  /**
+   * The people of the square, for the module that draws the far ones as flat cards:
+   * [{ id, x, y, z, heading, avatar, busy }]. `busy`: another module steers the person, or they are walking home.
+   * The array and its records are reused between calls: copy what must outlive the next call.
+   */
+  standers() {
+    // read every frame by the card layer: the same array and the same records each time, refreshed in place
+    const out = this._standers || (this._standers = []);
+    let n = 0;
+    for (const t of this.items) {
+      if (!t.hub) continue;
+      let r = out[n];
+      if (!r || r.id !== t.id) r = out[n] = { id: t.id, x: 0, y: 0, z: 0, heading: 0, avatar: null, busy: false };
+      r.x = t.x; r.y = t.y; r.z = t.z; r.heading = t.heading; r.avatar = t.avatar; r.busy = !!(t.drive || t.away);
+      n++;
+    }
+    out.length = n;
+    return out;
+  }
+
+  /** Draw this person as a card: its body is hidden and its animation stops while `on` and the person is not busy. */
+  setCarded(id, on) {
+    const t = this.items.find((it) => it.id === id);
+    if (!t || !t.hub) return false;
+    t.carded = !!on;
+    return true;
   }
 
   /** Cached array of [{ x, y, z, name, role, level }] (y = head height + 0.4) for name tags. */
@@ -488,8 +581,12 @@ export class TalkableManager {
         vis = _frustum.intersectsSphere(_sphere);
       }
 
+      // drawn as a card by the square while it stands still (setCarded): no body, no animation
+      if (vis && t.carded && !t.drive && !t.away) vis = false;
       t.visible = vis;
       t.avatar.object.visible = vis;
+      // hidden and standing still: its bones are not walked every frame (rest.js); steered or walking home it stays awake
+      restBody(t.avatar.object, !vis && !t.drive && !t.away && !t.moved);
 
       if (!vis) continue;
 
