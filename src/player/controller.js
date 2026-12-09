@@ -15,6 +15,7 @@ export class Controller {
     this.heading = Math.PI / 2; this.mode = 'walk'; this.grounded = true; this.coyote = 0; this.jumpBuf = 0;
     this.speed = 0; this.running = false; this.t = 0; this.airTime = 0;
     this.turnRate = 0; this.brakeT = 0;
+    this.speedMultiplier = 1;
   }
   place(x, z, heading) {
     const b = this.ctx.world.meta.bounds;
@@ -51,7 +52,8 @@ export class Controller {
     if (il > 1e-3) { ix /= il; iz /= il; }
     const h = this.ctx.heightAt;
     {
-      const target = (this.running ? RUN : WALK) * mv.analog;
+      const mult = Number.isFinite(this.speedMultiplier) ? Math.min(1.15, Math.max(0.5, this.speedMultiplier)) : 1;
+      const target = (this.running ? RUN : WALK) * mult * mv.analog;
       // slope: slower uphill
       let slopeF = 1;
       if (il > 1e-3) {

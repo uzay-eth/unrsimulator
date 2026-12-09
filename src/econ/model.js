@@ -86,15 +86,30 @@ export function itemInfo(kind, { bound = false } = {}) {
         usable: false,
         quest: true,
       };
+    case 'keepsake':
+      // QUAD_FUN: bound cosmetic plushie or keychain from the Wolf Pack Claw (shared/quadfun.js).
+      return {
+        ...base,
+        color: hexColor(it.color, '#f2cf88'),
+        subkind: it.subkind || 'keepsake',
+        rarity: it.rarity || 'keepsake',
+        does: it.blurb || 'Bound campus keepsake from the Quad Claw Machine.',
+        usable: false,
+      };
     default:
       return { ...base, color: '#8a94a3', does: '', usable: false };
   }
 }
 
-/** Items the inventory may show. A visitor (student:false) sees clothes only: no chests, boxes or books. */
+/** Items the inventory may show. A visitor (student:false) sees clothes and keepsakes only: no chests, boxes or books. */
 export function visibleItems(state) {
   const items = Array.isArray(state?.items) ? state.items : [];
-  if (state && state.student === false) return items.filter((it) => itemById(it.kind)?.category === 'wear');
+  if (state && state.student === false) {
+    return items.filter((it) => {
+      const cat = itemById(it.kind)?.category;
+      return cat === 'wear' || cat === 'keepsake';
+    });
+  }
   return items;
 }
 

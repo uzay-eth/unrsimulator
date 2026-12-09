@@ -22,6 +22,9 @@ export const HUB_RING_R = 12.6;   // stall centres
 export const HUB_GIVER_R = 6.0;   // the circle of campus characters around the tree
 // The snowball arena keeps lz 8..24 to itself: nothing of the square stands north of this line.
 export const HUB_NORTH_EDGE = 24.5;
+// The open middle of the square around the tree: nothing new stands within this many metres of HUB_TREE (kept free
+// for the snow golem and the crowd around the tree).
+export const HUB_CENTRE_RESERVED_R = 10.5;
 
 const onRing = (deg, r = HUB_RING_R) => ({ lx: r2(HUB_TREE.lx + r * Math.sin(deg * DEG)), lz: r2(HUB_TREE.lz + r * Math.cos(deg * DEG)) });
 // a stall on the ring faces the tree

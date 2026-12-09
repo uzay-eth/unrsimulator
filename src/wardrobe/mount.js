@@ -14,8 +14,8 @@ import {
 /** Every accessory id this module knows how to draw (imported from shared/econ-season.js). */
 export const KNOWN_ACC = ACC_IDS;
 
-const HAT_IDS = new Set(['santa-hat', 'snow-beanie', 'antlers', 'unr-cap']);
-const PRESS_HAIR_HATS = new Set(['santa-hat', 'snow-beanie', 'unr-cap']);
+const HAT_IDS = new Set(['santa-hat', 'snow-beanie', 'antlers', 'unr-cap', 'claw-crown', 'claw-propeller', 'claw-beret']);
+const PRESS_HAIR_HATS = new Set(['santa-hat', 'snow-beanie', 'unr-cap', 'claw-propeller', 'claw-beret']);
 const SWEATER_CODE = { 'sweater-nordic': 1, 'sweater-ugly': 2 };
 
 // Measure real triangle and draw-call counts directly from the built geometries.

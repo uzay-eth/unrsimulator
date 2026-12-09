@@ -54,6 +54,11 @@ if (/^(1|true|yes|on)$/i.test(String(process.env.PROF_ERRANDS || '').trim())) {
   try { errands = (await import('./errands/index.js')).attachErrands(srv.hub, cfg.env); } catch (e) { console.error(`errands: ${e.message}`); }
 }
 
+let quadfun = null; // server/quadfun: Quad attractions (claw, food truck, busker), off unless QUAD_FUN=1 (needs YEAR_ENABLED=1 and ECON_ENABLED=1; client: VITE_QUAD_FUN=1)
+if (/^(1|true|yes|on)$/i.test(String(process.env.QUAD_FUN || '').trim())) {
+  try { quadfun = (await import('./quadfun/index.js')).attachQuadFun(srv.hub, cfg.env); } catch (e) { console.error(`quadfun: ${e.message}`); }
+}
+
 let ownerStats = null; // server/stats: owner-only daily aggregate counts (DATA_DIR/stats.sqlite + stats/latest.json), off unless STATS_ENABLED=1
 if (cfg.statsEnabled) {
   try { ownerStats = (await import('./stats/index.js')).attachStats(srv.hub, cfg.env); } catch (e) { console.error(`stats: ${e.message}`); }
@@ -78,6 +83,7 @@ async function shutdown(sig) {
   try { broom?.close?.(); } catch { /* ignore */ }
   try { pets?.close?.(); } catch { /* ignore */ }
   try { errands?.close?.(); } catch { /* ignore */ }
+  try { quadfun?.close?.(); } catch { /* ignore */ }
   try { season?.close?.(); } catch { /* ignore */ }
   try { mmo?.close?.(); } catch { /* ignore */ }
   // ECON held (an ECON-off merge it could not replay, server/econ/index.js holdEcon): stop the retry; a retry that

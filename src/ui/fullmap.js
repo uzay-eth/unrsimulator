@@ -276,9 +276,8 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
       g.font = labelFont;
       g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
       for (const { p } of labelled) {
-        // professor places are drawn by the errand-marker block below (badge + "Prof. X — Dept" label): skipping them
-        // here keeps "Prof. Ada" (api.places) and the marker label from overlapping at the same (x, z)
-        if (p.profId && api.minimapMarkers) continue;
+        // professor & Quad attraction places are drawn by the marker block below: skipping them here avoids double labels
+        if ((p.profId || p.quadFunId) && api.minimapMarkers) continue;
         if (p === selected) continue;
         const [x, z] = toScreen(p.x, p.z);
         if (x < -10 || z < -10 || x > W + 10 || z > H + 10) continue;
@@ -303,9 +302,17 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
         const glyph = m.glyph === 'p' ? '?' : (m.glyph === 'b' ? '' : (m.glyph || '!'));
         if (glyph) {
           g.fillStyle = '#1d1408';
-          g.font = `800 ${Math.round(r * 1.15)}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
-          g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.fillText(glyph, x, z + 0.5);
+          if (glyph === 'cam') {
+            const sc = r * 0.58;
+            g.fillRect(x - sc, z - sc * 0.55, sc * 2, sc * 1.3);
+            g.fillStyle = m.color || '#5ca7ff';
+            g.beginPath(); g.arc(x, z + sc * 0.1, sc * 0.36, 0, 7); g.fill();
+          } else {
+            const ch = glyph === 'claw' ? '★' : (glyph === 'food' ? '☕' : (glyph === 'music' ? '♪' : glyph));
+            g.font = `800 ${Math.round(r * 1.15)}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+            g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillText(ch, x, z + 0.5);
+          }
         }
         if (label) {
           g.font = labelFont;

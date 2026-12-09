@@ -6,6 +6,7 @@ import { SEASON_WEAR } from './econ-season.js'; // WARDROBE: the seasonal pieces
 import { UNR_CHEST, UNR_CHEST_ID, UNR_WEAR, rollUnrChest } from './econ-unr.js'; // UNR Verification Chest + bound varsity set
 import { PET_ITEMS } from './pets.js'; // PETS: companion pet seals (docs/designs/pets.md)
 import { ERRAND_ITEMS } from './econ-errands.js'; // PROF_ERRANDS: bound quest parcels carried in the Bag
+import { CLAW_ITEMS } from './quadfun.js'; // QUAD_FUN: bound claw keepsakes (docs/designs/quad-attractions.md)
 
 export { UNR_CHEST, UNR_CHEST_ID, UNR_WEAR, rollUnrChest };
 
@@ -188,6 +189,7 @@ export const ITEMS = Object.freeze([
   ...UNR_WEAR,    // UNR exclusive: rarity 'exclusive', bound, in no box, chest, rack or stall pool
   ...PET_ITEMS,   // PETS: companion pet seals (category 'pet', stack 1)
   ...ERRAND_ITEMS, // PROF_ERRANDS: category 'quest', bound, stack 1, in no chest/box/rack/market pool
+  ...CLAW_ITEMS,  // QUAD_FUN: rarity 'keepsake', bound, untradeable, in no box, chest, rack or market pool
 ]);
 
 const ITEM_MAP = new Map(ITEMS.map((item) => [item.id, item]));

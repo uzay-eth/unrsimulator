@@ -8,6 +8,7 @@ import {
   accOf, saleLeftText, seasonPiece, seasonPriceOf, seasonRack, seasonSaleOpen,
 } from './econ-season.js';
 import { UNR_ACC_IDS, UNR_WEAR } from './econ-unr.js';
+import { CLAW_ACC_IDS, CLAW_WEAR } from './quadfun.js';
 import {
   BOX_RARITY_WEIGHTS, ITEMS, bandFor, isTradeable, itemById, rollBookChest, rollClothingBox, storeRack, validPrice, wearItems,
 } from './econ.js';
@@ -44,7 +45,7 @@ test('the Christmas set: seven pieces with the stated ids, slots, prices and acc
   ]);
   assert.equal(SEASON_WEAR.reduce((n, it) => n + it.seasonPrice, 0), 3480);
   assert.deepEqual(seasonRack(), [...SEASON_WEAR]);
-  assert.deepEqual([...ACC_IDS], [...SEASON_WEAR.map((it) => it.acc), ...UNR_ACC_IDS]);
+  assert.deepEqual([...ACC_IDS], [...SEASON_WEAR.map((it) => it.acc), ...UNR_ACC_IDS, ...CLAW_ACC_IDS]);
   for (const it of SEASON_WEAR) {
     assert.equal(Object.isFrozen(it), true);
     assert.equal(it.category, 'wear');
@@ -70,7 +71,7 @@ test('the Christmas set: seven pieces with the stated ids, slots, prices and acc
 test('the pieces are in the item catalogue once, tradeable inside their band, with ids, colours and accessory ids of their own', () => {
   const ids = new Set(), colors = new Set(), accs = new Set();
   const creator = creatorWearColors();
-  const base = ITEMS.filter((it) => it.category === 'wear' && !it.season && it.rarity !== 'exclusive');
+  const base = ITEMS.filter((it) => it.category === 'wear' && !it.season && it.rarity !== 'exclusive' && it.rarity !== 'keepsake');
   for (const it of base) colors.add(it.color);
   for (const it of SEASON_WEAR) {
     assert.equal(itemById(it.id), it, 'the catalogue holds the same record');
@@ -88,7 +89,7 @@ test('the pieces are in the item catalogue once, tradeable inside their band, wi
     assert.equal(validPrice(it.id, 99), false);
     assert.equal(validPrice(it.id, 20001), false);
   }
-  assert.equal(ITEMS.filter((it) => it.category === 'wear').length, base.length + SEASON_WEAR.length + UNR_WEAR.length);
+  assert.equal(ITEMS.filter((it) => it.category === 'wear').length, base.length + SEASON_WEAR.length + UNR_WEAR.length + CLAW_WEAR.length);
 });
 
 test('a seasonal piece never comes out of a Clothing Box, a Book Chest or the weekly rack', () => {
@@ -162,4 +163,47 @@ test('look.acc: validLook keeps a well-formed list, drops any other without refu
   assert.deepEqual(validLook({ ...BASE_LOOK, acc: ['next-year-hat'] }).acc, ['next-year-hat']);
   assert.equal('acc' in normalizePlayerLook({ ...BASE_LOOK, acc: ['santa-hat'] }), false);
   assert.equal('acc' in normalizePlayerLook({ ...BASE_LOOK, acc: ['santa-hat'] }, { allowUnrOutfit: true }), false);
+});
+
+test('the claw hats: three bound keepsake hats with accessory ids of their own, colours of their own, in no pool', () => {
+  assert.deepEqual(CLAW_WEAR.map((it) => [it.id, it.wearSlot, it.acc]), [
+    ['wear.hat.claw-crown', 'hat', 'claw-crown'],
+    ['wear.hat.claw-propeller', 'hat', 'claw-propeller'],
+    ['wear.hat.claw-beret', 'hat', 'claw-beret'],
+  ]);
+  assert.deepEqual([...CLAW_ACC_IDS], ['claw-crown', 'claw-propeller', 'claw-beret']);
+  const creator = creatorWearColors();
+  const others = ITEMS.filter((it) => it.category === 'wear' && !CLAW_WEAR.includes(it));
+  const otherColors = new Set(others.map((it) => it.color));
+  const otherAcc = new Set(others.map((it) => it.acc).filter(Boolean));
+  const seen = new Set();
+  for (const it of CLAW_WEAR) {
+    assert.equal(itemById(it.id), it, 'the catalogue holds the same record');
+    assert.equal(ITEMS.filter((x) => x.id === it.id).length, 1);
+    assert.equal(it.category, 'wear');
+    assert.equal(it.stack, 1);
+    assert.equal(it.tradeable, false);
+    assert.equal(it.rarity, 'keepsake');
+    assert.equal(isTradeable(it.id), false);
+    assert.equal(bandFor(it.id), null);
+    assert.equal(validPrice(it.id, 100), false);
+    assert.equal(seasonPiece(it.id), null, 'not a seasonal piece');
+    assert.equal(Object.hasOwn(it, 'storePrice'), false);
+    assert.equal(otherColors.has(it.color), false, `${it.id}: a colour of its own`);
+    assert.equal(creator.has(it.color), false, `${it.id} uses a creator colour`);
+    assert.equal(seen.has(it.color), false); seen.add(it.color);
+    assert.equal(otherAcc.has(it.acc), false, `${it.id}: an accessory id of its own`);
+    assert.deepEqual(validAcc([it.acc]), [it.acc], 'a look can carry the id');
+    assert.deepEqual(accOf([it.id]), [it.acc]);
+  }
+  assert.deepEqual(accOf(['wear.hat.claw-beret', 'wear.top.ugly-sweater']), ['claw-beret', 'sweater-ugly']);
+  assert.deepEqual(wearItems('keepsake'), [], 'no box rarity');
+  const claw = new Set(CLAW_WEAR.map((it) => it.id));
+  let seed = 11;
+  const rng = (n) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed % n; };
+  for (let i = 0; i < 5000; i++) {
+    for (const d of rollClothingBox({ rng })) assert.equal(claw.has(d.id), false);
+    for (const d of rollBookChest({ rng, need: {}, pity: null })) assert.equal(claw.has(d.id), false);
+  }
+  for (const week of ['2026-12-07', '2026-12-14', '2027-01-04']) for (const it of storeRack(week)) assert.equal(claw.has(it.id), false);
 });

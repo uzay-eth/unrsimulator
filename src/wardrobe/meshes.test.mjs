@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { SEASON_WEAR, ACC_IDS } from '../../shared/econ-season.js';
 import { UNR_WEAR } from '../../shared/econ-unr.js';
+import { CLAW_WEAR } from '../../shared/quadfun.js';
 import { createPersonMaterial, applyLook } from '../real/people/material.js';
 import { loadAsset, makePerson } from '../real/people/tools/node-rig.mjs';
 import {
@@ -22,7 +23,7 @@ import {
   setAccessoryLod,
 } from './mount.js';
 
-const HAT_IDS = ['santa-hat', 'snow-beanie', 'antlers', 'unr-cap'];
+const HAT_IDS = ['santa-hat', 'snow-beanie', 'antlers', 'unr-cap', 'claw-crown', 'claw-propeller', 'claw-beret'];
 const SHADER_ONLY_IDS = ['gloves-red', 'sweater-nordic', 'sweater-ugly', 'unr-top', 'unr-bottom', 'unr-shoes'];
 
 function makeFakeMaterial() {
@@ -86,8 +87,8 @@ function signedVolume(geo) {
 
 test('KNOWN_ACC matches shared/econ-season.js and main colours come from the catalogue', () => {
   assert.deepEqual([...KNOWN_ACC], [...ACC_IDS]);
-  assert.equal(KNOWN_ACC.length, SEASON_WEAR.length + UNR_WEAR.length);
-  for (const item of [...SEASON_WEAR, ...UNR_WEAR]) {
+  assert.equal(KNOWN_ACC.length, SEASON_WEAR.length + UNR_WEAR.length + CLAW_WEAR.length);
+  for (const item of [...SEASON_WEAR, ...UNR_WEAR, ...CLAW_WEAR]) {
     assert.ok(KNOWN_ACC.includes(item.acc), `${item.acc} in KNOWN_ACC`);
     assert.equal(accessoryColor(item.acc), item.color, `${item.acc} colour matches catalogue`);
   }

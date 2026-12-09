@@ -17,6 +17,7 @@ import { NAME_RAW_MAX } from '../../shared/names.js';
 import { bodyGender } from '../../shared/bodies.js';
 import { isUnrAcc } from '../../shared/econ-unr.js';
 import { ERRAND_TYPES_FALLBACK } from '../../shared/prof-errands.js';
+import { QF_TYPES_FALLBACK } from '../../shared/quadfun.js';
 import { createMover, applyState, requestTeleport, H_BUDGET_MAX, V_BUDGET_MAX } from './movement.js';
 import { SpatialGrid, selectInterest } from './interest.js';
 
@@ -28,6 +29,9 @@ const CORE_TYPES = new Set(['hello', 's', 'tp', 'look', 'name', 'em', 'ph', 'lv'
 const HUNT_TYPES_FALLBACK = new Set(['pick', 'bag', 'standing', 'give']); // answered 'disabled' when server/hunt is not loaded
 // PROF_ERRANDS: answered 'disabled' (no violation score) when server/errands is not attached (its own wrapper takes them)
 const ERRAND_TYPES = new Set(ERRAND_TYPES_FALLBACK);
+// QUAD_FUN: server/quadfun takes its qf_* frames off the socket before the hub sees them; one that reaches the hub means
+// the module is not attached (QUAD_FUN off): answered 'disabled', never scored as a violation.
+const QF_FALLBACK = new Set(QF_TYPES_FALLBACK);
 
 // WebSocket close codes the server uses (an {t:'err', code} frame precedes the close when there is a reason).
 export const CLOSE = {
@@ -720,6 +724,7 @@ export function createHub(cfg, opts = {}) {
           if (huntTypes.has(type)) return onHunt(conn, msg, t);
           if (HUNT_TYPES_FALLBACK.has(type)) return err(conn, 'disabled', { m: type }); // no hunt module loaded
           if (ERRAND_TYPES.has(type)) return err(conn, 'disabled', { m: type }); // no errands module attached
+          if (QF_FALLBACK.has(type)) return err(conn, 'disabled', { m: type }); // no quadfun module attached
           return violation(conn, 'invalid', 1, { m: 'unknown' });
       }
     } catch (e) {

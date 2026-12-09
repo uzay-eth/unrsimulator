@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { analyzeFootprint } from '../src/landmarks/lib.js';
 import {
-  HUB_MARKET, HUB_MOVED_IDS, HUB_NORTH_EDGE, HUB_PEOPLE, HUB_PROPS, HUB_STALLS, HUB_STRINGS, HUB_TREE, QUAD_AREA_ID,
-  distToStall, hubMarketPlace, hubSpots, isHubLocalId, quadFrame, quadOutline, stallCorners,
+  HUB_CENTRE_RESERVED_R, HUB_FREE_SPOTS, HUB_MARKET, HUB_MOVED_IDS, HUB_NORTH_EDGE, HUB_PEOPLE, HUB_PROPS, HUB_STALLS, HUB_STRINGS,
+  HUB_TREE, QUAD_AREA_ID, distToStall, hubMarketPlace, hubSpots, isHubLocalId, quadFrame, quadOutline, quadPeople, quadStalls,
+  quadStrings, stallCorners,
 } from './quad-hub.js';
 
 const world = JSON.parse(readFileSync(new URL('../public/data/world.json', import.meta.url), 'utf8'));
@@ -153,4 +154,55 @@ test('no outline, no square', () => {
   }
   assert.equal(quadOutline({}), null);
   assert.equal(quadOutline({ areas: [{ id: QUAD_AREA_ID, ring: [[0, 0]] }] }), null);
+});
+
+test('the defaults are the square as it was: quadStalls/quadPeople/quadStrings/hubSpots without errands', () => {
+  assert.equal(quadStalls(), HUB_STALLS);
+  assert.equal(quadStalls({}), HUB_STALLS);
+  assert.equal(quadStalls({ profErrands: false }), HUB_STALLS);
+  assert.equal(quadPeople(), HUB_PEOPLE);
+  assert.equal(quadPeople({ profErrands: false }), HUB_PEOPLE);
+  assert.equal(quadStrings(), HUB_STRINGS);
+  assert.equal(quadStrings({ profErrands: false }), HUB_STRINGS);
+  assert.equal(HUB_STALLS.length, 8);
+  assert.equal(HUB_STRINGS.length, 14);
+  const a = hubSpots(ring), b = hubSpots(ring, { profErrands: false });
+  assert.equal(a.size, 19);
+  assert.deepEqual([...a.entries()], [...b.entries()]);
+});
+
+test('with errands the two FACULTY stalls, their five professors and their strings leave the square', () => {
+  const stalls = quadStalls({ profErrands: true });
+  assert.equal(stalls.length, 6);
+  assert.ok(stalls.every((s) => s.kind !== 'faculty'));
+  const people = quadPeople({ profErrands: true });
+  for (const id of ['hub-prof-eng', 'hub-prof-sci', 'hub-prof-biz', 'hub-prof-arts', 'hub-prof-life']) assert.ok(!(id in people), id);
+  assert.equal(Object.keys(people).length, 14);
+  const spots = hubSpots(ring, { profErrands: true });
+  assert.equal(spots.size, 14);
+  assert.ok(!spots.has('hub-prof-eng'));
+  const strings = quadStrings({ profErrands: true });
+  assert.ok(strings.length < HUB_STRINGS.length);
+  const freeRidges = HUB_FREE_SPOTS.map((s) => [HUB_TREE.lx + 11.5 * Math.sin((s.deg * Math.PI) / 180), HUB_TREE.lz + 11.5 * Math.cos((s.deg * Math.PI) / 180)]);
+  for (const st of strings) for (const [x, z] of [st.from, st.to]) for (const [fx, fz] of freeRidges) {
+    assert.ok(Math.hypot(x - fx, z - fz) > 0.5, 'a string still hangs from a removed FACULTY stall');
+  }
+});
+
+test('HUB_FREE_SPOTS are the two FACULTY ring spots, frozen', () => {
+  assert.equal(HUB_FREE_SPOTS.length, 2);
+  assert.ok(Object.isFrozen(HUB_FREE_SPOTS));
+  assert.deepEqual(HUB_FREE_SPOTS.map((s) => s.id), ['faculty-west', 'faculty-south']);
+  const [w, s] = HUB_FREE_SPOTS;
+  assert.deepEqual({ deg: w.deg, lx: w.lx, lz: w.lz, faceDeg: w.faceDeg }, { deg: 249, lx: -11.76, lz: 33.48, faceDeg: 291 });
+  assert.deepEqual({ deg: s.deg, lx: s.lx, lz: s.lz, faceDeg: s.faceDeg }, { deg: 291, lx: -11.76, lz: 42.52, faceDeg: 249 });
+  for (const f of HUB_FREE_SPOTS) assert.ok(Object.isFrozen(f));
+});
+
+test('the open middle around the tree is reserved, and nothing of the square stands in it but the circle', () => {
+  assert.equal(HUB_CENTRE_RESERVED_R, 10.5);
+  assert.ok(HUB_CENTRE_RESERVED_R < 12.6, 'the reserve must end inside the stall ring');
+  for (const s of HUB_STALLS) for (const [x, z] of stallCorners(s)) {
+    assert.ok(Math.hypot(x - HUB_TREE.lx, z - HUB_TREE.lz) >= HUB_CENTRE_RESERVED_R - 1.0, `${s.id} reaches into the open middle`);
+  }
 });

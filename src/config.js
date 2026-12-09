@@ -26,4 +26,5 @@ export const ECON = !!(import.meta.env && import.meta.env.VITE_ECON === '1'); //
 export const ADVISOR = import.meta.env?.VITE_ADVISOR === '1'; // src/year/academics/advisor: Academic Advisor NPC at PSAC replacing blocking Lv-5 card (server: ADVISOR_ENABLED=1); off by default
 export const NO_DAILY_CAP = import.meta.env?.VITE_NO_DAILY_CAP === '1'; // academics PR 2: remove daily/distinct-day course session caps (server: NO_DAILY_CAP=1); off by default
 export const CREDITS_120 = import.meta.env?.VITE_CREDITS_120 === '1'; // academics PR 3: 56-course 120+ credit degree catalog & degree-plan blocks (server: CREDITS_120=1); off by default
+export const QUAD_FUN = import.meta.env?.VITE_QUAD_FUN === '1'; // Quad attractions (Photo Booth, Claw Machine, Food Truck, Busker; server: QUAD_FUN=1); off by default
 export const PROF_ERRANDS = import.meta.env?.VITE_PROF_ERRANDS === '1'; // src/errands: the five campus professors as daily errand givers (server: PROF_ERRANDS=1). Needs VITE_QUADHUB=1 and VITE_ECON=1; off unless VITE_PROF_ERRANDS=1; off = zero bytes of src/errands fetched and errand_* frames blocked in src/net

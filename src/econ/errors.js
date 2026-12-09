@@ -53,6 +53,11 @@ export const ERROR_TEXT = Object.freeze({
   lessons_done: 'Lessons done. Read Skill Books to finish the course.',
   // PROF_ERRANDS: a bound quest parcel is destroyed only by finishing or abandoning its errand (server refuses otherwise)
   quest_item: 'Carry this parcel to its destination, or abandon the errand with the professor first.',
+  // QUAD_FUN: Quad attractions (Claw Machine, Food Truck, Busker)
+  claw_cap: 'You reached today\'s Claw Machine limit (10 plays). Come back tomorrow!',
+  tip_cap: 'You reached today\'s Busker tip limit. Thank you for supporting Quad music!',
+  not_at_quadfun: 'Walk closer on foot to this Quad attraction first.',
+  quadfun_off: 'Quad attractions are closed right now. Try again in a moment.',
 });
 
 const NO_USE_REASON = Object.freeze({

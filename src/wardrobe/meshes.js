@@ -4,8 +4,9 @@
 import * as THREE from 'three';
 import { SEASON_WEAR } from '../../shared/econ-season.js';
 import { UNR_COLORS, UNR_WEAR } from '../../shared/econ-unr.js';
+import { CLAW_WEAR } from '../../shared/quadfun.js';
 
-const COLOR_BY_ACC = new Map([...SEASON_WEAR, ...UNR_WEAR].map((it) => [it.acc, it.color]));
+const COLOR_BY_ACC = new Map([...SEASON_WEAR, ...UNR_WEAR, ...CLAW_WEAR].map((it) => [it.acc, it.color]));
 const _c = new THREE.Color();
 const _c2 = new THREE.Color();
 
@@ -625,12 +626,166 @@ function buildUnrCap() {
   return mergeParts([crown, btn, visor]);
 }
 
+function solidBox(w, h, d, cx, cy, cz, rgb, rotY = 0, rotZ = 0) {
+  const g = new THREE.BoxGeometry(w, h, d);
+  g.deleteAttribute('uv');
+  if (rotZ) g.rotateZ(rotZ);
+  if (rotY) g.rotateY(rotY);
+  g.translate(cx, cy, cz);
+  const p = g.getAttribute('position');
+  const col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    col[i * 3] = rgb[0]; col[i * 3 + 1] = rgb[1]; col[i * 3 + 2] = rgb[2];
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * Tiny Paper Crown (Claw Machine keepsake hat): 6-pointed folded gold party crown perched cleanly on the crown
+ * with tiny Nevada navy & ruby accent gems around the band.
+ */
+function buildClawCrown() {
+  const goldHex = accessoryColor('claw-crown');
+  const goldMain = rgbOf(goldHex, 1.0);
+  const goldHi = rgbOf(goldHex, 1.15);
+  const goldIn = rgbOf(goldHex, 0.72);
+  const navy = rgbOf(0x163a70);
+  const ruby = rgbOf(0xc83044);
+  const COLS = 18;
+  // Thick closed cylindrical ring whose top rim rises and dips into 6 crisp crown peaks.
+  const profile = [
+    [0.82, 0.24, goldIn],
+    [0.86, 0.74, goldIn],
+    [0.98, 0.78, goldHi],
+    [0.98, 0.24, goldMain],
+    [0.82, 0.24, goldIn],
+  ];
+  const band = buildLathe(profile, COLS, {
+    radiusFn: (r, _y, a, j) => {
+      if (j === 1 || j === 2) return r * (1.03 + 0.04 * Math.cos(a * 6));
+      return r;
+    },
+    colorFn: (j, _i, a, _y, c0) => {
+      if (j === 2 && Math.cos(a * 6) > 0.6) return goldHi;
+      if (j === 3 && Math.cos(a * 6) > 0.85) return Math.sin(a * 3) >= 0 ? navy : ruby;
+      return c0;
+    },
+    flip: true,
+  });
+  // Six pointed peaks standing around the upper rim (closed cones, outward wound).
+  const parts = [band];
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2;
+    const peak = new THREE.ConeGeometry(0.18, 0.44, 5);
+    peak.deleteAttribute('uv');
+    peak.translate(Math.sin(a) * 0.92, 0.96, -Math.cos(a) * 0.92);
+    const p = peak.getAttribute('position');
+    const col = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const c = p.getY(i) > 1.05 ? goldHi : goldMain;
+      col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2];
+    }
+    peak.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    peak.computeVertexNormals();
+    parts.push(peak);
+  }
+  return mergeParts(parts);
+}
+
+/**
+ * Quad Propeller Cap (Claw Machine keepsake hat): colorful 6-panel Nevada navy/silver/gold dome
+ * topped with a brass hub and crossed red-and-gold propeller blades.
+ */
+function buildClawPropeller() {
+  const mainHex = accessoryColor('claw-propeller');
+  const panels = [rgbOf(mainHex, 1.0), rgbOf(0xf2cf88, 1.0), rgbOf(0xc9ced6, 1.0)];
+  const under = rgbOf(mainHex, 0.68);
+  const red = rgbOf(0xd6453a);
+  const gold = rgbOf(0xf2cf88);
+  const COLS = 18;
+  const crownR = (y) => 1.045 * Math.pow(Math.max(0.001, 1 - Math.pow(Math.min(0.999, y / 1.08), 2.5)), 1 / 2.5);
+  const dome = buildLathe([
+    [0.001, 0.14, under],
+    [0.95, 0.14, under],
+    [0.98, -0.04, under],
+    [1.06, -0.04, panels[0]],
+    [1.06, 0.10, gold],
+    [crownR(0.32), 0.32, panels[0]],
+    [crownR(0.64), 0.64, panels[0]],
+    [crownR(0.92), 0.92, panels[0]],
+  ], COLS, {
+    colorFn: (j, i, _a, _y, c0) => {
+      if (j < 5) return c0;
+      const seg = Math.floor((i % COLS) / (COLS / 6)) % 3;
+      return panels[seg];
+    },
+    capTop: { y: 1.07, col: gold },
+  });
+  const stem = new THREE.CylinderGeometry(0.07, 0.08, 0.20, 8);
+  stem.deleteAttribute('uv');
+  stem.translate(0, 1.15, 0);
+  const sp = stem.getAttribute('position');
+  const scol = new Float32Array(sp.count * 3);
+  for (let i = 0; i < sp.count; i++) { scol[i * 3] = gold[0]; scol[i * 3 + 1] = gold[1]; scol[i * 3 + 2] = gold[2]; }
+  stem.setAttribute('color', new THREE.BufferAttribute(scol, 3));
+  stem.computeVertexNormals();
+  const bladeA = solidBox(0.96, 0.045, 0.16, 0, 1.24, 0, red, 0.35, 0.06);
+  const bladeB = solidBox(0.16, 0.045, 0.96, 0, 1.24, 0, gold, 0.35, -0.06);
+  return mergeParts([dome, stem, bladeA, bladeB]);
+}
+
+/**
+ * Reno Artist Beret (Claw Machine keepsake hat): soft tilted cranberry velvet beret with snug
+ * ribbed headband and a classic tiny top stem.
+ */
+function buildClawBeret() {
+  const mainHex = accessoryColor('claw-beret');
+  const main = rgbOf(mainHex, 1.0);
+  const hi = rgbOf(mainHex, 1.16);
+  const bandCol = rgbOf(mainHex, 0.65);
+  const under = rgbOf(mainHex, 0.55);
+  const COLS = 18;
+  const beret = buildLathe([
+    [0.001, 0.16, under],
+    [0.95, 0.16, under],
+    [0.98, -0.02, under],
+    [1.06, -0.02, bandCol],
+    [1.06, 0.16, bandCol],
+    [1.26, 0.42, main],
+    [1.22, 0.68, main],
+    [0.86, 0.88, hi],
+    [0.36, 0.96, hi],
+  ], COLS, {
+    radiusFn: (r, _y, a, j) => {
+      if (j < 5) return r;
+      // Gentle artistic tilt to the right-back (+x, +z)
+      return r * (1 + 0.09 * Math.sin(a - 0.6));
+    },
+    capTop: { y: 0.98, col: hi },
+  });
+  const stem = new THREE.CylinderGeometry(0.032, 0.048, 0.18, 6);
+  stem.deleteAttribute('uv');
+  stem.rotateZ(-0.22);
+  stem.translate(0.06, 1.04, 0.04);
+  const sp = stem.getAttribute('position');
+  const scol = new Float32Array(sp.count * 3);
+  for (let i = 0; i < sp.count; i++) { scol[i * 3] = bandCol[0]; scol[i * 3 + 1] = bandCol[1]; scol[i * 3 + 2] = bandCol[2]; }
+  stem.setAttribute('color', new THREE.BufferAttribute(scol, 3));
+  stem.computeVertexNormals();
+  return mergeParts([beret, stem]);
+}
+
 const BUILDERS = {
   'santa-hat': buildSantaHat,
   'snow-beanie': buildSnowBeanie,
   antlers: buildAntlers,
   'elf-shoes': buildElfShoeToe,
   'unr-cap': buildUnrCap,
+  'claw-crown': buildClawCrown,
+  'claw-propeller': buildClawPropeller,
+  'claw-beret': buildClawBeret,
 };
 
 const geoCache = new Map();

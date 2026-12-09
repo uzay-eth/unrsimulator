@@ -126,8 +126,9 @@ test('spec D1-D3 constants: rolling tasks, the 20 s gap, the daily bonus, one ch
 });
 
 test('eighteen wear pieces, stated split, colours distinct and outside the creator', () => {
-  // the base pieces; seasonal (shared/econ-season.js) and exclusive UNR pieces (shared/econ-unr.js) have their own tests
-  const wear = ITEMS.filter((item) => item.category === 'wear' && !item.season && item.rarity !== 'exclusive');
+  // the base pieces; seasonal (shared/econ-season.js), exclusive UNR pieces (shared/econ-unr.js) and the claw keepsake
+  // hats (shared/quadfun.js) have their own tests
+  const wear = ITEMS.filter((item) => item.category === 'wear' && !item.season && item.rarity !== 'exclusive' && item.rarity !== 'keepsake');
   assert.equal(wear.length, 18);
   const bySlot = { top: [], bottom: [], shoes: [] };
   for (const item of wear) bySlot[item.wearSlot].push(item);

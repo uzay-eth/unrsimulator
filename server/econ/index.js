@@ -21,6 +21,7 @@ import { attachMarket } from './market.js';
 import { attachWardrobe } from '../wardrobe/index.js'; // WARDROBE: the season's stall and look.acc
 import { UNR_CHEST_ID, isUnrWear } from '../../shared/econ-unr.js';
 import { ERRAND_REQ_PREFIX, validErrandReq } from '../../shared/prof-errands.js'; // PROF_ERRANDS (server/errands)
+import { QF_REQ_PREFIX, validQuadFunReq } from '../../shared/quadfun.js'; // QUAD_FUN: request ids of server/quadfun
 
 const WS_OPEN = 1;
 const MAX_FRAME = 512;
@@ -240,6 +241,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   let flushQueued = false;
   let lastTickAt = -Infinity;
   let petHooks = null; // PETS (server/pets): optional in-tx hooks registered via api.setPetHooks
+  let quadfunHooks = null; // QUAD_FUN (server/quadfun): optional in-tx hooks registered via api.setQuadFunHooks
   // Market (market.js): null unless ECON_MARKET is 1 or readonly. Its deps are hoisted functions of this closure.
   const market = attachMarket({
     env, store, yearStore, year, hub, now, log: (ev, data) => log(ev, data), send: (c, o) => send(c, o),
@@ -689,6 +691,22 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       } catch (err) {
         log('econ_hook_err', { where: 'pet_session', holder: holderId, err: String(err?.message || err) });
       }
+    }
+    // QUAD_FUN: the churro's +5% on a counted lesson: XP only (a YEAR deed under a fixed key, 0 WB, 0 credits), in its own
+    // savepoint, so a failure never rolls the lesson back.
+    if (quadfunHooks?.onCourseSessionInTx) {
+      const t = Number.isFinite(at) ? at : now();
+      const sessionN = store.sessionsOfCourse(holderId, course.id) + 1;
+      const key = `qf:xp:s:${holderId}:${course.id}:${sessionN}`;
+      const baseXp = Number(course.sessionXp) || 0;
+      store.quadfunHookInTx(() => {
+        let xp = 0;
+        quadfunHooks.onCourseSessionInTx(holderId, {
+          courseId: course.id, sessionN, baseXp, at: t,
+          grantXp: (n) => { if (xp) return 0; xp = store.quadfunXpDeedInTx(holderId, key, n, baseXp, t); return xp; },
+        });
+        return xp;
+      }, 0);
     }
     return true;
   }
@@ -1984,11 +2002,53 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       }
       return r;
     },
+    // QUAD_FUN (server/quadfun): hook registration and the idempotent request runner of the attractions' WB sinks.
+    setQuadFunHooks(hooks) {
+      const h = hooks && typeof hooks === 'object' ? hooks : null;
+      quadfunHooks = h;
+      const off = store.setQuadFunHooks(h);
+      return () => { if (quadfunHooks === h) quadfunHooks = null; off(); };
+    },
+    /**
+     * One quadfun request: `req` is the client's id, bare or with QF_REQ_PREFIX ('qf:'); it is stored as 'qf_' + id
+     * (valid under REQ_RE). Refused quadfun_off while the economy is held or closed. The holder rule, the join step, the
+     * holder's action rate and the request table (a resend replays its stored answer, nothing runs twice) are the
+     * economy's. On success: `after` (once, never on a replay), the holder's tabs get a state push and a YEAR sync.
+     * -> { result, replay, holderId }
+     */
+    runQuadFunRequest(conn, req, fn, after) {
+      if (closed || hub.econHeld) return { result: fail('quadfun_off'), replay: false, holderId: null };
+      const raw = typeof req === 'string' && req.startsWith(QF_REQ_PREFIX) ? req.slice(QF_REQ_PREFIX.length) : req;
+      const storeReq = validQuadFunReq(raw) ? `qf_${raw}` : null;
+      if (typeof fn !== 'function' || !storeReq || !validReq(storeReq)) return { result: fail('bad_args'), replay: false, holderId: null };
+      const holderId = holderOf(conn);
+      if (holderId == null || !entered(conn, holderId)) return { result: fail('retired'), replay: false, holderId: null };
+      if (!holderRt(holderId).bucket.take(now())) { stats.rate++; return { result: fail('rate'), replay: false, holderId }; }
+      let r;
+      let ran = false;
+      try {
+        r = store.withRequest(holderId, storeReq, () => { ran = true; return fn(holderId); });
+      } catch (err) {
+        log('econ_err', { id: conn?.id, msg: 'qf_req', err: String(err?.message || err) });
+        return { result: fail('internal'), replay: false, holderId };
+      }
+      const res = r && typeof r === 'object' ? r : fail('internal');
+      if (res.ok) {
+        if (ran && typeof after === 'function') {
+          try { after(res, { replay: false, holderId }); } catch (err) { log('econ_err', { id: conn?.id, msg: 'qf_after', err: String(err?.message || err) }); }
+        }
+        pushState(holderId);
+        try { year.syncHolder?.(holderId, 'quadfun', (c) => holderOf(c) === holderId); } catch (err) { log('econ_err', { msg: 'qf_sync', err: String(err?.message || err) }); }
+      }
+      return { result: res, replay: !ran, holderId };
+    },
     close() {
       if (closed) return;
       closed = true;
       petHooks = null;
       try { store.setPetHooks(null); } catch { /* ignore */ }
+      quadfunHooks = null;
+      try { store.setQuadFunHooks(null); } catch { /* ignore */ }
       if (hourlyTimer) clearInterval(hourlyTimer);
       market?.close();
       unJoin();

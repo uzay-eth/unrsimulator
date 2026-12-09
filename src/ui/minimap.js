@@ -147,9 +147,22 @@ export function createMinimap(api, model, { onOpen }) {
         const glyph = m.glyph === 'p' ? '?' : (m.glyph === 'b' ? '' : (m.glyph || '!'));
         if (glyph && !edge) { // no 8px glyph jammed inside a 3.6px edge dot: the pip stays clean
           g.fillStyle = '#1d1408';
-          g.font = `800 ${Math.max(8, Math.round(r * 1.3))}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
-          g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.fillText(glyph, ex, ey + 0.5);
+          g.strokeStyle = '#1d1408';
+          if (glyph === 'cam') {
+            const s = r * 0.62;
+            g.fillRect(ex - s, ey - s * 0.55, s * 2, s * 1.3);
+            g.fillStyle = m.color || '#5ca7ff';
+            g.beginPath(); g.arc(ex, ey + s * 0.1, s * 0.36, 0, 6.2832); g.fill();
+          } else if (glyph === 'claw' || glyph === 'food' || glyph === 'music') {
+            const ch = glyph === 'claw' ? '★' : (glyph === 'food' ? '☕' : '♪');
+            g.font = `800 ${Math.max(8, Math.round(r * 1.25))}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+            g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillText(ch, ex, ey + 0.5);
+          } else {
+            g.font = `800 ${Math.max(8, Math.round(r * 1.3))}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+            g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillText(glyph, ex, ey + 0.5);
+          }
         }
         g.globalAlpha = 1;
       }

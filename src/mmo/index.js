@@ -347,6 +347,9 @@ export function installMmo(engine, api, ui) {
       };
       const s1 = sec('Sound');
       check(s1, 'Quest and level-up sounds', prefs.sound, (v) => { prefs.sound = v; writeJSON(PREFS_KEY, prefs); });
+      if (api.quadFun?.audio) {
+        check(s1, 'Quad busker music', !api.quadFun.audio.isLocallyMuted(), (v) => { api.quadFun.audio.setMuted(!v); });
+      }
       const s2 = sec('Graphics quality');
       radio(s2, 'q', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], engine.quality, (v) => { engine.setQuality?.(v); engine.qualityPinned = true; });
       const s4 = sec('Controls');

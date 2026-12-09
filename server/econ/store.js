@@ -27,6 +27,7 @@ import { isErrandItem } from '../../shared/econ-errands.js'; // PROF_ERRANDS: bo
 import {
   ERRAND_PAID_WB_PER_DAY, ERRAND_REQ_PREFIX, ERRAND_WB_PER_ERRAND, validErrandReq,
 } from '../../shared/prof-errands.js';
+import { CLAW_COST, foodStudyXpBonus, isClawItem } from '../../shared/quadfun.js'; // QUAD_FUN: claw keepsakes, the churro's XP
 
 export const REQUEST_TTL_MS = 7 * 86400000;
 /**
@@ -57,12 +58,18 @@ export const LEDGER_KINDS = Object.freeze([
   'pet_bonus', // PETS: capped Wolf Bucks bonus on the first 3 paid study tasks per Reno day
   'errand_item', // PROF_ERRANDS (server/errands): one bound quest parcel placed (+1) or taken back (-1)
   'errand_reward', // PROF_ERRANDS: one hand-in's Wolf Bucks stipend and optional bound Skill Book, note '<paidDay>|<day>|<profId>|<slot>'
+  'quadfun_claw', // QUAD_FUN (server/quadfun): one claw play, -CLAW_COST WB and +1 bound keepsake, note '<dayKey>#<tryN>|<itemId>'
+  'quadfun_food', // QUAD_FUN: one food truck buy, -price WB and nothing else, note 'food:<itemId>'
+  'quadfun_tip', // QUAD_FUN: one busker tip, -amount WB and nothing else, note 'tip:<dayKey>'
 ]);
 /** An errand_reward row's note: '<paidDay>|<day>|<profId>|<slot>' (server/errands). */
 export const ERRAND_REWARD_NOTE_RE = /^\d{4}-\d{2}-\d{2}\|\d{4}-\d{2}-\d{2}\|hub-prof-[a-z]+\|[0-2]$/;
 /** A request id of the errands module: ERRAND_REQ_PREFIX and the client's id (the prefix's ':' is outside REQ_RE). */
 const isErrandRequestId = (req) => typeof req === 'string' && req.startsWith(ERRAND_REQ_PREFIX)
   && validErrandReq(req.slice(ERRAND_REQ_PREFIX.length));
+/** QUAD_FUN: the ledger kinds quadfunSpendInTx writes; each is a pure Wolf Bucks sink (silver_delta < 0). */
+export const QUADFUN_LEDGER_KINDS = Object.freeze(['quadfun_claw', 'quadfun_food', 'quadfun_tip']);
+const QUADFUN_LEDGER_SET = new Set(QUADFUN_LEDGER_KINDS);
 /** Task bonus XP (spec D2, 9): a paid task_reward row's note is '<dayKey>#<seq> <deedKey>'; YEAR's deed for it. */
 const LEDGER_KIND_SET = new Set(LEDGER_KINDS);
 
@@ -440,6 +447,11 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   P('itemSlot', 'UPDATE econ_items SET slot = ? WHERE id = ?');
   P('itemBind', "UPDATE econ_items SET bound = 1 WHERE id = ? AND holder = ? AND place = 'bag'");
   let petHooks = null;
+  // QUAD_FUN (server/quadfun): set while the quadfun module is attached, null otherwise (setQuadFunHooks). Every hook runs
+  // in its own SAVEPOINT (quadfunHook below): a failure rolls back only its own writes and never the action around it.
+  // onTaskClaimInTx / onCourseSessionInTx: the churro's study XP (a YEAR deed with 0 WB and 0 credits, under a key this
+  // store fixes); onMergeInTx(guestId, accountId, at); onForgetInTx(holderId).
+  let quadfunHooks = null;
   // Grandfathering (spec 6.6) is derived from data, never a flag on the enrolment row: a course is grandfathered for a
   // holder while econ_grandfather lists it (written once by the grandfather pass with gate_on_at; drop and re-enrol never
   // touch it; a merge moves it; forget deletes it).
@@ -1535,6 +1547,58 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     return { ok: true, silver, ledgerId };
   }
 
+  /**
+   * QUAD_FUN (server/quadfun): one Wolf Bucks sink of the quadfun module, as ONE ledger row of `ledgerKind`
+   * (quadfun_claw | quadfun_food | quadfun_tip) with silver_delta = -silver. A claw play also places its one bound
+   * keepsake (`itemKind`, qty 1) in a free Bag slot or an unfilled stack, never Pending: with no room it is refused
+   * bag_full before anything is written. Food and tips move no item. -> { ok, silver, kind, ledgerId } | { ok: false, code }
+   */
+  function quadfunSpendBody(holderId, opts) {
+    const { silver, ledgerKind, itemKind = null, qty = itemKind ? 1 : 0, bound = true, note = null, at = now() } = asOpts(opts);
+    const no = holderRefusal(holderId);
+    if (no) return no;
+    if (!QUADFUN_LEDGER_SET.has(ledgerKind) || !isPosInt(silver) || !isTime(at) || (note != null && !isStr(note))) return fail('bad_args');
+    if (ledgerKind === 'quadfun_claw') {
+      if (!isClawItem(itemKind) || qty !== 1 || bound !== true || silver !== CLAW_COST) return fail('bad_args');
+    } else if (itemKind != null || qty !== 0) return fail('bad_args');
+    const w = ensureWalletRow(holderId);
+    if (Number(w.silver) < silver) return fail('not_enough_silver');
+    let plan = null;
+    if (itemKind) {
+      plan = planPlacement(holderId, itemKind, 1, 1, 0);
+      if (plan.pendingQty > 0) return fail('bag_full');
+    }
+    const ledgerId = ledger(holderId, ledgerKind, { itemKind, qty, silver: -silver, note: note == null ? null : note.slice(0, 120), at });
+    if (plan) applyPlacement(holderId, itemKind, 1, 0, plan, ledgerId, at);
+    bump(holderId);
+    return { ok: true, silver, kind: itemKind, ledgerId };
+  }
+
+  /**
+   * QUAD_FUN: run one quadfun hook in its own SAVEPOINT inside the open transaction. A throw rolls back only what the
+   * hook wrote and answers `fallback`; the task, lesson, merge or forget around it stands.
+   */
+  function quadfunHook(fn, fallback = null) {
+    if (!db.isTransaction) return fallback;
+    const sp = `econ_qf_${++spSeq}`;
+    try { db.exec(`SAVEPOINT ${sp}`); } catch { return fallback; }
+    try {
+      const r = fn();
+      db.exec(`RELEASE ${sp}`);
+      return r;
+    } catch {
+      try { db.exec(`ROLLBACK TO ${sp}`); db.exec(`RELEASE ${sp}`); } catch { /* the transaction is gone */ }
+      return fallback;
+    }
+  }
+
+  /** QUAD_FUN: the churro's XP deed of one grant, `key` fixed by this store, xp capped by the base grant; 0 WB, 0 credits. */
+  function quadfunXpDeed(holderId, key, xp, baseXp, at) {
+    if (!Number.isInteger(xp) || xp <= 0 || xp > foodStudyXpBonus(baseXp)) return 0;
+    const d = yearStore.grantDeedInTx(holderId, key, xp, 0, at);
+    return d?.granted ? (Number.isFinite(Number(d.xp)) ? Number(d.xp) : xp) : 0;
+  }
+
   /** Enrolment rules shared by enrol and merge; null when the course may be enrolled. */
   /**
    * The one writer of econ_enrol: adds (insert or ignore) or removes one row and, for a live holder, tops
@@ -1775,11 +1839,25 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
         });
       } catch { /* pet hook never rolls back task claim */ }
     }
+    // QUAD_FUN: the churro's +5% study XP on a paid claim (XP only: a YEAR deed, 0 WB, 0 credits), in its own savepoint.
+    let qfXp = 0;
+    if (bonus && quadfunHooks?.onTaskClaimInTx) {
+      const key = `qf:xp:t:${holderId}:${seq}`;
+      qfXp = quadfunHook(() => {
+        let got = 0;
+        quadfunHooks.onTaskClaimInTx(holderId, {
+          seq, dayKey, paid: true, at, baseXp: TASK_REWARD.xp,
+          grantXp: (xp) => { if (got) return 0; got = quadfunXpDeed(holderId, key, xp, TASK_REWARD.xp, at); return got; },
+        });
+        return got;
+      }, 0);
+    }
     return {
       ok: true, taskId: seq, chest: TASK_REWARD.chests, silver: g.silver, xp: bonus ? TASK_REWARD.xp : 0,
       pending: g.pending > 0 ? 1 : 0, deedKey,
       ...(petSilver ? { petSilver } : {}),
       ...(petXp ? { petXp } : {}),
+      ...(qfXp ? { qfXp } : {}),
     };
   }
 
@@ -2153,6 +2231,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     if (!carries(gt)) {
       if (paced || marked) bump(accountId);
       petHooks?.onMergeInTx?.(guestId, accountId, { carried: false, at: t });
+      if (quadfunHooks?.onMergeInTx) quadfunHook(() => quadfunHooks.onMergeInTx(guestId, accountId, t)); // QUAD_FUN
       return { ok: true, carried: false, dropped: false };
     }
     ensureWalletRow(guestId);
@@ -2172,6 +2251,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     if (!first) {
       if (pages || paced || marked) bump(accountId);
       petHooks?.onMergeInTx?.(guestId, accountId, { carried: false, at: t });
+      if (quadfunHooks?.onMergeInTx) quadfunHook(() => quadfunHooks.onMergeInTx(guestId, accountId, t)); // QUAD_FUN
       return pages ? { ok: true, carried: false, dropped: true, pages: pages.pages } : { ok: true, carried: false, dropped: true };
     }
 
@@ -2241,6 +2321,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     // is stale.
 
     petHooks?.onMergeInTx?.(guestId, accountId, { carried: true, at: t });
+    if (quadfunHooks?.onMergeInTx) quadfunHook(() => quadfunHooks.onMergeInTx(guestId, accountId, t)); // QUAD_FUN
     bump(accountId);
     return result;
   }
@@ -2463,6 +2544,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     const ledgerRows = Number(db.prepare('DELETE FROM econ_ledger WHERE holder = ?').run(holderId).changes);
     petHooks?.onForgetInTx?.(holderId);
     try { errandHooks?.onForgetInTx?.(holderId); } catch {}
+    if (quadfunHooks?.onForgetInTx) quadfunHook(() => quadfunHooks.onForgetInTx(holderId)); // QUAD_FUN
     q.metaSet.run('forget_open', '0');
     return { ok: true, listingsRemoved: listings.length, ledgerRows };
   }
@@ -3194,6 +3276,16 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
         problems.push({ type: 'errand_paid_cap', holder: Number(holder), paidDay, rows: n });
       }
     }
+    // QUAD_FUN: every quadfun row is a pure Wolf Bucks sink (silver_delta < 0, no pass); a claw row pays exactly
+    // CLAW_COST for exactly one claw keepsake, a food or tip row moves no item.
+    for (const r of db.prepare(`SELECT id, holder, kind, item_kind, qty_delta, silver_delta, pass_delta, dept_id FROM econ_ledger
+      WHERE kind IN ('quadfun_claw', 'quadfun_food', 'quadfun_tip')`).all()) {
+      const sd = Number(r.silver_delta), qd = Number(r.qty_delta);
+      const itemOk = r.kind === 'quadfun_claw' ? qd === 1 && isClawItem(r.item_kind) && sd === -CLAW_COST : qd === 0 && r.item_kind == null;
+      if (!(sd < 0) || Number(r.pass_delta) !== 0 || r.dept_id != null || !itemOk) {
+        problems.push({ type: 'quadfun_row', ledgerId: Number(r.id), holder: Number(r.holder), kind: r.kind });
+      }
+    }
     problems.push(...tradeProblems()); // market: Silver conservation per listing
     return problems;
   }
@@ -3337,6 +3429,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   const petAdminGrantInTx = inTx('petAdminGrantInTx', petAdminGrantBody); // PETS
   const pageBuyInTx = inTx('pageBuyInTx', pageBuyBody);
   const spendInTx = inTx('spendInTx', spendBody);
+  const quadfunSpendInTx = inTx('quadfunSpendInTx', quadfunSpendBody); // QUAD_FUN
   const enrolInTx = inTx('enrolInTx', enrolBody);
   const unenrolInTx = inTx('unenrolInTx', unenrolBody);
   const fillTasksInTx = inTx('fillTasksInTx', fillTasksBody);
@@ -3549,6 +3642,17 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
       petHooks = hooks && typeof hooks === 'object' ? hooks : null;
       return () => { if (petHooks === hooks) petHooks = null; };
     },
+    // QUAD_FUN (server/quadfun): the module's hooks, its one Wolf Bucks sink, and a savepoint for the economy module's hook
+    /** Install ({ onTaskClaimInTx, onCourseSessionInTx, onMergeInTx, onForgetInTx }) or clear (null) the quadfun hooks. -> undo */
+    setQuadFunHooks(hooks) {
+      const h = hooks && typeof hooks === 'object' ? hooks : null;
+      quadfunHooks = h;
+      return () => { if (quadfunHooks === h) quadfunHooks = null; };
+    },
+    get quadfunHooksSet() { return quadfunHooks !== null; },
+    quadfunSpendInTx,
+    quadfunHookInTx: (fn, fallback = null) => (typeof fn === 'function' ? quadfunHook(fn, fallback) : fallback),
+    quadfunXpDeedInTx: (holderId, key, xp, baseXp, at) => (isPosInt(holderId) && isStr(key) && isTime(at) ? quadfunXpDeed(holderId, key, xp, baseXp, at) : 0),
     sessionsOfCourse: (holderId, courseId) => (isPosInt(holderId) && isStr(courseId) ? Number(q.sessionsOfCourse.get(holderId, courseId)?.n || 0) : 0),
     pageBuyInTx, pageBuy: outer(pageBuyInTx),
     spendInTx,

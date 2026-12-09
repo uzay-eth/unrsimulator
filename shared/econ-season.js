@@ -7,6 +7,7 @@
 // is 'seasonal', which no Clothing Box, Book Chest or weekly rack draws from.
 
 import { UNR_WEAR } from './econ-unr.js';
+import { CLAW_WEAR } from './quadfun.js'; // QUAD_FUN: the three bound claw hats are drawn through look.acc too
 
 /** Every slot a piece can be worn on, in the order the wear panel shows them. */
 export const WEAR_SLOT_IDS = Object.freeze(['hat', 'top', 'hands', 'bottom', 'shoes']);
@@ -51,7 +52,7 @@ const XMAS_2026_SPECS = [
 export const SEASON_WEAR = Object.freeze(XMAS_2026_SPECS.map((spec) => piece(...spec, XMAS_2026)));
 
 const PIECE_BY_ID = new Map(SEASON_WEAR.map((it) => [it.id, it]));
-const ACC_WEAR = [...SEASON_WEAR, ...UNR_WEAR];
+const ACC_WEAR = [...SEASON_WEAR, ...UNR_WEAR, ...CLAW_WEAR];
 const ACC_BY_KIND = new Map(ACC_WEAR.map((it) => [it.id, it.acc]));
 /** Every accessory id a client of this build can draw. */
 export const ACC_IDS = Object.freeze(ACC_WEAR.map((it) => it.acc));

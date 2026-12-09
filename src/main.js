@@ -59,6 +59,10 @@ const petsUI = import.meta.env.VITE_ECON === '1' && import.meta.env.VITE_PETS ==
 const profErrandsUI = import.meta.env.VITE_ECON === '1' && import.meta.env.VITE_QUADHUB === '1' && import.meta.env.VITE_PROF_ERRANDS === '1'
   ? () => import('./errands/index.js')
   : null;
+// src/quadfun (Quad Attractions: Photo Booth, Claw Machine, Food Truck, Busker; needs VITE_QUADHUB=1): lazy chunk cut when VITE_QUAD_FUN!=1 // @quadfun
+const quadFunUI = import.meta.env.VITE_QUADHUB === '1' && import.meta.env.VITE_QUAD_FUN === '1' // @quadfun
+  ? () => import('./quadfun/index.js') // @quadfun
+  : null; // @quadfun
 
 function hasWebGL2() {
   // a build's first script (src/gl-gate.js) has already asked, before it let the early requests start; a page without
@@ -255,6 +259,8 @@ async function boot() {
       if (import.meta.env.VITE_QUADHUB === '1') await import('./quadhub/index.js').then((m) => m.installQuadHub(engine, api, ui, uiRoot, params)).catch((e) => console.error('quadhub', e)); // @quadhub
       // Professor errands: right after the Quad market, so the square it vacates and the professors it spawns are decided together; this line is cut from any build without VITE_PROF_ERRANDS=1 (vite.config.js) // @proferrands
       if (profErrandsUI) await profErrandsUI().then((m) => m.installProfErrands(engine, api, ui, uiRoot, params)).catch((e) => console.error('errands', e)); // @proferrands
+      // Quad attractions: right after Quad market & errands so HUB_FREE_SPOTS and minimap markers compose cleanly; cut without VITE_QUAD_FUN=1 // @quadfun
+      if (quadFunUI) await quadFunUI().then((m) => m.installQuadFun(engine, api, ui, uiRoot, params)).catch((e) => console.error('quadfun', e)); // @quadfun
       if (import.meta.env.VITE_SEASON_SANTA === '1') await import('./season/index.js').then((m) => m.installSeason(engine, api, ui, uiRoot, params)).catch((e) => console.error('season', e)); // Santa's sleigh
     }, 250);
   } catch (e) {

@@ -38,6 +38,8 @@ const ICON = {
   pet: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="ei-body" cx="16" cy="19.5" r="5.5"/><circle class="ei-body" cx="9.2" cy="13.2" r="2.4"/><circle class="ei-body" cx="13.8" cy="9.5" r="2.4"/><circle class="ei-body" cx="18.2" cy="9.5" r="2.4"/><circle class="ei-body" cx="22.8" cy="13.2" r="2.4"/></svg>',
   // PROF_ERRANDS: a sealed scroll (a bound quest parcel); the seal is the ei-lock dot, the roll the ei-lid
   quest: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-body" d="M10 5h12a3.5 3.5 0 0 1 3.5 3.5v15A3.5 3.5 0 0 1 22 27H10a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z"/><path class="ei-lid" d="M7 8.5A3.5 3.5 0 0 1 10.5 5H13v22h-2.5A3.5 3.5 0 0 1 7 23.5z"/><circle class="ei-lock" cx="19.5" cy="16" r="3.6"/><path class="ei-page" d="M13.5 10h6M13.5 13h4"/></svg>',
+  // QUAD_FUN: fallback ribbon star icon for bound claw keepsakes
+  keepsake: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-body" d="M16 5l3.2 6.5 7.2 1-5.2 5.1 1.2 7.2L16 21.4 9.6 24.8l1.2-7.2-5.2-5.1 7.2-1z"/></svg>',
   unknown: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="ei-body" cx="16" cy="16" r="9"/></svg>',
 };
 let petIconProvider = null;
@@ -45,11 +47,21 @@ let petIconProvider = null;
 export function setPetIconProvider(fn) {
   petIconProvider = typeof fn === 'function' ? fn : null;
 }
+let keepsakeIconProvider = null;
+/** QUAD_FUN (src/quadfun): register an SVG icon provider for Claw Machine keepsakes in Bag slots. */
+export function setKeepsakeIconProvider(fn) {
+  keepsakeIconProvider = typeof fn === 'function' ? fn : null;
+}
 export function iconFor(info) {
   if (info.category === 'pet') {
     const svg = petIconProvider?.(info);
     if (typeof svg === 'string' && svg) return svg;
     return ICON.pet;
+  }
+  if (info.category === 'keepsake') {
+    const svg = keepsakeIconProvider?.(info);
+    if (typeof svg === 'string' && svg) return svg;
+    return ICON.keepsake;
   }
   if (info.category === 'wear') return ICON[info.wearSlot] || ICON.top;
   return ICON[info.category] || ICON.unknown;
@@ -519,6 +531,7 @@ export function createInventory({
     tip.append(h('small', 'econ-tip-trade ' + (info.tradeable ? 'is-trade' : 'is-bound'), info.tradeable ? 'Tradeable' : 'Bound: cannot be traded or sold'));
     // PROF_ERRANDS: a quest parcel says what it is for and that it cannot be used, sold or destroyed while the errand runs
     if (info.category === 'quest') tip.append(h('small', 'econ-tip-quest', 'Bound quest parcel — deliver to complete or abandon at the professor.'));
+    else if (info.category === 'keepsake') tip.append(h('small', 'econ-tip-quest', 'Bound Quad keepsake — collectible from the Wolf Pack Claw.'));
     else tip.append(h('small', 'econ-tip-keys', 'Right-click: ' + (petTip?.verb || info.verb || 'Use'))); // quest parcels are not usable
     tip.hidden = false;
     placeTip(anchor);

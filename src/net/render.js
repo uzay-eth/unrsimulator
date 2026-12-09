@@ -203,7 +203,8 @@ export function createRemotes(ctx, link, overlay) {
       a.t += dt;
       if (!behind) {
         animIn.speed = p.speed; animIn.vy = p.vy; animIn.grounded = p.grounded; animIn.mode = 'walk'; // an old client's bike or horse is drawn walking: nobody is seen on one
-        animIn.running = p.running; animIn.turnRate = p.turnRate; animIn.t = a.t; animIn.emote = p.emote; animIn.emoteT = p.emoteT;
+        const syncT = p.emote === 'dance' && typeof link._dancePhaseFor === 'function' ? link._dancePhaseFor(p) : null;
+        animIn.running = p.running; animIn.turnRate = p.turnRate; animIn.t = a.t; animIn.emote = p.emote; animIn.emoteT = syncT != null ? syncT : p.emoteT;
         a.avatar.update(dt, animIn);
       }
       nameOrder.push(p);
