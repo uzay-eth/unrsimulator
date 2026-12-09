@@ -146,13 +146,14 @@ export function createPersonMaterial(asset, look = null, quality = 'high') {
     // cloth folds, seams and creases from the photographed colour itself (no extra download): a bump on top of the
     // normal map, strongest on garments, gentle on skin, none on eyes
     uFold: { value: quality === 'low' ? 0 : 2.2 },
-    // WARDROBE: seasonal shader pieces (all default off so ambient crowd and plain looks are unchanged).
+    // WARDROBE: seasonal & UNR shader pieces (all default off so ambient crowd and plain looks are unchanged).
     uWdSweater: { value: 0 },
     uWdSweaterCol: { value: new THREE.Vector3(1, 1, 1) },
     uWdGloveOn: { value: 0 },
     uWdGloveCol: { value: new THREE.Vector3(1, 1, 1) },
     uWdShoeOn: { value: 0 },
     uWdShoeCol: { value: new THREE.Vector3(1, 1, 1) },
+    uWdUnr: { value: new THREE.Vector3(0, 0, 0) }, // x = unr-top, y = unr-bottom, z = unr-shoes
     uWdWrist: { value: wdM.wrist },
     uWdArmDir: { value: wdM.armDir },
     uWdTorso: { value: wdM.torso },
@@ -178,10 +179,11 @@ uniform vec3 uBot; uniform float uBotLum; uniform float uBotOn;
 uniform vec3 uShoe; uniform float uShoeLum; uniform float uShoeOn;
 uniform float uUnrOutfit;
 uniform float uFold;
-// WARDROBE: seasonal shader uniforms (default off; zero extra texture lookups).
+// WARDROBE: seasonal & UNR shader uniforms (default off; zero extra texture lookups).
 uniform float uWdSweater; uniform vec3 uWdSweaterCol;
 uniform float uWdGloveOn; uniform vec3 uWdGloveCol;
 uniform float uWdShoeOn; uniform vec3 uWdShoeCol;
+uniform vec3 uWdUnr;
 uniform vec3 uWdWrist; uniform vec3 uWdArmDir; uniform vec2 uWdTorso; uniform float uWdSkinLum;
 // mask G: hair 1.0, eyes 0.5. On pure or soft-feathered skin/hair blends (m.r + m.g ≈ 1), m.g is the exact hair
 // weight across [0, 1]; elsewhere (eyes (0, 0.5), none (0, 0), skin/eye borders), require g > 0.75.
@@ -263,7 +265,13 @@ float wdGloveMask = 0.0;
   }
   float bot = smoothstep(0.7, 0.9, mk.a);
   float sh = 1.0 - smoothstep(0.3, 0.42, mk.a);
-  if (uUnrOutfit > 0.5) {
+  float unrTopOn = max(uUnrOutfit, uWdUnr.x);
+  float unrBotOn = max(uUnrOutfit, uWdUnr.y);
+  float unrShoeOn = max(uUnrOutfit, uWdUnr.z);
+  if (unrTopOn < 0.5) c = mix(c, uTop * clamp(l / uTopLum, 0.0, 2.4), mk.b * uTopOn);
+  if (unrBotOn < 0.5) c = mix(c, uBot * clamp(l / uBotLum, 0.0, 2.4), bot * uBotOn);
+  if (unrShoeOn < 0.5) c = mix(c, uShoe * clamp(l / uShoeLum, 0.0, 2.4), sh * uShoeOn);
+  if (unrTopOn > 0.5 || unrBotOn > 0.5 || unrShoeOn > 0.5) {
     // Original Nevada navy & silver varsity outfit (no logos or marks), anchored in bind-pose body coordinates
     // (normalized y in [-1, 1], x in [-0.75, 0.75] across all 16 shipped bodies) so seams stay locked during animation.
     vec3 unrNavy = vec3(0.002, 0.033, 0.133);      // sRGB #003366 in linear
@@ -272,29 +280,31 @@ float wdGloveMask = 0.0;
     vec3 unrWhite = vec3(0.807, 0.847, 0.888);     // sRGB #e8edf2 in linear
     float ax = abs(vBindPos.x);
     float by = vBindPos.y;
-    // Varsity raglan sleeves (|x| > 0.215) in silver with twin navy athletic armbands; navy torso with silver chest & hem bars
-    float sleeve = smoothstep(0.20, 0.23, ax);
-    float band1 = smoothstep(0.35, 0.365, ax) * (1.0 - smoothstep(0.395, 0.41, ax));
-    float band2 = smoothstep(0.43, 0.445, ax) * (1.0 - smoothstep(0.465, 0.48, ax));
-    float sleeveColMix = clamp(band1 + band2, 0.0, 1.0);
-    vec3 sleeveCol = mix(unrSilver, unrNavy, sleeveColMix);
-    float chestBar = smoothstep(0.33, 0.348, by) * (1.0 - smoothstep(0.425, 0.443, by));
-    float hemBar = smoothstep(0.06, 0.075, by) * (1.0 - smoothstep(0.105, 0.12, by));
-    vec3 torsoCol = mix(unrNavy, unrSilver, clamp(chestBar + hemBar, 0.0, 1.0));
-    vec3 topCol = mix(torsoCol, sleeveCol, sleeve);
-    // Deep navy trousers with subtle silver outer-seam athletic stripe
-    float legStripe = smoothstep(0.132, 0.148, ax);
-    vec3 botCol = mix(unrNavyDeep, unrSilver, legStripe * 0.85);
-    // Silver-white & navy court shoes
-    float shoeUpper = smoothstep(-0.92, -0.89, by);
-    vec3 shoeCol = mix(unrWhite, unrNavy, shoeUpper * 0.75);
-    c = mix(c, topCol * clamp(l / uTopLum, 0.15, 2.2), mk.b);
-    c = mix(c, botCol * clamp(l / uBotLum, 0.15, 2.2), bot);
-    c = mix(c, shoeCol * clamp(l / uShoeLum, 0.15, 2.2), sh);
-  } else {
-    c = mix(c, uTop * clamp(l / uTopLum, 0.0, 2.4), mk.b * uTopOn);
-    c = mix(c, uBot * clamp(l / uBotLum, 0.0, 2.4), bot * uBotOn);
-    c = mix(c, uShoe * clamp(l / uShoeLum, 0.0, 2.4), sh * uShoeOn);
+    if (unrTopOn > 0.5 && mk.b > 0.001) {
+      // Varsity raglan sleeves (|x| > 0.215) in silver with twin navy athletic armbands; navy torso with silver chest & hem bars
+      float sleeve = smoothstep(0.20, 0.23, ax);
+      float band1 = smoothstep(0.35, 0.365, ax) * (1.0 - smoothstep(0.395, 0.41, ax));
+      float band2 = smoothstep(0.43, 0.445, ax) * (1.0 - smoothstep(0.465, 0.48, ax));
+      float sleeveColMix = clamp(band1 + band2, 0.0, 1.0);
+      vec3 sleeveCol = mix(unrSilver, unrNavy, sleeveColMix);
+      float chestBar = smoothstep(0.33, 0.348, by) * (1.0 - smoothstep(0.425, 0.443, by));
+      float hemBar = smoothstep(0.06, 0.075, by) * (1.0 - smoothstep(0.105, 0.12, by));
+      vec3 torsoCol = mix(unrNavy, unrSilver, clamp(chestBar + hemBar, 0.0, 1.0));
+      vec3 topCol = mix(torsoCol, sleeveCol, sleeve);
+      c = mix(c, topCol * clamp(l / uTopLum, 0.15, 2.2), mk.b);
+    }
+    if (unrBotOn > 0.5 && bot > 0.001) {
+      // Deep navy trousers with subtle silver outer-seam athletic stripe
+      float legStripe = smoothstep(0.132, 0.148, ax);
+      vec3 botCol = mix(unrNavyDeep, unrSilver, legStripe * 0.85);
+      c = mix(c, botCol * clamp(l / uBotLum, 0.15, 2.2), bot);
+    }
+    if (unrShoeOn > 0.5 && sh > 0.001) {
+      // Silver-white & navy court shoes
+      float shoeUpper = smoothstep(-0.92, -0.89, by);
+      vec3 shoeCol = mix(unrWhite, unrNavy, shoeUpper * 0.75);
+      c = mix(c, shoeCol * clamp(l / uShoeLum, 0.15, 2.2), sh);
+    }
   }
   // WARDROBE: seasonal sweaters, elf-shoe green recolour, and red wool gloves with white cuff.
   if (uWdSweater > 0.5 || uWdGloveOn > 0.5 || uWdShoeOn > 0.5) {
@@ -395,8 +405,8 @@ if (uFold > 0.0) {
   normal = realPerturb(-vViewPosition, normal, vec2(hx - h0, hy - h0) * k, faceDirection);
 }`);
   };
-  // WARDROBE: bumped program cache key once for seasonal shader uniforms.
-  mat.customProgramCacheKey = () => 'real-person-v13';
+  // WARDROBE: bumped program cache key for per-slot UNR varsity wear uniforms.
+  mat.customProgramCacheKey = () => 'real-person-v14';
   if (look) applyLook(mat, look);
   return mat;
 }

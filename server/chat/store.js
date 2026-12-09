@@ -133,6 +133,7 @@ CREATE TABLE IF NOT EXISTS sanctions (id INTEGER PRIMARY KEY AUTOINCREMENT, kind
 CREATE INDEX IF NOT EXISTS sanctions_key ON sanctions(kind, key);
 CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT);
 CREATE TABLE IF NOT EXISTS unr_welcome_claims (email_hash TEXT PRIMARY KEY, granted_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS unr_chest_claims (email_hash TEXT PRIMARY KEY, granted_at INTEGER NOT NULL);
 `;
 
 /**
@@ -172,6 +173,8 @@ export function openStore({ env = process.env, file, now = Date.now } = {}) {
     if (!cols.includes('unr_email_hash')) db.exec('ALTER TABLE accounts ADD COLUMN unr_email_hash TEXT');
     if (!cols.includes('unr_welcome_pending')) db.exec('ALTER TABLE accounts ADD COLUMN unr_welcome_pending INTEGER NOT NULL DEFAULT 0');
     if (!cols.includes('unr_welcome_granted')) db.exec('ALTER TABLE accounts ADD COLUMN unr_welcome_granted INTEGER NOT NULL DEFAULT 0');
+    if (!cols.includes('unr_chest_pending')) db.exec('ALTER TABLE accounts ADD COLUMN unr_chest_pending INTEGER NOT NULL DEFAULT 0');
+    if (!cols.includes('unr_chest_granted')) db.exec('ALTER TABLE accounts ADD COLUMN unr_chest_granted INTEGER NOT NULL DEFAULT 0');
   }
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS accounts_unr_email ON accounts(unr_email_hash) WHERE unr_email_hash IS NOT NULL AND deleted IS NULL');
   if (path !== ':memory:') for (const f of [path, `${path}-wal`, `${path}-shm`]) { try { if (existsSync(f)) chmodSync(f, 0o600); } catch {} }
@@ -196,6 +199,9 @@ export function openStore({ env = process.env, file, now = Date.now } = {}) {
   P('accUnrLinkWelcome', 'UPDATE accounts SET unr = 1, unr_email_hash = ?, unr_welcome_pending = 1, unr_welcome_granted = 1 WHERE pid = ? AND deleted IS NULL');
   P('unrClaimHas', 'SELECT 1 AS x FROM unr_welcome_claims WHERE email_hash = ?');
   P('unrClaimAdd', 'INSERT OR IGNORE INTO unr_welcome_claims (email_hash, granted_at) VALUES (?, ?)');
+  P('accUnrChest', 'UPDATE accounts SET unr_chest_pending = 1, unr_chest_granted = 1 WHERE pid = ? AND deleted IS NULL');
+  P('unrChestClaimHas', 'SELECT 1 AS x FROM unr_chest_claims WHERE email_hash = ?');
+  P('unrChestClaimAdd', 'INSERT OR IGNORE INTO unr_chest_claims (email_hash, granted_at) VALUES (?, ?)');
   P('accRevive', "UPDATE accounts SET deleted = NULL, held = NULL, name = ?, pm_pref = 'everyone', self_muted = 0 WHERE pid = ?");
   // a write for a signed-in connection needs both: the account live (present, not a deletion mark) and its own session
   P('liveAcc', 'SELECT 1 AS x FROM accounts WHERE pid = ? AND deleted IS NULL');
@@ -292,7 +298,7 @@ export function openStore({ env = process.env, file, now = Date.now } = {}) {
         run('DELETE FROM counters WHERE key = ?', `report:a:${pid}`);
         // the mark keeps: address hash, pid, created, last IP hash (for ban-ip --pid), the sanction; blocks others made
         // of it stay while it lasts. It is retired when the sanction ends (retireMarks, hourly purge, or the next sign-in)
-        if (sanctioned) run("UPDATE accounts SET name = 'Deleted account', deleted = ?, held = ?, last_seen = NULL, pm_pref = 'nobody', self_muted = 1, terms_version = NULL, terms_ts = NULL, unr_welcome_pending = 0 WHERE pid = ?", t, held ? 'hunt' : null, pid);
+        if (sanctioned) run("UPDATE accounts SET name = 'Deleted account', deleted = ?, held = ?, last_seen = NULL, pm_pref = 'nobody', self_muted = 1, terms_version = NULL, terms_ts = NULL, unr_welcome_pending = 0, unr_chest_pending = 0 WHERE pid = ?", t, held ? 'hunt' : null, pid);
         else run('DELETE FROM accounts WHERE pid = ?', pid);
         q.auditAdd.run(t, actor, 'account_delete', JSON.stringify({ pid, kept: sanctioned }));
         store.bumpModSeq(); // inside the transaction: a committed deletion always tells the running server
@@ -387,9 +393,18 @@ export function openStore({ env = process.env, file, now = Date.now } = {}) {
           } else {
             q.accUnr.run(1, acc.pid);
           }
+          const chestClaimHash = cur?.unr_email_hash || a.emailHash;
+          if (cur && !cur.unr_chest_granted && !q.unrChestClaimHas.get(chestClaimHash)) {
+            q.accUnrChest.run(acc.pid);
+            q.unrChestClaimAdd.run(chestClaimHash, t);
+          }
         } else if (a.unr === 0) {
           // Preserve UNR verification if this account already linked a UNR e-mail earlier
           if (!cur?.unr_email_hash) q.accUnr.run(0, acc.pid);
+          else if (!cur.unr_chest_granted && !q.unrChestClaimHas.get(cur.unr_email_hash)) {
+            q.accUnrChest.run(acc.pid);
+            q.unrChestClaimAdd.run(cur.unr_email_hash, t);
+          }
         }
         q.sessInsert.run(a.tokenHash, acc.pid, t, t + a.sessionMs);
         const row = q.accByPid.get(acc.pid);
@@ -430,6 +445,35 @@ export function openStore({ env = process.env, file, now = Date.now } = {}) {
     },
 
     /**
+     * Startup idempotent backfill for pre-existing UNR-verified accounts (retroactive UNR Verification Chest):
+     * sets `unr_chest_pending = 1, unr_chest_granted = 1` once per UNR e-mail hash (recorded in `unr_chest_claims`
+     * so deleting + re-registering never double-grants).
+     */
+    backfillUnrChest(unrOnly = false) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const t = now();
+        if (unrOnly) {
+          db.prepare('UPDATE accounts SET unr = 1 WHERE deleted IS NULL AND unr IS NULL').run();
+        }
+        const eligible = db.prepare('SELECT pid, email_hash, unr_email_hash FROM accounts WHERE deleted IS NULL AND unr = 1 AND unr_chest_granted = 0').all();
+        let granted = 0;
+        for (const r of eligible) {
+          const claimHash = r.unr_email_hash || r.email_hash;
+          if (claimHash && q.unrChestClaimHas.get(claimHash)) {
+            db.prepare('UPDATE accounts SET unr_chest_granted = 1 WHERE pid = ?').run(r.pid);
+            continue;
+          }
+          q.accUnrChest.run(r.pid);
+          if (claimHash) q.unrChestClaimAdd.run(claimHash, t);
+          granted++;
+        }
+        db.exec('COMMIT');
+        return granted;
+      } catch (e) { try { db.exec('ROLLBACK'); } catch {} throw e; }
+    },
+
+    /**
      * Link a verified UNR e-mail hash onto an existing live signed-in account and grant the one-time Wolf Bucks
      * welcome flag if never granted before for this account or UNR address. Rejects if another live account already
      * owns the UNR e-mail or if that UNR address belongs to a banned account.
@@ -450,16 +494,22 @@ export function openStore({ env = process.env, file, now = Date.now } = {}) {
           return { state: 'error', error: 'unr_in_use' };
         }
         const cur = q.accByPid.get(pid);
+        const t = now();
         const grantWelcome = !!(cur && !cur.unr_welcome_granted && !q.unrClaimHas.get(unrEmailHash));
         if (grantWelcome) {
           q.accUnrLinkWelcome.run(unrEmailHash, pid);
-          q.unrClaimAdd.run(unrEmailHash, now());
+          q.unrClaimAdd.run(unrEmailHash, t);
         } else {
           q.accUnrLink.run(unrEmailHash, pid);
         }
+        const grantChest = !!(cur && !cur.unr_chest_granted && !q.unrChestClaimHas.get(unrEmailHash));
+        if (grantChest) {
+          q.accUnrChest.run(pid);
+          q.unrChestClaimAdd.run(unrEmailHash, t);
+        }
         const row = q.accByPid.get(pid);
         db.exec('COMMIT');
-        return { state: 'verified', row, welcomeGranted: grantWelcome };
+        return { state: 'verified', row, welcomeGranted: grantWelcome, chestGranted: grantChest };
       } catch (e) { try { db.exec('ROLLBACK'); } catch {} throw e; }
     },
 
@@ -474,6 +524,20 @@ export function openStore({ env = process.env, file, now = Date.now } = {}) {
     redeemUnrWelcome(pid) {
       if (typeof pid !== 'string') return false;
       const r = db.prepare('UPDATE accounts SET unr_welcome_pending = 0 WHERE pid = ? AND deleted IS NULL AND unr_welcome_pending = 1').run(pid);
+      return Number(r.changes) > 0;
+    },
+
+    /** True if this live account has an unredeemed one-time UNR Verification Chest pending (for ECON lane). */
+    hasUnrChestPending(pid) {
+      if (typeof pid !== 'string') return false;
+      const r = q.accByPid.get(pid);
+      return !!(r && !r.deleted && r.unr_chest_pending === 1);
+    },
+
+    /** Atomically consume the one-time UNR Verification Chest flag for a live account (ECON lane calls once). -> boolean */
+    redeemUnrChest(pid) {
+      if (typeof pid !== 'string') return false;
+      const r = db.prepare('UPDATE accounts SET unr_chest_pending = 0 WHERE pid = ? AND deleted IS NULL AND unr_chest_pending = 1').run(pid);
       return Number(r.changes) > 0;
     },
 

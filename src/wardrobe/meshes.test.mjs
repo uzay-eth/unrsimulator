@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { SEASON_WEAR, ACC_IDS } from '../../shared/econ-season.js';
+import { UNR_WEAR } from '../../shared/econ-unr.js';
 import { createPersonMaterial, applyLook } from '../real/people/material.js';
 import { loadAsset, makePerson } from '../real/people/tools/node-rig.mjs';
 import {
@@ -21,8 +22,8 @@ import {
   setAccessoryLod,
 } from './mount.js';
 
-const HAT_IDS = ['santa-hat', 'snow-beanie', 'antlers'];
-const SHADER_ONLY_IDS = ['gloves-red', 'sweater-nordic', 'sweater-ugly'];
+const HAT_IDS = ['santa-hat', 'snow-beanie', 'antlers', 'unr-cap'];
+const SHADER_ONLY_IDS = ['gloves-red', 'sweater-nordic', 'sweater-ugly', 'unr-top', 'unr-bottom', 'unr-shoes'];
 
 function makeFakeMaterial() {
   const dummyTex = new THREE.DataTexture(new Uint8Array(4), 1, 1);
@@ -85,10 +86,10 @@ function signedVolume(geo) {
 
 test('KNOWN_ACC matches shared/econ-season.js and main colours come from the catalogue', () => {
   assert.deepEqual([...KNOWN_ACC], [...ACC_IDS]);
-  assert.equal(KNOWN_ACC.length, 7);
-  for (const item of SEASON_WEAR) {
+  assert.equal(KNOWN_ACC.length, SEASON_WEAR.length + UNR_WEAR.length);
+  for (const item of [...SEASON_WEAR, ...UNR_WEAR]) {
     assert.ok(KNOWN_ACC.includes(item.acc), `${item.acc} in KNOWN_ACC`);
-    assert.equal(accessoryColor(item.acc), item.color, `${item.acc} colour matches SEASON_WEAR`);
+    assert.equal(accessoryColor(item.acc), item.color, `${item.acc} colour matches catalogue`);
   }
 });
 
@@ -254,7 +255,7 @@ test('setAccessoryLod hides only elf-shoe toes at LOD 1, keeps hats visible, and
 test('applyWearShader defaults to off, sets glove/elf-shoe/sweater uniforms, ignores unknowns, and clears cleanly', () => {
   const mat = makeFakeMaterial();
   const u = mat.userData.recolor;
-  assert.equal(mat.customProgramCacheKey(), 'real-person-v13');
+  assert.equal(mat.customProgramCacheKey(), 'real-person-v14');
 
   // Defaults are off so the ambient crowd and plain looks are unaffected.
   assert.equal(u.uWdSweater.value, 0);

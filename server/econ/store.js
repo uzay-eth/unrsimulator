@@ -21,6 +21,7 @@ import {
   stackSize, storeRack, validMarketKinds, validPrice, validReq,
 } from '../../shared/econ.js';
 import { GIFT_MAX_WB } from '../../shared/season.js'; // SEASON: the most one Christmas Gift pays
+import { UNR_CHEST_ID, isUnrWear, rollUnrChest } from '../../shared/econ-unr.js';
 
 export const REQUEST_TTL_MS = 7 * 86400000;
 /**
@@ -45,6 +46,7 @@ export const LEDGER_KINDS = Object.freeze([
   'broom', // the Broom Master's burns (server/broom): written only by spendInTx below
   'season_gift', // SEASON (server/season): the Wolf Bucks of a Christmas Gift, note 'santa <day>'
   'season_buy', // WARDROBE: one seasonal piece bought at the season's stall (docs/designs/wardrobe-christmas.md)
+  'unr_chest', // UNR Verification Chest: one bound chest.unr once per UNR-verified account
 ]);
 /** Task bonus XP (spec D2, 9): a paid task_reward row's note is '<dayKey>#<seq> <deedKey>'; YEAR's deed for it. */
 const LEDGER_KIND_SET = new Set(LEDGER_KINDS);
@@ -747,8 +749,8 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
 
   function openContainerBody(holderId, itemId, opts) {
     // `courses: true` (the book rule): a Book Chest drops course books from the holder's chest plan. need / pity are
-    // the dormant book gate's department weights.
-    const { need = null, pity = null, courses = false } = asOpts(opts);
+    // the dormant book gate's department weights. `allowUnr: true` is required to open chest.unr.
+    const { need = null, pity = null, courses = false, allowUnr = false } = asOpts(opts);
     if (!validWeights(need) || !validWeights(pity) || typeof courses !== 'boolean') return fail('bad_args');
     const no = holderRefusal(holderId);
     if (no) return no;
@@ -758,14 +760,17 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     if (row.place !== 'bag') return fail(row.place === 'worn' ? 'worn' : 'no_item');
     const cat = itemById(row.kind)?.category;
     if (cat !== 'chest' && cat !== 'box') return fail('no_use', { reason: 'not_container' });
+    const isUnrChest = row.kind === UNR_CHEST_ID;
+    if (isUnrChest && allowUnr !== true) return fail('no_use', { reason: 'unr_only' });
     ensureWalletRow(holderId);
     const at = now();
     const lk = 'chest_open'; // spec 8.1: one kind for chests and boxes; item_kind tells them apart
-    const drops = cat !== 'chest' ? rollClothingBox({ rng })
-      : courses ? rollCourseChest({ rng, plan: chestPlan(holderId) })
-        : rollBookChest({ rng, need, pity });
-    // Only bind_contents decides (a merged chest carries it); the container's own bound flag does not.
-    const bindOut = Number(row.bind_contents) === 1 ? 1 : 0;
+    const drops = isUnrChest ? rollUnrChest()
+      : cat !== 'chest' ? rollClothingBox({ rng })
+        : courses ? rollCourseChest({ rng, plan: chestPlan(holderId) })
+          : rollBookChest({ rng, need, pity });
+    // Only bind_contents decides for regular chests/boxes (a merged chest carries it); chest.unr always drops bound pieces.
+    const bindOut = isUnrChest || Number(row.bind_contents) === 1 ? 1 : 0;
     ledger(holderId, lk, { itemKind: row.kind, qty: -1, itemId: Number(row.id), at });
     takeFrom(row, 1);
     const opened = [];
@@ -1153,7 +1158,8 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     return changed;
   }
 
-  function wearBody(holderId, itemId) {
+  function wearBody(holderId, itemId, opts) {
+    const { allowUnr = false } = asOpts(opts);
     const no = holderRefusal(holderId);
     if (no) return no;
     if (!isPosInt(itemId)) return fail('bad_args');
@@ -1163,6 +1169,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     if (row.place !== 'bag') return fail('no_item');
     const item = itemById(row.kind);
     if (!item || item.category !== 'wear') return fail('no_use', { reason: 'not_wear' });
+    if (isUnrWear(row.kind) && allowUnr !== true) return fail('no_use', { reason: 'unr_only' });
     ensureWalletRow(holderId);
     const vacated = Number(row.slot);
     const old = q.wornAt.get(holderId, item.wearSlot);
@@ -1710,6 +1717,30 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     if (pending !== true) return { ok: true, granted: false, marker: false, silver: 0 };
     const c = creditSilver(holderId, 'unr_welcome', UNR_WELCOME_SILVER, null, now());
     return { ok: true, granted: true, marker: true, silver: c.silver };
+  }
+
+  /**
+   * The UNR Verification Chest, in the join's transaction. ECON-first marker: the account's `unr_chest` ledger row.
+   * With chat's flag pending and no marker, grants 1 bound `chest.unr` (with `bindContents: true`, system placement
+   * so Pending catches a full Bag) and writes the marker; with the marker, nothing. Only a live signed-in account;
+   * a guest never. -> { ok: true, granted, marker, pending }
+   */
+  function unrChestBody(holderId, pending) {
+    const id = holderIdentity(holderId);
+    if (!id || id.kind !== 'account' || id.retired || !id.pid || holderRefusal(holderId)) {
+      return { ok: true, granted: false, marker: false, pending: 0 };
+    }
+    if (q.ledgerHasKind.get(holderId, 'unr_chest')) {
+      return { ok: true, granted: false, marker: true, pending: 0 };
+    }
+    if (pending !== true) {
+      return { ok: true, granted: false, marker: false, pending: 0 };
+    }
+    const g = grantBody(holderId, UNR_CHEST_ID, 1, {
+      bound: true, bindContents: true, ledgerKind: 'unr_chest', system: true, at: now(),
+    });
+    if (!g.ok) return { ok: true, granted: false, marker: false, pending: 0 };
+    return { ok: true, granted: true, marker: true, pending: g.pending, ledgerId: g.ledgerId };
   }
 
   function courseRewardBody(holderId, courseId, at) {
@@ -2957,6 +2988,16 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
       const [holder, course] = k.split('|');
       problems.push({ type: 'progress', holder: Number(holder), courseId: course, books: 0, ledger: v });
     }
+    // UNR Verification Chest: one bound chest.unr per row, nothing else, at most once per holder.
+    for (const r of db.prepare(`
+      SELECT id, holder FROM econ_ledger WHERE kind = 'unr_chest'
+        AND (item_kind IS NOT 'chest.unr' OR qty_delta != 1 OR silver_delta != 0 OR pass_delta != 0)`).all()) {
+      problems.push({ type: 'unr_chest_row', ledgerId: Number(r.id), holder: Number(r.holder) });
+    }
+    for (const r of db.prepare(`
+      SELECT holder, COUNT(*) AS c FROM econ_ledger WHERE kind = 'unr_chest' GROUP BY holder HAVING c > 1`).all()) {
+      problems.push({ type: 'unr_chest_twice', holder: Number(r.holder), rows: Number(r.c) });
+    }
     problems.push(...tradeProblems()); // market: Silver conservation per listing
     return problems;
   }
@@ -2995,6 +3036,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   const welcomeInTx = inTx('welcomeInTx', welcomeBody);
   const seasonGiftInTx = inTx('seasonGiftInTx', seasonGiftBody);
   const unrWelcomeInTx = inTx('unrWelcomeInTx', unrWelcomeBody);
+  const unrChestInTx = inTx('unrChestInTx', unrChestBody);
   const courseRewardInTx = inTx('courseRewardInTx', courseRewardBody);
   const grandfatherPassInTx = inTx('grandfatherPassInTx', grandfatherBody);
   const launchInTx = inTx('launchInTx', launchBody);
@@ -3200,6 +3242,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     welcomeInTx, welcome: outer(welcomeInTx),
     seasonGiftInTx, seasonGift: outer(seasonGiftInTx),
     unrWelcomeInTx,
+    unrChestInTx,
     courseRewardInTx, courseReward: outer(courseRewardInTx),
     grandfatherPassInTx, grandfatherPass: outer(grandfatherPassInTx),
     launched, launchInTx, launch: outer(launchInTx), afterCommit,

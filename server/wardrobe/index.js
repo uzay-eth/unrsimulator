@@ -10,6 +10,7 @@
 //   derives it from the worn rows and sets it on the holder's connections; nothing here ever reads it from a client.
 import { bool } from '../core/config.js';
 import { SEASON_SHOP, accOf, seasonPriceOf, seasonSaleOpen } from '../../shared/econ-season.js';
+import { isUnrWear } from '../../shared/econ-unr.js';
 
 export function isWardrobeEnabled(env = process.env) {
   return bool(env?.WARDROBE_ENABLED, false);
@@ -66,10 +67,12 @@ export function attachWardrobe({ env = process.env, hub, store, year, log = () =
   }
 
   /** The accessory ids of what a holder wears; null when the worn rows cannot be read (the look is then left alone). */
-  function wornAcc(holderId) {
+  function wornAcc(holderId, allowUnr = false) {
     if (!on || !Number.isInteger(holderId)) return [];
     try {
-      return accOf(store.stateOf(holderId).items.filter((w) => w.place === 'worn').map((w) => w.kind));
+      return accOf(store.stateOf(holderId).items
+        .filter((w) => w.place === 'worn' && (allowUnr || !isUnrWear(w.kind)))
+        .map((w) => w.kind));
     } catch (err) {
       log('econ_err', { where: 'wardrobe_acc', err: String(err?.message || err) });
       return null;
@@ -80,9 +83,9 @@ export function attachWardrobe({ env = process.env, hub, store, year, log = () =
    * Set look.acc on one connection from what its holder wears (null: no holder, so none). Called wherever the economy
    * module applies worn colours. Writes only when the list differs, so a look is broadcast once per change.
    */
-  function syncLook(conn, holderId) {
+  function syncLook(conn, holderId, { allowUnr = false } = {}) {
     if (!conn || !conn.look || conn.closing || conn.closed) return false;
-    const acc = wornAcc(holderId);
+    const acc = wornAcc(holderId, allowUnr);
     if (acc === null) return false;
     const cur = Array.isArray(conn.look.acc) ? conn.look.acc : [];
     if (sameList(cur, acc)) return false;

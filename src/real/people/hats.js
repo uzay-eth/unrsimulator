@@ -107,10 +107,11 @@ const SKULL = { m: { top: 0.221, hw: 0.085, zf: -0.115, zb: 0.082 }, f: { top: 0
 const WEAR = {
   cap: { drop: 0.08, tilt: 0.17, pad: 0.008, slack: 0.004 },
   beanie: { drop: 0.088, tilt: 0.1, pad: 0.01, slack: 0.012 },
-  // WARDROBE: skull fit entries for seasonal hats (Santa hat, Snowflake Beanie, Reindeer Antlers).
+  // WARDROBE: skull fit entries for seasonal and UNR hats (Santa hat, Snowflake Beanie, Reindeer Antlers, UNR Cap).
   'santa-hat': { drop: 0.094, tilt: 0.12, pad: 0.011, slack: 0.010 },
   'snow-beanie': { drop: 0.090, tilt: 0.1, pad: 0.01, slack: 0.012 },
   antlers: { drop: 0.085, tilt: 0.0, pad: 0.006, slack: 0.003 },
+  'unr-cap': { drop: 0.082, tilt: 0.16, pad: 0.010, slack: 0.008 },
 };
 const PRESS = 0.9;      // hair under a hat is pressed to this share of the hat's size
 const PRESS_BELOW = 0.4, PRESS_FULL = 0.06; // and eases out to its own shape this far under the rim (in hat heights)

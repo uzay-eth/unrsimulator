@@ -14,6 +14,7 @@
 // nowhere.
 import { h } from '../ui/util.js';
 import { SLOTS_PER_PAGE, BAG_COLS, BAG_ROWS, MAX_PAGES, BOOK_LOOP_TEXT } from '../../shared/econ.js';
+import { UNR_CHEST_ID, UNR_CHEST_OPEN_HINT } from '../../shared/econ-unr.js';
 import { fillMoney, money, moneyName } from './money.js';
 import { itemInfo, gridCells, pendingItems, pageTabs, nextPage, joeModel, moveFocus, dropAction } from './model.js';
 import { createPress } from './press.js';
@@ -194,6 +195,12 @@ export function createInventory({
     paid.textContent = text || '';
     paid.hidden = !text;
     if (text) body.scrollTop = 0; // in sight at once, however far the Bag was scrolled
+  };
+  const sayBagBanner = (text) => {
+    const msg = opened && typeof text === 'string' && text ? text : '';
+    paid.textContent = msg;
+    paid.hidden = !msg;
+    if (msg) body.scrollTop = 0;
   };
   // WARDROBE: the wear slots' place at the top of the Bag (src/wardrobe fills it through setWearPart; hidden without it)
   const wearHost = h('div', 'wd-host');
@@ -862,9 +869,16 @@ export function createInventory({
     const kind = res.meta?.kind;
     const info = itemInfo(kind);
     if (Array.isArray(res.opened)) {
-      const msg = `Opened ${info.name || 'it'}: ${openedText(res.opened) || 'nothing'}.${info.category === 'chest' ? ' ' + BOOK_LOOP_TEXT : ''}`;
+      const isUnrChest = kind === UNR_CHEST_ID;
+      const msg = isUnrChest
+        ? `${info.name} opened! Received: ${openedText(res.opened) || 'nothing'}. ${UNR_CHEST_OPEN_HINT}`
+        : `Opened ${info.name || 'it'}: ${openedText(res.opened) || 'nothing'}.${info.category === 'chest' ? ' ' + BOOK_LOOP_TEXT : ''}`;
+      const announce = () => {
+        if (isUnrChest) sayBagBanner(msg);
+        toast(msg);
+      };
       const i = Number.isInteger(res.meta?.slot) ? res.meta.slot - page * SLOTS_PER_PAGE : -1;
-      if (!opened || reducedMotion() || i < 0 || i >= SLOTS_PER_PAGE) { toast(msg); return; }
+      if (!opened || reducedMotion() || i < 0 || i >= SLOTS_PER_PAGE) { announce(); return; }
       const s = slotEls[i];
       s.classList.add('is-opening');
       el.classList.add('is-opening');
@@ -877,7 +891,7 @@ export function createInventory({
         if (openingEl === s) openingEl = null;
         s.classList.remove('is-opening'); el.classList.remove('is-opening');
         if (opened) render();
-        toast(msg);
+        announce();
       }, OPEN_ANIM_MS);
       return;
     }

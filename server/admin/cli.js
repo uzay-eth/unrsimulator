@@ -15,7 +15,7 @@ import { huntEligibility, chatBanCheck } from '../hunt/eligibility.js';
 import { renoStamp } from '../hunt/time.js';
 import { openYearStore } from '../year/store.js';
 import { openEconStore } from '../econ/store.js';
-import { accountHolderId, holderRefBeyondEcon, liveHolderRef, adjust as econAdjust, econSchema, hasEconTables, marketSection, report as econReport, setMarketMode, PENDING_MERGES_MSG, NOT_LAUNCHED_MSG } from '../econ/admin.js';
+import { accountHolderId, holderRefBeyondEcon, liveHolderRef, adjust as econAdjust, econSchema, hasEconTables, marketSection, report as econReport, unrChestReport as econUnrChestReport, setMarketMode, PENDING_MERGES_MSG, NOT_LAUNCHED_MSG } from '../econ/admin.js';
 import { openStatsStore, KEEP_DAYS_DEFAULT } from '../stats/store.js';
 import { buildCliPayload, formatStatsTable } from '../stats/report.js';
 
@@ -46,6 +46,7 @@ const HELP = `UNR Simulator chat admin (DATA_DIR=${dataDir()})
 econ (DATA_DIR/year.sqlite; works with the server running or stopped):
   econ report [--days N]              Wolf Bucks minted/burned per Reno day (default 14 days), top 10 balances, market trades
                                       between holders that shared an IP hash that day, invariant status
+  econ unr-chest report [--json]      UNR Verification Chest rollout counts (verified accounts, got chest, opened, pending)
   econ adjust <pid> silver <+-n> <reason>          add or take Wolf Bucks (ledger kind admin)
   econ adjust <pid> item <kind> <+-qty> <reason>   add or take items of one kind (taken from the bag and Pending)
   econ market readonly|on             market mode the market server reads (econ_meta market_mode)
@@ -452,6 +453,15 @@ export function run(argv, { env = process.env, out = console.log, store: injecte
           for (const l of r.lines) out(clean(l));
           return 0;
         }
+        if (sub === 'unr-chest') {
+          const action = args.shift();
+          const asJson = bool(args, '--json');
+          if (action !== 'report' || args.length) return fail('econ unr-chest report [--json]');
+          const r = econUnrChestReport(store, Y, E);
+          if (asJson) out(JSON.stringify({ ...r.counts, invariantsClean: r.problems.length === 0, problems: r.problems.length }));
+          else for (const l of r.lines) out(clean(l));
+          return 0;
+        }
         if (sub === 'market') {
           const mode = args[0];
           const m = setMarketMode(Y, mode, E);
@@ -501,7 +511,7 @@ export function run(argv, { env = process.env, out = console.log, store: injecte
           econAudit('econ_adjust', { ...(pid ? { pid } : {}), holder: holderId, what, kind, n });
           return 0;
         }
-        return fail('econ report | econ adjust ... | econ market readonly|on');
+        return fail('econ report | econ unr-chest report | econ adjust ... | econ market readonly|on');
       }
       default:
         out(HELP);

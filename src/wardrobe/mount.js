@@ -14,8 +14,8 @@ import {
 /** Every accessory id this module knows how to draw (imported from shared/econ-season.js). */
 export const KNOWN_ACC = ACC_IDS;
 
-const HAT_IDS = new Set(['santa-hat', 'snow-beanie', 'antlers']);
-const PRESS_HAIR_HATS = new Set(['santa-hat', 'snow-beanie']);
+const HAT_IDS = new Set(['santa-hat', 'snow-beanie', 'antlers', 'unr-cap']);
+const PRESS_HAIR_HATS = new Set(['santa-hat', 'snow-beanie', 'unr-cap']);
 const SWEATER_CODE = { 'sweater-nordic': 1, 'sweater-ugly': 2 };
 
 // Measure real triangle and draw-call counts directly from the built geometries.
@@ -241,11 +241,21 @@ export function applyWearShader(material, accIds) {
   let sweaterId = null;
   let hasGloves = false;
   let hasElfShoes = false;
+  let hasUnrTop = false;
+  let hasUnrBottom = false;
+  let hasUnrShoes = false;
   for (const id of ids) {
     if (typeof id !== 'string') continue;
     if (!sweaterId && Object.hasOwn(SWEATER_CODE, id)) sweaterId = id;
     else if (id === 'gloves-red') hasGloves = true;
     else if (id === 'elf-shoes') hasElfShoes = true;
+    else if (id === 'unr-top') hasUnrTop = true;
+    else if (id === 'unr-bottom') hasUnrBottom = true;
+    else if (id === 'unr-shoes') hasUnrShoes = true;
+  }
+
+  if (u.uWdUnr) {
+    u.uWdUnr.value.set(hasUnrTop ? 1 : 0, hasUnrBottom ? 1 : 0, hasUnrShoes ? 1 : 0);
   }
 
   if (sweaterId) {

@@ -3,6 +3,9 @@
 // No Math.random. Money amounts are integers (Wolf Bucks; internal keys keep the name `silver`).
 import { BASE_COURSES, BOOKS_PER_COURSE, COURSE_CREDITS, DEPARTMENTS, DEPARTMENT_IDS, COURSES, EXPANDED_COURSES, courseById, departmentById, renoDayKey } from './academics.js';
 import { SEASON_WEAR } from './econ-season.js'; // WARDROBE: the seasonal pieces (their own file, one line here)
+import { UNR_CHEST, UNR_CHEST_ID, UNR_WEAR, rollUnrChest } from './econ-unr.js'; // UNR Verification Chest + bound varsity set
+
+export { UNR_CHEST, UNR_CHEST_ID, UNR_WEAR, rollUnrChest };
 
 // COURSES / DEPARTMENTS are the academic catalogue skill books sit on. Every course has its own Skill Book
 // (`book.<courseId>`, read only for that course); the older department books (`book.<deptId>`) stay valid as a wildcard
@@ -168,6 +171,7 @@ export const ITEMS = Object.freeze([
     stack: 20,
     tradeable: false,
   }),
+  UNR_CHEST,
   Object.freeze({
     id: 'box.wear',
     name: 'Clothing Box',
@@ -179,6 +183,7 @@ export const ITEMS = Object.freeze([
   ...BOOK_COURSES.map(courseBookItem),
   ...WEAR_SPECS.map((spec) => wearItem(...spec)),
   ...SEASON_WEAR, // WARDROBE: rarity 'seasonal', so in no box, chest or rack pool
+  ...UNR_WEAR,    // UNR exclusive: rarity 'exclusive', bound, in no box, chest, rack or stall pool
 ]);
 
 const ITEM_MAP = new Map(ITEMS.map((item) => [item.id, item]));

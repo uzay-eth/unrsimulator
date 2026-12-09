@@ -19,6 +19,7 @@ import { Bucket } from '../core/ratelimit.js';
 import { EconSchemaError, openEconStore } from './store.js';
 import { attachMarket } from './market.js';
 import { attachWardrobe } from '../wardrobe/index.js'; // WARDROBE: the season's stall and look.acc
+import { UNR_CHEST_ID, isUnrWear } from '../../shared/econ-unr.js';
 
 const WS_OPEN = 1;
 const MAX_FRAME = 512;
@@ -78,6 +79,10 @@ export function isEconEnabled(env = process.env) {
 
 export function isBookGateOn(env = process.env) {
   return bool(env?.ECON_BOOK_GATE, false);
+}
+
+export function isUnrChestEnabled(env = process.env) {
+  return bool(env?.UNR_CHEST, false);
 }
 
 const unusable = (c) => !c || c.closing || c.closed || c.ws?.readyState !== WS_OPEN;
@@ -204,6 +209,7 @@ function heldMark(year, what, at, reason = null) {
 function attachEconOn(hub, env, opts, year, undo, at = {}) {
   const now = opts.now || (() => hub.now());
   const bookGate = isBookGateOn(env);
+  const unrChestOn = isUnrChestEnabled(env);
   const yearStore = year.store;
   const catalogOpts = typeof yearStore.credits120 === 'boolean' ? { credits120: yearStore.credits120 } : undefined;
   const lookupCourse = (id) => courseById(id, catalogOpts);
@@ -286,6 +292,12 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   function canStudy(conn) {
     if (!hub.auth?.canStudy) return !studentGateEnv;
     try { return !!hub.auth.canStudy(conn); } catch { return false; } // fail closed: a broken check is a visitor
+  }
+
+  /** Live UNR-verified account check (fail closed: no auth module or a broken check is never UNR-verified). */
+  function isUnrConn(conn) {
+    if (!conn || typeof hub.auth?.isUnr !== 'function') return false;
+    try { return hub.auth.isUnr(conn) === true; } catch { return false; }
   }
 
   function holderRt(holderId) {
@@ -520,13 +532,14 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   }
 
   /** slot -> colour of the pieces a holder wears (empty for null or an unreadable holder). */
-  function wornColors(holderId) {
+  function wornColors(holderId, allowUnr = false) {
     const out = new Map();
     if (!Number.isInteger(holderId)) return out;
     let items;
     try { items = store.stateOf(holderId).items; } catch { return out; }
     for (const w of items) {
       if (w.place !== 'worn' || !w.wearSlot) continue;
+      if (!allowUnr && isUnrWear(w.kind)) continue;
       if (!Object.hasOwn(DEFAULT_WEAR_COLOR, w.wearSlot)) continue; // WARDROBE: hat and hands have no colour field (look.acc draws them)
       const color = itemById(w.kind)?.color;
       if (Number.isInteger(color)) out.set(w.wearSlot, color);
@@ -535,11 +548,12 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   }
 
   function applyWorn(holderId, conn) {
-    for (const [slot, color] of wornColors(holderId)) {
+    const allowUnr = isUnrConn(conn);
+    for (const [slot, color] of wornColors(holderId, allowUnr)) {
       rememberPreWear(conn, slot);
       setLookField(conn, slot, color);
     }
-    wardrobe.syncLook(conn, holderId); // WARDROBE: look.acc from the worn rows
+    wardrobe.syncLook(conn, holderId, { allowUnr }); // WARDROBE: look.acc from the worn rows
   }
 
   /**
@@ -554,7 +568,8 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   function relook(conn, holderId) {
     if (unusable(conn) || !conn.look) return;
     const e = entryOf(conn);
-    const worn = wornColors(holderId);
+    const allowUnr = isUnrConn(conn);
+    const worn = wornColors(holderId, allowUnr);
     for (const slot of WEAR_COLORS.keys()) {
       if (worn.has(slot)) continue;
       const v = conn.look[slot];
@@ -563,7 +578,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       if (isWearColor(slot, v) && Number.isInteger(back)) setLookField(conn, slot, back);
     }
     if (holderId != null) applyWorn(holderId, conn);
-    else wardrobe.syncLook(conn, null); // WARDROBE: no holder wears nothing
+    else wardrobe.syncLook(conn, null, { allowUnr: false }); // WARDROBE: no holder wears nothing
   }
 
   // ---- study tasks ----
@@ -829,16 +844,26 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
         if (s?.ok === false) throw new Error(`settle refused: ${s.code}`);
         const w = store.ensureWalletInTx(holderId);
         if (w?.ok === false) throw new Error(`wallet refused: ${w.code}`);
-        // The UNR welcome (v1): chat's flag is read here (a read that fails grants nothing now; a later join asks
-        // again); the grant and its marker are in this transaction, the redeem after the commit.
+        // The UNR welcome (v1) and UNR Verification Chest: chat's flags are read here (a read that fails grants
+        // nothing now; a later join asks again); the grants and their markers are in this transaction, the redeems
+        // after the commit.
         const id = store.holderIdentity(holderId);
         const pid = id && id.kind === 'account' && !id.retired && id.pid ? id.pid : null;
         const pending = pid ? unrPending(pid) : false;
         const u = pid ? store.unrWelcomeInTx(holderId, pending) : null;
+        const chestPending = unrChestOn && pid ? unrChestPending(pid) : false;
+        const uc = unrChestOn && pid ? store.unrChestInTx(holderId, chestPending) : null;
         store.flushRefillsInTx();
-        return { s, u, redeem: u?.marker && pending ? pid : null, changed: walletRev(holderId) !== rev0, left: store.debtOf(holderId) };
+        return {
+          s, u, uc,
+          redeem: u?.marker && pending ? pid : null,
+          redeemChest: uc?.marker && chestPending ? pid : null,
+          changed: walletRev(holderId) !== rev0,
+          left: store.debtOf(holderId),
+        };
       });
       if (r.redeem) unrRedeem(holderId, r.redeem, !!r.u?.granted);
+      if (r.redeemChest) unrChestRedeem(holderId, r.redeemChest, !!r.uc?.granted);
       if (debt) {
         stats.settled++;
         log('econ_settle', { holder: holderId, starter: !!r.s?.starter, welcome: !!r.s?.welcome, enrolled: r.s?.unenrolled || 0 });
@@ -876,6 +901,30 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       return;
     }
     try { log('econ_unr_welcome', { holder: holderId, granted, redeemed }); } catch {}
+  }
+
+  /** chat's pending UNR Verification Chest flag for an account; false when unknown or the read fails. */
+  function unrChestPending(pid) {
+    if (typeof hub.auth?.hasUnrChestPending !== 'function') return false;
+    try { return hub.auth.hasUnrChestPending(pid) === true; } catch (err) {
+      log('econ_unr_chest_err', { step: 'pending', err: String(err?.message || err) });
+      return false;
+    }
+  }
+
+  /**
+   * After the join's commit (best effort, never throws): consumes chat's chest flag. A failure leaves it pending; ECON's
+   * marker is written, so a later join redeems again and grants nothing (once per account, also across a crash here).
+   */
+  function unrChestRedeem(holderId, pid, granted) {
+    let redeemed = false;
+    try {
+      if (typeof hub.auth?.redeemUnrChest === 'function') redeemed = hub.auth.redeemUnrChest(pid) === true;
+    } catch (err) {
+      try { log('econ_unr_chest_err', { step: 'redeem', holder: holderId, err: String(err?.message || err) }); } catch {}
+      return;
+    }
+    try { log('econ_unr_chest', { holder: holderId, granted, redeemed }); } catch {}
   }
 
   /**
@@ -1036,6 +1085,10 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       const item = itemById(row.kind);
       const cat = item?.category;
       if (cat === 'chest') {
+        if (row.kind === UNR_CHEST_ID) {
+          if (!isUnrConn(conn)) return fail('no_use', { reason: 'unr_only' });
+          return store.openContainerInTx(holderId, row.id, { allowUnr: true });
+        }
         if (!canStudy(conn)) return fail('visitor');
         return store.openContainerInTx(holderId, row.id, needInputs(holderId));
       }
@@ -1055,7 +1108,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
         // A book counts for a course: the same read as econ_read, default target.
         return store.readInTx(holderId, { itemId: row.id }, now());
       }
-      if (cat === 'wear') return store.wearInTx(holderId, row.id);
+      if (cat === 'wear') return store.wearInTx(holderId, row.id, { allowUnr: isUnrConn(conn) });
       return fail('no_use', { reason: 'unknown' });
     }, (r, { replay }) => {
       if (replay) return; // the first answer already applied the look
@@ -1068,12 +1121,15 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       if (slot && Number.isInteger(color) && Object.hasOwn(DEFAULT_WEAR_COLOR, slot)) { // WARDROBE: colour slots only
         for (const c of year.connsOfHolder(holderId)) {
           if (holderOf(c) !== holderId) continue; // never a socket mid sign-in, sign-out or switch (spec 9)
+          if (isUnrWear(piece.id) && !isUnrConn(c)) continue;
           rememberPreWear(c, slot);
           setLookField(c, slot, color);
         }
       }
       if (slot) { // WARDROBE: look.acc after a wear (and the swap it may have made)
-        for (const c of year.connsOfHolder(holderId)) if (holderOf(c) === holderId) wardrobe.syncLook(c, holderId);
+        for (const c of year.connsOfHolder(holderId)) {
+          if (holderOf(c) === holderId) wardrobe.syncLook(c, holderId, { allowUnr: isUnrConn(c) });
+        }
       }
     }, () => {
       const row = itemRow(holderId, msg.itemId);
@@ -1127,7 +1183,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
         const back = Object.hasOwn(e.preWear, slot) ? e.preWear[slot] : DEFAULT_WEAR_COLOR[slot];
         delete e.preWear[slot];
         if (Number.isInteger(back)) setLookField(c, slot, back);
-        wardrobe.syncLook(c, holderId); // WARDROBE: look.acc after a take-off
+        wardrobe.syncLook(c, holderId, { allowUnr: isUnrConn(c) }); // WARDROBE: look.acc after a take-off
       }
     });
   }
@@ -1747,6 +1803,19 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
     } catch (err) { log('econ_err', { where: 'auth_change', err: String(err?.message || err) }); }
   }
 
+  /** hub.chat.onEvent('unr_verified'): a live signed-in account verified @unr.edu; deliver pending UNR grants at once when UNR_CHEST=1. */
+  function onChatEvent(ev, data) {
+    if (closed || !unrChestOn || ev !== 'unr_verified') return;
+    const conn = data?.conn;
+    if (!conn || unusable(conn)) return;
+    try {
+      const holderId = holderOf(conn);
+      if (holderId == null || !joinedTo(conn, holderId)) return;
+      const out = {};
+      if (join(holderId, { push: false, out }) && out.changed) pushState(holderId);
+    } catch (err) { log('econ_err', { where: 'unr_verified', err: String(err?.message || err) }); }
+  }
+
   let hourlyTimer = null;
   const api = {
     /** Tests only. */
@@ -1824,6 +1893,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       unJoin();
       unTick();
       try { unAuth?.(); } catch { /* ignore */ }
+      try { unChatEvent?.(); } catch { /* ignore */ }
       offHolder();
       try { year.econHooks(null, { prune: false }); } catch { /* ignore */ }
       try { store.detach(); } catch { /* ignore */ }
@@ -1867,6 +1937,8 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   undo.push(unTick);
   const unAuth = typeof hub.auth?.onChange === 'function' ? hub.auth.onChange(onAuthChange) : () => {};
   undo.push(() => { try { unAuth?.(); } catch { /* ignore */ } });
+  const unChatEvent = unrChestOn && typeof hub.chat?.onEvent === 'function' ? hub.chat.onEvent(onChatEvent) : () => {};
+  undo.push(() => { try { unChatEvent?.(); } catch { /* ignore */ } });
   api.market = market;
   undo.push(() => market?.close());
 

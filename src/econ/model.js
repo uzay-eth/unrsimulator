@@ -4,6 +4,7 @@ import { DEFAULT_CREDITS_120, courseById, departmentById, hexColor } from '../..
 import { itemById, BAG_COLS, SLOTS_PER_PAGE, MAX_ENROLLED, MAX_PAGES, PAGE_PRICES, COUNTER, TASK_POOLS, BOOK_COUNT_WEIGHTS, BOOKS_PER_COURSE, BOOK_LOOP_TEXT } from '../../shared/econ.js';
 import { planFor, planProgress, BASE_PLAN_COURSE_COUNT, GRADUATION_CREDITS_TARGET } from '../../shared/degree-plans.js';
 import { WEAR_SLOT_LABEL } from '../../shared/econ-season.js';
+import { UNR_CHEST_ID, UNR_CHEST_TOOLTIP } from '../../shared/econ-unr.js';
 
 export const WEAR_SLOTS = Object.freeze([
   Object.freeze({ id: 'hat', label: 'Hat', later: true }),
@@ -13,6 +14,7 @@ export const WEAR_SLOTS = Object.freeze([
 ]);
 const WEAR_LABEL = { ...Object.fromEntries(WEAR_SLOTS.map((w) => [w.id, w.label])), ...WEAR_SLOT_LABEL }; // WARDROBE: 'hands'
 const CHEST_COLOR = '#d9a441';
+const UNR_CHEST_COLOR = '#2864a8';
 // how many Skill Books a Book Chest holds (shared/econ.js BOOK_COUNT_WEIGHTS: 2, 3 or 4)
 const CHEST_BOOKS = (() => {
   const ns = (Array.isArray(BOOK_COUNT_WEIGHTS) ? BOOK_COUNT_WEIGHTS : []).map((w) => Number(w?.[0])).filter((n) => Number.isInteger(n) && n > 0);
@@ -46,6 +48,9 @@ export function itemInfo(kind, { bound = false } = {}) {
   const base = { kind, name: it.name, category: it.category, tradeable: it.tradeable === true && !bound, bound: bound || it.tradeable !== true, usable: true };
   switch (it.category) {
     case 'chest':
+      if (it.id === UNR_CHEST_ID) {
+        return { ...base, color: UNR_CHEST_COLOR, does: UNR_CHEST_TOOLTIP, verb: 'Open' };
+      }
       return { ...base, color: CHEST_COLOR, does: `Open: ${CHEST_BOOKS}, sometimes a clothing piece`, verb: 'Open', loop: BOOK_LOOP_TEXT };
     case 'box':
       return { ...base, color: BOX_COLOR, does: 'Open: 1 clothing piece', verb: 'Open' };

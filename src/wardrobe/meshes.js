@@ -3,8 +3,9 @@
 // (docs/designs/wardrobe-christmas.md sections 3.2, 6 and 9).
 import * as THREE from 'three';
 import { SEASON_WEAR } from '../../shared/econ-season.js';
+import { UNR_COLORS, UNR_WEAR } from '../../shared/econ-unr.js';
 
-const COLOR_BY_ACC = new Map(SEASON_WEAR.map((it) => [it.acc, it.color]));
+const COLOR_BY_ACC = new Map([...SEASON_WEAR, ...UNR_WEAR].map((it) => [it.acc, it.color]));
 const _c = new THREE.Color();
 const _c2 = new THREE.Color();
 
@@ -489,11 +490,147 @@ function buildElfShoeToe() {
   return mergeParts([toe, bell]);
 }
 
+/**
+ * UNR Varsity Baseball Cap in hat unit frame (rim unit circle at y = 0, front -z, right +x, up +y).
+ * UNR navy blue 6-panel crown staying strictly outside the 0.90 pressed-hair hemisphere, crisp silver-white trim
+ * band and front accent bar, silver top button, and a closed curved deep-navy visor with silver-white edge piping.
+ */
+function buildUnrCap() {
+  const blueHex = accessoryColor('unr-cap');
+  const navyMain = rgbOf(blueHex, 1.0);
+  const navyHi = rgbOf(blueHex, 1.14);
+  const navyDeep = rgbOf(UNR_COLORS.navy, 0.96);
+  const navyUnder = rgbOf(UNR_COLORS.navy, 0.72);
+  const silver = rgbOf(0xd2dae2);
+  const white = rgbOf(UNR_COLORS.white);
+  const COLS = 16;
+
+  // Crown stays well outside the 0.90 pressed-hair hemisphere across all 16 bodies.
+  const crownR = (y) => 1.045 * Math.pow(Math.max(0.001, 1 - Math.pow(Math.min(0.999, y / 1.08), 2.55)), 1 / 2.55);
+
+  // 1. Closed 6-panel UNR navy crown with crisp silver-white sweatband trim & subtle panel seams (272 triangles).
+  const crownProfile = [
+    [0.001, 0.14, navyUnder],
+    [0.95, 0.14, navyUnder],
+    [0.98, -0.04, navyUnder],
+    [1.06, -0.04, navyDeep],
+    [1.06, 0.10, white],
+    [crownR(0.24), 0.24, navyMain],
+    [crownR(0.50), 0.50, navyMain],
+    [crownR(0.76), 0.76, navyHi],
+    [crownR(0.96), 0.96, navyHi],
+  ];
+  const crown = buildLathe(crownProfile, COLS, {
+    radiusFn: (r, y, a, j) => {
+      if (j < 3) return r;
+      const front = Math.max(0, Math.cos(a));
+      return r * (1 + 0.025 * front * Math.min(1, Math.max(0, y)));
+    },
+    colorFn: (j, _i, a, _y, c0) => {
+      if (j === 4) return white;
+      if (j >= 5 && j <= 6) {
+        // Clean front varsity silver stripe accent (no logos or text)
+        const front = Math.cos(a);
+        if (front > 0.86 && j === 6) return silver;
+        const seam = Math.abs(Math.sin(a * 3)) < 0.12 ? 0.90 : 1.0;
+        return [c0[0] * seam, c0[1] * seam, c0[2] * seam];
+      }
+      return c0;
+    },
+    capTop: { y: 1.07, col: navyHi },
+  });
+
+  // 2. Silver-white top button (20 triangles, closed).
+  const btn = new THREE.IcosahedronGeometry(0.09, 0);
+  btn.deleteAttribute('uv');
+  btn.scale(1, 0.45, 1);
+  btn.translate(0, 1.085, 0);
+  const bp = btn.getAttribute('position');
+  const bcol = new Float32Array(bp.count * 3);
+  for (let i = 0; i < bp.count; i++) {
+    bcol[i * 3] = white[0];
+    bcol[i * 3 + 1] = white[1];
+    bcol[i * 3 + 2] = white[2];
+  }
+  btn.setAttribute('color', new THREE.BufferAttribute(bcol, 3));
+  btn.computeVertexNormals();
+
+  // 3. Closed solid curved visor projecting forward (-z): deep navy top, silver-white edge piping, silver underside.
+  const vCols = 12;
+  const vRows = 3;
+  const A = 1.08;
+  const LEN = 0.84;
+  const THICK = 0.042;
+  const vPos = [];
+  const vCol = [];
+  const vIdx = [];
+  const stride = vCols + 1;
+  const evalVisor = (s, t, lift) => {
+    const a = (s * 2 - 1) * A;
+    const reach = LEN * Math.pow(Math.max(0, Math.cos((a * Math.PI) / (2 * A))), 0.62);
+    const x = Math.sin(a) * (1.00 + 0.05 * t);
+    const z = -Math.cos(a) * 0.99 - reach * t;
+    const y = 0.00 + lift - 0.14 * t - 0.10 * x * x * (0.35 + 0.65 * t);
+    return [x, y, z];
+  };
+  // Top grid (0 .. (vRows+1)*stride - 1) and bottom grid right after.
+  const topOff = 0;
+  const botOff = (vRows + 1) * stride;
+  for (let side = 0; side < 2; side++) {
+    const isTop = side === 0;
+    for (let j = 0; j <= vRows; j++) {
+      const t = j / vRows;
+      for (let i = 0; i <= vCols; i++) {
+        const s = i / vCols;
+        const p = evalVisor(s, t, isTop ? THICK : 0);
+        vPos.push(p[0], p[1], p[2]);
+        const c = j === vRows ? white : (isTop ? navyDeep : silver);
+        vCol.push(c[0], c[1], c[2]);
+      }
+    }
+  }
+  // Top face (+y outward) and bottom face (-y outward).
+  for (let j = 0; j < vRows; j++) {
+    for (let i = 0; i < vCols; i++) {
+      const ta = topOff + j * stride + i, tb = ta + 1, tc = ta + stride, td = tc + 1;
+      vIdx.push(ta, tb, tc, tb, td, tc);
+      const ba = botOff + j * stride + i, bb = ba + 1, bc = ba + stride, bd = bc + 1;
+      vIdx.push(ba, bc, bb, bb, bc, bd);
+    }
+  }
+  // Front rim edge (j = vRows, outward -z) and back seam inside crown (j = 0, outward +z).
+  for (let i = 0; i < vCols; i++) {
+    const tf0 = topOff + vRows * stride + i, tf1 = tf0 + 1;
+    const bf0 = botOff + vRows * stride + i, bf1 = bf0 + 1;
+    vIdx.push(bf0, tf0, bf1, tf0, tf1, bf1);
+    const tk0 = topOff + i, tk1 = tk0 + 1;
+    const bk0 = botOff + i, bk1 = bk0 + 1;
+    vIdx.push(bk0, bk1, tk0, tk0, bk1, tk1);
+  }
+  // Right edge (i = vCols, outward +x) and left edge (i = 0, outward -x).
+  for (let j = 0; j < vRows; j++) {
+    const tr0 = topOff + j * stride + vCols, tr1 = tr0 + stride;
+    const br0 = botOff + j * stride + vCols, br1 = br0 + stride;
+    vIdx.push(br0, br1, tr0, tr0, br1, tr1);
+    const tl0 = topOff + j * stride, tl1 = tl0 + stride;
+    const bl0 = botOff + j * stride, bl1 = bl0 + stride;
+    vIdx.push(bl0, tl0, bl1, tl0, tl1, bl1);
+  }
+  const visor = new THREE.BufferGeometry();
+  visor.setAttribute('position', new THREE.Float32BufferAttribute(vPos, 3));
+  visor.setAttribute('color', new THREE.Float32BufferAttribute(vCol, 3));
+  visor.setIndex(vIdx);
+  visor.computeVertexNormals();
+
+  return mergeParts([crown, btn, visor]);
+}
+
 const BUILDERS = {
   'santa-hat': buildSantaHat,
   'snow-beanie': buildSnowBeanie,
   antlers: buildAntlers,
   'elf-shoes': buildElfShoeToe,
+  'unr-cap': buildUnrCap,
 };
 
 const geoCache = new Map();

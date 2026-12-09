@@ -17,6 +17,7 @@ import { barText, courseBookView, readTargets, yearView } from './books.js';
 import { courseCode } from './model.js';
 
 const heldOf = (state, cat) => (state?.items || []).some((it) => (it.place === 'bag' || it.place === 'pending') && itemById(it.kind)?.category === cat);
+const heldKind = (state, kind) => (state?.items || []).some((it) => (it.place === 'bag' || it.place === 'pending') && it.kind === kind);
 
 /**
  * The step to show, or null. { state, yv (books.js yearView), bagOpen, intro (step 1 passed), ended (Done or Skip),
@@ -41,7 +42,7 @@ export function guideStep({ state, yv = null, bagOpen = false, intro = false, en
       act: 'done',
     };
   }
-  const book = heldOf(state, 'book'), chest = heldOf(state, 'chest');
+  const book = heldOf(state, 'book'), chest = heldKind(state, 'chest.book');
   if (!book && !chest) return null; // nothing has come yet
   if (!bagOpen) {
     if (!intro) return { n: 1, title: 'Get Skill Books for your courses', text: 'Each Skill Book counts for its own course. Lessons, study tasks and Book Chests give them.', act: 'next' };

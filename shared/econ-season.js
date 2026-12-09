@@ -6,6 +6,8 @@
 // fields: `acc` (how it is drawn: the accessory id sent in a look's `acc` list), `season` and `seasonPrice`. Its rarity
 // is 'seasonal', which no Clothing Box, Book Chest or weekly rack draws from.
 
+import { UNR_WEAR } from './econ-unr.js';
+
 /** Every slot a piece can be worn on, in the order the wear panel shows them. */
 export const WEAR_SLOT_IDS = Object.freeze(['hat', 'top', 'hands', 'bottom', 'shoes']);
 export const WEAR_SLOT_LABEL = Object.freeze({ hat: 'Hat', top: 'Top', hands: 'Hands', bottom: 'Bottom', shoes: 'Shoes' });
@@ -49,9 +51,10 @@ const XMAS_2026_SPECS = [
 export const SEASON_WEAR = Object.freeze(XMAS_2026_SPECS.map((spec) => piece(...spec, XMAS_2026)));
 
 const PIECE_BY_ID = new Map(SEASON_WEAR.map((it) => [it.id, it]));
-const ACC_BY_KIND = new Map(SEASON_WEAR.map((it) => [it.id, it.acc]));
+const ACC_WEAR = [...SEASON_WEAR, ...UNR_WEAR];
+const ACC_BY_KIND = new Map(ACC_WEAR.map((it) => [it.id, it.acc]));
 /** Every accessory id a client of this build can draw. */
-export const ACC_IDS = Object.freeze(SEASON_WEAR.map((it) => it.acc));
+export const ACC_IDS = Object.freeze(ACC_WEAR.map((it) => it.acc));
 
 /**
  * The season on sale. `endsAt` is the first instant the stall no longer sells: 2026-12-27 08:00:00 UTC, the instant

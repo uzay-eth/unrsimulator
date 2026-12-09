@@ -204,6 +204,7 @@ export function createChat(hub, env = process.env, opts = {}) {
   const policy = studentPolicy(cfg);
   const unrDomainsOnly = Array.isArray(cfg.allowedDomains) && cfg.allowedDomains.length > 0 && cfg.allowedDomains.every((d) => UNR_DOMAINS.includes(d));
   try { store.backfillUnrWelcome(unrDomainsOnly); } catch (e) { log('chat_backfill_error', { error: String(e && e.message).slice(0, 120) }); }
+  try { store.backfillUnrChest(unrDomainsOnly); } catch (e) { log('chat_backfill_error', { error: String(e && e.message).slice(0, 120) }); }
   const isUnrPid = (pid) => typeof pid === 'string' && isUnrRow(store.q.accByPid.get(pid), policy) && !store.activeSanction('ban', pid);
   const isUnrConn = (conn) => !!conn?.meta?.s2?.account && isUnrPid(conn.meta.s2.account.pid);
   /** pid -> a live, unbanned student account (signed-in under OPEN_SIGNUP=1; UNR-verified under OPEN_SIGNUP=0). */
@@ -263,6 +264,8 @@ export function createChat(hub, env = process.env, opts = {}) {
     isUnr(x) { return x && typeof x === 'object' ? isUnrConn(x) : isUnrPid(x); },
     hasUnrWelcomePending(pid) { return store.hasUnrWelcomePending(pid); },
     redeemUnrWelcome(pid) { return store.redeemUnrWelcome(pid); },
+    hasUnrChestPending(pid) { return store.hasUnrChestPending(pid); },
+    redeemUnrChest(pid) { return store.redeemUnrChest(pid); },
     get gate() { return policy.gate; },
     get openSignup() { return !!cfg.openSignup; },
     canStudy(conn) { return !policy.gate || studentConn(conn); },

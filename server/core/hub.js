@@ -15,6 +15,7 @@ import { canonIp, isLoopback, capKey, isV6Key } from './ip.js';
 import { Names, newToken, validName, isLegacyGuestName, validateCustomName, isValidDisplayName } from './names.js';
 import { NAME_RAW_MAX } from '../../shared/names.js';
 import { bodyGender } from '../../shared/bodies.js';
+import { isUnrAcc } from '../../shared/econ-unr.js';
 import { createMover, applyState, requestTeleport, H_BUDGET_MAX, V_BUDGET_MAX } from './movement.js';
 import { SpatialGrid, selectInterest } from './interest.js';
 
@@ -245,7 +246,8 @@ export function createHub(cfg, opts = {}) {
     // Hook for chat sign-out (server/chat/index.js detach): clears account-owned custom name/flags and UNR outfit on this socket.
     onSignOut(conn) {
       if (!conn || conn.phase !== 'live' || gone(conn)) return false;
-      const hadUnrOutfit = conn.look?.outfit === 'unr';
+      const hadUnrOutfit = conn.look?.outfit === 'unr'
+        || (Array.isArray(conn.look?.acc) && conn.look.acc.some((id) => isUnrAcc(id)));
       if (hadUnrOutfit) {
         const clamped = applyClampedLook(conn, conn.look);
         if (clamped) conn.look = clamped;
@@ -431,6 +433,13 @@ export function createHub(cfg, opts = {}) {
     setLook(conn, look) {
       const lk = validLook(look);
       if (!lk || gone(conn) || conn.phase !== 'live') return false;
+      if (!chat?.isUnrConn?.(conn)) {
+        if (lk.outfit === 'unr') delete lk.outfit;
+        if (Array.isArray(lk.acc)) {
+          const keep = lk.acc.filter((id) => !isUnrAcc(id));
+          if (keep.length) lk.acc = keep; else delete lk.acc;
+        }
+      }
       conn.look = lk;
       refreshJoin(conn);
       return true;
@@ -545,7 +554,10 @@ export function createHub(cfg, opts = {}) {
       out = { ...out };
       delete out.outfit;
     }
-    if (conn.look?.acc) out = { ...out, acc: conn.look.acc }; // WARDROBE: a look edit keeps what the server set
+    if (conn.look?.acc) {
+      const keep = chat?.isUnrConn?.(conn) ? conn.look.acc : conn.look.acc.filter((id) => !isUnrAcc(id));
+      if (keep.length) out = { ...out, acc: keep };
+    }
     return out;
   }
   function originAllowed(origin, ip) {

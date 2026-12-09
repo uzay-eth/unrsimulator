@@ -62,6 +62,7 @@ const NO_USE_REASON = Object.freeze({
   not_book: 'Only Skill Books can be read.',
   not_container: 'Only chests and boxes can be opened.',
   not_wear: 'Only clothes can be worn.',
+  unr_only: 'Verify a @unr.edu email to use UNR exclusive items.',
   unknown: 'That item cannot be used.',
 });
 export { NO_USE_REASON };

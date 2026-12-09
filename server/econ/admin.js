@@ -4,6 +4,7 @@
 // passes always move together with their ledger row, inside one BEGIN IMMEDIATE.
 import { COURSES, DEPARTMENTS, renoDayKey } from '../../shared/academics.js';
 import { COURSE_REWARD, MAX_SILVER, PASS_CAP, STARTER_GRANT, itemById } from '../../shared/econ.js';
+import { UNR_CHEST_ID, UNR_WEAR } from '../../shared/econ-unr.js';
 import { econSchemaStatus } from './store.js';
 
 /** Ledger kinds that move Silver between two holders (not minted, not burned). */
@@ -361,4 +362,97 @@ export function ipSharedTrades(db, limit = 50) {
       WHERE a.holder = l.holder AND b.holder = l.counterparty)
     GROUP BY l.holder, l.counterparty ORDER BY n DESC, silver DESC LIMIT ?`).all(limit)
     .map((r) => ({ buyer: Number(r.buyer), seller: Number(r.seller), n: Number(r.n), silver: Number(r.silver || 0) }));
+}
+
+const UNR_WEAR_KINDS = Object.freeze(UNR_WEAR.map((w) => w.id));
+
+/**
+ * UNR Verification Chest rollout report (`econ unr-chest report`): counts only (no pids, emails, or IP hashes — spec 12).
+ * Reads live UNR-verified accounts from chat.sqlite and ECON ledger/items from year.sqlite.
+ * -> { counts, lines, problems }
+ */
+export function unrChestReport(chatStore, yearStore, econ) {
+  const chatDb = chatStore.db;
+  const db = yearStore.db;
+  const verifiedRows = chatDb.prepare(
+    'SELECT pid, unr_chest_pending FROM accounts WHERE deleted IS NULL AND unr = 1',
+  ).all();
+  const verifiedByPid = new Map(verifiedRows.map((r) => [r.pid, Number(r.unr_chest_pending || 0) === 1]));
+  const claims = Number(chatDb.prepare('SELECT COUNT(*) AS n FROM unr_chest_claims').get()?.n || 0);
+
+  const holderByPid = new Map();
+  const pidByHolder = new Map();
+  for (const h of db.prepare("SELECT id, pid FROM holders WHERE kind = 'account' AND merged_into IS NULL").all()) {
+    if (h.pid && verifiedByPid.has(h.pid)) {
+      const id = Number(h.id);
+      holderByPid.set(h.pid, id);
+      pidByHolder.set(id, h.pid);
+    }
+  }
+
+  const gotHolders = new Set();
+  for (const r of db.prepare(
+    "SELECT DISTINCT holder FROM econ_ledger WHERE kind = 'unr_chest' AND item_kind = ? AND qty_delta > 0",
+  ).all(UNR_CHEST_ID)) {
+    const id = Number(r.holder);
+    if (pidByHolder.has(id)) gotHolders.add(id);
+  }
+
+  const openedHolders = new Set();
+  for (const r of db.prepare(
+    "SELECT DISTINCT holder FROM econ_ledger WHERE kind = 'chest_open' AND item_kind = ? AND qty_delta < 0",
+  ).all(UNR_CHEST_ID)) {
+    const id = Number(r.holder);
+    if (pidByHolder.has(id)) openedHolders.add(id);
+  }
+
+  const unopenedHolders = new Set();
+  for (const r of db.prepare(
+    "SELECT DISTINCT holder FROM econ_items WHERE kind = ? AND place IN ('bag', 'pending') AND qty > 0",
+  ).all(UNR_CHEST_ID)) {
+    const id = Number(r.holder);
+    if (pidByHolder.has(id)) unopenedHolders.add(id);
+  }
+
+  const wearSet = new Set(UNR_WEAR_KINDS);
+  const ownedWear = new Map(); // holderId -> Set(kind)
+  const wearingHolders = new Set();
+  const placeholders = UNR_WEAR_KINDS.map(() => '?').join(', ');
+  for (const r of db.prepare(
+    `SELECT holder, kind, place FROM econ_items WHERE kind IN (${placeholders}) AND place IN ('bag', 'pending', 'worn') AND qty > 0`,
+  ).all(...UNR_WEAR_KINDS)) {
+    const id = Number(r.holder);
+    if (!pidByHolder.has(id) || !wearSet.has(r.kind)) continue;
+    let s = ownedWear.get(id);
+    if (!s) { s = new Set(); ownedWear.set(id, s); }
+    s.add(r.kind);
+    if (r.place === 'worn') wearingHolders.add(id);
+  }
+  let complete = 0;
+  for (const s of ownedWear.values()) if (s.size === UNR_WEAR_KINDS.length) complete++;
+
+  let pending = 0;
+  for (const [pid, isPending] of verifiedByPid.entries()) {
+    const hid = holderByPid.get(pid);
+    if (hid != null && gotHolders.has(hid)) continue;
+    if (isPending) pending++;
+  }
+
+  const problems = econ.checkInvariants();
+  const counts = {
+    verified: verifiedByPid.size,
+    gotChest: gotHolders.size,
+    opened: openedHolders.size,
+    unopened: unopenedHolders.size,
+    pending,
+    claims,
+    completeOutfit: complete,
+    wearing: wearingHolders.size,
+  };
+  const lines = [
+    `unr-chest: verified=${counts.verified} got_chest=${counts.gotChest} opened=${counts.opened} unopened=${counts.unopened} pending=${counts.pending} claims=${counts.claims}`,
+    `unr-outfit: complete=${counts.completeOutfit} wearing=${counts.wearing}`,
+    problems.length ? `invariants: ${problems.length} problem(s): ${JSON.stringify(problems.slice(0, 5))}` : 'invariants: clean',
+  ];
+  return { counts, lines, problems };
 }

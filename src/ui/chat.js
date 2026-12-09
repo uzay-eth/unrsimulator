@@ -149,7 +149,10 @@ export function createChat(api, { onTyping, onModalChange, onToast, moba = CHAT_
   root.append(feed, mobaBtn, bar, panel);
 
   const signIn = createSignIn(api, { onChange: () => modalChanged(), onDone: (msg) => { onSignedIn(msg); } });
-  const unrVerify = createUnrVerifyModal(api, { onChange: () => modalChanged(), onDone: () => { if (onToast) onToast('UNR email verified! Nevada Navy & Silver outfit unlocked.'); render(); } });
+  const unrChestCopy = import.meta?.env?.VITE_UNR_CHEST === '1'
+    ? 'UNR email verified! UNR Verification Chest added to your Bag.'
+    : 'UNR email verified! Nevada Navy & Silver outfit unlocked.';
+  const unrVerify = createUnrVerifyModal(api, { onChange: () => modalChanged(), onDone: () => { if (onToast) onToast(unrChestCopy); render(); } });
   const report = createReport(api, { onChange: () => modalChanged(), onSent: () => { selected = null; render(); if (onToast) onToast('Report sent. A moderator will look at it.'); } });
 
   // ---- helpers
