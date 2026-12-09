@@ -18,6 +18,7 @@ import { openEconStore } from '../econ/store.js';
 import { accountHolderId, holderRefBeyondEcon, liveHolderRef, adjust as econAdjust, econSchema, hasEconTables, marketSection, report as econReport, unrChestReport as econUnrChestReport, setMarketMode, PENDING_MERGES_MSG, NOT_LAUNCHED_MSG } from '../econ/admin.js';
 import { openPetStore } from '../pets/store.js';
 import { clearPetName, grantPet, hasPetTables, petSchema } from '../pets/admin.js';
+import { golemReport, golemSchema, requestSpawn } from '../golem/admin.js';
 import { openStatsStore, KEEP_DAYS_DEFAULT } from '../stats/store.js';
 import { buildCliPayload, formatStatsTable } from '../stats/report.js';
 
@@ -56,6 +57,12 @@ econ (DATA_DIR/year.sqlite; works with the server running or stopped):
 pets (DATA_DIR/year.sqlite; works with the server running or stopped):
   pets grant <pid> <kind> [level]     grant 1 bound pet seal (ledger kind admin) and set level 1..10
   pets clear-name <pid> <kind>        clear a pet's custom name for moderation
+
+snow golem (DATA_DIR/year.sqlite; never creates the golem tables, the server does on its first start with SNOW_GOLEM=1):
+  golem spawn-now [--warn <seconds>] [--force]   ask the running server for a Golem now (it reads the request within
+                                      1 s; the request expires after 60 s); --warn: a countdown first (default 0);
+                                      --force: abort an event already warning or fighting
+  golem report [--days N] [--json]    events by outcome, players, rewards granted, recent events, invariants (default 14 days)
 
 hunt (DATA_DIR/hunt.sqlite; the season from this shell's SEASON_* variables, so load the server's env files, or
 --season ID for a season the server has stored; bans from DATA_DIR/chat.sqlite):
@@ -589,6 +596,48 @@ export function run(argv, { env = process.env, out = console.log, store: injecte
           return 0;
         }
         return fail('pets grant <pid|holder=<id>> <kind> [level] | pets clear-name <pid|holder=<id>> <kind>');
+      }
+      case 'golem': {
+        const sub = args.shift();
+        const Y = year();
+        if (!Y) return fail('no year.sqlite here');
+        let gs;
+        try { gs = golemSchema(Y.db); } catch (err) { return fail(`could not read the golem tables in year.sqlite (${clean(String(err?.code || err?.message || err))}); nothing written, run it again`); }
+        if (gs.state === 'none') return fail('no golem tables in year.sqlite (the server creates them on its first start with SNOW_GOLEM=1); nothing written');
+        if (gs.state !== 'ok') return fail(`the golem tables in year.sqlite are not the golem-1 schema (${clean(gs.found || 'unknown')}); nothing written`);
+        if (sub === 'spawn-now') {
+          const usage = 'golem spawn-now [--warn <seconds>] [--force]';
+          const w = flag(args, '--warn');
+          const force = bool(args, '--force');
+          if (args.length) return fail(usage);
+          const warnSec = w === null ? 0 : /^\d{1,4}$/.test(w) && Number(w) <= 3600 ? Number(w) : null;
+          if (warnSec === null) return fail('--warn takes whole seconds from 0 to 3600');
+          let r;
+          try { r = requestSpawn(Y.db, { warnSec, force, by: actor }); } catch (err) { return fail(`golem spawn-now failed: ${clean(String(err?.message || err))}; nothing written, run it again`); }
+          if (!r.ok) return fail(`golem spawn-now refused: ${r.code}`);
+          out(`spawn requested (${r.id}): ${warnSec ? `lands ${warnSec} s after the server reads it` : 'lands within 1 s'}${force ? ', --force' : ''}; the server must run with SNOW_GOLEM=1; the request expires in 60 s`);
+          try { store.audit(actor, 'golem_spawn_now', { id: r.id, warnSec, force }); } catch (err) { out(`applied; audit log not written: ${clean(String(err?.code || err?.message || err))}`); }
+          return 0;
+        }
+        if (sub === 'report') {
+          const d = flag(args, '--days');
+          const asJson = bool(args, '--json');
+          if (args.length) return fail('golem report [--days N] [--json]');
+          const days = d === null ? 14 : /^\d{1,3}$/.test(d) && Number(d) >= 1 && Number(d) <= 400 ? Number(d) : null;
+          if (days === null) return fail('golem report [--days N] (1..400) [--json]');
+          let E = null;
+          try { E = econ(); } catch { E = null; }
+          const r = golemReport(Y, E, { days });
+          if (!r.ok) return fail(`golem report refused: ${r.code}`);
+          if (asJson) {
+            out(JSON.stringify({
+              ...r.report, invariants: { golem: r.golemProblems.length === 0, econ: r.econProblems == null ? null : r.econProblems.length === 0 },
+              golemProblems: r.golemProblems.length, econProblems: r.econProblems == null ? null : r.econProblems.length,
+            }));
+          } else for (const l of r.lines) out(clean(l));
+          return 0;
+        }
+        return fail('golem spawn-now [--warn <seconds>] [--force] | golem report [--days N] [--json]');
       }
       default:
         out(HELP);

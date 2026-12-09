@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import { SEASON_WEAR } from '../../shared/econ-season.js';
 import { UNR_COLORS, UNR_WEAR } from '../../shared/econ-unr.js';
 import { CLAW_WEAR } from '../../shared/quadfun.js';
+import { GOLEM_WEAR } from '../../shared/golem.js';
 
-const COLOR_BY_ACC = new Map([...SEASON_WEAR, ...UNR_WEAR, ...CLAW_WEAR].map((it) => [it.acc, it.color]));
+const COLOR_BY_ACC = new Map([...SEASON_WEAR, ...UNR_WEAR, ...CLAW_WEAR, ...GOLEM_WEAR].map((it) => [it.acc, it.color]));
 const _c = new THREE.Color();
 const _c2 = new THREE.Color();
 
@@ -694,6 +695,71 @@ function buildClawCrown() {
   return mergeParts(parts);
 }
 
+function colorPrim(geo, hex, shade = 1) {
+  geo.deleteAttribute('uv');
+  if (!geo.getAttribute('normal')) geo.computeVertexNormals();
+  const p = geo.getAttribute('position');
+  const rgb = rgbOf(hex, shade);
+  const col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    col[i * 3] = rgb[0];
+    col[i * 3 + 1] = rgb[1];
+    col[i * 3 + 2] = rgb[2];
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+}
+
+/**
+ * Faceted Frost Crown in hats.js unit skull frame (rim radius ~1.0 at y = 0, front -z, up +y).
+ * Closed glacial circlet + 5 crystalline ice spires + frost-gem brow crest. 1 draw group, <= 350 tris.
+ */
+function buildFrostCrown() {
+  const iceMain = 0x7ec8e3;
+  const iceHi = 0xdff7ff;
+  const iceDeep = 0x2f6fa3;
+  const silver = 0xdbe6f2;
+  const parts = [];
+
+  // Closed faceted circlet band (torus scaled to sit cleanly around the brow without hair press)
+  const band = new THREE.TorusGeometry(1.03, 0.13, 6, 18);
+  band.rotateX(Math.PI / 2);
+  band.scale(1.0, 1.35, 1.0);
+  band.translate(0, 0.14, 0);
+  parts.push(colorPrim(band, silver, 0.96));
+
+  // Inner frost trim ring
+  const trim = new THREE.TorusGeometry(0.99, 0.08, 5, 16);
+  trim.rotateX(Math.PI / 2);
+  trim.translate(0, 0.30, 0);
+  parts.push(colorPrim(trim, iceDeep, 1.0));
+
+  // 5 crystalline ice spires arrayed across the front & sides (tallest at center brow -z)
+  const spireSpecs = [
+    { ang: 0, h: 0.96, r: 0.24, hex: iceHi, tilt: -0.14 },
+    { ang: 0.62, h: 0.72, r: 0.20, hex: iceMain, tilt: -0.12 },
+    { ang: -0.62, h: 0.72, r: 0.20, hex: iceMain, tilt: -0.12 },
+    { ang: 1.32, h: 0.56, r: 0.18, hex: iceMain, tilt: -0.10 },
+    { ang: -1.32, h: 0.56, r: 0.18, hex: iceMain, tilt: -0.10 },
+  ];
+  for (const sp of spireSpecs) {
+    const cone = new THREE.ConeGeometry(sp.r, sp.h, 5);
+    cone.translate(0, sp.h * 0.5, 0);
+    cone.rotateX(sp.tilt);
+    cone.rotateY(sp.ang);
+    cone.translate(Math.sin(sp.ang) * 1.00, 0.24, -Math.cos(sp.ang) * 1.00);
+    parts.push(colorPrim(cone, sp.hex, 1.0));
+  }
+
+  // Faceted glacier gem at front brow
+  const gem = new THREE.OctahedronGeometry(0.18, 0);
+  gem.scale(0.85, 1.25, 0.72);
+  gem.translate(0, 0.34, -1.14);
+  parts.push(colorPrim(gem, iceHi, 1.0));
+
+  return mergeParts(parts);
+}
+
 /**
  * Quad Propeller Cap (Claw Machine keepsake hat): colorful 6-panel Nevada navy/silver/gold dome
  * topped with a brass hub and crossed red-and-gold propeller blades.
@@ -777,6 +843,77 @@ function buildClawBeret() {
   return mergeParts([beret, stem]);
 }
 
+/**
+ * Chunky Golem Scarf in standing metres centered at the neck base (0, 0, 0; front -z, up +y).
+ * Compact rear collar clears backpacks on spine2; two frost-striped knit tails drape over the chest.
+ * Closed, outward-wound, 1 draw group, <= 500 tris.
+ */
+function buildGolemScarf() {
+  const cobalt = 0x3b76a8;
+  const cobaltDark = 0x244d75;
+  const frost = 0x9de6ff;
+  const snow = 0xf0f7fc;
+  const parts = [];
+
+  // Ribbed knitted collar ring (compact in +z back so it stays clear of backpacks)
+  const ring = new THREE.TorusGeometry(0.102, 0.036, 6, 14);
+  ring.rotateX(Math.PI / 2);
+  const rp = ring.getAttribute('position');
+  const rc = new Float32Array(rp.count * 3);
+  const cMain = rgbOf(cobalt), cDark = rgbOf(cobaltDark), cFrost = rgbOf(frost), cSnow = rgbOf(snow);
+  for (let i = 0; i < rp.count; i++) {
+    let x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i);
+    const a = Math.atan2(z, x);
+    const rib = 1 + 0.04 * Math.cos(a * 14);
+    x *= 1.06 * rib;
+    // Slightly tighter in the back (+z) to clear spine2 backpacks, cozy forward tuck in front (-z)
+    z = z > 0 ? z * 0.90 : z * 1.06 * rib;
+    y = y * 1.12 - (z < 0 ? 0.010 * Math.min(1, -z / 0.14) : 0);
+    rp.setXYZ(i, x, y + 0.008, z - 0.004);
+    const col = Math.abs(y) > 0.028 ? cSnow : (Math.cos(a * 6) > 0.55 ? cFrost : (Math.cos(a * 14) > 0 ? cMain : cDark));
+    rc[i * 3] = col[0]; rc[i * 3 + 1] = col[1]; rc[i * 3 + 2] = col[2];
+  }
+  ring.deleteAttribute('uv');
+  ring.setAttribute('color', new THREE.BufferAttribute(rc, 3));
+  ring.computeVertexNormals();
+  parts.push(ring);
+
+  // Soft front-right knot
+  const knot = new THREE.IcosahedronGeometry(0.044, 0);
+  knot.scale(1.18, 0.92, 0.78);
+  knot.translate(0.044, -0.022, -0.140);
+  parts.push(colorPrim(knot, cobaltDark, 1.0));
+
+  // Two layered knitted front tails with glacial-cyan & snow stripes + fringe tassels
+  const addTail = (x0, x1, yTop, yBot, zTop, zBot, width, thick, tiltZ) => {
+    const segs = 4;
+    const len = yTop - yBot;
+    for (let i = 0; i < segs; i++) {
+      const tm = (i + 0.5) / segs;
+      const h = len / segs + 0.004;
+      const b = new THREE.BoxGeometry(width * (0.94 + 0.12 * tm), h, thick);
+      const px = x0 + (x1 - x0) * tm;
+      const py = yTop - len * tm;
+      const pz = zTop + (zBot - zTop) * tm - Math.sin(tm * Math.PI) * 0.016;
+      b.rotateX(Math.atan2(zBot - zTop, len) * 0.65);
+      b.rotateZ(tiltZ);
+      b.translate(px, py, pz);
+      const hex = i === 2 ? frost : i === 3 ? snow : (i % 2 === 0 ? cobalt : cobaltDark);
+      parts.push(colorPrim(b, hex, 1.0));
+    }
+    for (const fx of [-0.30, 0, 0.30]) {
+      const f = new THREE.BoxGeometry(0.011, 0.034, 0.010);
+      f.rotateZ(tiltZ);
+      f.translate(x1 + fx * width, yBot - 0.015, zBot - 0.002);
+      parts.push(colorPrim(f, snow, 1.0));
+    }
+  };
+  addTail(0.050, 0.064, -0.042, -0.260, -0.154, -0.184, 0.070, 0.020, 0.06);
+  addTail(0.014, -0.012, -0.048, -0.205, -0.156, -0.182, 0.062, 0.018, -0.09);
+
+  return mergeParts(parts);
+}
+
 const BUILDERS = {
   'santa-hat': buildSantaHat,
   'snow-beanie': buildSnowBeanie,
@@ -786,6 +923,8 @@ const BUILDERS = {
   'claw-crown': buildClawCrown,
   'claw-propeller': buildClawPropeller,
   'claw-beret': buildClawBeret,
+  'frost-crown': buildFrostCrown,
+  'golem-scarf': buildGolemScarf,
 };
 
 const geoCache = new Map();

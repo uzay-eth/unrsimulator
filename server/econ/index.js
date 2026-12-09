@@ -242,6 +242,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   let lastTickAt = -Infinity;
   let petHooks = null; // PETS (server/pets): optional in-tx hooks registered via api.setPetHooks
   let quadfunHooks = null; // QUAD_FUN (server/quadfun): optional in-tx hooks registered via api.setQuadFunHooks
+  let golemHooks = null; // SNOW GOLEM (server/golem): its own merge / forget hooks, via api.setGolemHooks
   // Market (market.js): null unless ECON_MARKET is 1 or readonly. Its deps are hoisted functions of this closure.
   const market = attachMarket({
     env, store, yearStore, year, hub, now, log: (ev, data) => log(ev, data), send: (c, o) => send(c, o),
@@ -1931,6 +1932,14 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       return () => { if (petHooks === hooks) petHooks = null; off(); };
     },
     atPetStall: (conn) => !closed && (atMarket(conn).ok || atJoe(conn)),
+    // SNOW GOLEM (server/golem): its own hook slot (never the pets' one), and its reward write (store.golemRewardInTx,
+    // inside the Golem's per-holder transaction). The Golem pushes state and syncYear itself after each commit.
+    setGolemHooks(hooks) {
+      golemHooks = hooks && typeof hooks === 'object' ? hooks : null;
+      const off = store.setGolemHooks(golemHooks);
+      return () => { if (golemHooks === hooks) golemHooks = null; off(); };
+    },
+    golemRewardInTx: (holderId, opts) => store.golemRewardInTx(holderId, opts),
     pushState: (holderId) => { if (!closed) pushState(holderId); },
     syncYear: (holderId, reason = 'pet_bonus') => {
       if (!closed) year.syncHolder?.(holderId, reason, (c) => holderOf(c) === holderId);
@@ -2049,6 +2058,8 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       try { store.setPetHooks(null); } catch { /* ignore */ }
       quadfunHooks = null;
       try { store.setQuadFunHooks(null); } catch { /* ignore */ }
+      golemHooks = null;
+      try { store.setGolemHooks(null); } catch { /* ignore */ }
       if (hourlyTimer) clearInterval(hourlyTimer);
       market?.close();
       unJoin();

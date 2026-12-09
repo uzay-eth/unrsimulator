@@ -54,6 +54,26 @@ const FONT = 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
 const byScore = (a, b) => a.score - b.score;
 const byDraw = (a, b) => a.tier - b.tier || a.a - b.a;
 
+/**
+ * Whether a 3D place label should be hidden because an active world event focus (e.g. a boss on The Quad)
+ * occupies either the same local area (within `labelHideRadius`, default 25 m) or the foreground sightline
+ * directly in front of the label from the camera. Pure, exported for tests.
+ */
+export function labelBlockedByFocus(it, focus, camX, camZ) {
+  if (!it || !focus || !Number.isFinite(focus.x) || !Number.isFinite(focus.z)) return false;
+  const hideR = Number.isFinite(focus.labelHideRadius) ? focus.labelHideRadius : 25;
+  if (Math.hypot(it.x - focus.x, it.z - focus.z) <= hideR) return true;
+  if (!Number.isFinite(camX) || !Number.isFinite(camZ)) return false;
+  const fx = focus.x - camX, fz = focus.z - camZ;
+  const dF = Math.hypot(fx, fz);
+  if (dF < 0.5 || dF > 60) return false;
+  const lx = it.x - camX, lz = it.z - camZ;
+  const dL = Math.hypot(lx, lz);
+  if (dL <= dF - 4 || fx * lx + fz * lz <= 0) return false;
+  const cross = Math.abs(fx * lz - fz * lx) / dL;
+  return cross <= (Number.isFinite(focus.radius) ? focus.radius : 3.8) + 4.0;
+}
+
 export function createLabels(ctx, canvas) {
   const g = canvas.getContext('2d');
   const byId = new Map(ctx.world.buildings.map((b) => [b.id, b]));
@@ -129,7 +149,7 @@ export function createLabels(ctx, canvas) {
     return false;
   }
   // per-frame scratch (reused: no arrays or objects built per frame)
-  const cand = [], out = [], placed = []; let nPlaced = 0;
+  const cand = [], out = [], placed = [], focusRect = [0, 0, 0, 0]; let nPlaced = 0;
 
   const P = ctx.palette;
   const bg = '#' + new THREE.Color(P.labelBg).getHexString();
@@ -171,6 +191,35 @@ export function createLabels(ctx, canvas) {
       const { maxD, fadeW, maxN } = labelLimits({ calm, small, quality: ctx.quality });
       const PAD = small ? 6 : 10;
 
+      // per-frame screen box of an active foreground world-event focus (so background labels never draw over it)
+      const focus = ctx.eventFocus && Number.isFinite(ctx.eventFocus.x) && Number.isFinite(ctx.eventFocus.z) ? ctx.eventFocus : null;
+      let nFocus = 0, focusDist = Infinity;
+      if (focus) {
+        focusDist = Math.hypot(focus.x - cx, focus.z - cz);
+        if (focusDist <= 65) {
+          const fr = Number.isFinite(focus.radius) ? focus.radius : 3.8;
+          const fh = Number.isFinite(focus.height) ? focus.height : 6.8;
+          const fy = Number.isFinite(focus.y) ? focus.y : 0;
+          let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, inFront = 0;
+          for (const ox of [-fr, fr]) for (const oz of [-fr, fr]) for (const oy of [0, fh]) {
+            v.set(focus.x + ox, fy + oy, focus.z + oz).project(camera);
+            if (v.z >= -1 && v.z <= 1) {
+              const px = (v.x * 0.5 + 0.5) * W, py = (-v.y * 0.5 + 0.5) * H;
+              if (px < minX) minX = px;
+              if (px > maxX) maxX = px;
+              if (py < minY) minY = py;
+              if (py > maxY) maxY = py;
+              inFront++;
+            }
+          }
+          if (inFront > 0 && maxX > minX && maxY > minY) {
+            focusRect[0] = minX - 28; focusRect[1] = minY - 24;
+            focusRect[2] = (maxX - minX) + 56; focusRect[3] = (maxY - minY) + 36;
+            nFocus = 4;
+          }
+        }
+      }
+
       // 1. candidates
       cand.length = 0;
       for (let i = 0; i < items.length; i++) {
@@ -178,6 +227,7 @@ export function createLabels(ctx, canvas) {
         it.want = false;
         const tierMax = maxD[it.tier];
         if (tierMax === 0 || it === underMap) continue;
+        if (focus && labelBlockedByFocus(it, focus, cx, cz)) { it.a = 0; continue; }
         const dx = it.x - cx, dz = it.z - cz;
         if (Math.abs(dx) > tierMax || Math.abs(dz) > tierMax) continue;
         const d = Math.hypot(dx, dz);
@@ -200,7 +250,7 @@ export function createLabels(ctx, canvas) {
       }
       cand.sort(byScore);
 
-      // 2. greedy placement: priority order, no overlap, not on the HUD
+      // 2. greedy placement: priority order, no overlap, not on the HUD or active foreground event focus
       nPlaced = 0;
       for (let ci = 0; ci < cand.length && nPlaced < maxN * 4; ci++) {
         const it = cand[ci];
@@ -209,11 +259,13 @@ export function createLabels(ctx, canvas) {
         for (let si = 0; si < slide.length; si++) {
           const x = it.crx, y = Math.min(Math.max(it.cry + slide[si] * (it.h + 4), PAD), H - PAD - it.h);
           if (hitAny(reserved, nRes, x, y, it.w, it.h, 2)) continue;
+          if (nFocus && it.dist > focusDist - 6 && hitAny(focusRect, nFocus, x, y, it.w, it.h, 4)) continue;
           if (hitAny(placed, nPlaced, x, y, it.w, it.h, 4)) continue;
           placed[nPlaced++] = x; placed[nPlaced++] = y; placed[nPlaced++] = it.w; placed[nPlaced++] = it.h;
           it.want = true; it.rx = x; it.ry = y; it.fade = it.cfade;
           break;
         }
+        if (nFocus && !it.want && it.dist > focusDist - 6) it.a = 0;
       }
       cand.length = 0;
 

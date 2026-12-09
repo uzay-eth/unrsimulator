@@ -617,3 +617,81 @@ function drawQuestPill(g, anchorX, anchorY, line1, line2, { W, H, small, below =
   }
   g.restore();
 }
+
+const GOLEM_THEME = {
+  fill: '#5be2ff',
+  dark: '#06263e',
+  light: '#eefcff',
+  glow: 'rgba(91, 226, 255, .36)',
+  halo: 'rgba(91, 226, 255, .28)',
+  ring: 'rgba(52, 186, 232, .92)',
+  pillBg: 'rgba(6, 24, 42, .94)',
+  pillText: '#ecfcff',
+};
+
+function drawSnowflakeCrest(g, x, y, r = 8) {
+  g.save();
+  g.beginPath();
+  g.arc(x, y, r * 1.55, 0, Math.PI * 2);
+  g.fillStyle = GOLEM_THEME.glow;
+  g.fill();
+
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fillStyle = GOLEM_THEME.dark;
+  g.fill();
+  g.lineWidth = 2;
+  g.strokeStyle = GOLEM_THEME.fill;
+  g.stroke();
+
+  g.strokeStyle = GOLEM_THEME.light;
+  g.lineWidth = Math.max(1.3, r * 0.2);
+  g.lineCap = 'round';
+  const arm = r * 0.68;
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI) / 3;
+    const dx = Math.cos(a) * arm;
+    const dy = Math.sin(a) * arm;
+    g.beginPath();
+    g.moveTo(x - dx, y - dy);
+    g.lineTo(x + dx, y + dy);
+    g.stroke();
+  }
+  g.beginPath();
+  g.arc(x, y, r * 0.22, 0, Math.PI * 2);
+  g.fillStyle = GOLEM_THEME.fill;
+  g.fill();
+  g.restore();
+}
+
+/**
+ * Minimap world-event marker for the Giant Snow Golem: snowflake crest inside the rim,
+ * icy-cyan directional arrow + distance pill on the rim when outside. Independent of questGuide.
+ */
+export function drawMinimapGolem(g, marker, { S, p, radius, theta }) {
+  if (!marker || !Number.isFinite(marker.x) || !Number.isFinite(marker.z)) return null;
+  const at = minimapTargetAt({ kind: 'point', x: marker.x, z: marker.z }, { S, p, radius, theta });
+  if (!at) return null;
+  const arrow = S < 130 ? 7.5 : 8.8;
+  if (!at.edge) {
+    drawSnowflakeCrest(g, at.x, at.y, S < 130 ? 7.2 : 8.6);
+  } else {
+    drawEdgeArrow(g, at.x, at.y, at.ang, arrow, GOLEM_THEME);
+    drawEdgeDistance(g, at, arrow, GOLEM_THEME, S, theta);
+  }
+  return at;
+}
+
+/** Full-map world-event marker for the Giant Snow Golem (independent of questGuide). */
+export function drawFullMapGolem(g, marker, { toScreen, W, H, player, small }) {
+  if (!marker || !Number.isFinite(marker.x) || !Number.isFinite(marker.z)) return;
+  const [px, py] = toScreen(marker.x, marker.z);
+  drawSnowflakeCrest(g, px, py, small ? 10 : 12);
+  const dist = player && Number.isFinite(player.x) && Number.isFinite(player.z)
+    ? Math.round(Math.hypot(marker.x - player.x, marker.z - player.z))
+    : null;
+  const line1 = marker.label || (marker.phase === 'warning' ? 'Snow Golem Incoming' : 'Giant Snow Golem');
+  const line2 = [marker.sub || '', dist != null ? distText(dist) : ''].filter(Boolean).join(' · ');
+  const below = !!(player && Number.isFinite(player.z) && player.z < marker.z && py + 62 < H - 64);
+  drawQuestPill(g, px, below ? py + 18 : py - 20, line1, line2, { W, H, small, below, theme: GOLEM_THEME });
+}

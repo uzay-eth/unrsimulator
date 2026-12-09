@@ -21,6 +21,7 @@ import {
   solveBallisticThrow,
   round1,
 } from './protocol.js';
+import { GOLEM_PILE_STOCK_RADIUS } from '../../shared/golem.js';
 
 const WS_OPEN = 1;
 // A target's positions are kept for the 400 ms a hit is matched against, and that much again before the earliest
@@ -175,6 +176,18 @@ export function attachSnow(hub, env = process.env, opts = {}) {
 
   function getConnState(conn) {
     return connStates.get(conn.id) || null;
+  }
+
+  // SNOW GOLEM (server/golem): while the Golem is active, the piles near it never run dry (a pile keeps at least one
+  // snowball); the scoop still takes its full time, so the throw rhythm stays the same.
+  function golemStocked(pile) {
+    try {
+      const g = hub.golem;
+      if (!g || typeof g.isActive !== 'function' || !g.isActive()) return false;
+      const spot = g.spot?.();
+      if (!spot || !Number.isFinite(spot.x) || !Number.isFinite(spot.z)) return false;
+      return Math.hypot(pile.x - spot.x, pile.z - spot.z) <= GOLEM_PILE_STOCK_RADIUS;
+    } catch { return false; }
   }
 
   function syncPileRegrow(pile, t, relay = true) {
@@ -536,6 +549,7 @@ export function attachSnow(hub, env = process.env, opts = {}) {
       return false;
     }
     syncPileRegrow(pile, t, true);
+    if (pile.stock < 1 && golemStocked(pile)) { pile.stock = 1; broadcastPileStock(pile, t); }
 
     if (v.op === 'cancel') {
       const wasActive = !!st.gather;
@@ -604,7 +618,8 @@ export function attachSnow(hub, env = process.env, opts = {}) {
     }
 
     pile.stock--;
-    if (pile.nextRegrowAt === Infinity) pile.nextRegrowAt = t + SNOW_LIMITS.pileRegrowMs;
+    if (pile.stock < 1 && golemStocked(pile)) pile.stock = 1;
+    if (pile.stock < pile.maxStock && pile.nextRegrowAt === Infinity) pile.nextRegrowAt = t + SNOW_LIMITS.pileRegrowMs;
     st.snowballs = Math.min(SNOW_LIMITS.maxCarry, st.snowballs + 1);
     tellDuelCarry(actor.id, st.snowballs);
     stats.gathersAccepted++;
@@ -1631,6 +1646,26 @@ export function attachSnow(hub, env = process.env, opts = {}) {
       return { id: p.id, stock: p.stock, maxStock: p.maxStock };
     },
     isSeasonActive,
+    /**
+     * SNOW GOLEM (server/golem): use this player's in-flight throw `seq` for a hit on the Golem. The same gates as a
+     * snow_hit (not hidden, snowball fights on, the hit-claim bucket) and the same once-only use: the throw is marked
+     * used and removed whether or not the Golem accepts the hit. -> the throw { s, t0, epoch, o, v } | null
+     * (`out.code`, when given: 'hidden' | 'opt_out' | 'rate' | 'no_throw').
+     */
+    consumeThrowForGolem(connId, seq, t = now(), out = null) {
+      const why = (code) => { if (out && typeof out === 'object') out.code = code; return null; };
+      if (closed) return why('no_throw');
+      const conn = hub.conns.get(connId);
+      const st = conn ? connStates.get(connId) : null;
+      if (!conn || !st || isHiddenEntity(conn)) return why('hidden');
+      if (st.optIn !== true) return why('opt_out');
+      if (!st.hitBucket.take(t)) { hub.stats.rateDrops++; return why('rate'); }
+      const th = Number.isInteger(seq) ? st.throws.get(seq) : null;
+      if (!th || th.used) return why('no_throw');
+      th.used = true;
+      st.throws.delete(seq);
+      return { s: th.s, t0: th.t0, epoch: th.epoch, o: [...th.o], v: [...th.v] };
+    },
     startDuel,
     endDuel,
     canDuel: (a, b) => canDuel(a, b),

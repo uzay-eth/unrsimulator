@@ -1,7 +1,7 @@
 // Full-screen map with pan/zoom, place labels and the search panel.
 import { h, clamp, isolateKeys } from './util.js';
 import { ICONS } from './icons.js';
-import { drawMap, drawFullMapQuest, LAND, OUTSIDE } from './mapdraw.js';
+import { drawMap, drawFullMapQuest, drawFullMapGolem, LAND, OUTSIDE } from './mapdraw.js';
 import { createSearch } from './search.js';
 import { kindLabel, kindColor } from './places.js';
 import { remotePlayers, playersSig } from './netutil.js';
@@ -357,6 +357,8 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
     const pl = api.getPlayer();
     const guide = api.questGuide?.get?.({ withRoute: true, player: pl }) || null;
     if (guide) drawFullMapQuest(g, guide, { toScreen, W, H, s, player: pl, small });
+    const gMark = api.golemMarker?.get?.() || null;
+    if (gMark) drawFullMapGolem(g, gMark, { toScreen, W, H, player: pl, small });
     const pulseOn = !!guide && guide.kind === 'point' && Number.isFinite(guide.x) && Number.isFinite(guide.z);
     if (pulseOn) {
       const [gx, gz] = toScreen(guide.x, guide.z);
@@ -401,7 +403,7 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
     }
     const sig = playersSig(remotePlayers(api)), nowT = performance.now();
     if (sig !== lastSig && nowT - lastOthersT > 80) { lastSig = sig; lastOthersT = nowT; dirty = true; }
-    const gsig = api.questGuide?.sig?.() || '';
+    const gsig = (api.questGuide?.sig?.() || '') + '|' + (api.golemMarker?.sig?.() || '');
     if (gsig !== lastGuide) { lastGuide = gsig; syncTargetUi(); dirty = true; }
     const msig = api.minimapMarkers?.sig?.() || ''; // professor errand markers: repaint when any state changes
     if (msig !== lastMm) { lastMm = msig; dirty = true; }

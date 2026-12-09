@@ -116,6 +116,7 @@ const WEAR = {
   'claw-crown': { drop: 0.068, tilt: 0.04, pad: 0.008, slack: 0.006 },
   'claw-propeller': { drop: 0.084, tilt: 0.12, pad: 0.010, slack: 0.010 },
   'claw-beret': { drop: 0.088, tilt: 0.14, pad: 0.011, slack: 0.012 },
+  'frost-crown': { drop: 0.068, tilt: 0.04, pad: 0.008, slack: 0.006 },
 };
 const PRESS = 0.9;      // hair under a hat is pressed to this share of the hat's size
 const PRESS_BELOW = 0.4, PRESS_FULL = 0.06; // and eases out to its own shape this far under the rim (in hat heights)

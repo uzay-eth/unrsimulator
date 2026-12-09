@@ -16,6 +16,29 @@ export class Controller {
     this.speed = 0; this.running = false; this.t = 0; this.airTime = 0;
     this.turnRate = 0; this.brakeT = 0;
     this.speedMultiplier = 1;
+    this.knockbackT = 0; this.slowUntil = 0; this.slowFactor = 1;
+  }
+  applyKnockback(vx, vy = 0, vz = 0, slideS = 0.42) {
+    if (this.mode !== 'walk') return false;
+    if (!Number.isFinite(vx) || !Number.isFinite(vz)) return false;
+    this.vx = vx;
+    this.vz = vz;
+    if (Number.isFinite(vy) && vy > 0 && this.grounded) {
+      this.vy = vy;
+      this.grounded = false;
+      this.coyote = 0;
+    }
+    this.knockbackT = Math.max(this.knockbackT, Math.max(0.05, Math.min(1.5, Number(slideS) || 0.42)));
+    return true;
+  }
+  applySlow(factor = 0.55, durationS = 3.5) {
+    if (this.mode !== 'walk') return false;
+    const f = Math.max(0.25, Math.min(1, Number(factor) || 0.55));
+    const d = Math.max(0, Math.min(15, Number(durationS) || 0));
+    if (d <= 0) return false;
+    this.slowFactor = Math.min(this.slowUntil > this.t ? this.slowFactor : 1, f);
+    this.slowUntil = Math.max(this.slowUntil, this.t + d);
+    return true;
   }
   place(x, z, heading) {
     const b = this.ctx.world.meta.bounds;
@@ -32,6 +55,7 @@ export class Controller {
     this.x = best[0]; this.z = best[1];
     this.y = Math.max(this.ctx.heightAt(this.x, this.z), this.col.topUnder(this.x, this.z, this.ctx.heightAt(this.x, this.z) + 0.6));
     this.vx = this.vz = this.vy = 0; this.grounded = true;
+    this.knockbackT = 0; this.slowUntil = 0; this.slowFactor = 1;
     if (heading !== undefined) this.heading = heading;
   }
   ground(x, z, yref) {
@@ -53,7 +77,8 @@ export class Controller {
     const h = this.ctx.heightAt;
     {
       const mult = Number.isFinite(this.speedMultiplier) ? Math.min(1.15, Math.max(0.5, this.speedMultiplier)) : 1;
-      const target = (this.running ? RUN : WALK) * mult * mv.analog;
+      const slowF = this.slowUntil > this.t ? this.slowFactor : 1;
+      const target = (this.running ? RUN : WALK) * mult * slowF * mv.analog;
       // slope: slower uphill
       let slopeF = 1;
       if (il > 1e-3) {
@@ -61,8 +86,14 @@ export class Controller {
         slopeF = gr > 0 ? Math.max(0.55, 1 - gr * 1.3) : 1;
       }
       const tvx = ix * target * slopeF, tvz = iz * target * slopeF;
-      const accel = this.grounded ? (il > 1e-3 ? 9 : 12) : 2.2;
-      this.vx = damp(this.vx, tvx, accel, dt); this.vz = damp(this.vz, tvz, accel, dt);
+      if (this.knockbackT > 0) {
+        this.knockbackT = Math.max(0, this.knockbackT - dt);
+        this.vx = damp(this.vx, tvx, 0.8, dt);
+        this.vz = damp(this.vz, tvz, 0.8, dt);
+      } else {
+        const accel = this.grounded ? (il > 1e-3 ? 9 : 12) : 2.2;
+        this.vx = damp(this.vx, tvx, accel, dt); this.vz = damp(this.vz, tvz, accel, dt);
+      }
       if (il > 1e-3) {
         const want = Math.atan2(-iz, ix);
         // Fixed turn speed. Standing still (no intent) leaves the heading where it was.
@@ -113,6 +144,7 @@ export class Controller {
     // the only mode the controller sets itself is walk: the broom is set by src/fly, and 'bike' and 'horse' no longer exist
     if (mode !== 'walk' || mode === this.mode) return;
     this.mode = mode;
+    this.knockbackT = 0;
     this.ctx.events.dispatchEvent(new CustomEvent('modechange', { detail: { mode } }));
   }
   state() {

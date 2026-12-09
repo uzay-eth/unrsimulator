@@ -68,6 +68,29 @@ export function overlapsAny(rect, avoidList) {
   return false;
 }
 
+/**
+ * True when an active foreground world-event focus (e.g. a boss on The Quad) would have the vertical quest/pin beam
+ * and its distance readout slice over its body: either the target lies within `labelHideRadius` (default 25 m) of the
+ * focus, or the player is in the arena (<= 48 m) and the camera-to-target sightline passes through the focus column.
+ */
+export function occludedByEventFocus(target, focus, player, camera) {
+  if (!focus || !target || !player || !Number.isFinite(focus.x) || !Number.isFinite(focus.z)) return false;
+  const hideR = Number.isFinite(focus.labelHideRadius) ? focus.labelHideRadius : 25;
+  if (Math.hypot(target.x - focus.x, target.z - focus.z) <= hideR) return true;
+  if (Math.hypot(player.x - focus.x, player.z - focus.z) > 48) return false;
+  let cx = player.x, cz = player.z;
+  if (camera?.position && Number.isFinite(camera.position.x) && Number.isFinite(camera.position.z)) {
+    cx = camera.position.x; cz = camera.position.z;
+  }
+  const fx = focus.x - cx, fz = focus.z - cz;
+  const dF = Math.hypot(fx, fz);
+  const tx = target.x - cx, tz = target.z - cz;
+  const dT = Math.hypot(tx, tz);
+  if (dF < 0.5 || dT <= dF - 4 || fx * tx + fz * tz <= 0) return false;
+  const cross = Math.abs(fx * tz - fz * tx) / dT;
+  return cross <= (Number.isFinite(focus.radius) ? focus.radius : 3.8) + 4.0;
+}
+
 export function createWorldMarker(engine, layer, { unifiedYear = false } = {}) {
   const group = new Group();
   group.name = 'mmo:quest-marker';
@@ -224,6 +247,10 @@ export function createWorldMarker(engine, layer, { unifiedYear = false } = {}) {
     // while src/year/chapter/marker.js suppresses its turquoise marker so there is strictly one target in-world.
     const deferToYear = target?.fromYear && (!unifiedYear || target.unifiedMarker === false);
     if (!target || target.kind !== 'point' || deferToYear || !player || engine.playing === false) {
+      hide();
+      return;
+    }
+    if (occludedByEventFocus(target, engine.ctx?.eventFocus, player, engine.camera)) {
       hide();
       return;
     }

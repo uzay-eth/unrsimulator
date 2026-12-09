@@ -1,0 +1,218 @@
+/* Giant Snow Golem World Event HUD (desktop 1440x900 + phone 390x844, zero collisions). */
+.golem-hud {
+  position: absolute;
+  z-index: 22;
+  left: 50%;
+  top: calc(var(--sat, 0px) + 64px);
+  transform: translateX(-50%);
+  width: min(400px, calc(100vw - 380px));
+  padding: 8px 12px 9px;
+  border-radius: 12px;
+  background: var(--panel-bg-hi, rgba(9, 18, 32, .95));
+  border: 1px solid rgba(110, 218, 255, .48);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .42);
+  color: #eef8ff;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  pointer-events: none;
+  display: grid;
+  gap: 5px;
+  box-sizing: border-box;
+}
+.golem-hud[hidden] { display: none !important; }
+.golem-hud[data-phase="warning"] {
+  border-color: rgba(125, 224, 255, .62);
+}
+.golem-hud[data-phase="defeated"] {
+  border-color: rgba(242, 207, 136, .75);
+}
+
+.golem-hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.golem-hud-title {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .01em;
+  color: #dff7ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.golem-hud-time {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #8ee8ff;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(64, 184, 235, .18);
+  border: 1px solid rgba(126, 224, 255, .36);
+}
+.golem-hud-time:empty { display: none; }
+
+.golem-hp-track {
+  position: relative;
+  height: 15px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .12);
+  border: 1px solid rgba(160, 224, 255, .28);
+  overflow: hidden;
+}
+.golem-hp-track[hidden] { display: none !important; }
+.golem-hp-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #2794d8 0%, #5ee0ff 100%);
+  transition: width .16s ease-out;
+}
+.golem-hp-track.is-low .golem-hp-fill {
+  background: linear-gradient(90deg, #e05a47 0%, #ff9b6b 100%);
+}
+.golem-hp-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .85);
+}
+
+.golem-hud-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: #b7d2e8;
+}
+.golem-hud-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.golem-hud-dmg {
+  flex: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #cfe8fa;
+}
+.golem-hud-dmg.is-qual { color: #8ef2b8; }
+.golem-hud-dmg:empty { display: none; }
+
+/* Chilled slow indicator */
+.golem-chill {
+  position: absolute;
+  z-index: 23;
+  left: 50%;
+  top: calc(var(--sat, 0px) + 150px);
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(14, 52, 88, .94);
+  border: 1px solid rgba(130, 232, 255, .75);
+  color: #dff9ff;
+  font: 800 12px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .38);
+}
+.golem-chill[hidden] { display: none !important; }
+
+/* Non-blocking Reward Toast */
+.golem-toast {
+  position: absolute;
+  z-index: 44;
+  left: 50%;
+  top: calc(var(--sat, 0px) + 154px);
+  transform: translateX(-50%);
+  width: min(380px, calc(100vw - 24px));
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(10, 20, 36, .97);
+  border: 1.5px solid rgba(120, 224, 255, .72);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .5);
+  color: #f2f9ff;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+.golem-toast[hidden],
+.golem-toast.is-blocked { display: none !important; }
+.golem-toast.is-rare {
+  border-color: #f2cf88;
+  box-shadow: 0 10px 30px rgba(242, 207, 136, .28), 0 8px 24px rgba(0, 0, 0, .55);
+}
+.golem-toast-head {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #8ee8ff;
+  margin-bottom: 3px;
+}
+.golem-toast.is-rare .golem-toast-head { color: #f7da92; }
+.golem-toast-body {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #eef6ff;
+}
+
+/* Desktop stacking: shift transient top-center pops below .golem-hud while active */
+.unr-ui.golem-hud-active:not(.compact) .snow-pop,
+.unr-ui.golem-hud-active:not(.compact) .snow-duel-bar,
+.unr-ui.golem-hud-active:not(.compact) .toast {
+  top: calc(var(--sat, 0px) + 154px);
+}
+
+/* Phone (390x844, .compact): sit 8 px below .mmo-abar (106 px) and 12 px left of .minimap (266 px) */
+.unr-ui.compact .golem-hud {
+  left: calc(var(--sal, 0px) + 12px);
+  top: calc(var(--sat, 0px) + 114px);
+  transform: none;
+  width: min(236px, calc(100vw - var(--mm, 112px) - 42px));
+  padding: 6px 9px 7px;
+  gap: 4px;
+  border-radius: 10px;
+}
+.unr-ui.compact .golem-hud-title { font-size: 11.5px; }
+.unr-ui.compact .golem-hud-time { font-size: 10.5px; padding: 1px 5px; }
+.unr-ui.compact .golem-hp-track { height: 13px; }
+.unr-ui.compact .golem-hp-text { font-size: 9.5px; }
+.unr-ui.compact .golem-hud-sub { font-size: 10px; }
+/* Match .compact .mmo-in-duel: temporarily hide phone quest tracker while boss bar is on screen */
+.unr-ui.compact.golem-hud-active .mmo-tracker,
+.unr-ui.compact.golem-hud-active .mmo-scroll,
+.unr-ui.compact.golem-hud-active .mmo-qnote {
+  visibility: hidden;
+  pointer-events: none;
+}
+.unr-ui.compact.golem-hud-active .toast {
+  top: calc(var(--sat, 0px) + 218px);
+}
+.unr-ui.compact .golem-chill {
+  left: calc(var(--sal, 0px) + 12px);
+  top: calc(var(--sat, 0px) + 186px);
+  transform: none;
+  font-size: 11px;
+}
+.unr-ui.compact .golem-toast {
+  top: calc(var(--sat, 0px) + 190px);
+  width: min(350px, calc(100vw - 24px));
+  padding: 8px 11px;
+}
+
+/* Minimap icy-cyan pulse ring for the Snow Golem marker (distinct from magenta quest pulse) */
+.unr-ui .minimap-golem-pulse .minimap-pulse-ring {
+  border-color: #5be2ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .golem-hp-fill { transition: none; }
+}

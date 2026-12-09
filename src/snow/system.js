@@ -119,6 +119,8 @@ export function createSnowSystem(engine, api) {
 
   // Active flying snowballs (local, remote, simulated)
   const projectiles = [];
+  // Optional world-event target provider (e.g. Giant Snow Golem): () => { id, key, x, y, z, feetY, hitRadius, hitHeight, name, onHit } | null
+  let externalTargetFn = null;
   // hit claims held back until the ball has flown the server's minimum flight time: [{ at (ms), id, seq, p }]
   const pendingHits = [];
   let pendingHitTimer = null;
@@ -480,6 +482,28 @@ export function createSnowSystem(engine, api) {
   function collectAimCandidates(px, pz) {
     const out = [];
     const maxD2 = SNOW_CLIENT_CONSTS.aimAssistMaxDist * SNOW_CLIENT_CONSTS.aimAssistMaxDist;
+
+    // 0. World-event target (e.g. Giant Snow Golem)
+    const ext = externalTargetFn ? externalTargetFn() : null;
+    if (ext && Number.isFinite(ext.x) && Number.isFinite(ext.z)) {
+      const dx = ext.x - px, dz = ext.z - pz;
+      const extMax = (SNOW_CLIENT_CONSTS.aimAssistMaxDist + 8) ** 2;
+      if (dx * dx + dz * dz <= extMax) {
+        out.push({
+          id: ext.id || 'event',
+          key: ext.key || 'event:target',
+          kind: 'target',
+          x: ext.x,
+          y: Number.isFinite(ext.y) ? ext.y : (ext.feetY || 0) + 3.45,
+          z: ext.z,
+          feetY: Number.isFinite(ext.feetY) ? ext.feetY : (ext.y || 0),
+          hitRadius: ext.hitRadius || 3.35,
+          hitHeight: ext.hitHeight || 6.9,
+          name: ext.name || 'Snow Golem',
+          ref: ext,
+        });
+      }
+    }
 
     // 1. Online remote players
     if (engine.net?.players) {
@@ -1305,7 +1329,9 @@ export function createSnowSystem(engine, api) {
     for (let i = pendingHits.length - 1; i >= 0; i--) {
       if (t < pendingHits[i].at) { next = Math.min(next, pendingHits[i].at); continue; }
       const h = pendingHits.splice(i, 1)[0];
-      if (snowNet.online) snowNet.sendHit(h.id, h.seq, h.p, h.f);
+      if (typeof h.send === 'function') {
+        if (snowNet.online) { try { h.send(); } catch { /* ignore */ } }
+      } else if (snowNet.online) snowNet.sendHit(h.id, h.seq, h.p, h.f);
     }
     // One is not due yet (also when the timer woke a moment early): a timer for it, so it is sent as soon as it may
     // be. On a slow device the next update is too late for the server's flight-time check.
@@ -1407,6 +1433,49 @@ export function createSnowSystem(engine, api) {
           });
           return true;
         }
+      }
+    }
+
+    // 1b. World-event target (e.g. Giant Snow Golem)
+    const ext = externalTargetFn ? externalTargetFn() : null;
+    if (ext && Number.isFinite(ext.x) && Number.isFinite(ext.z)) {
+      const ex = bx - ext.x, ez = bz - ext.z;
+      const eFeet = Number.isFinite(ext.feetY) ? ext.feetY : (ext.y || 0);
+      const ey = by - eFeet;
+      const er = ext.hitRadius || 3.35;
+      const eh = ext.hitHeight || 6.9;
+      if (ex * ex + ez * ez <= er * er && ey >= -0.2 && ey <= eh) {
+        vfx.spawnBurst(bx, by, bz, 22, 1.15);
+        if (b.isSelf) {
+          if (throw2) {
+            const sp = projectWorldToScreen(bx, by, bz);
+            vfx.spawnImpactRing(bx, by, bz, false);
+            throw2UI?.flashHitmarker?.({ x: sp?.[0], y: sp?.[1], duel: false });
+          }
+          if (!b.hitSent) {
+            b.hitSent = true;
+            const hitPayload = { s: b.seq, p: [bx, by, bz], f: claimFlightS(b.age), isSelf: true, vx: b.vx, vz: b.vz };
+            const sinceThrowMs = performance.now() - (b.bornMs ?? 0);
+            if (snowNet.online && sinceThrowMs < MIN_CLAIM_MS) {
+              pendingHits.push({ at: (b.bornMs ?? performance.now()) + MIN_CLAIM_MS, send: () => ext.onHit?.(hitPayload) });
+              flushPendingHits();
+            } else {
+              ext.onHit?.(hitPayload);
+            }
+          }
+        } else {
+          ext.onHit?.({ s: b.seq, p: [bx, by, bz], f: claimFlightS(b.age), isSelf: false, vx: b.vx, vz: b.vz });
+        }
+        emitEvent('hit', {
+          fromId: b.ownerId,
+          targetId: ext.id || 'event',
+          targetKind: 'target',
+          isSelfHit: false,
+          isSelfThrow: b.isSelf,
+          pos: [bx, by, bz],
+          distToListener: distToPlayer(bx, by, bz),
+        });
+        return true;
       }
     }
 
@@ -2671,6 +2740,18 @@ export function createSnowSystem(engine, api) {
       cursorY = Number(y);
     },
     throwNow: (charge = 0.25, dir = null) => triggerOverarmThrow(charge, dir),
+    setExternalTarget(fn) { externalTargetFn = typeof fn === 'function' ? fn : null; },
+    showEventPop(text, worldPos, kind = 'hit') {
+      if (!throw2 || !throw2UI || !text) return;
+      const sp = Array.isArray(worldPos) ? projectWorldToScreen(worldPos[0], worldPos[1], worldPos[2]) : null;
+      throw2UI.spawnScorePop?.({
+        text: String(text),
+        worldPos: Array.isArray(worldPos) ? worldPos : null,
+        screenPos: sp,
+        kind,
+        offsetX: api?.isMobile ? 48 : 60,
+      });
+    },
     getState,
     on,
     mountUI,
@@ -2706,6 +2787,7 @@ export function createSnowSystem(engine, api) {
       if (duelCtrl?.handle?.active) duelCtrl.handle.abort('aborted');
       dropPendingEnds(); // after the abort: what it queued goes too, no retry timer outlives the system
       dropPendingHits();
+      externalTargetFn = null;
       throw2UI?.dispose?.();
       throw2UI = null;
       uiController?.dispose?.();

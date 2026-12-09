@@ -28,6 +28,7 @@ import {
   ERRAND_PAID_WB_PER_DAY, ERRAND_REQ_PREFIX, ERRAND_WB_PER_ERRAND, validErrandReq,
 } from '../../shared/prof-errands.js';
 import { CLAW_COST, foodStudyXpBonus, isClawItem } from '../../shared/quadfun.js'; // QUAD_FUN: claw keepsakes, the churro's XP
+import { GOLEM_REWARD_ITEM_KINDS, parseGolemRewardNote } from '../../shared/golem.js'; // SNOW GOLEM: defeat rewards
 
 export const REQUEST_TTL_MS = 7 * 86400000;
 /**
@@ -61,6 +62,7 @@ export const LEDGER_KINDS = Object.freeze([
   'quadfun_claw', // QUAD_FUN (server/quadfun): one claw play, -CLAW_COST WB and +1 bound keepsake, note '<dayKey>#<tryN>|<itemId>'
   'quadfun_food', // QUAD_FUN: one food truck buy, -price WB and nothing else, note 'food:<itemId>'
   'quadfun_tip', // QUAD_FUN: one busker tip, -amount WB and nothing else, note 'tip:<dayKey>'
+  'golem_reward', // SNOW GOLEM (server/golem): one defeat's Wolf Bucks / Book Chest / wear drop, note '<dayKey>#<eventId>'
 ]);
 /** An errand_reward row's note: '<paidDay>|<day>|<profId>|<slot>' (server/errands). */
 export const ERRAND_REWARD_NOTE_RE = /^\d{4}-\d{2}-\d{2}\|\d{4}-\d{2}-\d{2}\|hub-prof-[a-z]+\|[0-2]$/;
@@ -452,6 +454,12 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   // onTaskClaimInTx / onCourseSessionInTx: the churro's study XP (a YEAR deed with 0 WB and 0 credits, under a key this
   // store fixes); onMergeInTx(guestId, accountId, at); onForgetInTx(holderId).
   let quadfunHooks = null;
+  // SNOW GOLEM (server/golem): its own slot, so setting or clearing it never touches the pets' hooks.
+  let golemHooks = null;
+  /** The Golem's merge hook: never fails a merge (its rows are reconciled when the Golem opens again). */
+  const golemMerge = (guestId, accountId, extra) => {
+    try { golemHooks?.onMergeInTx?.(guestId, accountId, extra); } catch { /* the golem hook keeps its own savepoint */ }
+  };
   // Grandfathering (spec 6.6) is derived from data, never a flag on the enrolment row: a course is grandfathered for a
   // holder while econ_grandfather lists it (written once by the grandfather pass with gate_on_at; drop and re-enrol never
   // touch it; a merge moves it; forget deletes it).
@@ -1517,6 +1525,45 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     });
   }
 
+  /**
+   * SNOW GOLEM (server/golem): one defeat's reward to one holder, ledger kind golem_reward, note '<dayKey>#<eventId>'.
+   * Wolf Bucks are clamped to the room under MAX_SILVER (never a refusal); items use system placement (the Bag, else
+   * Pending, even past the Pending soft cap). items: [{ kind, qty?, bound?, bindContents? }] of GOLEM_REWARD_ITEM_KINDS.
+   * -> { ok: true, silver, pending, ledgerIds } | { ok: false, code }
+   */
+  function golemRewardBody(holderId, opts) {
+    const { silver = 0, items = [], note = null, at = now() } = asOpts(opts);
+    const no = holderRefusal(holderId);
+    if (no) return no;
+    if (!Number.isInteger(silver) || silver < 0 || silver > 10000 || !Array.isArray(items) || items.length > 4) return fail('bad_args');
+    if (!isStr(note) || note.length > 120 || !parseGolemRewardNote(note) || !isTime(at)) return fail('bad_args');
+    const seen = new Set(); // one item of a kind per defeat (golem_reward_twice never trips)
+    for (const it of items) {
+      if (!it || typeof it !== 'object' || !GOLEM_REWARD_ITEM_KINDS.includes(it.kind) || seen.has(it.kind)) return fail('bad_args');
+      if (it.qty !== undefined && (!isPosInt(it.qty) || it.qty > 1)) return fail('bad_args');
+      seen.add(it.kind);
+    }
+    ensureWalletRow(holderId);
+    const ledgerIds = [];
+    let paid = 0;
+    const s = Math.max(0, Math.min(silver, silverRoom(holderId)));
+    if (s > 0) {
+      ledgerIds.push(ledger(holderId, 'golem_reward', { silver: s, note, at }));
+      paid = s;
+      bump(holderId);
+    }
+    let pending = 0;
+    for (const it of items) {
+      const g = grantBody(holderId, it.kind, 1, {
+        bound: it.bound === true, bindContents: it.bindContents === true, ledgerKind: 'golem_reward', note, system: true, at,
+      });
+      if (!g.ok) return g;
+      pending += Number(g.pending) || 0;
+      ledgerIds.push(g.ledgerId);
+    }
+    return { ok: true, silver: paid, pending, ledgerIds };
+  }
+
   function pageBuyBody(holderId) {
     const no = holderRefusal(holderId);
     if (no) return no;
@@ -2232,6 +2279,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
       if (paced || marked) bump(accountId);
       petHooks?.onMergeInTx?.(guestId, accountId, { carried: false, at: t });
       if (quadfunHooks?.onMergeInTx) quadfunHook(() => quadfunHooks.onMergeInTx(guestId, accountId, t)); // QUAD_FUN
+      golemMerge(guestId, accountId, { carried: false, at: t, replay });
       return { ok: true, carried: false, dropped: false };
     }
     ensureWalletRow(guestId);
@@ -2252,6 +2300,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
       if (pages || paced || marked) bump(accountId);
       petHooks?.onMergeInTx?.(guestId, accountId, { carried: false, at: t });
       if (quadfunHooks?.onMergeInTx) quadfunHook(() => quadfunHooks.onMergeInTx(guestId, accountId, t)); // QUAD_FUN
+      golemMerge(guestId, accountId, { carried: false, at: t, replay });
       return pages ? { ok: true, carried: false, dropped: true, pages: pages.pages } : { ok: true, carried: false, dropped: true };
     }
 
@@ -2322,6 +2371,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
 
     petHooks?.onMergeInTx?.(guestId, accountId, { carried: true, at: t });
     if (quadfunHooks?.onMergeInTx) quadfunHook(() => quadfunHooks.onMergeInTx(guestId, accountId, t)); // QUAD_FUN
+    golemMerge(guestId, accountId, { carried: true, at: t, replay });
     bump(accountId);
     return result;
   }
@@ -2348,6 +2398,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
    * one refill. Throws on any failure.
    */
   function replayMergeBody(guestId, accountId, at) {
+    // mergeStepBody runs mergeBody, which calls the pet and the Golem merge hooks (with replay: true) on every path.
     const r = mergeStepBody(guestId, accountId, at ?? undefined, { replay: true });
     if (!r?.ok) throw new Error(`merge of guest ${guestId} refused: ${r?.code || 'internal'}`);
     // A replay runs outside any YEAR merge: a later completion in the same transaction (the attach's sweep) is not one.
@@ -2545,6 +2596,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     petHooks?.onForgetInTx?.(holderId);
     try { errandHooks?.onForgetInTx?.(holderId); } catch {}
     if (quadfunHooks?.onForgetInTx) quadfunHook(() => quadfunHooks.onForgetInTx(holderId)); // QUAD_FUN
+    try { golemHooks?.onForgetInTx?.(holderId); } catch { /* the golem hook keeps its own savepoint */ }
     q.metaSet.run('forget_open', '0');
     return { ok: true, listingsRemoved: listings.length, ledgerRows };
   }
@@ -3286,6 +3338,24 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
         problems.push({ type: 'quadfun_row', ledgerId: Number(r.id), holder: Number(r.holder), kind: r.kind });
       }
     }
+    // SNOW GOLEM: a golem_reward row names one defeat ('<dayKey>#<eventId>'), adds (never takes) Wolf Bucks or one
+    // Golem item, and is written once per holder, defeat and item kind.
+    const golemKinds = GOLEM_REWARD_ITEM_KINDS.map((k) => `'${k}'`).join(', ');
+    for (const r of db.prepare(`
+      SELECT id, holder, note FROM econ_ledger WHERE kind = 'golem_reward'
+        AND (note IS NULL OR silver_delta < 0 OR qty_delta < 0 OR pass_delta != 0 OR dept_id IS NOT NULL
+          OR (item_kind IS NOT NULL AND item_kind NOT IN (${golemKinds}))
+          OR (item_kind IS NULL AND qty_delta != 0) OR (item_kind IS NOT NULL AND qty_delta != 1))`).all()) {
+      problems.push({ type: 'golem_reward_row', ledgerId: Number(r.id), holder: Number(r.holder) });
+    }
+    for (const r of db.prepare("SELECT id, holder, note FROM econ_ledger WHERE kind = 'golem_reward' AND note IS NOT NULL").all()) {
+      if (!parseGolemRewardNote(r.note)) problems.push({ type: 'golem_reward_note', ledgerId: Number(r.id), holder: Number(r.holder) });
+    }
+    for (const r of db.prepare(`
+      SELECT holder, note, item_kind, COUNT(*) AS c FROM econ_ledger WHERE kind = 'golem_reward'
+      GROUP BY holder, note, item_kind HAVING c > 1`).all()) {
+      problems.push({ type: 'golem_reward_twice', holder: Number(r.holder), note: r.note, itemKind: r.item_kind, rows: Number(r.c) });
+    }
     problems.push(...tradeProblems()); // market: Silver conservation per listing
     return problems;
   }
@@ -3427,6 +3497,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   const petBuyInTx = inTx('petBuyInTx', petBuyBody); // PETS
   const bindItemInTx = inTx('bindItemInTx', bindItemBody); // PETS
   const petAdminGrantInTx = inTx('petAdminGrantInTx', petAdminGrantBody); // PETS
+  const golemRewardInTx = inTx('golemRewardInTx', golemRewardBody); // SNOW GOLEM
   const pageBuyInTx = inTx('pageBuyInTx', pageBuyBody);
   const spendInTx = inTx('spendInTx', spendBody);
   const quadfunSpendInTx = inTx('quadfunSpendInTx', quadfunSpendBody); // QUAD_FUN
@@ -3653,6 +3724,12 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     quadfunSpendInTx,
     quadfunHookInTx: (fn, fallback = null) => (typeof fn === 'function' ? quadfunHook(fn, fallback) : fallback),
     quadfunXpDeedInTx: (holderId, key, xp, baseXp, at) => (isPosInt(holderId) && isStr(key) && isTime(at) ? quadfunXpDeed(holderId, key, xp, baseXp, at) : 0),
+    golemRewardInTx, golemReward: outer(golemRewardInTx), // SNOW GOLEM
+    /** SNOW GOLEM: its merge / forget hooks, a slot of their own (the pets' hooks are never touched). -> undo */
+    setGolemHooks(hooks) {
+      golemHooks = hooks && typeof hooks === 'object' ? hooks : null;
+      return () => { if (golemHooks === hooks) golemHooks = null; };
+    },
     sessionsOfCourse: (holderId, courseId) => (isPosInt(holderId) && isStr(courseId) ? Number(q.sessionsOfCourse.get(holderId, courseId)?.n || 0) : 0),
     pageBuyInTx, pageBuy: outer(pageBuyInTx),
     spendInTx,

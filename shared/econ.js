@@ -7,6 +7,7 @@ import { UNR_CHEST, UNR_CHEST_ID, UNR_WEAR, rollUnrChest } from './econ-unr.js';
 import { PET_ITEMS } from './pets.js'; // PETS: companion pet seals (docs/designs/pets.md)
 import { ERRAND_ITEMS } from './econ-errands.js'; // PROF_ERRANDS: bound quest parcels carried in the Bag
 import { CLAW_ITEMS } from './quadfun.js'; // QUAD_FUN: bound claw keepsakes (docs/designs/quad-attractions.md)
+import { GOLEM_WEAR } from './golem.js'; // SNOW GOLEM: the two event-only wear drops (docs/designs/snow-golem.md)
 
 export { UNR_CHEST, UNR_CHEST_ID, UNR_WEAR, rollUnrChest };
 
@@ -190,14 +191,17 @@ export const ITEMS = Object.freeze([
   ...PET_ITEMS,   // PETS: companion pet seals (category 'pet', stack 1)
   ...ERRAND_ITEMS, // PROF_ERRANDS: category 'quest', bound, stack 1, in no chest/box/rack/market pool
   ...CLAW_ITEMS,  // QUAD_FUN: rarity 'keepsake', bound, untradeable, in no box, chest, rack or market pool
+  ...GOLEM_WEAR,  // SNOW GOLEM: rarity 'rare' but eventOnly, so in no box, chest, rack or stall pool
 ]);
 
 const ITEM_MAP = new Map(ITEMS.map((item) => [item.id, item]));
 const WEAR_ITEMS = Object.freeze(ITEMS.filter((item) => item.category === 'wear'));
+// The draw pools of boxes, chests and the rack: never an event-only piece (the Golem's drops keep their rarity and band).
+const POOL_WEAR = WEAR_ITEMS.filter((item) => !item.eventOnly);
 const WEAR_BY_RARITY = Object.freeze({
-  common: Object.freeze(WEAR_ITEMS.filter((item) => item.rarity === 'common')),
-  uncommon: Object.freeze(WEAR_ITEMS.filter((item) => item.rarity === 'uncommon')),
-  rare: Object.freeze(WEAR_ITEMS.filter((item) => item.rarity === 'rare')),
+  common: Object.freeze(POOL_WEAR.filter((item) => item.rarity === 'common')),
+  uncommon: Object.freeze(POOL_WEAR.filter((item) => item.rarity === 'uncommon')),
+  rare: Object.freeze(POOL_WEAR.filter((item) => item.rarity === 'rare')),
 });
 
 export function itemById(id) {

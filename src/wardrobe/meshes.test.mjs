@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { SEASON_WEAR, ACC_IDS } from '../../shared/econ-season.js';
 import { UNR_WEAR } from '../../shared/econ-unr.js';
 import { CLAW_WEAR } from '../../shared/quadfun.js';
+import { GOLEM_WEAR } from '../../shared/golem.js';
 import { createPersonMaterial, applyLook } from '../real/people/material.js';
 import { loadAsset, makePerson } from '../real/people/tools/node-rig.mjs';
 import {
@@ -23,7 +24,8 @@ import {
   setAccessoryLod,
 } from './mount.js';
 
-const HAT_IDS = ['santa-hat', 'snow-beanie', 'antlers', 'unr-cap', 'claw-crown', 'claw-propeller', 'claw-beret'];
+const HAT_IDS = ['santa-hat', 'snow-beanie', 'antlers', 'unr-cap', 'claw-crown', 'claw-propeller', 'claw-beret', 'frost-crown'];
+const SCARF_IDS = ['golem-scarf'];
 const SHADER_ONLY_IDS = ['gloves-red', 'sweater-nordic', 'sweater-ugly', 'unr-top', 'unr-bottom', 'unr-shoes'];
 
 function makeFakeMaterial() {
@@ -49,13 +51,14 @@ function makeFakeMaterial() {
 function makeFakePerson(opts = {}) {
   const root = new THREE.Group();
   const head = new THREE.Bone();
+  const spine2 = new THREE.Bone();
   const lFoot = new THREE.Bone();
   const rFoot = new THREE.Bone();
-  root.add(head, lFoot, rFoot);
+  root.add(head, spine2, lFoot, rFoot);
   const material = makeFakeMaterial();
   return {
     object: root,
-    bones: { head, lFoot, rFoot },
+    bones: { head, spine2, lFoot, rFoot },
     material,
     lod: opts.lod ?? 0,
     fade: opts.fade ?? null,
@@ -87,15 +90,15 @@ function signedVolume(geo) {
 
 test('KNOWN_ACC matches shared/econ-season.js and main colours come from the catalogue', () => {
   assert.deepEqual([...KNOWN_ACC], [...ACC_IDS]);
-  assert.equal(KNOWN_ACC.length, SEASON_WEAR.length + UNR_WEAR.length + CLAW_WEAR.length);
-  for (const item of [...SEASON_WEAR, ...UNR_WEAR, ...CLAW_WEAR]) {
+  assert.equal(KNOWN_ACC.length, SEASON_WEAR.length + UNR_WEAR.length + CLAW_WEAR.length + GOLEM_WEAR.length);
+  for (const item of [...SEASON_WEAR, ...UNR_WEAR, ...CLAW_WEAR, ...GOLEM_WEAR]) {
     assert.ok(KNOWN_ACC.includes(item.acc), `${item.acc} in KNOWN_ACC`);
     assert.equal(accessoryColor(item.acc), item.color, `${item.acc} colour matches catalogue`);
   }
 });
 
 test('triangle and draw-group budgets stay within hard limits and ACCESSORY_BUDGET matches measured geometries', () => {
-  for (const id of HAT_IDS) {
+  for (const id of [...HAT_IDS, ...SCARF_IDS]) {
     const geo = getAccessoryGeometry(id);
     assert.ok(geo, `geometry exists for ${id}`);
     const tris = geometryTriangles(geo);
@@ -138,7 +141,7 @@ test('geometries are valid, outward-wound, vertex-coloured, cached, and share on
   assert.equal(mat1.map, null, 'shared material uses no diffuse texture');
   assert.equal(mat1.normalMap, null, 'shared material uses no normal texture');
 
-  for (const id of [...HAT_IDS, 'elf-shoes']) {
+  for (const id of [...HAT_IDS, ...SCARF_IDS, 'elf-shoes']) {
     const g1 = getAccessoryGeometry(id);
     const g2 = getAccessoryGeometry(id);
     assert.equal(g1, g2, `${id}: cached geometry returns same object twice`);
@@ -347,11 +350,18 @@ test('real Rocketbox bodies: Santa hat and Snowflake beanie press hair, Antlers 
   assert.equal(p.lod1.geometry, plain1, 'antlers press no hair on LOD1');
   assert.ok(p.bones.head.children.some((c) => c.name === 'wd-antlers'));
 
+  // Frost Crown presses NO hair and Golem Scarf mounts cleanly on spine2.
+  mountAccessories(p, ['frost-crown', 'golem-scarf']);
+  assert.equal(p.lod0.geometry, plain0, 'frost-crown presses no hair on LOD0');
+  assert.ok(p.bones.head.children.some((c) => c.name === 'wd-frost-crown'));
+  assert.ok(p.bones.spine2.children.some((c) => c.name === 'wd-golem-scarf'));
+
   // Removing all restores everything cleanly.
   mountAccessories(p, []);
   assert.equal(p.lod0.geometry, plain0);
   assert.equal(p.lod1.geometry, plain1);
   assert.equal(p.bones.head.children.filter((c) => c.name.startsWith('wd-')).length, 0);
+  assert.equal(p.bones.spine2.children.filter((c) => c.name.startsWith('wd-')).length, 0);
 
   // Safe after dispose().
   p.dispose();

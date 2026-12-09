@@ -59,6 +59,14 @@ if (/^(1|true|yes|on)$/i.test(String(process.env.QUAD_FUN || '').trim())) {
   try { quadfun = (await import('./quadfun/index.js')).attachQuadFun(srv.hub, cfg.env); } catch (e) { console.error(`quadfun: ${e.message}`); }
 }
 
+// server/golem: the Giant Snow Golem world event, off unless SNOW_GOLEM=1 (needs SNOW_ENABLED=1 and YEAR_ENABLED=1; rewards
+// use ECON_ENABLED=1; client: VITE_SNOW_GOLEM=1). Attached after snow, YEAR, the economy, pets, errands and quadfun.
+let golem = null;
+if (/^(1|true|yes|on)$/i.test(String(process.env.SNOW_GOLEM || '').trim())) {
+  if (!snow) console.error('golem: SNOW_GOLEM=1 needs SNOW_ENABLED=1; the Golem stays closed');
+  try { golem = (await import('./golem/index.js')).attachGolem(srv.hub, cfg.env); } catch (e) { console.error(`golem: ${e.message}`); }
+}
+
 let ownerStats = null; // server/stats: owner-only daily aggregate counts (DATA_DIR/stats.sqlite + stats/latest.json), off unless STATS_ENABLED=1
 if (cfg.statsEnabled) {
   try { ownerStats = (await import('./stats/index.js')).attachStats(srv.hub, cfg.env); } catch (e) { console.error(`stats: ${e.message}`); }
@@ -79,6 +87,7 @@ async function shutdown(sig) {
   console.log(`${sig}: closing connections`);
   const force = setTimeout(() => process.exit(0), 4000);
   force.unref();
+  try { golem?.close?.(); } catch { /* ignore */ }
   try { snow?.close?.(); } catch { /* ignore */ }
   try { broom?.close?.(); } catch { /* ignore */ }
   try { pets?.close?.(); } catch { /* ignore */ }

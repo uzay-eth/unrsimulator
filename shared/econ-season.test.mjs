@@ -9,6 +9,7 @@ import {
 } from './econ-season.js';
 import { UNR_ACC_IDS, UNR_WEAR } from './econ-unr.js';
 import { CLAW_ACC_IDS, CLAW_WEAR } from './quadfun.js';
+import { GOLEM_ACC_IDS, GOLEM_WEAR } from './golem.js';
 import {
   BOX_RARITY_WEIGHTS, ITEMS, bandFor, isTradeable, itemById, rollBookChest, rollClothingBox, storeRack, validPrice, wearItems,
 } from './econ.js';
@@ -45,7 +46,7 @@ test('the Christmas set: seven pieces with the stated ids, slots, prices and acc
   ]);
   assert.equal(SEASON_WEAR.reduce((n, it) => n + it.seasonPrice, 0), 3480);
   assert.deepEqual(seasonRack(), [...SEASON_WEAR]);
-  assert.deepEqual([...ACC_IDS], [...SEASON_WEAR.map((it) => it.acc), ...UNR_ACC_IDS, ...CLAW_ACC_IDS]);
+  assert.deepEqual([...ACC_IDS], [...SEASON_WEAR.map((it) => it.acc), ...UNR_ACC_IDS, ...CLAW_ACC_IDS, ...GOLEM_ACC_IDS]);
   for (const it of SEASON_WEAR) {
     assert.equal(Object.isFrozen(it), true);
     assert.equal(it.category, 'wear');
@@ -71,7 +72,7 @@ test('the Christmas set: seven pieces with the stated ids, slots, prices and acc
 test('the pieces are in the item catalogue once, tradeable inside their band, with ids, colours and accessory ids of their own', () => {
   const ids = new Set(), colors = new Set(), accs = new Set();
   const creator = creatorWearColors();
-  const base = ITEMS.filter((it) => it.category === 'wear' && !it.season && it.rarity !== 'exclusive' && it.rarity !== 'keepsake');
+  const base = ITEMS.filter((it) => it.category === 'wear' && !it.season && it.rarity !== 'exclusive' && it.rarity !== 'keepsake' && !it.eventOnly);
   for (const it of base) colors.add(it.color);
   for (const it of SEASON_WEAR) {
     assert.equal(itemById(it.id), it, 'the catalogue holds the same record');
@@ -89,7 +90,7 @@ test('the pieces are in the item catalogue once, tradeable inside their band, wi
     assert.equal(validPrice(it.id, 99), false);
     assert.equal(validPrice(it.id, 20001), false);
   }
-  assert.equal(ITEMS.filter((it) => it.category === 'wear').length, base.length + SEASON_WEAR.length + UNR_WEAR.length + CLAW_WEAR.length);
+  assert.equal(ITEMS.filter((it) => it.category === 'wear').length, base.length + SEASON_WEAR.length + UNR_WEAR.length + CLAW_WEAR.length + GOLEM_WEAR.length);
 });
 
 test('a seasonal piece never comes out of a Clothing Box, a Book Chest or the weekly rack', () => {

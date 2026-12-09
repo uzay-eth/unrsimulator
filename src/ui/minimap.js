@@ -1,7 +1,7 @@
 // Round minimap: the world is drawn once into an offscreen canvas, then translated/rotated around the player each frame.
 import { h, storageGet, storageSet } from './util.js';
 import { ICONS } from './icons.js';
-import { drawMap, drawMinimapQuest, LAND, OUTSIDE } from './mapdraw.js';
+import { drawMap, drawMinimapQuest, drawMinimapGolem, LAND, OUTSIDE } from './mapdraw.js';
 import { remotePlayers, playersSig } from './netutil.js';
 
 const KEY = 'unr-sim-minimap-v1';
@@ -16,11 +16,13 @@ export function createMinimap(api, model, { onOpen }) {
   // when something moved (it is placed where drawMinimapQuest drew the star or the edge arrow)
   const pulse = h('i', 'minimap-pulse'); pulse.hidden = true; pulse.setAttribute('aria-hidden', 'true');
   pulse.append(h('i', 'minimap-pulse-ring'));
-  wrap.append(canvas, pulse, north, rot);
+  const golemPulse = h('i', 'minimap-pulse minimap-golem-pulse'); golemPulse.hidden = true; golemPulse.setAttribute('aria-hidden', 'true');
+  golemPulse.append(h('i', 'minimap-pulse-ring'));
+  wrap.append(canvas, pulse, golemPulse, north, rot);
   const g = canvas.getContext('2d');
 
   let headingUp = storageGet(KEY) !== 'north';
-  let base = null, mpp = 1, S = 0, dpr = 1, radius = 220, lastX = NaN, lastZ = NaN, lastH = NaN, lastR = NaN, lastS = 0, lastSig = 0, lastOthers = 0, lastGuide = '', lastMm = '', lastDraw = -1e9;
+  let base = null, mpp = 1, S = 0, dpr = 1, radius = 220, lastX = NaN, lastZ = NaN, lastH = NaN, lastR = NaN, lastS = 0, lastSig = 0, lastOthers = 0, lastGuide = '', lastMm = '', lastGolem = '', lastDraw = -1e9;
   let coneGrad = null, coneS = 0;
   const minDrawInterval = api.isMobile ? 50 : 33;
   const b = model.bounds;
@@ -77,12 +79,13 @@ export function createMinimap(api, model, { onOpen }) {
     // nothing moved, or within throttle window for smooth steady walking: keep the last frame
     const guideSig = api.questGuide?.sig?.() || '';
     const mmSig = api.minimapMarkers?.sig?.() || ''; // professor errand markers (absent = no-op)
-    const forced = Number.isNaN(lastX) || S !== lastS || guideSig !== lastGuide || mmSig !== lastMm;
+    const golemSig = api.golemMarker?.sig?.() || '';
+    const forced = Number.isNaN(lastX) || S !== lastS || guideSig !== lastGuide || mmSig !== lastMm || golemSig !== lastGolem;
     if (!forced && !othersChanged && p.x === lastX && p.z === lastZ && p.heading === lastH && Math.abs(radius - lastR) < 0.01) return;
     if (!forced && now - lastDraw < minDrawInterval) return;
     lastDraw = now;
     lastX = p.x; lastZ = p.z; lastH = p.heading; lastR = radius; lastS = S;
-    lastSig = sig; lastGuide = guideSig; lastMm = mmSig; if (othersChanged) lastOthers = now;
+    lastSig = sig; lastGuide = guideSig; lastMm = mmSig; lastGolem = golemSig; if (othersChanged) lastOthers = now;
     const theta = headingUp ? -Math.PI / 2 + p.heading : 0;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = OUTSIDE; g.fillRect(0, 0, S, S);
@@ -181,6 +184,15 @@ export function createMinimap(api, model, { onOpen }) {
     // a smaller ring around an arrow on the rim, so it does not run into the N chip or the compass button next to it
     const edge = pulseOn && !!at.edge;
     if (pulse.classList.contains('is-edge') !== edge) pulse.classList.toggle('is-edge', edge);
+
+    // world-event Snow Golem marker (independent of quest guide)
+    const gMark = api.golemMarker?.get?.() || null;
+    const gAt = gMark ? drawMinimapGolem(g, gMark, { S, p, radius, theta }) : null;
+    const gPulseOn = !!gAt;
+    if (gPulseOn) golemPulse.style.transform = `translate(${gAt.x.toFixed(1)}px, ${gAt.y.toFixed(1)}px)`;
+    if (golemPulse.hidden === gPulseOn) golemPulse.hidden = !gPulseOn;
+    const gEdge = gPulseOn && !!gAt.edge;
+    if (golemPulse.classList.contains('is-edge') !== gEdge) golemPulse.classList.toggle('is-edge', gEdge);
 
     // N marker on the rim
     const ang = -Math.PI / 2 + theta, r = S / 2 - 12;

@@ -14,15 +14,16 @@ import {
 /** Every accessory id this module knows how to draw (imported from shared/econ-season.js). */
 export const KNOWN_ACC = ACC_IDS;
 
-const HAT_IDS = new Set(['santa-hat', 'snow-beanie', 'antlers', 'unr-cap', 'claw-crown', 'claw-propeller', 'claw-beret']);
+const HAT_IDS = new Set(['santa-hat', 'snow-beanie', 'antlers', 'unr-cap', 'claw-crown', 'claw-propeller', 'claw-beret', 'frost-crown']);
 const PRESS_HAIR_HATS = new Set(['santa-hat', 'snow-beanie', 'unr-cap', 'claw-propeller', 'claw-beret']);
+const SCARF_IDS = new Set(['golem-scarf']);
 const SWEATER_CODE = { 'sweater-nordic': 1, 'sweater-ugly': 2 };
 
 // Measure real triangle and draw-call counts directly from the built geometries.
 function buildBudget() {
   const out = {};
   for (const id of KNOWN_ACC) {
-    if (HAT_IDS.has(id)) {
+    if (HAT_IDS.has(id) || SCARF_IDS.has(id)) {
       const g = getAccessoryGeometry(id);
       out[id] = Object.freeze({ draws: geometryDrawGroups(g), triangles: geometryTriangles(g) });
     } else if (id === 'elf-shoes') {
@@ -56,7 +57,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 function getState(person) {
   let st = stateByPerson.get(person);
   if (!st) {
-    st = { hatId: null, hatMesh: null, elfShoes: false, toeMeshes: [], lod: null };
+    st = { hatId: null, hatMesh: null, scarfId: null, scarfMesh: null, elfShoes: false, toeMeshes: [], lod: null };
     stateByPerson.set(person, st);
   }
   return st;
@@ -296,10 +297,12 @@ export function mountAccessories(person, accIds) {
 
   const st = getState(person);
   let wantHat = null;
+  let wantScarf = null;
   let wantElfShoes = false;
   for (const id of ids) {
     if (typeof id !== 'string') continue;
     if (!wantHat && HAT_IDS.has(id)) wantHat = id;
+    else if (!wantScarf && SCARF_IDS.has(id)) wantScarf = id;
     else if (id === 'elf-shoes') wantElfShoes = true;
   }
 
@@ -399,7 +402,57 @@ export function mountAccessories(person, accIds) {
     }
   }
 
-  person.wardrobeMeshes = st.hatMesh ? [st.hatMesh, ...st.toeMeshes] : [...st.toeMeshes];
+  // --- Scarf (at most one, mounted on spine2 clearing backpack) ---
+  const spine2 = person.bones?.spine2 || person.bones?.neck || null;
+  const scarfStillMounted = Boolean(wantScarf && st.scarfId === wantScarf && st.scarfMesh && st.scarfMesh.parent === spine2);
+  if (st.scarfId !== wantScarf || (wantScarf && !scarfStillMounted)) {
+    if (st.scarfMesh) {
+      unholdFromFade(person, st.scarfMesh);
+      st.scarfMesh.removeFromParent();
+      st.scarfMesh = null;
+      st.scarfId = null;
+    }
+    if (wantScarf && spine2) {
+      const mesh = new THREE.Mesh(getAccessoryGeometry(wantScarf), getAccessoryMaterial());
+      mesh.name = 'wd-' + wantScarf;
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      mesh.userData.wdAcc = wantScarf;
+      const bodyMesh = person?.lod0 || person?.meshes?.[0];
+      const j2s = bodyMesh?.skeleton ? boneToStanding(person, spine2, bodyMesh, _mA) : null;
+      if (j2s) {
+        let dx = 0, dy = 0.165, dz = 0;
+        const neck = person.bones?.neck;
+        if (neck && neck !== spine2) {
+          const si = bodyMesh.skeleton.bones.indexOf(spine2);
+          const ni = bodyMesh.skeleton.bones.indexOf(neck);
+          if (si >= 0 && ni >= 0 && bodyMesh.skeleton.boneInverses[si] && bodyMesh.skeleton.boneInverses[ni]) {
+            if (person.rig?.updateMatrix) person.rig.updateMatrix();
+            const rigMat = person.rig?.matrix || _mC.identity();
+            const spP = _mB.copy(bodyMesh.skeleton.boneInverses[si]).invert().premultiply(rigMat);
+            const sx = spP.elements[12], sy = spP.elements[13], sz = spP.elements[14];
+            const nkP = _mB.copy(bodyMesh.skeleton.boneInverses[ni]).invert().premultiply(rigMat);
+            dx = nkP.elements[12] - sx;
+            dy = nkP.elements[13] - sy - 0.020;
+            dz = nkP.elements[14] - sz;
+          }
+        }
+        _mB.makeTranslation(dx, dy, dz).premultiply(_mC.copy(j2s).invert());
+        _mB.decompose(mesh.position, mesh.quaternion, mesh.scale);
+      } else {
+        mesh.position.set(0, 0.165, 0);
+        mesh.quaternion.identity();
+        mesh.scale.set(1, 1, 1);
+      }
+      spine2.add(mesh);
+      holdOrShow(person, mesh);
+      st.scarfId = wantScarf;
+      st.scarfMesh = mesh;
+    }
+  }
+
+  person.wardrobeMeshes = [st.hatMesh, st.scarfMesh, ...st.toeMeshes].filter(Boolean);
 }
 
 /**
