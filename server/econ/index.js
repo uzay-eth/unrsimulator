@@ -11,7 +11,7 @@
 import { MAX_FRAME_BYTES } from '../../shared/protocol.js';
 import { courseById, renoDayKey } from '../../shared/academics.js';
 import {
-  BOOKS_PER_COURSE, COUNTER, OWNER_ANSWERS, TASK_REWARD, atMarketPlace, computeNeed, itemById, renoWeekKey, storeRack,
+  BOOKS_PER_COURSE, COUNTER, NEVADAFIT_QUEST_ID, OWNER_ANSWERS, TASK_REWARD, atMarketPlace, computeNeed, itemById, renoWeekKey, storeRack,
   taskById, validReq, wearItems,
 } from '../../shared/econ.js';
 import { bool } from '../core/config.js';
@@ -744,6 +744,27 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
     const t = Number.isFinite(at) ? at : undefined;
     if (!store.inYearMerge(holderId)) settleHookInTx(holderId, 'course');
     mustInTx('course_reward', holderId, () => store.courseRewardInTx(holderId, course.id, t));
+  }
+
+  // First-10-min starter (item #10): YEAR's grantDeed newly wrote 'q:<NEVADAFIT_QUEST_ID>' in its transaction. The
+  // holder is settled first (as for a course reward), then NEVADAFIT_STARTER_WB is paid once per player. A refusal (ECON
+  // not launched, a retired holder) pays nothing and keeps the quest; a throw rolls the deed back, so the quest is
+  // claimed again. The holder is marked dirty: econ_state goes out right after YEAR's commit. -> { silver }
+  function onQuestDeedInTx(holderId, deedKey, at) {
+    if (deedKey !== `q:${NEVADAFIT_QUEST_ID}`) return { silver: 0 };
+    const t = Number.isFinite(at) ? at : undefined;
+    settleHookInTx(holderId, 'quest');
+    let r;
+    try {
+      r = store.questRewardInTx(holderId, NEVADAFIT_QUEST_ID, t);
+    } catch (err) {
+      stats.hookErrors++;
+      log('econ_hook_err', { where: 'quest_reward', holder: holderId, failed: 'action', err: String(err?.message || err) });
+      throw err;
+    }
+    if (r?.ok !== true || r.granted !== true) return { silver: 0 };
+    markDirty(holderId);
+    return { silver: Math.max(0, Number(r.silver) || 0) };
   }
 
   // The starter commits with the declaration ECON sees (spec 2, D7; One of only two starter sources, with the
@@ -2090,7 +2111,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
     // Books read decide course completion. The dormant book gate (ECON_BOOK_GATE, never set by a release)
     // keeps its own class-pass rules whole, YEAR's session-and-quest completion included, so it registers no book rule.
     store: {
-      useInTx, onCourseCompletedInTx, onDeclaredInTx, mergeInTx, forgetInTx, enrolledCourseForDept,
+      useInTx, onCourseCompletedInTx, onDeclaredInTx, onQuestDeedInTx, mergeInTx, forgetInTx, enrolledCourseForDept,
       ...(bookGate ? {} : { booksReadInTx }),
     },
   });

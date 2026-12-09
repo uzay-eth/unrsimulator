@@ -5,6 +5,42 @@
 import { h, noStickyFocus } from '../ui/util.js';
 import { createTutorialMachine } from './tutorial.js';
 import { funnelMark } from '../funnel/index.js';
+import { buildingAt, waterAt } from '../year/chapter/geometry.js';
+import { QUAD_SPAWN_FALLBACK } from '../engine/spawn.js';
+
+const r2 = (v) => Math.round(v * 100) / 100;
+
+/**
+ * Nearest clear walkable ground to (x, z): outside every building footprint, out of the water, off solid
+ * colliders, and not on a raised surface (collider top more than 1.5 m above the terrain). A point that is
+ * already clear stays put; otherwise rings spiral out to 60 m; the last resort is a clear Quad lawn point.
+ * Pure (world.json + collision/heightAt callbacks), so Node tests run it directly on public/data/world.json.
+ * -> { x, z }
+ */
+export function findSafeLandingGround(world, x, z, collision, heightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : () => 0;
+  const solidAt = (px, pz) => !!(collision && typeof collision.solidAt === 'function' && collision.solidAt(px, hAt(px, pz) + 1.0, pz));
+  const topUnder = (px, pz) => (collision && typeof collision.topUnder === 'function') ? collision.topUnder(px, pz, hAt(px, pz) + 80) : -Infinity;
+  const clear = (px, pz) => {
+    if (!Number.isFinite(px) || !Number.isFinite(pz)) return false;
+    if (world && (buildingAt(world, px, pz) || waterAt(world, px, pz))) return false;
+    if (solidAt(px, pz)) return false;
+    if (topUnder(px, pz) > hAt(px, pz) + 1.5) return false;
+    return true;
+  };
+  if (clear(x, z)) return { x: r2(x), z: r2(z) };
+  for (let r = 1.5; r <= 60; r += 1.5) {
+    const n = Math.max(8, Math.round(r * 4));
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      if (clear(px, pz)) return { x: r2(px), z: r2(pz) };
+    }
+  }
+  const qx = QUAD_SPAWN_FALLBACK.x, qz = QUAD_SPAWN_FALLBACK.z;
+  if (clear(qx, qz)) return { x: qx, z: qz };
+  return { x: r2(x), z: r2(z) };
+}
 
 export function mountTutorial({ engine, api, ui, uiRoot, onFinish }) {
   const isMobile = !!api.isMobile;
@@ -134,13 +170,48 @@ export function mountTutorial({ engine, api, ui, uiRoot, onFinish }) {
     if (mounted || !machine.active) return;
     mounted = true;
     uiRoot.classList.add('onb-tut-active');
+    const staleToast = uiRoot.querySelector?.('.toast');
+    if (staleToast && staleToast.dataset?.onboarding !== '1') { staleToast.hidden = true; staleToast.classList?.remove('show'); }
     const hudEl = uiRoot.querySelector('.ui-hud') || uiRoot;
     hudEl.append(wrap);
     render(machine.view());
   }
 
+  // broom-land rooftop guard: armed during the broom-land step and kept active for ~5 s after dismounting (even
+  // after tutorial cleanup unmounts the card) so a player who dismounts over a building or tall walled rooftop
+  // is placed onto the nearest clear walkable ground instead of being stranded. Never runs while mounted on broom.
+  let landGuardT = 0;
+  function rooftopGuard(p) {
+    if (!p || p.mode === 'broom' || p.mode === 'horse' || p.mode === 'bike') return false;
+    const world = engine.world || engine.ctx?.world;
+    const heightAt = engine.ctx?.heightAt;
+    if (!world || typeof heightAt !== 'function') return false;
+    const gy = heightAt(p.x, p.z);
+    if (!Number.isFinite(gy)) return false;
+    const col = engine.collision || engine.ctx?.collision;
+    const maxRoofY = Math.max((Number.isFinite(p.y) ? p.y : gy) + 1, gy + 80);
+    const top = col && typeof col.topUnder === 'function' ? col.topUnder(p.x, p.z, maxRoofY) : -Infinity;
+    const overBuilding = !!buildingAt(world, p.x, p.z);
+    const overRoof = top > gy + 1.5;
+    const groundedHigh = !!p.grounded && p.y > gy + 1.6;
+    if (!overBuilding && !overRoof && !groundedHigh) {
+      if (p.grounded) landGuardT = 0; // safely landed on clear terrain
+      return false;
+    }
+    const spot = findSafeLandingGround(world, p.x, p.z, col, heightAt);
+    p.x = spot.x; p.z = spot.z;
+    const ny = heightAt(spot.x, spot.z);
+    const groundTop = col && typeof col.topUnder === 'function' ? col.topUnder(spot.x, spot.z, ny + 0.6) : -Infinity;
+    p.y = Math.max(ny, groundTop <= ny + 1.5 ? groundTop : -Infinity);
+    p.vx = 0; p.vz = 0; p.vy = 0; p.grounded = true;
+    landGuardT = 0;
+    return true;
+  }
+
   function update(dt) {
-    if (!mounted || !machine.active || !engine.playing) return;
+    if (!engine.playing) return;
+    const active = mounted && machine.active;
+    if (!active && landGuardT <= 0) return;
     const p = engine.player;
     if (!p) return;
     const flyState = api.fly?.getState?.() || null;
@@ -153,23 +224,30 @@ export function mountTutorial({ engine, api, ui, uiRoot, onFinish }) {
     }
     // Re-attach touch button pulse if fly touch buttons mounted lazily after HUD show
     const cur = machine.view();
-    if (isMobile && cur.step?.mobileTarget && !cur.celebrating && (!pulsedEl || !pulsedEl.isConnected)) {
+    if (active && cur.step?.id === 'broom-land') landGuardT = 5;
+    if (active && isMobile && cur.step?.mobileTarget && !cur.celebrating && (!pulsedEl || !pulsedEl.isConnected)) {
       applyTouchPulse(cur.step.mobileTarget);
     }
-    machine.step(dt, {
-      x: p.x,
-      y: p.y,
-      z: p.z,
-      speed: p.speed,
-      running: !!p.running,
-      grounded: !!p.grounded,
-      mode: p.mode,
-      yaw: engine.follow?.yaw ?? 0,
-      pitch: engine.follow?.pitch ?? 0,
-      agl,
-      lastLookTime: engine.input?.lastLookTime ?? -1e9,
-      camTurn: engine.input?.camTurn?.() ?? 0,
-    });
+    if (active) {
+      machine.step(dt, {
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        speed: p.speed,
+        running: !!p.running,
+        grounded: !!p.grounded,
+        mode: p.mode,
+        yaw: engine.follow?.yaw ?? 0,
+        pitch: engine.follow?.pitch ?? 0,
+        agl,
+        lastLookTime: engine.input?.lastLookTime ?? -1e9,
+        camTurn: engine.input?.camTurn?.() ?? 0,
+      });
+    }
+    const after = machine.view();
+    if (after.active && after.step?.id === 'broom-land') landGuardT = 5;
+    else if (landGuardT > 0 && p.mode !== 'broom') landGuardT = Math.max(0, landGuardT - Math.max(0, Number(dt) || 0));
+    if (landGuardT > 0 && p.mode !== 'broom') rooftopGuard(p);
   }
 
   return {

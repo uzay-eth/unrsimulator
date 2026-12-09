@@ -271,6 +271,38 @@
 }
 .compact .mmo-on .mmo-land-key { display: none; }
 
+/* On-foot proximity guidance under 25 m outside the arrival ring ("Almost there, step into the ring") */
+.mmo-on .mmo-near-ring {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--sab, 0px) + 96px);
+  transform: translateX(-50%);
+  z-index: 27;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1.5px solid #f0258c;
+  background: rgba(34, 8, 22, .9);
+  color: #ffeef6;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .42);
+  pointer-events: none;
+  font: 600 14px/1.25 system-ui, sans-serif;
+  white-space: nowrap;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mmo-on .mmo-near-ring[hidden] { display: none; }
+.compact .mmo-on .mmo-near-ring {
+  bottom: calc(var(--sab, 0px) + 168px);
+  font-size: 13px;
+}
+.mmo-on.has-modal .mmo-near-ring,
+.mmo-on.mmo-has-win .mmo-near-ring,
+.mmo-on.calm-menu-open .mmo-near-ring,
+.mmo-on.yr-has-modal .mmo-near-ring {
+  display: none !important;
+}
+
 /* Never stack XP pops, Level Up splashes, old toasts, the Read tracker button, or department proximity banners over the Quest Complete card */
 .mmo-on.mmo-guide-v3:has(.mmo-qdone:not([hidden])) .xp-pop,
 .mmo-on.mmo-guide-v3:has(.mmo-qdone:not([hidden])) .lvlup,

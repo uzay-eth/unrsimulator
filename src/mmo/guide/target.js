@@ -1,6 +1,7 @@
 // Pure quest target resolver (no DOM, no CSS, no Three.js): maps a quest to a point or area guide target.
 import { GUIDE } from './switch.js';
 import { actionForQuest, shortPlaceName } from './nevadafit.js';
+import { arrivalRadiusForTarget, questArrivalRadius } from './land.js';
 import { groundSpot } from '../../year/chapter/geometry.js';
 
 export function resolvePlaceTarget(q, api, world) {
@@ -33,6 +34,7 @@ export function resolvePlaceTarget(q, api, world) {
       x: q.target.x,
       z: q.target.z,
       top: Number.isFinite(q.target.top) ? q.target.top : null,
+      arrivalRadius: arrivalRadiusForTarget(q.target),
       fromYear: true,
       unifiedMarker: q.chapterId === 'august' && q.started !== false,
     };
@@ -44,6 +46,10 @@ export function resolvePlaceTarget(q, api, world) {
   if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return null;
   // Door on walkable ground. A place that is not a building (a lake, a statue) stays where it is.
   const spot = groundSpot(world, p.name) || groundSpot(world, q.place) || { x: p.x, z: p.z, top: null };
+  const building = p.ref && Array.isArray(world?.buildings)
+    ? world.buildings.find((b) => b.id === p.ref) || null
+    : null;
+  const arrivalRadius = questArrivalRadius(q, { building, spot, place: p });
   return {
     kind: 'point',
     id: q.id,
@@ -53,6 +59,7 @@ export function resolvePlaceTarget(q, api, world) {
     x: spot.x,
     z: spot.z,
     top: null,
+    arrivalRadius,
     fromYear: false,
   };
 }

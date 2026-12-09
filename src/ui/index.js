@@ -85,7 +85,7 @@ export function createUI(root, api) {
     showDialogue(npc) { if (!failed) getHUD().showDialogue(npc); },
     closeDialogue() { if (hud) hud.closeDialogue(); },
     setTalkHint(text) { if (failed || (!hud && !text)) return; getHUD().setTalkHint(text || null); },
-    showToast(text) { if (!failed && text) getHUD().showToast(text); },
+    showToast(text, opts) { if (!failed && text) getHUD().showToast(text, opts); },
     // Hunt (additive): the help panel (also H), the bag (also I) and the standing
     openHelp(tab) { if (!failed) getHUD().openHelp(tab); },
     openBag(tab) { if (!failed) getHUD().openBag(tab); },

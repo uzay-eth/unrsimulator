@@ -1,6 +1,6 @@
 import { computeSolarPosition, getRenoDateParts } from '../../atmosphere/solar.js';
 import { sameChapter } from '../engine.js';
-import { atQuestEntrance } from '../../mmo/guide/land.js';
+import { arrivalRadiusForTarget, atQuestEntrance } from '../../mmo/guide/land.js';
 import { createSeptemberChapter, balloonFact, dawnWindow, isDawn, previewText } from './chapter.js';
 
 // The residence-hall route uses Late to Class's distance-to-bell rule.
@@ -155,7 +155,7 @@ export function updateSeptember(engine, api, year, chapter, screens, airborne, l
   }
   const curTgt = ticks < 3 && typeof chapter.target === 'function' ? chapter.target(ticks) : null;
   const doorDist = (curTgt?.building && Number.isFinite(curTgt.x) && Number.isFinite(curTgt.z))
-    ? Math.max(0, Math.hypot(curTgt.x - x, curTgt.z - z) - 3)
+    ? Math.max(0, Math.hypot(curTgt.x - x, curTgt.z - z) - arrivalRadiusForTarget(curTgt))
     : 0;
   screens?.update({ distance: geometry ? Math.max(geometry.distance, doorDist) : 0, moving: speed > 0.2,
     atPark, minutesToDawn,

@@ -630,6 +630,7 @@
 .unr-ui:not(.compact) .mmo-esc-on .hud-hint { bottom: calc(var(--sab, 0px) + 52px) !important; }
 .unr-ui:not(.is-mobile):not(.compact) .mmo-on.mmo-esc-on .mmo-land { bottom: calc(var(--sab, 0px) + 52px); }
 .unr-ui:not(.is-mobile):not(.compact) .mmo-on.mmo-esc-on:has(.fly-hint:not([hidden])) .mmo-land { bottom: calc(var(--sab, 0px) + 96px); }
+.unr-ui:not(.is-mobile):not(.compact) .mmo-on.mmo-esc-on .mmo-near-ring { bottom: calc(var(--sab, 0px) + 52px); }
 .unr-ui:not(.is-mobile) .mmo-esc-on:has(.hud-hint.show) .snow-t2-mode { bottom: calc(var(--sab, 0px) + 96px); }
 
 /* Narrow desktop window with chat expanded: keep XP strip clear of bottom-left chat and bottom-right snow cluster */

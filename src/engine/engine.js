@@ -25,6 +25,7 @@ import { Autopilot } from './autopilot.js';
 import { EMOTES, PHRASES } from '../../shared/protocol.js';
 import { Controller } from '../player/controller.js';
 import { FollowCamera } from '../player/camera.js';
+import { pickQuadSpawnPoint } from './spawn.js';
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
@@ -288,7 +289,13 @@ export class Engine {
     // spawn
     const at = this.params.get('at');
     const spawnPlace = (at && ctx.findPlace(at)) || ctx.findPlace('The Quad');
-    if (spawnPlace) this.teleportToPlace(spawnPlace, !at);
+    // ?at= / ?shot / ?cam / ?view stay exactly where they were (QA shots and tests depend on it); a normal
+    // default Quad spawn lands on a clear arc around the origin instead of on top of the ambient bots
+    const deterministicSpawn = !!at || this.params.has('shot') || this.params.has('cam') || this.params.has('view');
+    if (spawnPlace && !deterministicSpawn) {
+      const pt = pickQuadSpawnPoint({ world: this.world, heightAt, collision: this.collision, npcs: this.npcs });
+      this.teleport(pt.x, pt.z, pt.heading);
+    } else if (spawnPlace) this.teleportToPlace(spawnPlace, !at);
     else this.player.place(0, 0);
     if (this.params.has('view')) {
       const pl = ctx.findPlace(this.params.get('view'));

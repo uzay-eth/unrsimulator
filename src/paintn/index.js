@@ -164,12 +164,17 @@ export function attachPaintN(engine, ui, api, boot = { busy: false, onEscape: nu
       overlayOpen = !!document.querySelector(OVERLAY_SEL);
       if (!prompt.hidden) pSub.textContent = status();
       if (engine.playing && !busy) {
-        played += 0.25;
-        if (pendingLine) { ui.showToast?.(pendingLine); pendingLine = null; hinted = true; }
-        // once a day on this device, a little after Play: the N exists, and where the trail starts
-        else if (!hinted && played > 12 && !params.has('shot')) {
-          hinted = true;
-          if (state.takeHint() && !state.fresh) ui.showToast?.(`Today\u2019s N on the hill is ${state.percent}% fresh. Map: Trail to the N.`);
+        // while the onboarding tutorial runs, the daily N hint neither counts down nor consumes the
+        // one-per-day takeHint(): the normal countdown resumes once the tutorial ends
+        const tutActive = !!api?.onboard?.tutorial?.active || !!document.querySelector?.('.unr-ui.onb-tut-active');
+        if (!tutActive) {
+          played += 0.25;
+          if (pendingLine) { ui.showToast?.(pendingLine); pendingLine = null; hinted = true; }
+          // once a day on this device, a little after Play: the N exists, and where the trail starts
+          else if (!hinted && played > 12 && !params.has('shot')) {
+            hinted = true;
+            if (state.takeHint() && !state.fresh) ui.showToast?.(`Today\u2019s N on the hill is ${state.percent}% fresh. Map: Trail to the N.`);
+          }
         }
       }
     }

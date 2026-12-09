@@ -7,6 +7,7 @@
 //   - a dot on the minimap (one DOM element over the HUD's minimap; nothing of the HUD is changed).
 // Mint, not the university's silver and blue and not the amber of other players' minimap dots.
 import { CLEAR_LAYERS, KEEP_CLEAR, paints, coveredBy, screenDirection, edgePoint, placeArrow, clampSpot, unseen, arrowTransform } from './locator.js';
+import { arrivalRadiusForTarget } from '../../mmo/guide/land.js';
 
 const MINT = 0x5fe3c0;
 const MINT_CSS = '#5fe3c0';
@@ -28,7 +29,13 @@ export function createMarker(engine) {
   const mat = (opacity) => new THREE.MeshBasicMaterial({ color: MINT, transparent: true, opacity, depthWrite: false, fog: false,
     toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true });
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1, 10, 1, true), mat(0.36));
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.8, 36), mat(0.8));
+  let ringOuterR = 8;
+  const makeRingGeo = (r) => {
+    const outer = Number.isFinite(r) && r > 0 ? r : 8;
+    const band = Math.min(0.95, Math.max(0.45, outer * 0.068));
+    return new THREE.RingGeometry(Math.max(0.4, outer - band), outer, outer > 5 ? 64 : 36);
+  };
+  const ring = new THREE.Mesh(makeRingGeo(ringOuterR), mat(0.8));
   ring.rotation.x = -Math.PI / 2;
   const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.5), mat(0.95));
   for (const m of [beam, ring, gem]) { m.frustumCulled = false; m.renderOrder = 5; m.castShadow = false; m.receiveShadow = false; }
@@ -130,6 +137,12 @@ export function createMarker(engine) {
     const h = 48;
     beam.scale.set(1, h, 1);
     beam.position.set(spot.x, gy + h / 2, spot.z);
+    const nextR = arrivalRadiusForTarget(spot);
+    if (Math.abs(nextR - ringOuterR) > 0.05) {
+      ring.geometry.dispose();
+      ring.geometry = makeRingGeo(nextR);
+      ringOuterR = nextR;
+    }
     ring.visible = true;
     ring.position.set(spot.x, gy + 0.18, spot.z);
     gem.userData.y = gy + 6.5;

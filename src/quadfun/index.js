@@ -72,6 +72,41 @@ function detectProfErrands(api, params) {
   return true;
 }
 
+// ---- 0-WB guard (first-10-min item #10): a paid attraction never opens a dead-end modal from a walk-up ----------------
+/** Paid attractions: Wolf Pack Claw and Sierra Bites. The Photo Booth and Juno (free music & dance) stay open at 0 WB. */
+export const PAID_ATTRACTIONS = Object.freeze(['claw', 'truck']);
+/** The non-blocking hint shown instead of a paid modal at 0 WB. */
+export const ZERO_WB_HINT = 'Earn WB from quests & errands';
+
+/** The player's Wolf Bucks when known (ECON's state, else the quadfun client's), else null (offline, not told yet). */
+export function knownWb(econClient, client) {
+  const raw = econClient?.state?.silver ?? client?.silver;
+  if (raw == null) return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * True when a walk-up open (E, the proximity prompt, talking to Mateo) of a paid attraction would land on a dead end:
+ * the attraction is on and online, and the balance is known to be 0 WB. Unknown balance, offline, or a free attraction:
+ * false (the modal opens as before). Direct API opens (openClaw, openTruck, openAttraction) never ask.
+ */
+export function zeroWbBlocks(id, { econClient = null, client = null } = {}) {
+  if (!PAID_ATTRACTIONS.includes(id)) return false;
+  if (econClient?.state?.ok === false || client?.cfg?.on === false || client?.state?.ok === false) return false;
+  const wb = knownWb(econClient, client);
+  return wb != null && wb <= 0;
+}
+
+/** The proximity prompt's text for a kiosk; at 0 WB the claw's names the hint instead of offering a play. */
+export function kioskPromptText(id, { mobile = false, broke = false } = {}) {
+  if (id === 'claw') {
+    if (broke) return `Wolf Pack Claw · ${ZERO_WB_HINT}`;
+    return mobile ? 'Play Wolf Pack Claw' : 'E · Play Wolf Pack Claw';
+  }
+  return mobile ? 'Step into Photo Booth' : 'E · Step into Photo Booth';
+}
+
 function mkPrompt(doc, uiRoot) {
   const btn = doc.createElement('button');
   btn.type = 'button';
@@ -218,6 +253,12 @@ export function installQuadFun(engine, api, ui, uiRoot, params) {
     return false;
   }
 
+  /** A walk-up open (E, the prompt, Mateo): at 0 WB a paid attraction shows the hint instead of its modal. */
+  function openInteractive(id) {
+    if (zeroWbBlocks(id, { econClient, client })) { toast(ZERO_WB_HINT); return false; }
+    return openAttraction(id);
+  }
+
   // Sync live leaderboard onto Juno's 3D chalkboard & dancer count onto ground beat ring
   const offBoard = client.on('board', (board) => scenery.updateLeaderboard(board));
   const offDance = client.on('dance', (dance) => {
@@ -232,7 +273,7 @@ export function installQuadFun(engine, api, ui, uiRoot, params) {
   if (ui && typeof ui.showDialogue === 'function') {
     prevShowDialogue = ui.showDialogue;
     wrappedShowDialogue = function quadFunDialogue(npc) {
-      if (npc?.id === QUADFUN_NPC_IDS.truck) { openAttraction('truck'); return true; }
+      if (npc?.id === QUADFUN_NPC_IDS.truck) { openInteractive('truck'); return true; }
       if (npc?.id === QUADFUN_NPC_IDS.busker) { openAttraction('busker'); return true; }
       return prevShowDialogue.call(this, npc);
     };
@@ -242,6 +283,7 @@ export function installQuadFun(engine, api, ui, uiRoot, params) {
   // Proximity prompt button for Claw Machine & Photo Booth kiosks (clickable & works with E key)
   const promptBtn = doc ? mkPrompt(doc, uiRoot) : null;
   let nearKioskId = null;
+  let promptSig = '';
 
   function nearestKiosk() {
     const pl = engine.player;
@@ -257,7 +299,7 @@ export function installQuadFun(engine, api, ui, uiRoot, params) {
   }
 
   promptBtn?.addEventListener('click', () => {
-    if (nearKioskId) openAttraction(nearKioskId);
+    if (nearKioskId) openInteractive(nearKioskId);
   });
 
   // Wrap engine.talk() so pressing E near Claw Machine or Photo Booth opens it cleanly when no NPC is closer
@@ -267,7 +309,7 @@ export function installQuadFun(engine, api, ui, uiRoot, params) {
     const hit = baseTalk ? baseTalk() : null;
     if (hit) return hit;
     const k = nearestKiosk();
-    if (k) { openAttraction(k); return { id: `qf-${k}`, name: worldSpots[k].name }; }
+    if (k) { openInteractive(k); return { id: `qf-${k}`, name: worldSpots[k].name }; }
     return null;
   };
   if (baseTalk) engine.talk = wrappedTalk;
@@ -388,12 +430,13 @@ export function installQuadFun(engine, api, ui, uiRoot, params) {
       if (promptBtn) {
         const modalOpen = photoBooth.active || clawUi.isOpen() || truckUi.isOpen() || buskerUi.isOpen();
         const k = modalOpen ? null : nearestKiosk();
-        if (k !== nearKioskId) {
+        const broke = !!k && zeroWbBlocks(k, { econClient, client });
+        const sig = k ? `${k}|${broke ? 1 : 0}` : '';
+        if (k !== nearKioskId || sig !== promptSig) {
           nearKioskId = k;
+          promptSig = sig;
           if (k) {
-            promptBtn.textContent = k === 'claw'
-              ? (api.isMobile ? 'Play Wolf Pack Claw' : 'E · Play Wolf Pack Claw')
-              : (api.isMobile ? 'Step into Photo Booth' : 'E · Step into Photo Booth');
+            promptBtn.textContent = kioskPromptText(k, { mobile: !!api.isMobile, broke });
             promptBtn.hidden = false;
           } else {
             promptBtn.hidden = true;
@@ -427,6 +470,7 @@ export function installQuadFun(engine, api, ui, uiRoot, params) {
     buskerUi,
     buffHud,
     openAttraction,
+    openInteractive,
     openPhotoBooth: () => openAttraction('photo'),
     openClaw: () => openAttraction('claw'),
     openTruck: () => openAttraction('truck'),

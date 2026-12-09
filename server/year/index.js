@@ -801,7 +801,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
       stats.quests++;
       paid++;
       if (res.completedCourses) done.push(...res.completedCourses);
-      for (const c of rt.conns) send(c, { t: 'year_reward', kind: 'quest', id: q.id, title: q.title, xp: res.xp, credits });
+      for (const c of rt.conns) send(c, { t: 'year_reward', kind: 'quest', id: q.id, title: q.title, xp: res.xp, credits, ...(res.silver > 0 ? { silver: res.silver } : {}) });
       due = !!store.stateOf(rt.id)?.needsDeclaration;
     }
     if (!waiting) rt.walkClear = rt.knownDeeds;
@@ -829,7 +829,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
       stats.quests++;
       paid++;
       if (res.completedCourses) done.push(...res.completedCourses);
-      for (const c of to) send(c, { t: 'year_reward', kind: 'quest', id: q.id, title: q.title, xp: res.xp, credits });
+      for (const c of to) send(c, { t: 'year_reward', kind: 'quest', id: q.id, title: q.title, xp: res.xp, credits, ...(res.silver > 0 ? { silver: res.silver } : {}) });
     }
     if (!paid) return false;
     const completed = lateCompletions(rt, done, t);
@@ -981,7 +981,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
       st.holder.knownDeeds.add(key);
       stats.quests++;
       emitEvent('quest_deed', { conn: st.conn });
-      send(st.conn, { t: 'year_reward', kind: 'quest', id: q.id, title: q.title, xp: res.xp, credits });
+      send(st.conn, { t: 'year_reward', kind: 'quest', id: q.id, title: q.title, xp: res.xp, credits, ...(res.silver > 0 ? { silver: res.silver } : {}) });
       const chk = atomic ? { completedCourses: res.completedCourses || [] } : store.checkCourseCompletions(st.holder.id, t);
       if (chk.completedCourses.length) notifyCompletedCourses(st.holder, chk.completedCourses);
       syncHolder(st.holder, 'quest');

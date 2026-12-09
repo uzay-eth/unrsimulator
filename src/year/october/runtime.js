@@ -1,7 +1,7 @@
 import { PAINT_N } from '../../config.js';
 import { paintNOn } from '../../paintn/place.js';
 import { sameChapter } from '../engine.js';
-import { atQuestEntrance } from '../../mmo/guide/land.js';
+import { arrivalRadiusForTarget, atQuestEntrance } from '../../mmo/guide/land.js';
 
 const OVERLAY = '.ui-hud.has-modal, .yr-has-modal, .yr-title-card-wrap:not([hidden]), .yr-done-wrap:not([hidden])';
 const CHECKLIST = '.yr-list:not([hidden])';
@@ -103,7 +103,7 @@ export function updateOctober(engine, year, chapter, screens, airborne, lastSamp
   const geometry = ticks < 3 ? chapter.measure(ticks, x, z) : null;
   const curTgt = ticks < 3 && typeof chapter.target === 'function' ? chapter.target(ticks) : null;
   const doorDist = (curTgt?.building && Number.isFinite(curTgt.x) && Number.isFinite(curTgt.z))
-    ? Math.max(0, Math.hypot(curTgt.x - x, curTgt.z - z) - 3)
+    ? Math.max(0, Math.hypot(curTgt.x - x, curTgt.z - z) - arrivalRadiusForTarget(curTgt))
     : 0;
   chapter.draw(ticks, dt);
   screens?.update({ distance: geometry ? Math.max(geometry.distance, doorDist) : 0, moving: speed > 0.2,

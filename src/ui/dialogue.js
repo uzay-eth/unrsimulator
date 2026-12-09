@@ -2,6 +2,15 @@
 import { h } from './util.js';
 import { ICONS } from './icons.js';
 
+// While the onboarding tutorial is active, non-onboarding toasts are dropped (the tutorial card and the
+// finish toast carry the session); opts.onboarding / opts.force always pass. Pure enough to unit-test in Node.
+export function toastGateOpen(api, opts = null) {
+  if (opts?.onboarding === true || opts?.force === true) return true;
+  if (api?.onboard?.tutorial?.active) return false;
+  if (typeof document !== 'undefined' && document.querySelector?.('.unr-ui.onb-tut-active')) return false;
+  return true;
+}
+
 export function createDialogue(api, { onChange }) {
   // ---- dialogue panel
   const root = h('div', 'dlg'); root.hidden = true;
@@ -103,11 +112,13 @@ export function createDialogue(api, { onChange }) {
   // ---- toast
   const toast = h('div', 'toast'); toast.hidden = true; toast.setAttribute('role', 'status'); toast.setAttribute('aria-live', 'polite');
   let toastTimer = 0;
-  function showToast(t) {
+  function showToast(t, opts = null) {
     if (!t) return;
+    if (!toastGateOpen(api, opts)) return; // tutorial running: only onboarding/forced toasts show
     toast.textContent = String(t);
+    toast.dataset.onboarding = (opts?.onboarding === true || opts?.force === true) ? '1' : '';
     toast.hidden = false; toast.classList.remove('show'); void toast.offsetWidth; toast.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.hidden = true; }, 3600);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.hidden = true; toast.dataset.onboarding = ''; }, 3600);
   }
 
   return {

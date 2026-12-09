@@ -1,10 +1,20 @@
 // Full-screen map with pan/zoom, place labels and the search panel.
-import { h, clamp, isolateKeys } from './util.js';
+import { h, clamp, isolateKeys, norm } from './util.js';
 import { ICONS } from './icons.js';
 import { drawMap, drawFullMapQuest, drawFullMapGolem, LAND, OUTSIDE } from './mapdraw.js';
 import { createSearch } from './search.js';
 import { kindLabel, kindColor } from './places.js';
 import { remotePlayers, playersSig } from './netutil.js';
+import { DEPARTMENTS } from '../../shared/academics.js';
+
+/** Initial map zoom: phones get a tighter campus-focused frame; desktop stays balanced on the campus. */
+export function defaultMapScale(W, H, isMobile) {
+  if (W < 700 || isMobile) return clamp(Math.min(W, H) / 360, 0.95, 1.35);
+  return clamp(Math.min(W, H) / 700, 0.4, 2);
+}
+
+const DEPT_PLACE_NAMES = new Set(DEPARTMENTS.flatMap((d) => [d.place, d.building].filter(Boolean)).map((n) => norm(n)));
+const DEPT_REFS = new Set(DEPARTMENTS.map((d) => d.buildingRef).filter(Boolean));
 
 export function createFullMap(api, model, { places, onPick, onClose }) {
   const guideApi = () => {
@@ -19,6 +29,29 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
   const closeBtn = h('button', 'icon-btn fm-close'); closeBtn.type = 'button'; closeBtn.innerHTML = ICONS.close; closeBtn.setAttribute('aria-label', 'Close map');
   head.append(title, closeBtn);
   const hint = h('div', 'fm-hint', api.isMobile ? 'Tap a place on the map, or search. Pinch to zoom.' : 'Click a place or search. Scroll to zoom, drag to pan. Esc closes.');
+  // campus-first partitioning for the side panel (quick win #9): the ctx is rebuilt on every refresh so a
+  // changed active quest re-pins the top entry; department buildings (incl. John Tulloch Business Building,
+  // just south of the campus polygon) count as campus even outside it
+  function mapPartition() {
+    const guide = api.questGuide?.get?.() || null;
+    const activeQ = api.questGuide?.getActiveQuest?.() || null;
+    const activeQuestPlace = guide && Number.isFinite(guide.x) && Number.isFinite(guide.z)
+      ? {
+        name: activeQ?.place || guide.place || guide.label || guide.title || '',
+        names: [activeQ?.place, guide.place, guide.label, guide.title].filter(Boolean),
+        ref: guide.ref || null,
+        x: guide.x,
+        z: guide.z,
+      }
+      : null;
+    return {
+      campusPoly: model.campus,
+      buildingsById: model.byId,
+      departmentPlaces: DEPT_PLACE_NAMES,
+      departmentRefs: DEPT_REFS,
+      activeQuestPlace,
+    };
+  }
   // the place list is live (src/main.js assigns api.places; features such as the professors push into the same array
   // after this map was built): the search is rebuilt when its length changes, so late entries search from the first
   // open after they were added
@@ -29,6 +62,7 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
     search?.el?.remove();
     search = createSearch({
       places, limit: api.isMobile ? 40 : 80, showAll: true, className: 'search-panel', placeholder: 'Search buildings and places',
+      groupOffCampus: true, partition: mapPartition,
       onPick: (p) => onPick(p),
       onActive: (p) => selectPlace(p, true),
       canMark: () => !!guideApi(),
@@ -188,7 +222,7 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
   }
   function flyTo(cx, cz, s) { anim = { cx, cz, s: s == null ? view.s : clamp(s, minScale(), 8) }; dirty = true; }
   function centreOnPlayer() { const p = api.getPlayer(); if (p) flyTo(p.x, p.z, Math.max(view.s, defaultScale())); }
-  function defaultScale() { return clamp(Math.min(W, H) / 700, 0.4, 2); }
+  function defaultScale() { return defaultMapScale(W, H, api.isMobile); }
 
   function selectPlace(p, fly) {
     selected = p; dirty = true;
@@ -226,6 +260,17 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
     const taken = [];
     const overlaps = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 
+    // scale bar geometry, computed BEFORE any label layout so its exact rect reserves its space: professor
+    // labels, place labels (via `taken`) and remote-player labels (via `seen`) all check it (quick win #9)
+    const nice = [10, 20, 50, 100, 200, 500, 1000]; let len = nice[0];
+    for (const n of nice) if (n * s <= 130) len = n;
+    const bx = 16, by = H - 16, bw = len * s;
+    g.font = '600 11px system-ui, sans-serif';
+    const lab = len >= 1000 ? '1 km' : len + ' m';
+    const labW = g.measureText(lab).width;
+    const scaleRect = [bx - 8, by - 18, bx + bw + labW + 16, by + 8];
+    taken.push(scaleRect);
+
     // Pre-lay out professor errand markers (api.minimapMarkers) BEFORE ordinary building labels so professor badges
     // and labels win collision checks — any colliding building label (e.g. Davidson, Journalism) steps aside cleanly.
     const mm = api.minimapMarkers?.list?.() || null;
@@ -257,7 +302,8 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
           const leftRect = [leftX - 2, z - 7.5, leftX + tw + 3, z + 7.5];
           const blocked = (rect) =>
             badgeRects.some((br, j) => j !== i && overlaps(rect, br)) ||
-            profLabels.some((lr) => overlaps(rect, lr));
+            profLabels.some((lr) => overlaps(rect, lr)) ||
+            overlaps(rect, scaleRect);
           let chosen = null;
           if (rightX + tw <= W - 6 && !blocked(rightRect)) chosen = { text, lx: rightX, rect: rightRect };
           else if (leftX >= 6 && !blocked(leftRect)) chosen = { text, lx: leftX, rect: leftRect };
@@ -333,22 +379,26 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
       g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.95)'; g.strokeText(selected.name, x + 12, z - 14);
       g.fillStyle = '#0b3a73'; g.fillText(selected.name, x + 12, z - 14);
     }
-    // other players: small amber dots, names once zoomed in (greedy collision so they never pile up)
+    // other players: small amber dots, names once zoomed in (greedy collision so they never pile up).
+    // Ambient simulated students (q.academic?.sim / q.sim) never draw a name label — the map stays clean —
+    // and their dots are slightly smaller/softer (quick win #9).
     const others = remotePlayers(api);
     if (others) {
       const names = s >= 0.7;
-      const seen = [];
+      const seen = [scaleRect]; // the scale bar's rect is reserved for player labels too
       if (names) { g.font = '600 11px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; g.textBaseline = 'middle'; }
       for (const q of others.values()) {
         const [x, z] = toScreen(q.x, q.z);
         if (!(x > -10 && z > -10 && x < W + 10 && z < H + 10)) continue;
-        g.lineWidth = 2; g.strokeStyle = '#fff'; g.fillStyle = '#ff9f1c';
-        g.beginPath(); g.arc(x, z, 5, 0, 6.2832); g.fill(); g.stroke();
-        if (names && q.name && seen.length < 40) {
+        const bot = q.academic?.sim === true || q.sim === true;
+        const r = bot ? 4.2 : 5;
+        g.lineWidth = 2; g.strokeStyle = '#fff'; g.fillStyle = bot ? 'rgba(255,178,87,.8)' : '#ff9f1c';
+        g.beginPath(); g.arc(x, z, r, 0, 6.2832); g.fill(); g.stroke();
+        if (names && q.name && !bot && seen.length < 41) {
           const label = String(q.name).slice(0, 24), tw = g.measureText(label).width;
-          const r = [x + 8, z - 8, x + 10 + tw, z + 8];
-          if (seen.some((t) => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1])) continue;
-          seen.push(r);
+          const r2 = [x + 8, z - 8, x + 10 + tw, z + 8];
+          if (seen.some((t) => r2[0] < t[2] && r2[2] > t[0] && r2[1] < t[3] && r2[3] > t[1])) continue;
+          seen.push(r2);
           g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(label, x + 9, z); g.fillStyle = '#7a4a00'; g.fillText(label, x + 9, z);
         }
       }
@@ -376,14 +426,17 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
       g.restore();
       lastPX = pl.x; lastPZ = pl.z; lastPH = pl.heading;
     }
-    // scale bar (bottom-left of stage)
-    const nice = [10, 20, 50, 100, 200, 500, 1000]; let len = nice[0];
-    for (const n of nice) if (n * s <= 130) len = n;
-    const bx = 16, by = H - 16, bw = len * s;
+    // scale bar (bottom-left of stage): drawn on a subtle translucent white pill so it stays crisp; its rect
+    // was reserved in `taken`/`seen` above, so no label can ever touch it
+    g.fillStyle = 'rgba(255,255,255,0.88)';
+    g.beginPath();
+    if (typeof g.roundRect === 'function') g.roundRect(scaleRect[0], scaleRect[1], scaleRect[2] - scaleRect[0], scaleRect[3] - scaleRect[1], 8);
+    else g.rect(scaleRect[0], scaleRect[1], scaleRect[2] - scaleRect[0], scaleRect[3] - scaleRect[1]);
+    g.fill();
     g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.moveTo(bx, by - 5); g.lineTo(bx, by); g.lineTo(bx + bw, by); g.lineTo(bx + bw, by - 5); g.stroke();
     g.lineWidth = 1.4; g.strokeStyle = '#1d2b3d'; g.stroke();
     g.font = '600 11px system-ui, sans-serif'; g.textBaseline = 'alphabetic'; g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.95)';
-    const lab = len >= 1000 ? '1 km' : len + ' m'; g.strokeText(lab, bx + bw + 8, by); g.fillStyle = '#1d2b3d'; g.fillText(lab, bx + bw + 8, by);
+    g.strokeText(lab, bx + bw + 8, by); g.fillStyle = '#1d2b3d'; g.fillText(lab, bx + bw + 8, by);
   }
 
   let rafId = 0;
@@ -404,7 +457,11 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
     const sig = playersSig(remotePlayers(api)), nowT = performance.now();
     if (sig !== lastSig && nowT - lastOthersT > 80) { lastSig = sig; lastOthersT = nowT; dirty = true; }
     const gsig = (api.questGuide?.sig?.() || '') + '|' + (api.golemMarker?.sig?.() || '');
-    if (gsig !== lastGuide) { lastGuide = gsig; syncTargetUi(); dirty = true; }
+    if (gsig !== lastGuide) {
+      lastGuide = gsig; syncTargetUi(); dirty = true;
+      // the active quest target changed: re-pin the top of the (empty-query) place list
+      if (search && !search.input.value.trim()) search.refresh();
+    }
     const msig = api.minimapMarkers?.sig?.() || ''; // professor errand markers: repaint when any state changes
     if (msig !== lastMm) { lastMm = msig; dirty = true; }
     if (dirty) { dirty = false; draw(); }

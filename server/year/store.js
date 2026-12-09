@@ -12,6 +12,10 @@ import {
   courseById, coursesForCatalog, coursesForDepartment, levelOfXp, renoDayKey,
   selectNextDepartmentCourse, standingForCredits, totalXpForLevel, validDepartmentId,
 } from '../../shared/academics.js';
+import { NEVADAFIT_QUEST_ID } from '../../shared/econ.js';
+
+// First-10-min starter: the one deed whose first write YEAR reports to ECON (econ.onQuestDeedInTx) inside grantDeed.
+const NEVADAFIT_DEED_KEY = `q:${NEVADAFIT_QUEST_ID}`;
 
 export function isNoDailyCapEnabled(env = process.env) {
   return bool(env?.NO_DAILY_CAP, false);
@@ -446,11 +450,16 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
         const res = q.deedAdd.run(holderId, deedKey, pxp, dcr, at);
         if (Number(res.changes) !== 1) return { granted: false, state: null };
         q.addProgress.run(pxp, dcr, 0, 0, at, holderId);
+        // First-10-min starter: ECON pays its one-time Wolf Bucks for a NevadaFIT deed written now, in this transaction
+        // (a throw rolls the deed back). `silver` is on the result only when something was paid.
+        const questSilver = deedKey === NEVADAFIT_DEED_KEY
+          ? Math.max(0, Number(econ?.onQuestDeedInTx?.(holderId, deedKey, at)?.silver) || 0) : 0;
+        const paid = questSilver > 0 ? { silver: questSilver } : {};
         if (completeCourses) {
           const completedCourses = checkCourseCompletionsInTx(holderId, at);
-          return { granted: true, xp: pxp, credits: dcr, capped: pxp < dxp, completedCourses, state: buildState(q.holder.get(holderId)) };
+          return { granted: true, xp: pxp, credits: dcr, capped: pxp < dxp, ...paid, completedCourses, state: buildState(q.holder.get(holderId)) };
         }
-        return { granted: true, xp: pxp, credits: dcr, capped: pxp < dxp, state: buildState(q.holder.get(holderId)) };
+        return { granted: true, xp: pxp, credits: dcr, capped: pxp < dxp, ...paid, state: buildState(q.holder.get(holderId)) };
       });
     },
 

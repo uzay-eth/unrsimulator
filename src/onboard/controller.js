@@ -60,6 +60,9 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
   let pendingEditedName = '';
   let lastRequestedName = '';
   let pendingRenameFallback = '';
+  // true only when the player explicitly submitted a rename (rename modal / onboard.rename / an in-game or
+  // title edit) — NOT on the initial auto-sync on Play, whose "Name updated to …" toast is suppressed
+  let explicitRenamePending = false;
   let visitorSession = false;
   let inGameCust = false;
   let inGameCustFirstCreate = false;
@@ -296,14 +299,15 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
       if (engine.net?.state === 'online') {
         showErr('');
         lastRequestedName = check.name;
+        explicitRenamePending = true; // an explicit rename from the modal: the confirmation toast may show
         const sent = engine.net.setName(check.name);
-        if (!sent) { lastRequestedName = ''; showErr('Unable to reach the server right now.'); }
+        if (!sent) { lastRequestedName = ''; explicitRenamePending = false; showErr('Unable to reach the server right now.'); }
       } else {
         updateStoredName(state, check.name, storage);
         engine.net?.setLocalName?.(check.name);
         emitName(check.name, 'local', null);
         creator?.syncFromState();
-        ui.showToast?.(`Name updated to ${check.name}.`);
+        ui.showToast?.(`Name updated to ${check.name}.`, { onboarding: true });
         close();
       }
     };
@@ -433,6 +437,7 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
         updateStoredName(state, state.name, storage);
         if (engine.net?.state === 'online') {
           lastRequestedName = state.name;
+          if (editedName) explicitRenamePending = true; // the player typed a new name in Customize
           engine.net.setName(state.name);
         } else {
           engine.net?.setLocalName?.(state.name);
@@ -468,6 +473,7 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
     }
     if (didEditName && pendingEditedName && engine.net?.state === 'online') {
       lastRequestedName = pendingEditedName;
+      explicitRenamePending = true; // an explicit edit on the title screen
       engine.net.setName(pendingEditedName);
       didEditName = false;
       pendingEditedName = '';
@@ -918,6 +924,7 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
     if (wantRename && engine.net?.state === 'online' && typeof engine.net.setName === 'function') {
       lastRequestedName = renameTarget;
       pendingRenameFallback = fallbackProfileName;
+      explicitRenamePending = true; // a pending explicit rename from before the reconnect
       engine.net.setName(renameTarget);
     } else if (!wantRename) {
       pendingRenameFallback = '';
@@ -952,7 +959,7 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
       if (state.name) engine.net?.setLocalName?.(state.name);
       emitName(assigned, 'server', 'suffixed');
       creator?.syncFromState();
-      ui.showToast?.(`That name is in use online — playing as ${assigned}.`);
+      ui.showToast?.(`That name is in use online — playing as ${assigned}.`, { onboarding: true });
     } else if (ev.rejected) {
       // Clear the rejected name from localStorage (never storing the server's guest tag either, which fails code:'bot')
       // so subsequent visits do not re-submit the rejected name or loop on the rename modal.
@@ -962,7 +969,7 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
       emitName(assigned, 'server', 'rejected');
       creator?.syncFromState();
       const reason = clientNameHint(ev.rejected);
-      ui.showToast?.(`${reason} Playing as ${assigned}.`);
+      ui.showToast?.(`${reason} Playing as ${assigned}.`, { onboarding: true });
       if (engine.playing) ensureRenameModal().open(reason, pickStarterName(Math.random, '', currentGender()));
     }
   });
@@ -970,6 +977,8 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
   engine.net?.on?.('name', (m) => {
     if (!m || typeof m !== 'object') return;
     if (m.ok === true && typeof m.name === 'string') {
+      const explicit = explicitRenamePending; // only an explicit rename announces itself
+      explicitRenamePending = false;
       const storeName = (m.adjusted === 'suffixed' && lastRequestedName) ? lastRequestedName : m.name;
       lastRequestedName = '';
       pendingRenameFallback = '';
@@ -978,11 +987,15 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
       emitName(m.name, 'server', m.adjusted || null);
       creator?.syncFromState();
       if (renameModal?.isOpen) renameModal.close();
-      ui.showToast?.(m.adjusted === 'suffixed'
-        ? `That name is taken online — now playing as ${m.name}.`
-        : `Name updated to ${m.name}.`);
+      if (m.adjusted === 'suffixed') {
+        ui.showToast?.(`That name is taken online — now playing as ${m.name}.`, { onboarding: true });
+      } else if (explicit) {
+        ui.showToast?.(`Name updated to ${m.name}.`, { onboarding: true });
+      }
+      // initial auto-sync on Play (onPlay -> setName): no "Name updated to …" toast
     } else if (m.ok === false) {
       lastRequestedName = '';
+      explicitRenamePending = false;
       if (pendingRenameFallback) {
         const fb = pendingRenameFallback;
         pendingRenameFallback = '';
@@ -994,7 +1007,7 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
       const hint = clientNameHint(m.code);
       if (renameModal?.isOpen) renameModal.showErr(hint);
       else {
-        ui.showToast?.(hint);
+        ui.showToast?.(hint, { onboarding: true });
         if (engine.playing) ensureRenameModal().open(hint, pickStarterName(Math.random, '', currentGender()));
       }
     }
@@ -1003,6 +1016,7 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
   engine.net?.on?.('err', (m) => {
     if (!m || m.m !== 'name') return;
     lastRequestedName = '';
+    explicitRenamePending = false;
     if (pendingRenameFallback) {
       const fb = pendingRenameFallback;
       pendingRenameFallback = '';
@@ -1013,7 +1027,7 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
     }
     const hint = clientNameHint(m.code);
     if (renameModal?.isOpen) renameModal.showErr(hint);
-    else ui.showToast?.(hint);
+    else ui.showToast?.(hint, { onboarding: true });
   });
 
   engine.net?.on?.('welcome', (m) => {
@@ -1061,8 +1075,9 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
       pendingRenameFallback = '';
       if (engine.net?.state === 'online') {
         lastRequestedName = check.name;
+        explicitRenamePending = true; // an explicit rename through the seam
         const ok = !!engine.net.setName(check.name);
-        if (!ok) lastRequestedName = '';
+        if (!ok) { lastRequestedName = ''; explicitRenamePending = false; }
         return { ok, pending: true };
       }
       updateStoredName(state, check.name, storage);

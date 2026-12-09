@@ -412,7 +412,7 @@ export function createHUD(api, model, ctrl) {
     prepare() { minimap.build(); },
     openMap, closeAll, syncModal, openHelp, openBag, openHuntBag, openStanding, openBanner,
     get bag() { return bag; }, get standing() { return standing; }, get help() { return help; },
-    showDialogue: (npc) => dlg.open(npc), closeDialogue: () => dlg.close(), setTalkHint: (t) => dlg.setTalkHint(t), showToast: (t) => dlg.showToast(t),
+    showDialogue: (npc) => dlg.open(npc), closeDialogue: () => dlg.close(), setTalkHint: (t) => dlg.setTalkHint(t), showToast: (t, opts) => dlg.showToast(t, opts),
     get chat() { return chat; },
     get isVisible() { return visible; },
   };

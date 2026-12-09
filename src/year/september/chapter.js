@@ -198,7 +198,7 @@ export function createSeptemberChapter(engine, state) {
       const t = at(ticks);
       if (!t) { marker?.hide(); return; }
       marker ||= createMarker(engine);
-      marker.draw({ x: t.x, z: t.z, top: t.top });
+      marker.draw({ x: t.x, z: t.z, top: t.top, id: t.id, building: t.building });
     },
     dispose() { marker?.dispose(); balloons?.dispose(); marker = balloons = null; },
     lines: septemberChecklist(college.id),

@@ -1,10 +1,15 @@
 // Type-ahead place search box: input + result list. Used in the HUD (dropdown) and in the full map (side panel).
 import { h, isolateKeys } from './util.js';
 import { ICONS } from './icons.js';
-import { kindColor, kindLabel, prepSearch, runSearchRows } from './places.js';
+import { kindColor, kindLabel, isCampusPlace, isClassPlace, partitionSearchRows, placeTier, prepSearch, runSearchRows } from './places.js';
 
 /**
- * opts: { places, limit, placeholder, className, onPick(place), onActive(place), onEscape(), onFocus(), onBlur() }
+ * opts: { places, limit, placeholder, className, onPick(place), onActive(place), onEscape(), onFocus(), onBlur(),
+ *         showAll, groupOffCampus, partition }
+ * `partition` (full map only): the places.js ctx ({ campusPoly, buildingsById, departmentPlaces,
+ * activeQuestPlace }) or a function returning it. With `groupOffCampus`, an empty query lists campus places
+ * first and collapses off-campus POIs behind a toggle row; any query searches everything, campus first on
+ * equal score. Without them the HUD dropdown behaves exactly as before.
  */
 export function createSearch(opts) {
   const entries = prepSearch(opts.places);
@@ -24,18 +29,45 @@ export function createSearch(opts) {
 
   let rows = [], results = [], active = -1;
   let lastMX = NaN, lastMY = NaN;
+  // off-campus collapse (full map): how many off-campus rows are hidden behind the toggle, and where the
+  // toggle row sits in the rendered list (after the campus rows when expanded, at the end when collapsed)
+  let offExpanded = false, offCount = 0, toggleAt = -1;
 
   const markEnabled = () => typeof opts.onMark === 'function' && (!opts.canMark || opts.canMark());
+  const partitionCtx = () => (typeof opts.partition === 'function' ? opts.partition() : opts.partition) || null;
+  const grouping = () => !!opts.groupOffCampus && !!partitionCtx() && !input.value.trim() && offCount > 0;
+
+  function mkToggle() {
+    const li = h('li', 'search-offcampus-li');
+    const b = h('button', 'search-offcampus-toggle');
+    b.type = 'button';
+    b.setAttribute('aria-expanded', offExpanded ? 'true' : 'false');
+    const label = h('span', 'search-offcampus-label', offExpanded ? 'Hide off-campus places' : 'Show off-campus places');
+    const count = h('span', 'search-offcampus-count', `(${offCount})`);
+    b.append(label, count);
+    b.addEventListener('click', (e) => { e.stopPropagation(); offExpanded = !offExpanded; refresh(); });
+    li.append(b);
+    return li;
+  }
 
   function render() {
     list.textContent = '';
     const canPin = markEnabled();
+    const part = partitionCtx();
+    const grouped = grouping();
     results.forEach((p, i) => {
+      if (grouped && i === toggleAt) list.appendChild(mkToggle());
       const li = h('li', 'search-item' + (i === active ? ' is-active' : ''));
       li.setAttribute('role', 'option');
+      li.dataset.ri = String(i);
       const dot = h('span', 'kind-dot'); dot.style.background = kindColor(p.kind);
       const name = h('span', 'search-name'); name.append(h('span', 'search-main', p.name));
       if (rows[i] && rows[i].aka) name.append(h('span', 'search-aka', 'also called ' + rows[i].aka));
+      if (part) {
+        const tier = placeTier(p, part);
+        if (tier === 0) name.append(h('span', 'search-badge is-quest', 'Quest'));
+        else if (isClassPlace(p, part)) name.append(h('span', 'search-badge', 'Class'));
+      }
       const kind = h('span', 'search-kind', kindLabel(p.kind));
       li.append(dot, name, kind);
       if (canPin) {
@@ -56,20 +88,37 @@ export function createSearch(opts) {
       li.addEventListener('click', () => pick(p));
       list.appendChild(li);
     });
+    if (grouped && toggleAt >= results.length) list.appendChild(mkToggle());
     const q = input.value.trim();
     empty.textContent = results.length ? '' : (q ? 'No places match "' + q + '"' : '');
     root.classList.toggle('has-results', results.length > 0 || !!q);
   }
   function setActive(i, scroll = true) {
     active = i;
-    [...list.children].forEach((li, j) => li.classList.toggle('is-active', j === i));
-    if (i >= 0 && scroll) { const li = list.children[i]; if (li && li.scrollIntoView) li.scrollIntoView({ block: 'nearest' }); }
+    for (const li of list.children) {
+      if (li.classList.contains('search-offcampus-li')) continue;
+      li.classList.toggle('is-active', Number(li.dataset.ri) === i);
+    }
+    if (i >= 0 && scroll) {
+      const li = [...list.children].find((c) => Number(c.dataset.ri) === i);
+      if (li && li.scrollIntoView) li.scrollIntoView({ block: 'nearest' });
+    }
     if (i >= 0 && opts.onActive) opts.onActive(results[i]);
   }
   function refresh() {
     const q = input.value.trim();
-    rows = (q || opts.showAll) ? runSearchRows(entries, q, opts.limit || 8) : [];
-    results = rows.map((r) => r.place);
+    const part = partitionCtx();
+    if (opts.groupOffCampus && part) {
+      const p = partitionSearchRows(entries, q, opts.limit || 8, part, offExpanded);
+      rows = p.rows;
+      results = rows.map((r) => r.place);
+      offCount = p.offCount;
+      toggleAt = q ? -1 : (offExpanded ? p.campusCount : results.length);
+    } else {
+      rows = (q || opts.showAll) ? runSearchRows(entries, q, opts.limit || 8) : [];
+      results = rows.map((r) => r.place);
+      offCount = 0; toggleAt = -1;
+    }
     active = ((!markEnabled() || q) && results.length) ? 0 : -1;
     render();
     if (active === 0 && q && opts.onActive) opts.onActive(results[0]);
@@ -99,7 +148,7 @@ export function createSearch(opts) {
     el: root, input,
     focus() { input.focus({ preventScroll: true }); input.select(); },
     blur() { input.blur(); },
-    clear() { input.value = ''; rows = []; results = []; active = -1; render(); },
+    clear() { input.value = ''; rows = []; results = []; active = -1; offExpanded = false; offCount = 0; toggleAt = -1; render(); },
     refresh,
   };
 }

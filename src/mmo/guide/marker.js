@@ -118,7 +118,15 @@ export function createWorldMarker(engine, layer, { unifiedYear = false } = {}) {
   // Tapered skyward beam (wider at top so it reads clearly from a broom in the air as well as from the ground)
   const outerBeam = new Mesh(new CylinderGeometry(1.7, 0.85, 1, 14, 1, true), outerMat);
   const coreBeam = new Mesh(new CylinderGeometry(0.45, 0.28, 1, 10, 1, true), coreMat);
-  const ring = new Mesh(new RingGeometry(2.2, 3.0, 36), ringMat);
+  const DEFAULT_PIN_RING_R = 3.0;
+  let ringOuterR = DEFAULT_PIN_RING_R;
+  function makeRingGeo(outerR) {
+    const r = Number.isFinite(outerR) && outerR > 0 ? outerR : DEFAULT_PIN_RING_R;
+    const band = Math.min(1.15, Math.max(0.55, r * 0.068));
+    const segs = r > 5 ? 64 : 36;
+    return new RingGeometry(Math.max(0.5, r - band), r, segs);
+  }
+  const ring = new Mesh(makeRingGeo(DEFAULT_PIN_RING_R), ringMat);
   ring.rotation.x = -Math.PI / 2;
   const starGeo = starGeometry(), pinGeo = new OctahedronGeometry(1.15);
   const gem = new Mesh(starGeo, gemMat); // one mesh either way: the star for a quest, the diamond for a pin
@@ -166,6 +174,14 @@ export function createWorldMarker(engine, layer, { unifiedYear = false } = {}) {
     coreBeam.scale.set(1, height, 1);
     coreBeam.position.set(target.x, gy + height / 2, target.z);
 
+    const nextR = !target.isPin && Number.isFinite(target.arrivalRadius) && target.arrivalRadius > 0
+      ? target.arrivalRadius
+      : DEFAULT_PIN_RING_R;
+    if (Math.abs(nextR - ringOuterR) > 0.05) {
+      ring.geometry.dispose();
+      ring.geometry = makeRingGeo(nextR);
+      ringOuterR = nextR;
+    }
     ring.position.set(target.x, gy + 0.28, target.z);
     gemBaseY = gy + 6.5;
     gem.position.set(target.x, gemBaseY, target.z);
@@ -255,7 +271,7 @@ export function createWorldMarker(engine, layer, { unifiedYear = false } = {}) {
       return;
     }
 
-    const key = `${target.id}|${target.x.toFixed(1)}|${target.z.toFixed(1)}|${target.top ?? ''}`;
+    const key = `${target.id}|${target.x.toFixed(1)}|${target.z.toFixed(1)}|${target.top ?? ''}|${target.isPin ? 'p' : 'q'}|${target.arrivalRadius ?? ''}`;
     if (key !== curKey) {
       curKey = key;
       place(target);
@@ -297,7 +313,8 @@ export function createWorldMarker(engine, layer, { unifiedYear = false } = {}) {
     gem.scale.setScalar(gemScale);
     gem.position.y = gemBaseY + Math.sin(t * 2.4) * 0.45;
     gem.rotation.y = t * 1.4;
-    const pulse = 1 + Math.sin(t * 2.8) * 0.1;
+    const pulseAmp = ringOuterR > 6 ? 0.018 : 0.1;
+    const pulse = 1 + Math.sin(t * 2.8) * pulseAmp;
     ring.scale.set(pulse, pulse, 1);
 
     group.visible = true;
@@ -311,6 +328,7 @@ export function createWorldMarker(engine, layer, { unifiedYear = false } = {}) {
     return {
       visible: group.visible,
       pinVisible: !!(pin && !pin.hidden),
+      ringRadius: ringOuterR,
       drawCalls: group.visible ? 4 : 0,
     };
   }

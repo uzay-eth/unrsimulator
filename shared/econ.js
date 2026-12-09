@@ -67,6 +67,11 @@ export const STARTER_GRANT = Object.freeze({ chests: 2, silver: 100 });
 export const WELCOME_SILVER = 100;
 /** The one-time UNR welcome (v1): a signed-in account with chat's pending UNR welcome flag, once per account. */
 export const UNR_WELCOME_SILVER = 100;
+/** First-10-minutes starter: Wolf Bucks paid once per player on the first NevadaFIT completion ECON sees (ledger
+ * kind 'quest_reward', note NEVADAFIT_QUEST_ID). One-time, so it adds nothing to any daily income cap. */
+export const NEVADAFIT_STARTER_WB = 30;
+/** The quest id (YEAR deed 'q:<id>') whose first completion pays NEVADAFIT_STARTER_WB. */
+export const NEVADAFIT_QUEST_ID = 'nevadafit';
 export const COUNTER = Object.freeze({ bookPrice: 8, dailyBooks: 6 });
 export const MERGE_SILVER_CAP = 1000;
 /** Most passes one department can hold: the most sessions any catalogue course requires (spec D6). */

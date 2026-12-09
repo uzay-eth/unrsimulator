@@ -120,6 +120,23 @@ export function createLazyClassGameLoader({ client, ui, load, mount }) {
   };
 }
 
+/**
+ * First-10-min starter: the toast for a quest reward that paid Wolf Bucks (year_reward with silver > 0, e.g. the
+ * one-time NevadaFIT starter), or null when it paid none. Shown after the department UI's own reward toast, so the
+ * one toast line names both the credit and the Wolf Bucks.
+ */
+export function questSilverToast(m) {
+  const silver = Number(m?.silver);
+  if (m?.kind !== 'quest' || !Number.isFinite(silver) || silver <= 0) return null;
+  const wb = `+${Math.floor(silver)} WB`;
+  if (m.id === 'nevadafit') {
+    const credits = Math.max(0, Math.floor(Number(m.credits) || 0));
+    return credits > 0 ? `NevadaFIT complete! +${credits} credit${credits === 1 ? '' : 's'} · ${wb}` : `NevadaFIT complete! ${wb}`;
+  }
+  const title = typeof m.title === 'string' && m.title ? m.title : 'Quest';
+  return `${title} complete! ${wb}`;
+}
+
 export function installAcademics(engine, api, ui) {
   const net = engine.net;
   // Register runtime nameplate formatter on net (keeps shared/academics.js 100% out of the default off-switch bundle)
@@ -194,6 +211,11 @@ export function installAcademics(engine, api, ui) {
   });
 
   const deptUI = mountDepartmentUI({ engine, api, ui, client });
+  // Registered after the department UI's reward toast, so this one (credit and Wolf Bucks together) is the one shown.
+  const unQuestSilver = client.on('reward', (m) => {
+    const text = questSilverToast(m);
+    if (text) ui?.showToast?.(text, { force: true });
+  });
   const charSlot = mountCharacterSlot({ api, client, openDepartments: () => deptUI.openDepartments() });
   const hover = mountAcademicHover({ engine, api, client });
 
@@ -278,6 +300,7 @@ export function installAcademics(engine, api, ui) {
       deptUI.setAdvisorBridge(null);
       charSlot.setGuideAdvisor(null);
       unLv?.();
+      unQuestSilver?.();
       hover.dispose();
       charSlot.dispose();
       deptUI.dispose();

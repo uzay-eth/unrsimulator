@@ -550,7 +550,8 @@ export function errandReached(q, place, pos, opts = {}) {
   if (pos.mode === 'broom' || pos.mode === 'horse' || pos.mode === 'bike') return false;
   const spot = opts.spot;
   if (spot && Number.isFinite(spot.x) && Number.isFinite(spot.z)) {
-    const r = Number.isFinite(opts.spotRadius) ? opts.spotRadius : 6;
+    const fallbackR = Number.isFinite(q.r) && q.r > 0 ? Math.min(q.r, opts.building ? 11 : 14) : 11;
+    const r = Number.isFinite(opts.spotRadius) ? opts.spotRadius : fallbackR;
     return Math.hypot(spot.x - pos.x, spot.z - pos.z) <= r;
   }
   if (Math.hypot(place.x - pos.x, place.z - pos.z) <= q.r) return true;

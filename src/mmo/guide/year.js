@@ -103,50 +103,50 @@ function collegeInfo(collegeId) {
   return august.colleges.find((c) => c.id === collegeId) || august.colleges.find((c) => c.id === 'unsure') || august.colleges[0];
 }
 
-/** Resolve the exact current target { x, z, top, label, place } for a First Year chapter at its current tick. */
+/** Resolve the exact current target { x, z, top, id, building, label, place } for a First Year chapter at its current tick. */
 export function resolveYearTarget(chapterId, saved, world) {
   const ticks = Number.isInteger(saved?.ticks) ? saved.ticks : 0;
   if (chapterId === 'august') {
     if (ticks >= 4) return null;
     if (ticks === 0) {
       const pt = placePoint(world, 'John Mackay');
-      return pt ? { ...pt, label: 'John Mackay statue', place: 'John Mackay' } : null;
+      return pt ? { ...pt, id: 'statue', building: null, label: 'John Mackay statue', place: 'John Mackay' } : null;
     }
     if (ticks === 1) {
       const col = collegeInfo(saved?.college);
       const pt = buildingEntrance(world, col.place);
-      return pt ? { ...pt, label: col.building, place: col.place } : null;
+      return pt ? { ...pt, id: 'college', building: col.building, label: col.building, place: col.place } : null;
     }
     if (ticks === 2) {
       const pt = buildingEntrance(world, 'Argenta Hall');
-      return pt ? { ...pt, label: 'Argenta Hall', place: 'Argenta Hall' } : null;
+      return pt ? { ...pt, id: 'pack-place', building: 'Argenta Hall', label: 'Argenta Hall', place: 'Argenta Hall' } : null;
     }
     const pt = buildingEntrance(world, 'Manzanita Lake');
-    return pt ? { ...pt, label: 'Manzanita Lake', place: 'Manzanita Lake' } : null;
+    return pt ? { ...pt, id: 'lake', building: null, label: 'Manzanita Lake', place: 'Manzanita Lake' } : null;
   }
   if (chapterId === 'september') {
     if (ticks >= 3) return null;
     if (ticks === 0) {
       const col = collegeInfo(saved?.college);
       const pt = buildingEntrance(world, col.place);
-      return pt ? { ...pt, label: col.building, place: col.place } : null;
+      return pt ? { ...pt, id: 'college', building: col.building, label: col.building, place: col.place } : null;
     }
     if (ticks === 1) {
       const pt = buildingEntrance(world, 'Mathewson-IGT Knowledge Center');
-      return pt ? { ...pt, label: 'Mathewson-IGT Knowledge Center', place: 'Mathewson-IGT Knowledge Center' } : null;
+      return pt ? { ...pt, id: 'kc', building: 'Mathewson-IGT Knowledge Center', label: 'Mathewson-IGT Knowledge Center', place: 'Mathewson-IGT Knowledge Center' } : null;
     }
-    return { x: SEPTEMBER_PARK.x, z: SEPTEMBER_PARK.z, top: null, label: SEPTEMBER_PARK.label, place: SEPTEMBER_PARK.label };
+    return { x: SEPTEMBER_PARK.x, z: SEPTEMBER_PARK.z, top: null, id: 'park', building: null, label: SEPTEMBER_PARK.label, place: SEPTEMBER_PARK.label };
   }
   if (chapterId === 'october') {
     if (ticks >= 3) return null;
     if (ticks === 0) {
       const pt = buildingEntrance(world, 'Church Fine Arts');
-      return pt ? { ...pt, label: 'Church Fine Arts', place: 'Church Fine Arts' } : null;
+      return pt ? { ...pt, id: 'cfa', building: 'Church Fine Arts', label: 'Church Fine Arts', place: 'Church Fine Arts' } : null;
     }
     if (ticks === 1) {
-      return { x: OCTOBER_TRAILHEAD.x, z: OCTOBER_TRAILHEAD.z, top: null, label: OCTOBER_TRAILHEAD.label, place: 'Trail to the N' };
+      return { x: OCTOBER_TRAILHEAD.x, z: OCTOBER_TRAILHEAD.z, top: null, id: 'trailhead', building: null, label: OCTOBER_TRAILHEAD.label, place: 'Trail to the N' };
     }
-    return { x: OCTOBER_TRAILHEAD.x, z: OCTOBER_TRAILHEAD.z, top: null, label: 'The N', place: 'Trail to the N' };
+    return { x: OCTOBER_TRAILHEAD.x, z: OCTOBER_TRAILHEAD.z, top: null, id: 'n', building: null, label: 'The N', place: 'Trail to the N' };
   }
   return null;
 }

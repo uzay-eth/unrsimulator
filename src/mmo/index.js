@@ -17,7 +17,7 @@ import { createQuestGuide, resolvePlaceTarget } from './guide/index.js';
 import { readYearSaves, readYearChapters, activeRunningYearChapter } from './guide/year.js';
 import { GUIDE } from './guide/switch.js';
 import { NEVADAFIT_ID, NEVADAFIT_QUEST, actionForQuest, formatCompletion, syncReturningNevadafit, mergeServerQuestsDone, applyAugustTick, watchOnboardDone, createIntroNote, createCompleteCard } from './guide/nevadafit.js';
-import { inLandZone, landBeside, mountedMode, QUEST_SPOT_M } from './guide/land.js';
+import { arrivalHintFor, arrivalRadiusForTarget, inLandZone, landBeside, mountedMode, questArrivalRadius } from './guide/land.js';
 import { isStoryNpc, leftClickPlan, rightClickPlan, storyPersonKey, talkReady, withStoryDuel, talkOptionsFor } from './guide/npc-talk.js';
 import { canStudy, isVisitor, openEnroll, openSignupOn, enrollLabel } from '../ui/social/student.js';
 import { buildingAt, waterAt } from '../year/chapter/geometry.js';
@@ -455,7 +455,7 @@ export function installMmo(engine, api, ui) {
   let guide = null, introNote = null, completeCard = null, stopOnboardWatch = null, pendingNext = false, nextTimer = 0, heldAnn = null, heldAt = null, suppressLevelBanner = false, lastRunningYearId = runningYearNow()?.id || null, lastActiveKey = '', questStarted = false;
   let guideReady = !GUIDE;
   let lastPickSeq = null, lastPickResult = null;
-  let acadBound = false, lastAutoActivateKey = '';
+  let acadBound = false, lastAutoActivateKey = '', deferredRewardToast = null;
 
   function syncServerQuests(questsDone) {
     // only into the keys of the account the server says this page is (src/onboard/owner.js): on a shared browser the
@@ -480,6 +480,19 @@ export function installMmo(engine, api, ui) {
     syncServerQuests(api.academics.getState?.()?.questsDone);
     api.academics.on('change', ({ state }) => {
       syncServerQuests(state?.questsDone);
+    });
+    // While .mmo-qdone is open, guide-quest.css hides .toast so cards never collide. Mirror any Wolf Bucks reward onto
+    // the card badge right away and replay the toast once the card closes so the player always sees "+30 WB".
+    api.academics.on('reward', (m) => {
+      const silver = Number(m?.silver);
+      if (m?.kind !== 'quest' || !Number.isFinite(silver) || silver <= 0) return;
+      if (!completeCard?.isOpen) return;
+      const wb = `+${Math.floor(silver)} WB`;
+      completeCard.appendReward?.(wb);
+      const credits = Math.max(0, Math.floor(Number(m.credits) || 0));
+      deferredRewardToast = m.id === 'nevadafit'
+        ? (credits > 0 ? `NevadaFIT complete! +${credits} credit${credits === 1 ? '' : 's'} · ${wb}` : `NevadaFIT complete! ${wb}`)
+        : `${m.title || 'Quest'} complete! ${wb}`;
     });
     // the sign-in (or the end of a session) answered after the year state came: taken in now, once the owner record has
     // followed it (watchOwner's own listener runs first; a hand-over starts the page again instead)
@@ -978,22 +991,27 @@ export function installMmo(engine, api, ui) {
       column.append(b);
     });
   }
-  let readBtn = null;
+  let nextStepBtn = null;
   function renderTracker() {
     if (!canStudy(engine.net)) { tracker.hidden = true; return; }
     if (pendingNext && heldAnn) {
       const showing = !completeCard?.isOpen;
       tracker.hidden = !showing;
       if (!showing) return;
-      if (!readBtn) {
-        readBtn = btn('Read', () => { if (heldAnn) completeCard?.show(heldAnn, { onDone: acknowledgeHeld }); }, 'mmo-track');
-        readBtn.setAttribute('aria-label', 'Read the quest note');
-        tracker.replaceChildren(readBtn);
+      const nextLabel = heldAnn.nextAction || heldAnn.nextTitle || 'Continue to next quest';
+      if (!nextStepBtn) {
+        nextStepBtn = btn('', () => acknowledgeHeld(), 'mmo-track');
+        const tStrong = h('strong', '', `${heldAnn.title || 'Quest'} complete`);
+        const tSub = h('span', 'mmo-track-sub');
+        tSub.append(h('span', 'mmo-track-place', nextLabel));
+        nextStepBtn.append(tStrong, tSub);
+        nextStepBtn.setAttribute('aria-label', `Next quest: ${nextLabel}`);
+        tracker.replaceChildren(nextStepBtn);
         trackBtn = null;
       }
       return;
     }
-    readBtn = null;
+    nextStepBtn = null;
     const q = activeQuest();
     const shown = q && qstate.seen.includes(q.id);
     if (!shown) {
@@ -1027,7 +1045,12 @@ export function installMmo(engine, api, ui) {
     tracker.hidden = false;
     const tgt = targetFor(q);
     const me = engine.player;
-    const placeText = GUIDE ? actionForQuest(q, tgt) : (tgt?.label || q.place || '');
+    const basePlaceText = GUIDE ? actionForQuest(q, tgt) : (tgt?.label || q.place || '');
+    const pointSpot = tgt && tgt.kind === 'point' && Number.isFinite(tgt.x) && Number.isFinite(tgt.z) ? { x: tgt.x, z: tgt.z } : null;
+    const arrivalCue = pointSpot && me && q.kind !== 'collect'
+      ? arrivalHintFor(me, pointSpot, arrivalRadiusForTarget(tgt))
+      : null;
+    const placeText = arrivalCue || basePlaceText;
     let badgeText = '';
     if (q.kind === 'collect' && !q.storyTalkTo) {
       const cp = collectProgress(q, qstate, bagItemsNow());
@@ -1084,7 +1107,7 @@ export function installMmo(engine, api, ui) {
     return [curNow];
   }
   function refreshStudy() {
-    if (!canStudy(engine.net)) { introNote?.hide(); completeCard?.hide(); hideLandPrompt(); }
+    if (!canStudy(engine.net)) { deferredRewardToast = null; introNote?.hide(); completeCard?.hide(); hideLandPrompt(); hideNearRing(); }
     else if (guideReady) dropNew();
     renderScrolls();
     renderTracker();
@@ -1104,6 +1127,7 @@ export function installMmo(engine, api, ui) {
   function holdNext(ann, player) {
     clearTimeout(nextTimer);
     nextTimer = 0;
+    hideNearRing();
     pendingNext = true;
     heldAnn = ann || null;
     if (player && Number.isFinite(player.x) && Number.isFinite(player.z)) heldAt = { x: player.x, z: player.z };
@@ -1126,9 +1150,15 @@ export function installMmo(engine, api, ui) {
     }
     const fresh = dropNew();
     if (!fresh.length) { renderScrolls(); renderTracker(); syncGuide(); }
+    if (deferredRewardToast) {
+      const msg = deferredRewardToast;
+      deferredRewardToast = null;
+      ui?.showToast?.(msg, { force: true });
+    }
   }
   function scheduleNextScroll() {
     clearTimeout(nextTimer);
+    hideNearRing();
     pendingNext = true;
     renderScrolls(); renderTracker(); syncGuide();
     nextTimer = setTimeout(finishPendingNext, NEXT_SCROLL_DELAY_MS);
@@ -1136,12 +1166,22 @@ export function installMmo(engine, api, ui) {
   let qAcc = 0;
   let landSpot = null;
   let landEl = null;
+  let nearRingEl = null;
+  function hideNearRing() {
+    if (nearRingEl) nearRingEl.hidden = true;
+  }
+  function showNearRing(text) {
+    if (!nearRingEl) return;
+    if (nearRingEl.textContent !== text) nearRingEl.textContent = text;
+    nearRingEl.hidden = false;
+  }
   function hideLandPrompt() {
     landSpot = null;
     if (landEl) landEl.hidden = true;
   }
   function showLandPrompt(spot) {
     landSpot = spot;
+    hideNearRing();
     if (landEl) landEl.hidden = false;
   }
   let approach = null;
@@ -1262,7 +1302,7 @@ export function installMmo(engine, api, ui) {
     tickApproach();
     bindAcademics();
     walkedEnough = walkMeter.sample(walkSample());
-    if (!canStudy(engine.net)) { hideLandPrompt(); introNote?.hide(); completeCard?.hide(); guide?.setTarget(null); return; }
+    if (!canStudy(engine.net)) { hideLandPrompt(); hideNearRing(); introNote?.hide(); completeCard?.hide(); guide?.setTarget(null); return; }
     const me = engine.player;
     if (pendingNext && heldAt && completeCard?.isOpen && me && Number.isFinite(me.x)) {
       if (Math.hypot(me.x - heldAt.x, me.z - heldAt.z) > 12) {
@@ -1285,7 +1325,7 @@ export function installMmo(engine, api, ui) {
       }
     }
     lastRunningYearId = ry?.id || null;
-    if (pendingNext || !guideReady) { hideLandPrompt(); return; }
+    if (pendingNext || !guideReady) { hideLandPrompt(); hideNearRing(); return; }
     ensureActiveYearChapter();
 
     const cur = rawActiveQuest();
@@ -1302,15 +1342,23 @@ export function installMmo(engine, api, ui) {
     // in a turn-in phase the target (and the land prompt) is the giver's own spot
     const tgt = cur ? targetFor(storyView(cur)) : null;
     const spot = tgt && tgt.kind === 'point' && Number.isFinite(tgt.x) && Number.isFinite(tgt.z) ? { x: tgt.x, z: tgt.z } : null;
-    if (spot && mountedMode(me?.mode) && inLandZone(me, spot)) showLandPrompt(spot);
-    else hideLandPrompt();
+    const spotRadius = arrivalRadiusForTarget(tgt);
+    if (spot && mountedMode(me?.mode) && inLandZone(me, spot)) {
+      showLandPrompt(spot);
+    } else {
+      hideLandPrompt();
+      const cue = spot && cur && cur.kind !== 'collect' ? arrivalHintFor(me, spot, spotRadius) : null;
+      if (cue) showNearRing(cue);
+      else hideNearRing();
+    }
     if (cur && cur.kind === 'errand' && qstate.seen.includes(cur.id)) {
       const place = placeByName(cur.place);
       const building = buildingByRef(place?.ref);
       const groundY = typeof engine.ctx?.heightAt === 'function' ? engine.ctx.heightAt(me.x, me.z) : undefined;
+      const errandRadius = questArrivalRadius(cur, { building, spot, place });
       if (turnIn(cur)) {
-        if (!isTurnInReady(cur, qstate) && errandReached(cur, place, me, { groundY, building, spot, spotRadius: QUEST_SPOT_M }) && !walkHold(cur) && serverSees(me)) arriveErrand(cur);
-      } else if (errandReached(cur, place, me, { groundY, building, spot, spotRadius: QUEST_SPOT_M })) {
+        if (!isTurnInReady(cur, qstate) && errandReached(cur, place, me, { groundY, building, spot, spotRadius: errandRadius }) && !walkHold(cur) && serverSees(me)) arriveErrand(cur);
+      } else if (errandReached(cur, place, me, { groundY, building, spot, spotRadius: errandRadius })) {
         if (!awayHold(cur) && !walkHold(cur) && !declareHold(cur) && serverSees(me)) { completeQuest(cur); return; }
       }
     } else if (cur && cur.kind === 'collect' && qstate.seen.includes(cur.id)) {
@@ -1985,13 +2033,17 @@ export function installMmo(engine, api, ui) {
     landEl = h('div', 'mmo-land');
     landEl.hidden = true;
     landEl.setAttribute('role', 'status');
-    const landBtn = h('button', 'mmo-land-btn', 'Land and walk to the entrance');
+    const landBtn = h('button', 'mmo-land-btn', 'Land');
     landBtn.type = 'button';
-    landBtn.setAttribute('aria-label', 'Land and walk to the entrance');
-    landEl.append(h('span', 'mmo-land-text', 'Land and walk to the entrance'), h('kbd', 'mmo-land-key', 'L'), landBtn);
+    landBtn.setAttribute('aria-label', 'Land to check in');
+    landEl.append(h('span', 'mmo-land-text', 'Land to check in'), h('kbd', 'mmo-land-key', 'L'), landBtn);
     landBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); });
     landBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); landHere(); });
-    layer.append(column, tracker, bottom.el, landEl);
+    nearRingEl = h('div', 'mmo-near-ring', 'Almost there, step into the ring');
+    nearRingEl.hidden = true;
+    nearRingEl.setAttribute('role', 'status');
+    nearRingEl.setAttribute('aria-live', 'polite');
+    layer.append(column, tracker, bottom.el, landEl, nearRingEl);
     hud.el.append(layer);
     if (GUIDE) {
       introNote = createIntroNote(layer, {
@@ -2058,7 +2110,9 @@ export function installMmo(engine, api, ui) {
           const groundY = typeof engine.ctx?.heightAt === 'function' ? engine.ctx.heightAt(me.x, me.z) : undefined;
           const tgt = resolvePlaceTarget(q, api, engine.world);
           const spot = tgt && tgt.kind === 'point' && Number.isFinite(tgt.x) && Number.isFinite(tgt.z) ? { x: tgt.x, z: tgt.z } : null;
-          return errandReached(q, place, me, { groundY, building: buildingByRef(place?.ref), spot, spotRadius: QUEST_SPOT_M });
+          const bldg = buildingByRef(place?.ref);
+          const spotRadius = questArrivalRadius(q, { building: bldg, spot, place });
+          return errandReached(q, place, me, { groundY, building: bldg, spot, spotRadius });
         },
         store: storeQ,
         sync: () => mergeQuestState(qstate, loadState()),

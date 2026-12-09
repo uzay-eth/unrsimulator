@@ -835,7 +835,7 @@ export function createOctoberChapter(engine, state, opts = {}) {
         return;
       }
       marker ||= createMarker(engine);
-      marker.draw({ x: t.x, z: t.z, top: t.top });
+      marker.draw({ x: t.x, z: t.z, top: t.top, id: t.id, building: t.building });
     },
     faceN,
     onPaintKey(event) { paintKeyHandler?.(event); },

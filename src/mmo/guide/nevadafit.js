@@ -393,13 +393,13 @@ export function questTextSteps(ann) {
 }
 
 /**
- * `next` moves one page and reports done only on the last page.
- * `close` and `away` hide the card and leave the page where it was.
+ * `next` moves one page and reports done on the last page.
+ * `close` and `away` dismiss the card AND advance (`done: true`) so the quest chain never stalls behind a bare button.
  */
 export function stepQuestText(step, count, action) {
   const n = Math.max(0, count | 0);
   const i = Math.max(0, step | 0);
-  if (action === 'close' || action === 'away') return { step: i, done: false, open: false };
+  if (action === 'close' || action === 'away') return { step: i, done: true, open: false };
   if (action === 'next') {
     if (i + 1 < n) return { step: i + 1, done: false, open: true };
     return { step: i, done: true, open: false };
@@ -409,11 +409,11 @@ export function stepQuestText(step, count, action) {
 
 /**
  * Quest text at a stop. Each page waits for Next (click, tap, Enter, or Space).
- * Closing or walking away hides it and keeps the page. There is no timer.
+ * Closing (`×`) or walking away (>12 m) finishes the card and hands straight off to the next quest so nothing stalls.
  */
 export function createCompleteCard(layer, { onDone = null, onHide = null } = {}) {
   if (!layer || typeof document === 'undefined') {
-    return { show() {}, hide() {}, get isOpen() { return false; }, get step() { return 0; }, dispose() {} };
+    return { show() {}, hide() {}, away() {}, get isOpen() { return false; }, get step() { return 0; }, dispose() {} };
   }
   const el = h('div', 'mmo-qdone');
   el.hidden = true;
@@ -456,18 +456,26 @@ export function createCompleteCard(layer, { onDone = null, onHide = null } = {})
     nextBtn.textContent = last ? 'Next' : 'Next';
     badge.textContent = steps.length > 1 ? `Quest ${step + 1}/${steps.length}` : 'Quest';
   }
-  function apply(action) {
+  function apply(action, { silent = false } = {}) {
     const r = stepQuestText(step, steps.length, action);
     step = r.step;
     open = r.open;
     el.hidden = !r.open;
     if (r.open) render();
     else el.classList.remove('is-show');
-    if (r.done) { key = ''; pinned = false; doneFn?.(); }
-    else if (!r.open) onHide?.();
+    if (r.done) {
+      key = '';
+      pinned = false;
+      if (!silent) doneFn?.();
+    } else if (!r.open && !silent) {
+      onHide?.();
+    }
     return r;
   }
-  const hide = () => { if (open) apply('close'); else { el.hidden = true; } };
+  const hide = ({ silent = true } = {}) => {
+    if (open) apply('close', { silent });
+    else { el.hidden = true; el.classList.remove('is-show'); }
+  };
   nextBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); apply('next'); });
   x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); apply('close'); });
   el.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -510,6 +518,13 @@ export function createCompleteCard(layer, { onDone = null, onHide = null } = {})
     },
     hide,
     away() { if (open && !pinned) apply('away'); },
+    appendReward(text) {
+      if (!open || !text) return;
+      const piece = String(text).trim();
+      if (!piece || (xpEl.textContent || '').includes(piece)) return;
+      xpEl.textContent = xpEl.textContent ? `${xpEl.textContent} · ${piece}` : piece;
+      xpEl.hidden = false;
+    },
     get isOpen() { return open; },
     get step() { return step; },
     dispose() { window.removeEventListener('keydown', onKey, true); hide(); el.remove(); },

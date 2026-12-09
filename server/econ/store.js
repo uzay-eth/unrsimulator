@@ -15,7 +15,7 @@ import {
 import {
   COUNTER, COURSE_REWARD, ITEMS, MARKET, MAX_ENROLLED, MAX_PAGES, MAX_SILVER, MERGE_SILVER_CAP, PAGE_PRICES, PASS_CAP,
   PENDING_SOFT_CAP, SESSION_CHEST, STARTER_GRANT, TASK_BONUS_PER_DAY, TASK_DWELL_MS, TASK_MIN_GAP_MS, TASK_REWARD,
-  WELCOME_SILVER, UNR_WELCOME_SILVER, OPEN_TASKS, LESSON_BOOKS,
+  WELCOME_SILVER, UNR_WELCOME_SILVER, OPEN_TASKS, LESSON_BOOKS, NEVADAFIT_STARTER_WB, NEVADAFIT_QUEST_ID,
   bookIdFor, bookTargets, canRead, courseBookId, courseBookRefusal, courseChestPlan, defaultBookTarget, firstFreeSlot, itemById,
   listingFee, nextTasks, rollBookChest, rollClothingBox, rollCourseChest, salesTax, slotCount,
   stackSize, storeRack, validMarketKinds, validPrice, validReq,
@@ -63,6 +63,7 @@ export const LEDGER_KINDS = Object.freeze([
   'quadfun_food', // QUAD_FUN: one food truck buy, -price WB and nothing else, note 'food:<itemId>'
   'quadfun_tip', // QUAD_FUN: one busker tip, -amount WB and nothing else, note 'tip:<dayKey>'
   'golem_reward', // SNOW GOLEM (server/golem): one defeat's Wolf Bucks / Book Chest / wear drop, note '<dayKey>#<eventId>'
+  'quest_reward', // first-10-min starter: NEVADAFIT_STARTER_WB once per player on the first NevadaFIT deed, note NEVADAFIT_QUEST_ID
 ]);
 /** An errand_reward row's note: '<paidDay>|<day>|<profId>|<slot>' (server/errands). */
 export const ERRAND_REWARD_NOTE_RE = /^\d{4}-\d{2}-\d{2}\|\d{4}-\d{2}-\d{2}\|hub-prof-[a-z]+\|[0-2]$/;
@@ -431,6 +432,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   P('ledgerHasKindNote', 'SELECT 1 AS ok FROM econ_ledger WHERE holder = ? AND kind = ? AND note = ? LIMIT 1');
   P('seasonGiftPaid', "SELECT silver_delta FROM econ_ledger WHERE holder = ? AND kind = 'season_gift' AND note = ? LIMIT 1");
   P('rewardNotes', "SELECT DISTINCT note FROM econ_ledger WHERE holder = ? AND kind = 'course_reward' AND note IS NOT NULL");
+  P('questRewardNotes', "SELECT DISTINCT note FROM econ_ledger WHERE holder = ? AND kind = 'quest_reward' AND note IS NOT NULL");
   P('compHas', 'SELECT 1 AS ok FROM course_completions WHERE holder = ? AND course_id = ?');
   P('counterToday', "SELECT COALESCE(-SUM(qty_delta), 0) AS n FROM econ_ledger WHERE holder = ? AND kind = 'counter_sell' AND note = ?");
   P('item', 'SELECT * FROM econ_items WHERE id = ?');
@@ -548,7 +550,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   P('baselineIns', 'INSERT OR IGNORE INTO econ_course_baseline (holder, course_id) VALUES (?, ?)');
   P('baselineHas', 'SELECT 1 AS ok FROM econ_course_baseline WHERE holder = ? AND course_id = ?');
   P('completionAt', 'SELECT at FROM course_completions WHERE holder = ? AND course_id = ?');
-  P('grantMark', "SELECT 1 AS ok FROM econ_ledger WHERE holder = ? AND kind IN ('welcome', 'starter', 'course_reward') LIMIT 1");
+  P('grantMark', "SELECT 1 AS ok FROM econ_ledger WHERE holder = ? AND kind IN ('welcome', 'starter', 'course_reward', 'quest_reward') LIMIT 1");
   // A guest's task claims and counter books per Reno day (all its days: pacing carries every one, spec 6.1).
   P('taskDaysOf', `SELECT substr(note, 1, instr(note, '#') - 1) AS day, COUNT(*) AS n FROM econ_ledger
     WHERE holder = ? AND kind = 'task_reward' AND instr(note, '#') > 1 GROUP BY day ORDER BY day`);
@@ -2066,6 +2068,29 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     return g.ok ? { ok: true, granted: true, courseId, boxes: COURSE_REWARD.boxes, silver: g.silver } : g;
   }
 
+  /**
+   * First-10-min starter (docs/designs/first-10-min-quickwins.md, item #10): NEVADAFIT_STARTER_WB once per player, paid
+   * inside YEAR's grantDeed transaction when it newly writes the deed 'q:<NEVADAFIT_QUEST_ID>' while ECON is attached and
+   * launched. A deed written before launch or while ECON was off is never paid later (YEAR writes a deed once).
+   * Once per holder and quest from this holder's own rows (a carrying merge's zero-delta marker included, as for
+   * course_reward). Clamped to the room under MAX_SILVER; a full wallet still writes the (0) row, so it closes.
+   * -> { ok: true, granted, silver } | { ok: false, silver: 0, code }
+   */
+  function questRewardBody(holderId, questId, at) {
+    if (questId !== NEVADAFIT_QUEST_ID) return { ok: true, granted: false, silver: 0 };
+    if (!launched()) return { ok: false, silver: 0, code: 'not_launched' };
+    const no = holderRefusal(holderId);
+    if (no) return { ...no, silver: 0 };
+    const t = at === undefined ? now() : at;
+    if (!isTime(t)) return { ...fail('bad_args'), silver: 0 };
+    if (q.ledgerHasKindNote.get(holderId, 'quest_reward', questId)) return { ok: true, granted: false, silver: 0 };
+    ensureWalletRow(holderId);
+    const amount = Math.max(0, Math.min(NEVADAFIT_STARTER_WB, silverRoom(holderId)));
+    ledger(holderId, 'quest_reward', { silver: amount, note: questId, at: t });
+    bump(holderId);
+    return { ok: true, granted: true, silver: amount };
+  }
+
   /** ECON has launched: the launch snapshot was taken (econ_launch_at), by the first attach that completed. */
   function launched() {
     return q.metaGet.get('econ_launch_at') != null;
@@ -2313,6 +2338,14 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     for (const r of q.rewardNotes.all(guestId)) {
       if (!q.ledgerHasKindNote.get(accountId, 'course_reward', r.note)) {
         ledger(accountId, 'course_reward', { note: r.note, counterparty: guestId, at: t });
+      }
+    }
+    // The NevadaFIT starter (quest_reward) follows the course rewards: the guest's Wolf Bucks arrive in merge_in below and
+    // a zero-delta marker closes it for the account. An account already paid keeps its one row (no second row, nothing
+    // minted); its guest's Wolf Bucks carry like any others. Dropped and empty merges write no marker.
+    for (const r of q.questRewardNotes.all(guestId)) {
+      if (!q.ledgerHasKindNote.get(accountId, 'quest_reward', r.note)) {
+        ledger(accountId, 'quest_reward', { note: r.note, counterparty: guestId, at: t });
       }
     }
     const result = { ok: true, carried: true, dropped: false, silver: 0, silverDropped: 0, passes: {}, items: {} };
@@ -3356,6 +3389,19 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
       GROUP BY holder, note, item_kind HAVING c > 1`).all()) {
       problems.push({ type: 'golem_reward_twice', holder: Number(r.holder), note: r.note, itemKind: r.item_kind, rows: Number(r.c) });
     }
+    // First-10-min starter: a quest_reward row names NEVADAFIT_QUEST_ID, moves no item or pass, adds 0..NEVADAFIT_STARTER_WB
+    // Wolf Bucks (0: a carried marker or a full wallet), and is written at most once per holder and quest.
+    for (const r of db.prepare(`
+      SELECT id, holder FROM econ_ledger WHERE kind = 'quest_reward'
+        AND (note IS NULL OR note != ? OR item_kind IS NOT NULL OR qty_delta != 0 OR pass_delta != 0 OR dept_id IS NOT NULL
+          OR silver_delta < 0 OR silver_delta > ?)`).all(NEVADAFIT_QUEST_ID, NEVADAFIT_STARTER_WB)) {
+      problems.push({ type: 'quest_reward_row', ledgerId: Number(r.id), holder: Number(r.holder) });
+    }
+    for (const r of db.prepare(`
+      SELECT holder, note, COUNT(*) AS c FROM econ_ledger WHERE kind = 'quest_reward'
+      GROUP BY holder, note HAVING c > 1`).all()) {
+      problems.push({ type: 'quest_reward_twice', holder: Number(r.holder), note: r.note, rows: Number(r.c) });
+    }
     problems.push(...tradeProblems()); // market: Silver conservation per listing
     return problems;
   }
@@ -3518,6 +3564,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   const unrWelcomeInTx = inTx('unrWelcomeInTx', unrWelcomeBody);
   const unrChestInTx = inTx('unrChestInTx', unrChestBody);
   const courseRewardInTx = inTx('courseRewardInTx', courseRewardBody);
+  const questRewardInTx = inTx('questRewardInTx', questRewardBody);
   const grandfatherPassInTx = inTx('grandfatherPassInTx', grandfatherBody);
   const launchInTx = inTx('launchInTx', launchBody);
   const mergeInTx = inTx('mergeInTx', mergeStepBody);
@@ -3753,6 +3800,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     unrWelcomeInTx,
     unrChestInTx,
     courseRewardInTx, courseReward: outer(courseRewardInTx),
+    questRewardInTx, questReward: outer(questRewardInTx),
     grandfatherPassInTx, grandfatherPass: outer(grandfatherPassInTx),
     launched, launchInTx, launch: outer(launchInTx), afterCommit,
     mergeInTx, merge: outer(mergeInTx),

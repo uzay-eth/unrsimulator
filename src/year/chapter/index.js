@@ -139,7 +139,7 @@ export function createChapter(engine, state) {
       const t = at(ticks);
       if (!t) { marker?.hide(); return; }
       marker ||= createMarker(engine);
-      marker.draw({ x: t.x, z: t.z, top: t.top });
+      marker.draw({ x: t.x, z: t.z, top: t.top, id: t.id, building: t.building });
     },
     dispose() { marker?.dispose(); marker = null; },
     lines: checklist(plan.college.id),
