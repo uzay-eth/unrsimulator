@@ -7,7 +7,23 @@ import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 export const DATA_DIR = path.join(ROOT, 'public/data');
+export const DIST_DATA_DIR = path.join(ROOT, 'dist/data');
 const LANDMARK_SOLIDS_FILE = path.join(ROOT, 'server/hunt/landmark-solids.json');
+
+/**
+ * Resolve a shipped binary data file (terrain.bin, trees.bin) from `dataDir`, falling back to `distDir` when `dataDir`
+ * is the default `public/data` directory. Production tarballs omit duplicate binaries from `public/data` because
+ * byte-identical copies live in `dist/data`.
+ */
+export function resolveDataFile(dataDir, file, { fallbackDir = DIST_DATA_DIR, defaultDir = DATA_DIR } = {}) {
+  const direct = path.join(dataDir, file);
+  if (existsSync(direct)) return direct;
+  if (path.resolve(dataDir) === path.resolve(defaultDir)) {
+    const packed = path.join(fallbackDir, file);
+    if (existsSync(packed)) return packed;
+  }
+  return direct;
+}
 
 // the part of the world box bots use: the campus outline plus a margin (x east, z SOUTH, metres)
 export const SIM_BOUNDS = { minX: -480, maxX: 460, minZ: -1020, maxZ: 800 };
@@ -358,7 +374,7 @@ export function loadCampus({ dataDir = DATA_DIR } = {}) {
   const t0 = Date.now();
   const world = JSON.parse(readFileSync(path.join(dataDir, 'world.json'), 'utf8'));
   const spec = world.meta.terrain;
-  const tb = readFileSync(path.join(dataDir, spec.file));
+  const tb = readFileSync(resolveDataFile(dataDir, spec.file));
   const terrain = new Grid(spec, tb.buffer.slice(tb.byteOffset, tb.byteOffset + tb.byteLength));
   const heightAt = (x, z) => terrain.sample(x, z);
 

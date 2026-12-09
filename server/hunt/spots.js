@@ -5,7 +5,7 @@ import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { KINDS, SETS } from '../../shared/hunt.js';
-import { DATA_DIR, pointInRing } from '../ambient/sim/world.js';
+import { DATA_DIR, pointInRing, resolveDataFile } from '../ambient/sim/world.js';
 import { campus as simCampus } from '../ambient/sim/index.js';
 import { stadiumStands, stadiumSurface, stadiumTopAt } from './stadium.js';
 import { loadSolids } from './solids.js';
@@ -41,7 +41,7 @@ export function seedRandom(seed) {
 function loadTrees(world, dataDir) {
   try {
     const m = world.meta.trees;
-    const b = readFileSync(path.join(dataDir, m.file));
+    const b = readFileSync(resolveDataFile(dataDir, m.file));
     const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
     const out = [];
     for (let o = 0; o + 8 <= b.byteLength; o += m.stride || 8) {
