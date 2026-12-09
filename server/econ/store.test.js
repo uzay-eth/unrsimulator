@@ -1846,8 +1846,8 @@ test('pages: both bought page II: the account keeps 2 pages and gets the guest\'
 test('pages: a guest page plus items: the page arrives first, so the items land in the account\'s page II slots', () => {
   const c = setup();
   const acc = c.acct('acc');
-  // Fill the account's page I: 9 book kinds x 5 full stacks = SLOTS_PER_PAGE slots.
-  const books = ITEMS.filter((i) => i.category === 'book');
+  // Fill the account's page I: 9 department book kinds x 5 full stacks = SLOTS_PER_PAGE slots.
+  const books = ITEMS.filter((i) => i.category === 'book' && !i.courseId);
   for (const b of books) c.give(acc, b.id, b.stack * (SLOTS_PER_PAGE / books.length));
   assert.equal(c.items(acc, 'bag').length, SLOTS_PER_PAGE, 'page I is full');
   const g = pageGuest(c, 'tok-pg3', 5);

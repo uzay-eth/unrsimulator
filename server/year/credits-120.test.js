@@ -499,7 +499,7 @@ test('ECON + YEAR with CREDITS_120=1: server enrol/drop works on 120-credit cour
       // A cse major reads for an enrolled course: enrol english-1, then read a lesson book for it (the 20th).
       cli.send({ t: 'econ_enrol', courseId: 'english-1', req: 'c120en01' });
       assert.equal((await cli.waitFor((m) => m.t === 'econ_result' && m.req === 'c120en01')).ok, true);
-      cli.send({ t: 'econ_read', kind: 'book.english', courseId: 'english-1', req: 'c120rd01' });
+      cli.send({ t: 'econ_read', kind: 'book.english-1', courseId: 'english-1', req: 'c120rd01' });
       const read = await cli.waitFor((m) => m.t === 'econ_result' && m.req === 'c120rd01');
       assert.deepEqual([read.ok, read.books, read.completed.map((c) => c.courseId)], [true, 20, ['english-1']]);
       assert.ok(env.year.store.stateOf(h.id).coursesCompleted.includes('english-1'));

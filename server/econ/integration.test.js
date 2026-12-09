@@ -600,7 +600,7 @@ test('CLASS_GAMES=1, book gate off: the mini-game course completes through ECON 
     assert.deepEqual(ctx.calls.completed, [], 'lessons alone pass nothing');
     // The 20th book, the player's own econ_read of a lesson book: the course passes inside the read.
     if (!ctx.econ.store.enrolled(h).some((e) => e.courseId === 'geology-1')) assert.equal((await econAct(ctx, c, { t: 'econ_enrol', courseId: 'geology-1' })).ok, true);
-    const read = await econAct(ctx, c, { t: 'econ_read', kind: 'book.geology', courseId: 'geology-1' });
+    const read = await econAct(ctx, c, { t: 'econ_read', kind: 'book.geology-1', courseId: 'geology-1' });
     assert.deepEqual([read.ok, read.books, read.bound, read.completed.map((x) => x.courseId)], [true, 20, true, ['geology-1']]);
     assert.equal(ledgerCount(ctx, h, 'pass_use'), 0);
     assert.equal(ledgerCount(ctx, h, 'course_reward'), 1);
@@ -667,9 +667,9 @@ test('lesson rewards: with the book gate an undeclared holder\'s free tier-1 ses
       assert.equal(ledgerCount(ctx, h, 'session_chest'), 0, `gate ${gate}: no chest without a plan`);
       assert.equal(ctx.econ.store.lastSessionChest(h), null);
       if (gate === '0') {
-        // Any holder, declared or not, gets the lesson's books (bound), named after the course's session count.
-        assert.deepEqual(ctx.econ.store.lastLessonBooks(h), { id: ctx.econ.store.lastLessonBooks(h).id, kind: 'book.geology', courseId: 'geology-1' });
-        const books = ctx.econ.store.stateOf(h).items.filter((i) => i.kind === 'book.geology');
+        // Any holder, declared or not, gets the lesson's books (bound, of its own course), named after the course's session count.
+        assert.deepEqual(ctx.econ.store.lastLessonBooks(h), { id: ctx.econ.store.lastLessonBooks(h).id, kind: 'book.geology-1', courseId: 'geology-1' });
+        const books = ctx.econ.store.stateOf(h).items.filter((i) => i.kind === 'book.geology-1');
         assert.deepEqual(books.map((i) => [i.qty, i.bound]), [[3, true]]);
       }
       // Declared later: the next counted session gives one, named after the course's session count.

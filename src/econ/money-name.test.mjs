@@ -21,7 +21,7 @@ import { MARKET_ERROR_TEXT, MARKET_WHY_TEXT, marketErrorText, marketWhyText } fr
 import { soldText, awayText, WALK_TEXT, READONLY_TEXT } from './market.js';
 import { marketOkText } from './market-install.js';
 import { installEcon, okText, SESSION_CHEST_TEXT } from './install.js';
-import { fakeNet, fakeYear, econState, item } from './testkit.mjs';
+import { fakeNet, fakeYear, econState, item, AT_BOARD } from './testkit.mjs';
 import { setupDom } from './testdom.mjs';
 
 const SILVER = /\bsilver\b(?!\s+core\b)/i;
@@ -292,7 +292,7 @@ test('screen: inventory, Joe, pages, dialogs, Market tabs and dialogs, dock, Cha
   const year = fakeYear({ level: 6, department: 'cse' });
   const toasts = [];
   const ui = { showToast: (t) => toasts.push(t), update() {}, closeMap() {} };
-  const api = { academics: year, places: [], getPlayer: () => ({ x: 0, z: 0 }), guide: { setPin() {} }, isMobile: false };
+  const api = { academics: year, places: [], getPlayer: () => AT_BOARD, guide: { setPin() {} }, isMobile: false };
   const econ = installEcon({ net, world: { places: [], buildings: [] } }, api, ui, { doc: dom.doc, win: dom.win, loadMarket: () => import('./market-install.js') });
   net.recv({ t: 'econ_cfg', on: true, book: false, market: 'on' });
   net.recv(econState({

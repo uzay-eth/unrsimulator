@@ -15,6 +15,20 @@ const LOOK = {
   shoes: 0xebe8e0, hat: 'none', style: 'student', cls: 'warden', colorway: 0, banner: -1, body: 'm10',
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// How long a test waits for something that must happen; only a failing test waits this long. A loaded machine (load 45
+// to 90 on 16 cores, many test files at once) delivers frames seconds late, so the old 2.5 s went red with nothing wrong
+// (issue #44; server/core/testkit.js WAIT_MS is the same 15 s).
+const WAIT_MS = 15_000;
+// wait for a condition, not a fixed time ("sleep 25 ms, then the server has it" is a race on a loaded machine)
+async function until(fn, what = 'condition', ms = WAIT_MS) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = fn();
+    if (v) return v;
+    if (Date.now() > end) throw new Error(`timeout waiting for ${what}`);
+    await sleep(10);
+  }
+}
 
 // Deterministic test lesson covering all 4 reusable game types for geology-1 (4 sessions).
 const TEST_LESSONS = {
@@ -144,7 +158,7 @@ function connectClient(url) {
       id: null,
       inbox,
       send(obj) { ws.send(JSON.stringify(obj)); },
-      waitFor(pred, timeoutMs = 2500) {
+      waitFor(pred, timeoutMs = WAIT_MS) {
         const idx = inbox.findIndex(pred);
         if (idx >= 0) return Promise.resolve(inbox.splice(idx, 1)[0]);
         return new Promise((res, rej) => {
@@ -180,15 +194,18 @@ async function walkToDept(c, env, deptId) {
   const d = yearCampus.departments.get(deptId);
   assert.ok(d, `dept ${deptId} exists`);
   let seq = 1;
-  c.send({ t: 'tp', to: [d.x - 10, d.z] });
-  await sleep(25);
-  c.send({ t: 's', p: [d.x - 10, 0, d.z, 0, 0, FLAG_GROUNDED], seq: ++seq });
-  await sleep(25);
+  // each step waits until the server holds what was sent (as server/year/year.test.js moveAndWalk does), not 15-25 ms
+  const at = (x, z) => { const e = env.hub.entity(c.id); return e && e.ready && Math.hypot(e.pos.x - x, e.pos.z - z) < 0.25; };
+  const x0 = d.x - 10;
+  c.send({ t: 'tp', to: [x0, d.z] });
+  await until(() => { const e = env.hub.entity(c.id); return e?.mv?.tp && Math.hypot(e.mv.tp.x - x0, e.mv.tp.z - d.z) < 0.25; }, 'the teleport intent');
+  c.send({ t: 's', p: [x0, 0, d.z, 0, 0, FLAG_GROUNDED], seq: ++seq });
+  await until(() => at(x0, d.z), 'the teleported position');
   env.hub.tickOnce();
   for (let i = 1; i <= 5; i++) {
     env.advance(400);
-    c.send({ t: 's', p: [d.x - 10 + i * 2, 0, d.z, 0, 3.6, FLAG_GROUNDED], seq: ++seq });
-    await sleep(15);
+    c.send({ t: 's', p: [x0 + i * 2, 0, d.z, 0, 3.6, FLAG_GROUNDED], seq: ++seq });
+    await until(() => at(x0 + i * 2, d.z), `walk step ${i}`);
     env.hub.tickOnce();
   }
 }
@@ -216,7 +233,7 @@ test('CLASS_GAMES=0 (default) keeps exact timed class behavior and rejects answe
 
     const prevRej = env.year.stats.rejected;
     c.send({ t: 'year_class_answer', cid: 'abc', step: 0, answer: 0 });
-    await sleep(60);
+    await until(() => env.year.stats.rejected > prevRej, 'the answer frame rejected'); // not a fixed 60 ms
     assert.equal(env.year.stats.rejected, prevRej + 1);
   } finally {
     await c.close();

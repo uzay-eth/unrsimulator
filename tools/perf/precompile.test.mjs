@@ -4,6 +4,9 @@
 // temporary render target disposed, the context-lost listener taken off the canvas again, the render target that was
 // set before put back, nothing thrown. The renderer is a hand-made stub (node has no WebGL): it shows what precompile()
 // asks of a renderer and that it cleans up, not what a browser's driver does.
+// Time is a virtual clock (setTimeout, clearTimeout and performance.now are swapped for the length of each precompile
+// call): the timings below are what precompile() decides (one 10 ms wait per check, the cap, returning on the event),
+// exact to the millisecond, and a busy machine cannot stretch them. Measured in real time they went red at load 45+.
 //   node --test tools/perf/precompile.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +17,6 @@ import { createPost } from '../../src/real/light/post.js';
 let disposed = 0;
 const origDispose = THREE.WebGLRenderTarget.prototype.dispose;
 THREE.WebGLRenderTarget.prototype.dispose = function () { disposed++; return origDispose.call(this); };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const timers = () => process.getActiveResourcesInfo().filter((x) => x === 'Timeout').length;
 
 // readyAfter: isReady() turns true on its Nth call per program (Infinity: never)
@@ -65,21 +67,68 @@ function stubEngine(r, quality = 'high') {
     atmosphere: { update() {}, parts: { post } } };
 }
 
+// A virtual clock: timers fire in time order (ties in the order they were set), time moves only from timer to timer
+function virtualClock() {
+  let now = 0, seq = 0;
+  const due = new Map(); // id -> { at, n, fn }
+  const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, now: performance.now };
+  return {
+    pending: () => due.size,
+    now: () => now,
+    install() {
+      globalThis.setTimeout = (fn, ms = 0, ...args) => { const id = ++seq; due.set(id, { at: now + Math.max(0, Number(ms) || 0), n: id, fn: () => fn(...args) }); return id; };
+      globalThis.clearTimeout = (id) => { due.delete(id); };
+      performance.now = () => now;
+    },
+    uninstall() { globalThis.setTimeout = real.setTimeout; globalThis.clearTimeout = real.clearTimeout; delete performance.now; },
+    // fire the next timer due at or before `until`; false when there is none
+    step(until) {
+      let next = null;
+      for (const [id, t] of due) if (!next || t.at < next[1].at || (t.at === next[1].at && t.n < next[1].n)) next = [id, t];
+      if (!next || next[1].at > until) return false;
+      due.delete(next[0]);
+      now = next[1].at;
+      next[1].fn();
+      return true;
+    },
+    advanceTo(t) { while (this.step(t)); now = Math.max(now, t); },
+  };
+}
+const settle = () => new Promise((r) => setImmediate(r)); // let promise callbacks run (setImmediate is not virtual)
+
 async function run(e, capMs, during) {
   const before = timers();
   disposed = 0;
-  const t0 = performance.now();
-  const p = Engine.prototype.precompile.call(e, capMs);
-  if (during) during();
-  await p;
-  const ms = performance.now() - t0;
-  const calls = e.renderer.isReadyCalls;
-  await sleep(60);
-  console.log(`# precompile returned after ${ms.toFixed(1)} ms; timers left ${timers() - before}; targets disposed ${disposed}; lost-listeners left ${e.renderer.lostListeners()}`);
+  const clock = virtualClock();
+  clock.install();
+  let ms, calls, timersLeft;
+  try {
+    const t0 = performance.now();
+    let settled = false;
+    const p = Engine.prototype.precompile.call(e, capMs).finally(() => { settled = true; });
+    if (during) during();
+    // run the virtual timers one at a time until precompile returns; a wait that never ends fails here instead of hanging
+    for (;;) {
+      await settle();
+      if (settled) break;
+      if (!clock.step(t0 + capMs + 1000)) throw new Error(`precompile still waiting ${clock.now() - t0} ms in (cap ${capMs} ms)`);
+    }
+    await p;
+    ms = performance.now() - t0;
+    calls = e.renderer.isReadyCalls;
+    clock.advanceTo(clock.now() + 60); // as long again as the old real 60 ms wait: anything still polling would show here
+    await settle();
+    timersLeft = clock.pending();
+  } finally {
+    clock.uninstall();
+  }
+  console.log(`# precompile returned after ${ms} virtual ms; timers left ${timersLeft}; targets disposed ${disposed}; lost-listeners left ${e.renderer.lostListeners()}`);
   // in every case: the context-lost listener is off the canvas again, and the render target is the one set before
   assert.equal(e.renderer.lostListeners(), 0, 'context-lost listener left on the canvas');
   assert.equal(e.renderer.getRenderTarget(), e.renderer.targetBefore, 'render target not put back');
-  return { ms, timersLeft: timers() - before, pollingAfter: e.renderer.isReadyCalls - calls, disposed };
+  // no real timer either (precompile only sees the virtual ones, so this catches a timer taken from elsewhere)
+  assert.equal(timers() - before, 0, 'a real timer left running');
+  return { ms, timersLeft, pollingAfter: e.renderer.isReadyCalls - calls, disposed };
 }
 
 let uncaught = 0;
@@ -88,7 +137,7 @@ process.on('uncaughtException', () => { uncaught++; });
 test('normal start: links everything shown, waits until ready, cleans up', async () => {
   const e = stubEngine(stubRenderer(3));
   const res = await run(e, 15000);
-  assert.ok(res.ms < 200, `took ${res.ms} ms`);
+  assert.equal(res.ms, 20, `took ${res.ms} ms`); // three answers per program: two 10 ms waits
   assert.equal(e.renderer.compiled, 5 + 5); // 5 shown scene meshes (not the hidden one) + 5 post passes
   // readiness polled through to ready: every program asked until its third answer (true), and not after
   assert.equal(e.renderer.isReadyCalls, 3 * 10);
@@ -118,28 +167,29 @@ test('low tier (no post chain): no render target at all', async () => {
 test('context lost before precompile: returns at once, compiles nothing', async () => {
   const r = stubRenderer(3); r.getContext().lost = true;
   const res = await run(stubEngine(r), 15000);
-  assert.ok(res.ms < 20, `took ${res.ms} ms`);
+  assert.equal(res.ms, 0, `took ${res.ms} ms`);
   assert.equal(r.compiled, 0); assert.equal(res.timersLeft, 0); assert.equal(res.disposed, 0);
 });
 
 test('context lost while waiting: returns on the lost event, no timer left', async () => {
   const r = stubRenderer(Infinity);
-  const res = await run(stubEngine(r), 15000, () => setTimeout(() => r.lose(), 40));
-  assert.ok(res.ms >= 35 && res.ms < 120, `took ${res.ms} ms`);
+  // lost between two checks (45 ms): returning at 45, not at the check at 50, shows the lost event itself ended the wait
+  const res = await run(stubEngine(r), 15000, () => setTimeout(() => r.lose(), 45));
+  assert.equal(res.ms, 45, `took ${res.ms} ms`);
   assert.equal(res.timersLeft, 0); assert.equal(res.pollingAfter, 0); assert.equal(res.disposed, 2);
 });
 
 test('context lost then restored while waiting: returns, no throw, no timer left', async () => {
   const r = stubRenderer(Infinity);
-  const res = await run(stubEngine(r), 15000, () => { setTimeout(() => r.lose(), 30); setTimeout(() => r.restore(), 35); });
-  assert.ok(res.ms < 120, `took ${res.ms} ms`);
+  const res = await run(stubEngine(r), 15000, () => { setTimeout(() => r.lose(), 33); setTimeout(() => r.restore(), 35); });
+  assert.equal(res.ms, 33, `took ${res.ms} ms`); // on the lost event
   assert.equal(res.timersLeft, 0); assert.equal(res.pollingAfter, 0); assert.equal(res.disposed, 2);
 });
 
 test('programs gone without a lost event (reset): returns at the next check', async () => {
   const r = stubRenderer(Infinity);
-  const res = await run(stubEngine(r), 15000, () => setTimeout(() => r.reset(), 30));
-  assert.ok(res.ms < 120, `took ${res.ms} ms`);
+  const res = await run(stubEngine(r), 15000, () => setTimeout(() => r.reset(), 35));
+  assert.equal(res.ms, 40, `took ${res.ms} ms`); // the check after the reset (35 ms) is the one at 40 ms
   assert.equal(res.timersLeft, 0); assert.equal(res.pollingAfter, 0); assert.equal(res.disposed, 2);
 });
 
@@ -150,7 +200,7 @@ test('isReady() throws on the second tick: returns at once, no timer left, targe
   const compile = r.compile;
   r.compile = (scene) => { const set = compile(scene); for (const m of set) { const p = r.properties.get(m).currentProgram; const orig = p.isReady; p.isReady = () => { if (++calls > 10) throw new Error('driver'); return orig(); }; } return set; }; // 10 programs: the 11th call is the second tick's first
   const res = await run(e, 15000);
-  assert.ok(res.ms >= 8 && res.ms < 60, `took ${res.ms} ms`); // one 10 ms wait, then the throw
+  assert.equal(res.ms, 10, `took ${res.ms} ms`); // one 10 ms wait, then the throw
   assert.equal(calls, 11);
   assert.equal(res.timersLeft, 0); assert.equal(res.pollingAfter, 0); assert.equal(res.disposed, 2);
 });
@@ -158,7 +208,7 @@ test('isReady() throws on the second tick: returns at once, no timer left, targe
 test('cap expires: returns after the cap, no timer left, targets disposed', async () => {
   const r = stubRenderer(Infinity);
   const res = await run(stubEngine(r), 80);
-  assert.ok(res.ms >= 75 && res.ms < 200, `took ${res.ms} ms`);
+  assert.equal(res.ms, 80, `took ${res.ms} ms`); // the check at 80 ms sees the cap
   assert.equal(res.timersLeft, 0); assert.equal(res.pollingAfter, 0); assert.equal(res.disposed, 2);
 });
 

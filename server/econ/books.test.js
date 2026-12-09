@@ -222,9 +222,9 @@ test('ECON on: four lessons alone never pass a course; the fifth start answers l
     assert.deepEqual([start.ok, start.code, start.deptId, start.courseId, start.questId], [false, 'lessons_done', 'math', 'math-1', undefined]);
     const rec = ys.recordCourseSession(h, 'math-1', 0, ctx.clock + 6 * DAY);
     assert.deepEqual([rec.ok, rec.code, rec.deptId, rec.courseId, rec.questId], [false, 'lessons_done', 'math', 'math-1', undefined]);
-    // 4 lessons gave 12 bound books; 8 more pass it.
+    // 4 lessons gave 12 bound math-1 books; 8 more (department books, the wildcard) pass it.
     assert.equal(ctx.econ.store.booksRead(h, 'math-1'), 0);
-    for (let i = 0; i < 4 * LESSON_BOOKS; i++) assert.equal(ctx.econ.store.read(h, { kind: 'book.math' }).ok, true);
+    for (let i = 0; i < 4 * LESSON_BOOKS; i++) assert.equal(ctx.econ.store.read(h, { kind: 'book.math-1' }).ok, true);
     grant(ctx, h, 'book.math', BOOKS_PER_COURSE - 4 * LESSON_BOOKS);
     let last = null;
     for (let i = 0; i < BOOKS_PER_COURSE - 4 * LESSON_BOOKS; i++) last = ctx.econ.store.read(h, { kind: 'book.math' });
@@ -248,7 +248,7 @@ test('the dormant book gate keeps the sessions rule and the session chest: no le
 
 // ---- lessons ----
 
-test('a counted lesson gives 3 bound Skill Books of its department to any holder (no session chest); bound books cannot go to the counter', async () => {
+test('a counted lesson gives 3 bound Skill Books of its own course to any holder (no session chest); bound books cannot go to the counter', async () => {
   const ctx = await startServer();
   try {
     const c = await ctx.client();
@@ -256,18 +256,18 @@ test('a counted lesson gives 3 bound Skill Books of its department to any holder
     const ys = ctx.year.store, es = ctx.econ.store;
     assert.equal(ys.recordCourseSession(h, 'cse-1', 0, ctx.clock).ok, true);
     let st = es.stateOf(h);
-    assert.deepEqual(itemsOf(st, 'book.cse').map((i) => [i.qty, i.bound]), [[LESSON_BOOKS, true]], 'undeclared: the books all the same');
+    assert.deepEqual(itemsOf(st, 'book.cse-1').map((i) => [i.qty, i.bound]), [[LESSON_BOOKS, true]], 'undeclared: the books all the same');
     assert.equal(qtyOf(st, 'chest.book'), 0, 'no session chest');
-    assert.deepEqual(es.lastLessonBooks(h), { id: es.lastLessonBooks(h).id, kind: 'book.cse', courseId: 'cse-1' });
+    assert.deepEqual(es.lastLessonBooks(h), { id: es.lastLessonBooks(h).id, kind: 'book.cse-1', courseId: 'cse-1' });
     await until(() => c.econ?.lastLessonBooks?.courseId === 'cse-1', 8000, 'lastLessonBooks in econ_state');
     declare(ctx, h, 'cse');
     assert.equal(ys.recordCourseSession(h, 'cse-1', 0, ctx.clock + DAY).ok, true);
     assert.deepEqual(ys.db.prepare("SELECT note, item_kind, qty_delta FROM econ_ledger WHERE holder = ? AND kind = 'lesson_books' ORDER BY id").all(h)
-      .map((r) => `${r.note} ${r.item_kind} ${r.qty_delta}`), ['cse-1#1 book.cse 3', 'cse-1#2 book.cse 3']);
+      .map((r) => `${r.note} ${r.item_kind} ${r.qty_delta}`), ['cse-1#1 book.cse-1 3', 'cse-1#2 book.cse-1 3']);
     assert.equal(count(ctx, "SELECT COUNT(*) AS n FROM econ_ledger WHERE holder = ? AND kind = 'session_chest'", h), 0);
     st = es.stateOf(h);
-    assert.equal(qtyOf(st, 'book.cse'), 2 * LESSON_BOOKS);
-    const sell = es.counterSell(h, 'book.cse', 1, '2026-12-07');
+    assert.equal(qtyOf(st, 'book.cse-1'), 2 * LESSON_BOOKS);
+    const sell = es.counterSell(h, 'book.cse-1', 1, '2026-12-07');
     assert.equal(sell.code, 'bound', 'lesson books are bound: the counter takes none');
     clean(ctx);
   } finally { await ctx.stop(); }
@@ -283,9 +283,9 @@ test('lesson books that cannot be written fail the lesson: no session, no books;
       assert.throws(() => ys.recordCourseSession(h, 'math-1', 0, ctx.clock), /one write failed/);
     } finally { ys.db.exec('DROP TRIGGER temp.lesson_fault'); }
     assert.equal(count(ctx, 'SELECT COUNT(*) AS n FROM course_sessions WHERE holder = ?', h), 0);
-    assert.equal(qtyOf(ctx.econ.store.stateOf(h), 'book.math'), 0);
+    assert.equal(qtyOf(ctx.econ.store.stateOf(h), 'book.math-1'), 0);
     assert.equal(ys.recordCourseSession(h, 'math-1', 0, ctx.clock).ok, true);
-    assert.equal(qtyOf(ctx.econ.store.stateOf(h), 'book.math'), LESSON_BOOKS);
+    assert.equal(qtyOf(ctx.econ.store.stateOf(h), 'book.math-1'), LESSON_BOOKS);
     clean(ctx);
   } finally { await ctx.stop(); }
 });
@@ -307,7 +307,7 @@ test('a declared player\'s lesson for a course not on the plan enrols it (tasks 
     assert.equal(es.lastLessonBooks(h).enrolled, 'math-1');
     assert.equal(ctx.econ.stats.lessonEnrols, 1);
     await until(() => c.econ?.lastLessonBooks?.enrolled === 'math-1', 8000, 'econ_state: the lesson enrolled its course');
-    const r = await send(ctx, c, { t: 'econ_read', kind: 'book.math' });
+    const r = await send(ctx, c, { t: 'econ_read', kind: 'book.math-1' });
     assert.deepEqual([r.ok, r.courseId, r.books, r.bound], [true, 'math-1', 1, true]);
     // The next lesson of it enrols nothing new: no `enrolled` on its books.
     assert.equal(ys.recordCourseSession(h, 'math-1', 0, ctx.clock + DAY).ok, true);
@@ -328,16 +328,16 @@ test('a lesson enrolment that cannot be written fails the lesson: no session, no
       assert.throws(() => ys.recordCourseSession(h, 'math-1', 0, ctx.clock), /enrol write failed/);
     } finally { ys.db.exec('DROP TRIGGER temp.enrol_fault'); }
     assert.equal(count(ctx, 'SELECT COUNT(*) AS n FROM course_sessions WHERE holder = ?', h), 0);
-    assert.equal(qtyOf(es.stateOf(h), 'book.math'), 0);
+    assert.equal(qtyOf(es.stateOf(h), 'book.math-1'), 0);
     assert.deepEqual(es.enrolled(h), []);
     assert.equal(ys.recordCourseSession(h, 'math-1', 0, ctx.clock).ok, true);
     assert.deepEqual(es.enrolled(h).map((e) => e.courseId), ['math-1']);
-    assert.equal(qtyOf(es.stateOf(h), 'book.math'), LESSON_BOOKS);
+    assert.equal(qtyOf(es.stateOf(h), 'book.math-1'), LESSON_BOOKS);
     clean(ctx);
   } finally { await ctx.stop(); }
 });
 
-test('a full plan (4 courses): the lesson still counts and gives its books, nothing is enrolled, and reading answers no_course with full', async () => {
+test('a full plan (4 courses): the lesson still counts and gives its books, nothing is enrolled, and reading its course book answers not_readable plan_full (a department book: no_course with full)', async () => {
   const ctx = await startServer();
   try {
     const c = await ctx.client();
@@ -347,14 +347,21 @@ test('a full plan (4 courses): the lesson still counts and gives its books, noth
     for (const id of ['cse-1', 'econ-1', 'english-1', 'nres-1']) assert.equal(es.enrol(h, id).ok, true, id);
     assert.equal(ys.recordCourseSession(h, 'math-1', 0, ctx.clock).ok, true);
     assert.deepEqual(es.enrolled(h).map((e) => e.courseId).sort(), ['cse-1', 'econ-1', 'english-1', 'nres-1']);
-    assert.deepEqual(itemsOf(es.stateOf(h), 'book.math').map((i) => [i.qty, i.bound]), [[LESSON_BOOKS, true]]);
+    assert.deepEqual(itemsOf(es.stateOf(h), 'book.math-1').map((i) => [i.qty, i.bound]), [[LESSON_BOOKS, true]]);
     assert.equal(es.lastLessonBooks(h).enrolled, undefined);
-    const r = await send(ctx, c, { t: 'econ_read', kind: 'book.math' });
-    assert.deepEqual([r.ok, r.code, r.deptId, r.full], [false, 'no_course', 'math', true]);
-    // With room again (a course dropped), the same book has no course still until math-1 is on the plan; no `full`.
+    const r = await send(ctx, c, { t: 'econ_read', kind: 'book.math-1' });
+    assert.deepEqual([r.ok, r.code, r.reason, r.courseId, r.deptId, r.kind], [false, 'not_readable', 'plan_full', 'math-1', 'math', 'book.math-1']);
+    grant(ctx, h, 'book.math', 1);
+    const d = await send(ctx, c, { t: 'econ_read', kind: 'book.math' });
+    assert.deepEqual([d.ok, d.code, d.deptId, d.full], [false, 'no_course', 'math', true]);
+    // With room again (a course dropped), the book still cannot be read until math-1 is on the plan: not_on_plan.
+    // A read never enrols.
     assert.equal(es.unenrol(h, 'nres-1').ok, true);
-    const r2 = await send(ctx, c, { t: 'econ_read', kind: 'book.math' });
-    assert.deepEqual([r2.code, r2.full], ['no_course', undefined]);
+    const r2 = await send(ctx, c, { t: 'econ_read', kind: 'book.math-1' });
+    assert.deepEqual([r2.code, r2.reason], ['not_readable', 'not_on_plan']);
+    assert.deepEqual(es.enrolled(h).map((e) => e.courseId).sort(), ['cse-1', 'econ-1', 'english-1']);
+    const d2 = await send(ctx, c, { t: 'econ_read', kind: 'book.math' });
+    assert.deepEqual([d2.code, d2.full], ['no_course', undefined]);
     clean(ctx);
   } finally { await ctx.stop(); }
 });
@@ -377,9 +384,9 @@ test('the legacy ticket mode never enrols from a lesson (a declared player\'s le
     const u = Number(ys.account('lesson-undeclared').id);
     assert.equal(ys.recordCourseSession(u, 'math-1', 0, ctx.clock).ok, true);
     assert.deepEqual(es.enrolled(u), [], 'undeclared: no plan, books read for any unlocked course');
-    assert.equal(qtyOf(es.stateOf(u), 'book.math'), LESSON_BOOKS);
+    assert.equal(qtyOf(es.stateOf(u), 'book.math-1'), LESSON_BOOKS);
     assert.equal(es.lastLessonBooks(u).enrolled, undefined);
-    assert.equal(es.read(u, { kind: 'book.math' }).courseId, 'math-1');
+    assert.equal(es.read(u, { kind: 'book.math-1' }).courseId, 'math-1');
     clean(ctx);
   } finally { await ctx.stop(); }
 });

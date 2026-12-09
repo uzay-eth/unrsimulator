@@ -1,6 +1,7 @@
 // Books that pass courses, end to end over a real presence server: the real chat module (AUTH_ENABLED), YEAR on a
-// year.sqlite file and ECON through the start-up sequence of server/index.js (bootYearEcon), with the live switch set
-// (ECON_ENABLED, CLASS_GAMES, NO_DAILY_CAP, CREDITS_120, ONBOARD_ENABLED; no ECON_MARKET) on an accelerated clock.
+// year.sqlite file and ECON through the start-up sequence of server/index.js (bootYearEcon), with the released live
+// switch set (ECON_ENABLED, ECON_MARKET, CLASS_GAMES, NO_DAILY_CAP, CREDITS_120, ONBOARD_ENABLED) on an accelerated
+// clock, plus a market-off (rollback) check.
 // Sign-in is a chat session written into chat.sqlite (an account row and a session row, the token's SHA-256 as its
 // hash); the client presents the token in its hello as a returning player does. No code is sent and no mail goes out.
 // - A student: a lesson gives bound Skill Books, reading them fills the course, they declare, study tasks give Book
@@ -27,7 +28,7 @@ import { LESSONS, solutionOf } from './testdata/geology-lessons.mjs';
 import { DAY, T0, connectClient, sleep, until, yearCampus } from './testdata/kit.mjs';
 
 const CHAT = fileURLToPath(new URL('../chat/index.js', import.meta.url));
-const LIVE = { ECON_ENABLED: '1', CLASS_GAMES: '1', NO_DAILY_CAP: '1', CREDITS_120: '1', ONBOARD_ENABLED: '1' };
+const LIVE = { ECON_ENABLED: '1', ECON_MARKET: '1', CLASS_GAMES: '1', NO_DAILY_CAP: '1', CREDITS_120: '1', ONBOARD_ENABLED: '1' };
 // Ports other stacks on this machine use; the server here takes an ephemeral loopback port and must not be one.
 const NOT_OURS = new Set([8815, 8816, 8817, 8530, 8822, 8823, 8850, 8851]);
 const WAIT = 20000;
@@ -39,14 +40,13 @@ function seeded(seed) {
   return (n) => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return Math.floor((s / 2 ** 32) * n); };
 }
 
-async function startStack(t) {
-  assert.equal(process.env.ECON_MARKET ?? '', '', 'the live set has no market');
+async function startStack(t, { market = true } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'econ-books-e2e-'));
   let clock = T0;
   const env = {
     PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir,
     AUTH_ENABLED: '1', CHAT_ENABLED: '1', MAIL_MODE: 'dev', CHAT_SETTINGS_POLL_MS: '200', AMBIENT_WEATHER: '0', AMBIENT_CHAT: '0',
-    YEAR_ENABLED: '1', ...LIVE,
+    YEAR_ENABLED: '1', ...LIVE, ECON_MARKET: market ? '1' : '',
   };
   const cfg = loadConfig(env);
   const srv = await createPresenceServer(cfg, {
@@ -169,11 +169,11 @@ async function lesson(ctx, c) {
 const bookIds = (c, kind) => (c.econ?.items || []).filter((i) => i.kind === kind && i.place === 'bag');
 const itemsOf = (ctx, h, kind) => ctx.econ.store.stateOf(h).items.filter((i) => i.kind === kind && i.place === 'bag');
 
-/** Read every geology book in the bag for geology-1 (each through econ_read, the player's own frame). */
+/** Read every geology-1 book in the bag (each through econ_read, the player's own frame). */
 async function readAll(ctx, c, h) {
   const out = [];
   for (let guard = 0; guard < 40; guard++) {
-    const book = itemsOf(ctx, h, 'book.geology')[0];
+    const book = itemsOf(ctx, h, 'book.geology-1')[0];
     if (!book) break;
     const r = await econ(ctx, c, { t: 'econ_read', itemId: book.id });
     assert.equal(r.ok, true, `read: ${r.code}`);
@@ -190,17 +190,18 @@ test('a student: lesson, bound books, reads, declare, study tasks and Book Chest
   const h = await hello(ctx, c);
   const ys = ctx.year.store;
   assert.equal(ys.db.prepare('SELECT kind, pid FROM holders WHERE id = ?').get(h).pid, s.pid, 'bound to the account');
+  assert.equal(c.find((m) => m.t === 'econ_cfg')?.market, 'on', 'the released live set has the market on');
   assert.equal(c.econ.student, true);
   assert.equal(c.econ.booksPerCourse, BOOKS_PER_COURSE);
   assert.deepEqual(c.econ.guide, { done: false });
 
-  // A lesson (undeclared, tier 1): 3 bound geology books, no chest.
+  // A lesson (undeclared, tier 1): 3 bound geology-1 books, no chest.
   const fb = await lesson(ctx, c);
   assert.equal(fb.sessionGranted, true, JSON.stringify(fb));
   await until(() => c.econ?.lastLessonBooks?.courseId === 'geology-1', WAIT, 'lastLessonBooks');
-  assert.deepEqual(itemsOf(ctx, h, 'book.geology').map((i) => [i.qty, i.bound]), [[LESSON_BOOKS, true]]);
+  assert.deepEqual(itemsOf(ctx, h, 'book.geology-1').map((i) => [i.qty, i.bound]), [[LESSON_BOOKS, true]]);
   assert.equal(itemsOf(ctx, h, 'chest.book').length, 0);
-  assert.equal(bookIds(c, 'book.geology').length, 1, 'the client sees them');
+  assert.equal(bookIds(c, 'book.geology-1').length, 1, 'the client sees them');
 
   // Reading them: each counts for geology-1; the guide is done at the second.
   const reads = await readAll(ctx, c, h);
@@ -224,13 +225,13 @@ test('a student: lesson, bound books, reads, declare, study tasks and Book Chest
   assert.equal(ctx.econ.store.booksRead(h, 'geology-1'), 3, 'declaring keeps the books read');
   await until(() => (c.econ?.tasks || []).length === 3, WAIT, 'three study tasks');
 
-  // Study tasks: claim, open the Book Chest, read the geology books; one more lesson per Reno day; until geology-1
-  // passes. Books of other departments stay in the bag (they have no course: the player is a geology major).
+  // Study tasks: claim, open the Book Chest, read the geology-1 books; one more lesson per Reno day; until geology-1
+  // passes. Books of other courses stay in the bag (a course book counts for its own course only).
   const credits0 = ys.stateOf(h).credits;
   let claims = 0, chests = 0, lessons = 1, passed = null, day = 0;
   const lastLesson = { day: 0 };
   for (let guard = 0; guard < 120 && !passed; guard++) {
-    const book = itemsOf(ctx, h, 'book.geology')[0];
+    const book = itemsOf(ctx, h, 'book.geology-1')[0];
     if (book) {
       const r = await econ(ctx, c, { t: 'econ_read', itemId: book.id });
       assert.equal(r.ok, true, `read: ${r.code}`);
@@ -317,11 +318,27 @@ test('a player without an account: lesson, books, reads; a page load signed in m
   await until(() => p.econ?.progress?.['geology-1'] === 6, WAIT, 'progress 6 on the page');
   assert.deepEqual(p.econ.courses.find((b) => b.courseId === 'geology-1'), { courseId: 'geology-1', books: 6, target: true });
   assert.equal(p.econ.guide.done, true);
-  // The next book counts on from there.
+  // The next book (a department book, the wildcard) counts on from there.
   ctx.econ.store.grant(account, 'book.geology', 1, { ledgerKind: 'admin', system: true });
   await sleep(50);
   const book = itemsOf(ctx, account, 'book.geology')[0];
   const r = await econ(ctx, p, { t: 'econ_read', itemId: book.id });
   assert.deepEqual([r.ok, r.courseId, r.books], [true, 'geology-1', 7]);
+  assert.deepEqual(ctx.econ.store.checkInvariants(), []);
+});
+
+test('rollback mode (ECON_MARKET off): lessons, books and reads still work and market frames are refused', { timeout: 60000 }, async (t) => {
+  const ctx = await startStack(t, { market: false });
+  const s = signedIn(ctx, 'Rollback Student');
+  const c = await ctx.client({ auth: s.token });
+  const h = await hello(ctx, c);
+  assert.equal(c.find((m) => m.t === 'econ_cfg')?.market, false, 'market switch off');
+  const denied = await econ(ctx, c, { t: 'econ_mkt_query', cat: 'book', page: 0 });
+  assert.deepEqual([denied.ok, denied.code], [false, 'bad_args']);
+  assert.equal((await lesson(ctx, c)).sessionGranted, true);
+  assert.deepEqual(itemsOf(ctx, h, 'book.geology-1').map((i) => [i.qty, i.bound]), [[LESSON_BOOKS, true]]);
+  const book = itemsOf(ctx, h, 'book.geology-1')[0];
+  const r = await econ(ctx, c, { t: 'econ_read', itemId: book.id });
+  assert.deepEqual([r.ok, r.courseId, r.books], [true, 'geology-1', 1]);
   assert.deepEqual(ctx.econ.store.checkInvariants(), []);
 });

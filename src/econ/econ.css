@@ -127,6 +127,7 @@
   display: grid; gap: 3px; pointer-events: none; background: var(--e-bg-hi); color: #f4f7fb; border: 1px solid var(--e-line);
   border-left: 3px solid var(--econ-c, var(--e-acc)); border-radius: var(--e-rs); box-shadow: var(--e-shadow); font-size: 12px; line-height: 1.3;
 }
+.econ-tip.is-below { transform: translate(-50%, 8px); }
 .econ-tip-name { font-size: 13px; color: var(--econ-c, #fff); filter: brightness(1.25); }
 .econ-tip-trade.is-trade { color: #9fe0a8; }
 .econ-tip-trade.is-bound { color: #c9b8a8; }
@@ -810,5 +811,19 @@ body.econ-dragging .econ-wear-slot:not(.is-later) { border-color: var(--e-acc); 
 .econ-bag-hint[hidden] { display: none; }
 .econ-help { min-width: 34px; padding-left: 0; padding-right: 0; font-weight: 700; }
 .econ-tip-where { color: #ffe2a6; }
+/* a course book's lines: its course, books read, then "Read for …" or why not (and where it can go) */
+.econ-tip-course { color: #f4f7fb; font-weight: 600; }
+.econ-tip-bar { color: #ffe2a6; }
+.econ-tip-read { color: #9fe0a8; }
+.econ-tip-why { color: #ffd0a8; }
+/* a Skill Book's slot names its course ("MATH 181"), or "Any" for a department book (a wildcard): one line across the
+   slot's top, dark plate under light ink, so it reads on every department colour */
+.econ-book-tag {
+  position: absolute; left: 1px; right: 1px; top: 2px; padding: 1px 0; border-radius: 3px; pointer-events: none;
+  font: 700 clamp(6px, calc(var(--e-slot) * .155), 10px)/1.05 var(--e-font); letter-spacing: -.04em; text-align: center; white-space: nowrap;
+  color: #f4f7fb; background: rgba(6, 10, 18, .82); overflow: hidden;
+}
+.econ-book-tag.is-wild { color: #ffe2a6; font-style: italic; }
+.econ-slot.is-book .econ-ico { width: 60%; height: 60%; transform: translateY(14%); }
 .econ-tip-loop { color: var(--e-dim); }
 .compact .econ-guide-acts .econ-btn { min-height: 40px; }

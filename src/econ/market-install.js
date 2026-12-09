@@ -1,8 +1,11 @@
-// installMarket: the Market window and its entry points (spec 7.1 and 11): a "Market prices" button in the inventory
-// (read-only from anywhere), a "Market" prompt while standing at the Joe, and the sale toasts (econ_mkt_sold now,
-// soldWhileAway once after hello). Loaded by install.js only in a VITE_ECON_MARKET=1 build, and only once econ_cfg
-// says the market is on or read-only. No CSS import here, so node --test can load it.
+// installMarket: the Market window and its entry points (spec 7.1 and 11): a "Market" button in the inventory (browse
+// from anywhere), an "Open the Market" prompt while standing at the Market board (shared/econ.js MARKET_PLACE, the one
+// entry for the place: a point and a radius; the player's position is read here for display only, the server checks
+// on foot), and the sale toasts (econ_mkt_sold now, soldWhileAway once after hello). The prompt is generic: it names the
+// board, never what stands there. Loaded by install.js only in a VITE_ECON_MARKET=1 build, and only once econ_cfg says
+// the market is on or read-only. No CSS import here, so node --test can load it.
 import { h } from '../ui/util.js';
+import { MARKET_PLACE, MARKET_PROMPT_TEXT, atMarketPlace } from '../../shared/econ.js';
 import { money } from './money.js';
 import { itemInfo } from './model.js';
 import { createMarket, soldText, awayText } from './market.js';
@@ -37,12 +40,26 @@ export function marketOkText(res) {
   }
 }
 
+/** Is the player at the Market board now? `p` is the player ({ x, z }) or null. Display only. */
+export function playerAtMarket(p, place = MARKET_PLACE) {
+  return !!p && atMarketPlace(Number(p.x), Number(p.z), place);
+}
+
 export function installMarket({
   client, layers, inv = null, toast = () => {}, doc = document, win = window, autoFocus = () => true, closePanels = () => {}, setTimer, clearTimer,
   isCompact = null, windowOpen = () => (layers?.count || 0) > 0, onPrompt = null, host = null,
+  // player(): the player's position ({ x, z }) or null; catalogOpts(): { credits120 }; showPlace(id, mapName, title):
+  // a guide pin to a place on the map (truthy when set)
+  player = () => null, catalogOpts = () => ({}), showPlace = null,
 } = {}) {
   const offErrors = addErrorText(marketErrorText);
-  const base = createMarket({ client, layers, toast, doc, win, autoFocus, ...(setTimer ? { setTimer } : {}), ...(clearTimer ? { clearTimer } : {}) });
+  const showWay = typeof showPlace === 'function' ? () => {
+    const res = showPlace('market', MARKET_PLACE.name, `List and buy at the ${MARKET_PLACE.name}`);
+    if (!res) toast(`The ${MARKET_PLACE.name} is not on the map yet.`);
+    return res;
+  } : null;
+  const atMarket = () => { try { return playerAtMarket(player()); } catch { return false; } };
+  const base = createMarket({ client, layers, toast, doc, win, autoFocus, atMarket, catalogOpts, showWay, ...(setTimer ? { setTimer } : {}), ...(clearTimer ? { clearTimer } : {}) });
   // opening the window closes the HUD's panels (Settings, Map), as the inventory does: one Esc then closes one layer
   const market = Object.assign(Object.create(base), {
     open(tab) { if (!base.isOpen) closePanels(); return base.open(tab); },
@@ -51,37 +68,26 @@ export function installMarket({
   const seenAway = new Set();
   const on = () => client.active && client.cfg.market !== 'off';
 
-  // ---- inventory: "Market prices" next to the money and Sort
-  const invBtn = h('button', 'econ-btn econ-mkt-open', 'Market prices');
+  // ---- inventory: "Market" next to the money and Sort: browse from anywhere (Buy), trade at the board
+  const invBtn = h('button', 'econ-btn econ-mkt-open', 'Market');
   invBtn.type = 'button';
-  invBtn.addEventListener('click', () => { if (on()) market.open(client.state?.atJoe ? null : 'buy'); });
+  invBtn.setAttribute('aria-label', 'Open the Market: browse from anywhere, trade at the Market board');
+  invBtn.addEventListener('click', () => { if (on()) market.open(atMarket() ? null : 'buy'); });
   const invFoot = inv?.el?.querySelector?.('.econ-foot');
   if (invFoot) {
     const sort = invFoot.querySelector('.econ-sort');
     if (sort) invFoot.insertBefore(invBtn, sort); else invFoot.append(invBtn);
   }
 
-  // ---- inventory: the Market board beside Joe's section (bookstore counter, campus store), only at the Joe
-  const joeRow = h('div', 'econ-mkt-joe');
-  joeRow.hidden = true;
-  const joeText = h('span', 'econ-mkt-joe-t');
-  joeText.append(h('strong', '', 'Market board'), h('small', '', 'Buy from and sell to other students'));
-  const joeBtn = h('button', 'econ-btn econ-mkt-joe-btn', 'Market');
-  joeBtn.type = 'button';
-  joeBtn.addEventListener('click', () => { if (on()) market.open(); });
-  joeRow.append(joeText, joeBtn);
-  const joeEl = inv?.el?.querySelector?.('.econ-joe');
-  if (joeEl?.parentNode) joeEl.parentNode.insertBefore(joeRow, joeEl.nextSibling);
-
-  // ---- the prompt at the Joe: in the ECON column under the study-tasks card (host: dock.js .econ-col; econ.css places
-  // the column), so the two never meet; where there is no card, it stands at the card's place alone
+  // ---- the prompt at the Market board: in the ECON column under the study-tasks card (host: dock.js .econ-col; econ.css
+  // places the column), so the two never meet; where there is no card, it stands at the card's place alone
   const prompt = h('div', 'econ-mkt-prompt');
   prompt.hidden = true;
   prompt.setAttribute('role', 'region');
-  prompt.setAttribute('aria-label', 'Market board');
+  prompt.setAttribute('aria-label', MARKET_PLACE.name);
   const pText = h('span', 'econ-mkt-prompt-t');
-  pText.append(h('strong', '', 'Market board'), h('small', '', 'Buy and sell Skill Books and clothing'));
-  const pBtn = h('button', 'econ-btn econ-mkt-prompt-btn', 'Market');
+  pText.append(h('strong', '', MARKET_PLACE.name), h('small', '', 'Buy and sell Skill Books and clothing'));
+  const pBtn = h('button', 'econ-btn econ-mkt-prompt-btn', MARKET_PROMPT_TEXT);
   pBtn.type = 'button';
   pBtn.addEventListener('click', () => market.open());
   prompt.append(pText, pBtn);
@@ -111,16 +117,19 @@ export function installMarket({
     if (compactNow() && [...(doc.querySelectorAll?.('.yr-bldg-bar') || [])].some((n) => !n.hidden)) return true;
     return !!scope.classList?.contains('calm-menu-open') || all('.calm-menu-open').length > 0;
   }
+  let lastAt = false; // the player stood at the board at the last refresh
   function refresh() {
     // not while a window is up (ECON layer or MMO window): the prompt never sits over one, and comes back when it closes;
     // nor while a toast, the calm menu or a HUD card (layers.js hudBusy) has the moment (momentTaken)
-    const show = on() && !!client.state?.atJoe && !market.isOpen && !windowOpen() && !momentTaken();
+    const show = on() && !!client.state && atMarket() && !market.isOpen && !windowOpen() && !momentTaken();
     if (show && prompt.parentNode !== hostEl()) hostEl()?.append(prompt);
     const changed = prompt.hidden === show;
     prompt.hidden = !show;
     if (changed) onPrompt?.(); // the dock card's give-way rule reads it (install.js): decided in the same frame
     invBtn.hidden = !on();
-    joeRow.hidden = !(on() && client.state?.atJoe);
+    // the window's buttons follow the player walking to or from the board
+    if (market.isOpen && atMarket() !== lastAt) market.render();
+    lastAt = atMarket();
   }
   function away(st) {
     const fresh = (st?.soldWhileAway || []).filter((s) => {
@@ -156,7 +165,7 @@ export function installMarket({
     market,
     prompt,
     invBtn,
-    joeRow,
+    atMarket,
     open: (tab) => { if (!on()) return false; market.open(tab); refresh(); return true; },
     close: () => { market.close(); refresh(); },
     refresh,
@@ -172,7 +181,6 @@ export function installMarket({
       market.dispose();
       prompt.remove?.();
       invBtn.remove?.();
-      joeRow.remove?.();
     },
   };
 }

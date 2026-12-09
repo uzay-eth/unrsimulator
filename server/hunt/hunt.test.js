@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { huntServer, player, signIn, walkTo, spots, fakeClock, LOOK, sleep, POLICY_MODES, modeOpts, lastPick, showsFlaggedPath } from './testkit.js';
+import { WAIT_MS } from '../core/testkit.js';
 import { campus } from '../ambient/sim/index.js';
 import { HUNT_SEE_M } from '../../shared/hunt.js';
 
@@ -11,7 +12,7 @@ const common = T.spots.filter((s) => s.tier === 'common');
 // spots with nobody else within 60 m (one find in view, simpler assertions)
 const lonely = common.filter((s) => T.spots.every((o) => o === s || Math.hypot(o.x - s.x, o.z - s.z) > 60));
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const pickErr = (c, k) => c.next((f) => f.t === 'err' && f.code === 'pick' && f.k === k, 3000);
+const pickErr = (c, k) => c.next((f) => f.t === 'err' && f.code === 'pick' && f.k === k, WAIT_MS); // a deadline for an answer that must come (issue #44)
 
 test('welcome: hunt payload and a guest bag token; the same token keeps the bag, a bad one gets a new token', async (t) => {
   const srv = await huntServer(t);
@@ -199,8 +200,11 @@ for (const mode of POLICY_MODES) test(`cheat: pick from 3 m away, from above, an
   // right above it, 2.9 m up (within the 3 m vertical reach): higher than a jump from the ground, so the rise itself
   // is a foul (server/hunt/vertical.js: the find is withdrawn at once); before HF4 it answered 'air'
   for (const dy of [1, 2, 2.9]) { a.state(s.x, s.y + dy, s.z); await sleep(40); }
+  const nPick = a.frames.length;
   a.send({ t: 'pick', k });
-  await sleep(300);
+  // the server's answer to this pick (a 'got' or a pick error), not a fixed 300 ms: on a loaded machine the answer
+  // came later than that and the test read the frames too early (issue #44)
+  await a.nextAfter(nPick, (f) => f.k === k && (f.t === 'got' || (f.t === 'err' && f.code === 'pick')), WAIT_MS);
   if (mode === 'flag') {
     // no season (fix/hunt-flags): the rise is only flagged and a pick from 2.9 m up scores, flagged with its path
     assert.equal(a.frames.filter((f) => f.t === 'got').at(-1)?.k, k, 'no season: the pick from up there scores');
@@ -217,8 +221,9 @@ for (const mode of POLICY_MODES) test(`cheat: pick from 3 m away, from above, an
   for (let i = 13; i >= 0; i--) { const f = i / 14; a.state(s.x + ox * 22 * f, i === 0 ? s.y : C.heightAt(s.x + ox * 22 * f, s.z + oz * 22 * f), s.z + oz * 22 * f); await sleep(100); }
   k = (await a.findWait(s, 2000)).k;
   await sleep(1100);
+  const nJunk = a.frames.length;
   for (let i = 0; i < 3; i++) a.send({ t: 'pick', k: `junk${i}` });
-  await sleep(200);
+  await a.nextAfter(nJunk, (f) => f.t === 'err' && f.code === 'pick' && f.k === 'junk2', WAIT_MS); // all three answered, not a fixed 200 ms
   const whys = a.frames.filter((f) => f.t === 'err' && f.code === 'pick' && /^junk/.test(f.k)).map((f) => f.why);
   assert.deepEqual(whys, ['gone', 'gone', 'rate']);
   // within reach: a pick slightly early waits for the next accepted states

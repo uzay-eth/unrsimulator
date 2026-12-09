@@ -16,7 +16,7 @@ import { planCorner, planDesktopLoad } from '../../src/ui/calm/corner.js';
 import { createSnowUI } from '../../src/snow/ui.js';
 import * as studentGate from '../../src/ui/social/student.js';
 import { fakeNet, fakeYear, econState, item } from '../../src/econ/testkit.mjs';
-import { MAX_SILVER, TASK_POOLS } from '../../shared/econ.js';
+import { MAX_SILVER, TASK_POOLS, MARKET_PLACE, COURSE_BOOK_ITEMS } from '../../shared/econ.js';
 import { createTouch } from '../../src/ui/touch.js';
 import { createQuickBar } from '../../src/ui/quickbar.js';
 import { createIntroNote, createCompleteCard } from '../../src/mmo/guide/nevadafit.js';
@@ -52,6 +52,11 @@ const ITEMS = [
   item(8, 'wear.shoes.sagebrush', null, { place: 'worn', wearSlot: 'shoes' }),
   item(9, 'wear.bottom.truckee-joggers', null, { place: 'worn', wearSlot: 'bottom' }),
 ];
+// course books: the six with the longest course codes, full stacks, and a department wildcard; the first one reads
+// (its course takes books), the second cannot (passed)
+const LONG_BOOKS = Object.values(COURSE_BOOK_ITEMS).sort((a, b) => b.name.length - a.name.length || (a.id < b.id ? -1 : 1)).slice(0, 6);
+const COURSE_ITEMS = [...LONG_BOOKS.map((b, i) => item(20 + i, b.id, i, { qty: 50 })), item(30, 'book.ed-studies', 6, { qty: 50 })];
+const COURSE_STATE = { books: true, booksPerCourse: 20, progress: {}, courses: [{ courseId: LONG_BOOKS[0].courseId, books: 19, target: true }, { courseId: LONG_BOOKS[1].courseId, books: 20, target: false }] };
 const RACK = ['wear.bottom.truckee-joggers', 'wear.top.basin-fleece', 'wear.top.truckee-flannel'];
 // the three longest study tasks the server can deal (shared/econ.js TASK_POOLS), as it sends them; the first one's place
 // is where the player stands in the 'task' state
@@ -59,6 +64,13 @@ const POOL = Object.entries(TASK_POOLS).flatMap(([deptId, arr]) => arr.map((t) =
   .sort((a, b) => b.text.length - a.text.length || b.place.length - a.place.length);
 const TASKS = POOL.slice(0, 3).map((t, i) => ({ taskId: i + 1, ...t }));
 const PLACES = TASKS.map((t, i) => ({ name: t.place, x: i * 2000, z: 0 }));
+// where the scene stands: the Market board (the shared place entry), the first task's place 20 m east of it ('task')
+// or 420 m east ('away'), and the player at the board (atJoe: the Market prompt) or 40 m east of it (no prompt)
+function placeScene(place, atJoe) {
+  const x0 = MARKET_PLACE.x + (place === 'task' ? 20 : 420);
+  PLACES.forEach((p, i) => { p.x = x0 + i * 2000; p.z = MARKET_PLACE.z; });
+  return atJoe ? { x: MARKET_PLACE.x, z: MARKET_PLACE.z } : { x: MARKET_PLACE.x + 40, z: MARKET_PLACE.z };
+}
 const ENROL = [{ courseId: 'ed-studies-1', sessionsLeft: 4 }, { courseId: 'ed-studies-2', sessionsLeft: 2 }];
 
 let current = null;
@@ -305,26 +317,26 @@ const EMPTY = { tasks: [] };
 /**
  * The ECON HUD in one state of the game. place: 'task' (standing at the first task's place: its Next dialogue) or 'away';
  * dock: 'open', 'folded' (its header line only), 'undeclared' (Level 9, no major: no dock, YEAR asks for a declaration)
- * or 'visitor' (not a UNR student: no dock); atJoe: at the Joe (the Market prompt).
+ * or 'visitor' (not a UNR student: no dock); atJoe: at the Market board (the Market prompt).
  */
 async function boot(opts, { silver = MAX_SILVER, atJoe = true, market = 'on', pages = 1, items = ITEMS, mkt = { canList: true },
-  tasks = TASKS, caps = { bonusLeft: 3, counterLeft: 6, listingsLeft: 7, taskReadyAt: 0 }, now = 0, place = 'task', dock = 'open' } = {}) {
+  tasks = TASKS, caps = { bonusLeft: 3, counterLeft: 6, listingsLeft: 7, taskReadyAt: 0 }, now = 0, place = 'task', dock = 'open', state = {}, completed = [] } = {}) {
   // the last state's ECON goes first (its window listeners, its timers): the grid boots thousands of states per page
   try { current?.econ?.dispose?.(); } catch {}
   const s = shell(opts);
   const net = fakeNet();
   const declared = dock === 'open' || dock === 'folded';
-  const year = fakeYear({ level: 9, department: declared ? 'ed-studies' : null, needsDeclaration: dock === 'undeclared' });
+  const year = fakeYear({ level: 9, department: declared ? 'ed-studies' : null, needsDeclaration: dock === 'undeclared', coursesCompleted: completed });
   const toasts = [];
   const ui = { showToast: (t) => toasts.push(t), update() {}, closeMap() {} };
-  const at = place === 'task' ? { x: 0, z: 0 } : { x: 9000, z: 9000 };
+  const at = placeScene(place, atJoe);
   const api = {
     academics: year, isMobile: opts.isMobile ?? opts.compact,
     places: PLACES, getPlayer: () => ({ ...at }), guide: { setPin() {} },
   };
   const econ = installEcon({ net, world: { places: [], buildings: [] } }, api, ui, { doc: document, win: window, loadMarket: () => import('../../src/econ/market-install.js') });
   net.recv({ t: 'econ_cfg', on: true, book: false, market });
-  net.recv(econState({ silver, atJoe, pages, items, rack: RACK, enrol: declared ? ENROL : [], tasks: declared ? tasks : [], caps, now, mkt, student: dock !== 'visitor' }));
+  net.recv(econState({ silver, atJoe, pages, items, rack: RACK, enrol: declared ? ENROL : [], tasks: declared ? tasks : [], caps, now, mkt, student: dock !== 'visitor', ...state }));
   if (market !== false) await econ.marketReady;
   current = { ...s, net, year, econ, ui, toasts, api };
   if (dock === 'visitor') { visitorChip(s); layoutCalm(s); }
@@ -359,7 +371,8 @@ function visitorChip({ hud }) {
 /** Wait until the client has really sent a read of this type (its pacer sends one per 500 ms), then answer it. */
 async function answer(net, t, reply, from) {
   for (let i = 0; i < 80; i++) {
-    if (net.sent.slice(from).some((m) => m.t === t)) { net.recv(reply); await sleep(30); return; }
+    const m = net.sent.slice(from).find((x) => x.t === t);
+    if (m) { net.recv(typeof reply === 'function' ? reply(m) : reply); await sleep(30); return; }
     await sleep(25);
   }
   throw new Error('the client never sent ' + t);
@@ -435,6 +448,29 @@ const PANELS = {
   async 'page-buy'(o) { await boot(o, { silver: 1240 }); current.econ.toggleInventory(); current.econ._.inv.buyPageDialog(); return confirm(); },
   async 'page-buy-max'(o) { await boot(o); current.econ.toggleInventory(); current.econ._.inv.buyPageDialog(); return confirm(); },
   async 'market-browse'(o) { await boot(o); return [(await openMarket('buy')).el]; },
+  // course books: the Bag with their course codes on the slots, the Read dialog for one that reads and one that
+  // cannot, and a Market search by a long course name
+  async 'inventory-course-books'(o) { await boot(o, { items: COURSE_ITEMS, state: COURSE_STATE }); current.econ.toggleInventory(); return [current.econ._.inv.el]; },
+  async 'read-course'(o) {
+    await boot(o, { items: COURSE_ITEMS, state: COURSE_STATE });
+    const it = current.econ._.client.state.items.find((i) => i.kind === LONG_BOOKS[0].id);
+    return [current.econ._.reader.open(it, () => it)];
+  },
+  async 'read-course-refused'(o) {
+    await boot(o, { items: COURSE_ITEMS, state: COURSE_STATE, completed: [LONG_BOOKS[1].courseId] });
+    const it = current.econ._.client.state.items.find((i) => i.kind === LONG_BOOKS[1].id);
+    return [current.econ._.reader.open(it, () => it)];
+  },
+  async 'market-search'(o) {
+    await boot(o, { items: COURSE_ITEMS, state: COURSE_STATE });
+    const m = await openMarket('buy');
+    const from = current.net.sent.length;
+    const rows = LONG_BOOKS.map((b, i) => ({ id: 60 + i, kind: b.id, qty: 50, unit: 400, sellerName: 'Bo', expires: Date.now() + 2 * HOUR, own: false }));
+    m._.searchIn.value = LONG_BOOKS[0].name.replace(/ Skill Book$/, '');
+    m._.setSearch(m._.searchIn.value, { now: true });
+    await answer(current.net, 'econ_mkt_query', (q) => ({ ...q, t: 'econ_mkt_page', page: 0, total: rows.length, median: {}, rows }), from);
+    return [m.el];
+  },
   async 'market-buy-dialog'(o) {
     await boot(o); const m = await openMarket('buy');
     m.el.querySelector('[data-listing="43"] .econ-mkt-buybtn, .econ-mkt-row:nth-child(2) .econ-mkt-buybtn')?.click();

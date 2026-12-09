@@ -1,9 +1,11 @@
 // The first-time books guide: five short steps, once per player, remembered by the server (econ_state.guide.done).
-//   1. "Lessons and study tasks give Skill Books": when the first books or chests are there and the Bag is closed.
+//   1. "Get Skill Books for your courses": when the first books or chests are there and the Bag is closed. Each book
+//      counts for its own course; lessons, study tasks and Book Chests give them.
 //   2. Open the Bag (the I key, or the Bag button).
 //   3. Open the Book Chest, while the Bag is open and it holds a chest and no book.
-//   4. Read a Skill Book, while the Bag is open and it holds one: the course it counts for, "Books read 0 → 1 / 20".
-//   5. After the first read: the bar, "20 books = course passed (+3 credits)". Done ends it.
+//   4. Read a Skill Book, while the Bag is open and it holds one: a book that reads now (its course's "Books read
+//      0 → 1 / 20"); the books you cannot use are sold at the counter or traded in the Market.
+//   5. After the first read: the bar, "20 books = course passed (+3 credits)", and where the rest go. Done ends it.
 // Done, Skip, or the server's guide.done (the second read makes it) end it; Done and Skip send econ_guide_done once.
 // The card never takes the focus or a key, never covers a control: in the HUD it stands in the ECON column (econ.css,
 // a clipped column: what does not fit is not seen, never over another part) and hides while a modal, a busy HUD card or
@@ -11,7 +13,7 @@
 // player is on, Done or Skip pressed, Done sent) belongs to one holder and is cleared on every identity reset.
 import { h } from '../ui/util.js';
 import { BOOKS_PER_COURSE, itemById } from '../../shared/econ.js';
-import { barText, readTargets, yearView } from './books.js';
+import { barText, courseBookView, readTargets, yearView } from './books.js';
 import { courseCode } from './model.js';
 
 const heldOf = (state, cat) => (state?.items || []).some((it) => (it.place === 'bag' || it.place === 'pending') && itemById(it.kind)?.category === cat);
@@ -35,24 +37,32 @@ export function guideStep({ state, yv = null, bagOpen = false, intro = false, en
       n: 5,
       title: `${BOOKS_PER_COURSE} books = course passed (+3 credits)`,
       line: courseId ? barText(courseCode(courseId, opts), books, per) : null,
-      text: 'Keep doing lessons and study tasks for more books.',
+      text: 'Lessons and study tasks give more. Sell the books you cannot use at the counter, or trade them in the Market.',
       act: 'done',
     };
   }
   const book = heldOf(state, 'book'), chest = heldOf(state, 'chest');
   if (!book && !chest) return null; // nothing has come yet
   if (!bagOpen) {
-    if (!intro) return { n: 1, title: 'Lessons and study tasks give Skill Books', text: 'Read a Skill Book and it counts for your course in that department.', act: 'next' };
+    if (!intro) return { n: 1, title: 'Get Skill Books for your courses', text: 'Each Skill Book counts for its own course. Lessons, study tasks and Book Chests give them.', act: 'next' };
     return { n: 2, title: 'Open your Bag', text: 'Press I, or tap the Bag button.', act: 'bag' };
   }
   if (book) {
-    const first = (state.items || []).find((it) => (it.place === 'bag') && itemById(it.kind)?.category === 'book');
-    const r = first ? readTargets(state, yv, itemById(first.kind).deptId) : null;
+    // the first book in the Bag that reads now (a course book for its own course, a department book for its default
+    // course) gives the line; with none, the step says where books that cannot be read go
+    let line = null;
+    for (const it of state.items || []) {
+      if (it.place !== 'bag' || itemById(it.kind)?.category !== 'book') continue;
+      const v = courseBookView(state, yv, it.kind);
+      if (v) { if (v.readable) { line = barText(v.code, v.books, v.per, v.books + 1); break; } continue; }
+      const r = readTargets(state, yv, itemById(it.kind).deptId);
+      if (r.def) { line = barText(r.def.code, r.def.books, r.def.per, r.def.books + 1); break; }
+    }
     return {
       n: 4,
       title: 'Read a Skill Book',
-      text: 'Right-click it (long-press on a phone), then Read.',
-      line: r?.def ? barText(r.def.code, r.def.books, r.def.per, r.def.books + 1) : null,
+      text: line ? 'Right-click it (long-press on a phone), then Read.' : 'Right-click a book (long-press on a phone) to see its course. Books you cannot use: sell them at the counter or trade them in the Market.',
+      line,
       act: null,
     };
   }

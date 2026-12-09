@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setupDom } from './testdom.mjs';
-import { fakeNet, econState, item } from './testkit.mjs';
+import { fakeNet, econState, item, AT_BOARD } from './testkit.mjs';
 import { installEcon } from './install.js';
 import { createLayers, modalShowing } from './layers.js';
 import { ERROR_TEXT, errorText } from './errors.js';
@@ -48,7 +48,7 @@ function boot({ year: yInit = {}, state = {}, mmo = false, market = false } = {}
   const net = fakeNet();
   const toasts = [];
   const ui = { showToast: (t) => toasts.push(t), update() {}, closeMap() {}, syncModal() {} };
-  const api = { academics: year, places: [], getPlayer: () => ({ x: 0, z: 0 }), guide: { setPin() {} }, isMobile: false, net };
+  const api = { academics: year, places: [], getPlayer: () => AT_BOARD, guide: { setPin() {} }, isMobile: false, net };
   let stack = null;
   if (mmo) {
     stack = [];

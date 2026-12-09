@@ -633,7 +633,7 @@ test('regression: guest upgrade into an already-seen returning account does not 
   assert.equal(snap.returningPlayers, 1, 'returningPlayers must not double-count when guest merges into returning account');
 });
 
-test('regression: WAL writer lock across Reno midnight fails fast (< 50 ms) and preserves prior-day and new-day counts after lock release', async (t) => {
+test('regression: WAL writer lock across Reno midnight fails fast (waits for no lock) and preserves prior-day and new-day counts after lock release', async (t) => {
   const { DatabaseSync } = await import('node:sqlite');
   const dir = makeTempDir(t);
   // Start 5 seconds before Reno midnight: 2026-06-15 23:59:55 PDT = 2026-06-16T06:59:55Z
@@ -651,10 +651,15 @@ test('regression: WAL writer lock across Reno midnight fails fast (< 50 ms) and 
   hub.advance(10_000);
   hub.leaveReal(c);
 
+  // fails fast: the writer never waits for the lock (busy_timeout 0, read off the store's own connection, exact
+  // whatever the machine's load), so a single BEGIN IMMEDIATE gives up at once, well under the 100 ms tick budget
+  assert.equal(stats.store.db.prepare('PRAGMA busy_timeout').get().timeout, 0, 'the writer waits for no lock');
   const t0 = performance.now();
-  stats.flush(); // single BEGIN IMMEDIATE with busy_timeout=0: must fail fast well under 100 ms tick budget
+  stats.flush();
   const elapsed = performance.now() - t0;
-  assert.ok(elapsed < 50, `flush under external WAL lock across midnight took ${elapsed.toFixed(1)} ms (expected < 50 ms)`);
+  // and no wait of its own (a retry or sleep loop): measured in real time, so the bound is wide. It was 50 ms, and a
+  // flush that does not wait took 274 ms at load 90 on 16 cores; a busy wait inside SQLite is caught exactly above
+  assert.ok(elapsed < 1000, `flush under external WAL lock across midnight took ${elapsed.toFixed(1)} ms (expected < 1000 ms)`);
 
   // Release lock and flush again: BOTH prior day and new day must persist with exact counts!
   locker.exec('ROLLBACK');

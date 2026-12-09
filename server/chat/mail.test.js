@@ -291,7 +291,10 @@ test('provider smtp: the connection drops before the message is accepted: retrie
 test('provider smtp: a silent server times the attempt out, the next attempt succeeds', { skip: skipTls }, async () => {
   const f = await providerSmtp((n, s) => (n === 1 && s === 'greeting' ? 'SILENT' : null));
   try {
-    await smtpSend(provCfg(f.port, { timeoutMs: 150 }), 'jane@unr.edu', 'Subject: x\r\n\r\nhi');
+    // timeoutMs bounds a whole attempt (connect, STARTTLS, AUTH, data), so it must also fit the second, good attempt:
+    // 150 ms went red at load 45+ with nothing wrong. 3000 ms is what every other smtp test here gives an attempt; the
+    // silent first attempt still has to end by the timeout, or there is no second attempt and the test never ends
+    await smtpSend(provCfg(f.port, { timeoutMs: 3000 }), 'jane@unr.edu', 'Subject: x\r\n\r\nhi');
     assert.equal(f.st.attempts, 2);
     assert.equal(f.st.delivered.length, 1);
   } finally { f.close(); }

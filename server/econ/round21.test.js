@@ -152,6 +152,7 @@ test('a place-quest completion on a locked holder (its settle fails) rolls back 
     const q = x.ys.grantDeed(a, 'q:' + courseById('math-1').questId, 50, 0, x.clock, { completeCourses: true });
     assert.deepEqual([q.granted, q.completedCourses], [true, []], 'the quest passes nothing with ECON on');
     // The 20th book is the completing action: its completion settles the holder first, and that settle fails.
+    assert.equal(x.e.store.grant(a, 'book.math', 1, { ledgerKind: 'admin', system: true }).ok, true); // the 20th book, held
     const book0 = x.e.store.stateOf(a).items.filter((r) => r.kind === 'book.math').reduce((n, r) => n + r.qty, 0);
     let failed;
     try { failed = x.read(a, 'math-1'); } catch (err) { failed = { ok: false, thrown: String(err.message) }; }

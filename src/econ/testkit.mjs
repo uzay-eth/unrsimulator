@@ -1,6 +1,25 @@
 // Fakes shared by the ECON tests: a net, a YEAR client, and a ready ECON client. Not part of any build.
 import { setupDom } from './testdom.mjs';
 import { createEconClient } from './client.js';
+import { MARKET_PLACE } from '../../shared/econ.js';
+
+/** A player standing at the Market board (shared MARKET_PLACE), and one far from it. */
+export const AT_BOARD = Object.freeze({ x: MARKET_PLACE.x, z: MARKET_PLACE.z });
+export const AWAY = Object.freeze({ x: 0, z: 0 });
+
+/**
+ * A scene for the HUD tests: the Market board, the Knowledge Center (a study task's place, radius 30 m) `kc` metres
+ * past a spot 20 m east of the board, and the player, at the board (`at`) or 40 m east of it. kc 0: the player at the
+ * board is also at the task place, and so is the player away from the board; kc 400: neither is.
+ */
+export function boardScene(kc = 0, at = true) {
+  const scene = {
+    at,
+    place: { name: 'Knowledge Center', x: AT_BOARD.x + 20 + kc, z: AT_BOARD.z },
+    player: () => (scene.at ? AT_BOARD : { x: AT_BOARD.x + 40, z: AT_BOARD.z }),
+  };
+  return scene;
+}
 
 export function fakeNet() {
   const listeners = new Map();

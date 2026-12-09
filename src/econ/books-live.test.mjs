@@ -1,6 +1,6 @@
 // Skill Books on the real stack: the presence server with the chat module (AUTH_ENABLED), YEAR on a year.sqlite file and
-// ECON booted as server/index.js boots them, with the live switch set (ECON_ENABLED, CLASS_GAMES, NO_DAILY_CAP,
-// CREDITS_120, ONBOARD_ENABLED, STORY_ENABLED; ECON_MARKET unset), on an accelerated clock. The page side is the real link, YEAR's
+// ECON booted as server/index.js boots them, with the released live switch set (ECON_ENABLED, ECON_MARKET, CLASS_GAMES,
+// NO_DAILY_CAP, CREDITS_120, ONBOARD_ENABLED, STORY_ENABLED), on an accelerated clock, plus a market-off (rollback) check. The page side is the real link, YEAR's
 // client and the real ECON install; books are read the way a player reads them: a right-click on the Bag slot, then
 // Read in the dialog. A signed-in player is one by construction: an account row and a session row in chat.sqlite, the
 // session token in the page's storage, as for a returning player.
@@ -26,7 +26,7 @@ import { T0, DAY, LOOK, yearCampus } from '../../server/econ/testdata/kit.mjs';
 import { FLAG_GROUNDED } from '../../shared/protocol.js';
 import { TERMS_VERSION } from '../../shared/chat-terms.js';
 import { BOOKS_PER_COURSE, courseById } from '../../shared/academics.js';
-import { LESSON_BOOKS } from '../../shared/econ.js';
+import { LESSON_BOOKS, itemById } from '../../shared/econ.js';
 import { createLink } from '../net/link.js';
 import { createAcademicClient } from '../year/academics/client.js';
 import { installEcon } from './install.js';
@@ -34,7 +34,7 @@ import { renderPlan } from './character.js';
 import { setupDom, fire } from './testdom.mjs';
 
 const CHAT = fileURLToPath(new URL('../../server/chat/index.js', import.meta.url));
-const LIVE = { ECON_ENABLED: '1', CLASS_GAMES: '1', NO_DAILY_CAP: '1', CREDITS_120: '1', ONBOARD_ENABLED: '1', STORY_ENABLED: '1' };
+const LIVE = { ECON_ENABLED: '1', ECON_MARKET: '1', CLASS_GAMES: '1', NO_DAILY_CAP: '1', CREDITS_120: '1', ONBOARD_ENABLED: '1', STORY_ENABLED: '1' };
 const NOT_OURS = new Set([8815, 8816, 8817, 8530, 8822, 8823, 8850, 8851]);
 const WAIT = 20000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -48,14 +48,13 @@ async function until(fn, ms = WAIT, what = 'condition') {
   }
 }
 
-async function startStack(t) {
-  assert.equal(process.env.ECON_MARKET ?? '', '', 'the live set has no market');
+async function startStack(t, { market = true } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'econ-books-live-'));
   let clock = T0;
   const cfg = loadConfig({
     PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir,
     AUTH_ENABLED: '1', CHAT_ENABLED: '1', MAIL_MODE: 'dev', CHAT_SETTINGS_POLL_MS: '200', AMBIENT_WEATHER: '0', AMBIENT_CHAT: '0',
-    YEAR_ENABLED: '1', ...LIVE,
+    YEAR_ENABLED: '1', ...LIVE, ECON_MARKET: market ? '1' : '',
   });
   const srv = await createPresenceServer(cfg, { chatModule: CHAT, huntModule: false, ambientModule: false, simModule: false, profilesStore: false, now: () => clock });
   assert.ok(!NOT_OURS.has(srv.port), `port ${srv.port}`);
@@ -99,7 +98,7 @@ function signedIn(ctx, name) {
 const memStorage = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), _m: m }; };
 
 /** A page: the real link, YEAR's client and the ECON install, on its own DOM. storage carries over between page loads. */
-async function openPage(ctx, storage) {
+async function openPage(ctx, storage, { market = true } = {}) {
   const frames = [];
   class WS extends RawWS {
     constructor(u) { super(u, { headers: { Origin: 'http://127.0.0.1:5173' } }); }
@@ -117,7 +116,8 @@ async function openPage(ctx, storage) {
   const net = { get state() { return link.state; }, get url() { return ctx.srv.url; }, get auth() { return link.auth; }, get features() { return link.features; }, on: (e, c) => link.on(e, c), sendExt: (o) => link.state === 'online' && !!link.send(o) };
   const yc = createAcademicClient({ net, storage, useLocks: false });
   const toasts = [];
-  const econ = installEcon({ net, world: { places: [], buildings: [] } }, { academics: yc, places: [], getPlayer: () => ({ x: 0, z: 0 }), guide: { setPin() {}, getPin: () => null, clearPin() {} }, isMobile: false }, { showToast: (t) => toasts.push(t), update() {}, closeMap() {} }, { doc: dom.doc, win: dom.win, loadMarket: null });
+  const loadMarket = market ? () => import('./market-install.js') : null;
+  const econ = installEcon({ net, world: { places: [], buildings: [] } }, { academics: yc, places: [], getPlayer: () => ({ x: 0, z: 0 }), guide: { setPin() {}, getPin: () => null, clearPin() {} }, isMobile: false }, { showToast: (t) => toasts.push(t), update() {}, closeMap() {} }, { doc: dom.doc, win: dom.win, loadMarket });
   let seq = 1000;
   const page = {
     dom, hud, link, yc, econ, toasts, frames,
@@ -132,6 +132,7 @@ async function openPage(ctx, storage) {
   link.connect();
   try {
     await until(() => link.state === 'online' && yc.isServerAuthoritative && econ.state?.books === true, WAIT, 'page online with the bar list');
+    await econ.marketReady;
   } catch (e) {
     const ys = yc.getState();
     throw new Error(`${e.message}: link ${link.state}, year online ${ys.online} auth ${yc.isServerAuthoritative} holder ${ys.holderKind}, econ ${JSON.stringify(econ.state && { books: econ.state.books })}, frames ${[...new Set(frames.map((m) => m.t))].join(' ')}`);
@@ -175,16 +176,18 @@ async function lesson(ctx, p) {
   return fb;
 }
 
-const bagBooks = (p, kind = 'book.geology') => (p.state?.items || []).filter((it) => it.kind === kind && it.place === 'bag');
+// a lesson gives its own course's books (GEOL 101 Skill Books); a department book reads for any course of it
+const LESSON_KIND = 'book.geology-1';
+const bagBooks = (p, kind = LESSON_KIND) => (p.state?.items || []).filter((it) => it.kind === kind && it.place === 'bag');
 
 /** Read one book the way a player does: open the Bag, right-click its slot, Read. -> the econ_result */
-async function readOne(ctx, p, expectLine = null) {
-  const book = bagBooks(p)[0];
+async function readOne(ctx, p, expectLine = null, kind = LESSON_KIND) {
+  const book = bagBooks(p, kind)[0];
   assert.ok(book, 'a book in the bag');
   if (!p.econ._.inv.isOpen) p.econ.openInventory();
   const slot = p.hud.querySelector(`[data-econ-slot="${book.slot}"]`);
   assert.ok(slot, `slot ${book.slot}`);
-  assert.equal(slot.getAttribute('data-kind'), 'book.geology');
+  assert.equal(slot.getAttribute('data-kind'), kind);
   fire(slot, 'contextmenu');
   const dlg = p.hud.querySelector('[data-win="econ-read"]') || p.dom.doc.querySelector('[data-win="econ-read"]');
   assert.ok(dlg, 'the Read dialog');
@@ -216,15 +219,19 @@ test('a student: a lesson\'s books, read from the Bag, fill the bar; the 20th pa
   const p = await openPage(ctx, storage);
   const h = p.holder;
   assert.equal(ctx.year.store.db.prepare('SELECT pid FROM holders WHERE id = ?').get(h).pid, s.pid, 'signed in');
+  assert.equal(p.frames.find((m) => m.t === 'econ_cfg')?.market, 'on', 'the released live set has the market on');
+  assert.ok(p.econ._.market, 'market module mounted on the released stack');
   assert.equal(p.state.guide.done, false);
 
   const fb = await lesson(ctx, p);
   assert.equal(fb.sessionGranted, true, JSON.stringify(fb));
   await until(() => bagBooks(p).length === 1, WAIT, 'the lesson\'s books in the Bag');
-  await until(() => p.toasts.some((x) => x.startsWith('+3 Geology Skill Books.')), WAIT, 'the lesson toast');
-  const code = p.toasts.find((x) => x.startsWith('+3 Geology')).match(/fill your (.+) bar\./)?.[1];
+  const bookName = itemById(LESSON_KIND).name; // "GEOL 101 Skill Book"
+  await until(() => p.toasts.some((x) => x.startsWith(`+3 ${bookName}s.`)), WAIT, 'the lesson toast');
+  const code = p.toasts.find((x) => x.startsWith(`+3 ${bookName}s.`)).match(/fill your (.+) bar\./)?.[1];
   assert.ok(code, 'the toast names the course');
-  assert.equal(p.toasts.filter((x) => x.startsWith('+3 Geology')).length, 1, 'told once');
+  assert.equal(bookName, 'GEOL 101 Skill Book', 'the toast names the course book');
+  assert.equal(p.toasts.filter((x) => x.startsWith('+3 ')).length, 1, 'told once');
 
   // the guide shows step 4 in the open Bag, then the read moves it on
   p.econ.openInventory();
@@ -249,11 +256,11 @@ test('a student: a lesson\'s books, read from the Bag, fill the bar; the 20th pa
   // 17 more geology books (bound, as lessons give them) to reach the pass; each read from the Bag
   assert.ok(ctx.econ.store.grant(h, 'book.geology', BOOKS_PER_COURSE - LESSON_BOOKS, { ledgerKind: 'admin', system: true, bound: true }).ok);
   p.send({ t: 'econ_hello' });
-  await until(() => bagBooks(p).length && bagBooks(p)[0].qty === BOOKS_PER_COURSE - LESSON_BOOKS, WAIT, 'the books in the Bag');
+  await until(() => bagBooks(p, 'book.geology').length && bagBooks(p, 'book.geology')[0].qty === BOOKS_PER_COURSE - LESSON_BOOKS, WAIT, 'the books in the Bag');
   const credits0 = ctx.year.store.stateOf(h).credits;
   let passed = null;
   for (let i = 0; i < BOOKS_PER_COURSE - LESSON_BOOKS && !passed; i++) {
-    const r = await readOne(ctx, p);
+    const r = await readOne(ctx, p, null, 'book.geology');
     if (r.completed?.length) passed = r;
   }
   assert.ok(passed, 'the 20th book passed the course');
@@ -303,5 +310,21 @@ test('a visitor: a lesson, a read, the bar; a page load signed in carries the bo
   await until(() => p.state?.progress?.['geology-1'] === 1, WAIT, 'the bar carried over');
   assert.match(planText(p).querySelector('[data-course="geology-1"]').textContent, /Books read 1 \/ 20/);
   assert.equal(p.toasts.filter((x) => x.startsWith('+3 ')).length, 0, 'the old lesson is not told again after sign-in');
+  assert.deepEqual(ctx.econ.store.checkInvariants(), []);
+});
+
+test('rollback mode (ECON_MARKET off): lessons and reads from the Bag still work with no market mounted', { timeout: 60000 }, async (t) => {
+  const ctx = await startStack(t, { market: false });
+  const s = signedIn(ctx, 'Rollback Student');
+  const storage = memStorage();
+  const origin = new URL(ctx.srv.url).origin;
+  storage.setItem('unr-sim.session@' + origin, JSON.stringify({ o: origin, t: s.token }));
+  const p = await openPage(ctx, storage, { market: false });
+  assert.equal(p.frames.find((m) => m.t === 'econ_cfg')?.market, false, 'market switch off');
+  assert.equal(p.econ._.market, null, 'no market module mounted');
+  assert.equal((await lesson(ctx, p)).sessionGranted, true);
+  await until(() => bagBooks(p).length === 1, WAIT, 'the lesson\'s books in the Bag');
+  const r = await readOne(ctx, p);
+  assert.deepEqual([r.ok, r.courseId, r.books], [true, 'geology-1', 1]);
   assert.deepEqual(ctx.econ.store.checkInvariants(), []);
 });

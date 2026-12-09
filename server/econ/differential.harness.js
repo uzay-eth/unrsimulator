@@ -72,9 +72,9 @@ import { openEconStore } from './store.js';
 import { BOOKS_PER_COURSE, courseById, coursesForDepartment, levelOfXp, renoDayKey, selectNextDepartmentCourse, validDepartmentId } from '../../shared/academics.js';
 import { CLASS_STEPS_PER_SESSION } from '../../shared/class-games.js';
 import {
-  COUNTER, COURSE_REWARD, LESSON_BOOKS, MARKET, MAX_ENROLLED, MAX_SILVER, MERGE_SILVER_CAP, OPEN_TASKS, OWNER_ANSWERS, PAGE_PRICES, PASS_CAP,
-  STARTER_GRANT, TASK_BONUS_PER_DAY, TASK_DWELL_MS, TASK_MIN_GAP_MS, TASK_POOLS, TASK_REWARD, WELCOME_SILVER, itemById,
-  renoWeekKey, storeRack,
+  COUNTER, COURSE_REWARD, LESSON_BOOKS, MARKET, MARKET_PLACE, MAX_ENROLLED, MAX_SILVER, MERGE_SILVER_CAP, OPEN_TASKS, OWNER_ANSWERS, PAGE_PRICES, PASS_CAP,
+  STARTER_GRANT, TASK_BONUS_PER_DAY, TASK_DWELL_MS, TASK_MIN_GAP_MS, TASK_POOLS, TASK_REWARD, WELCOME_SILVER, courseBookId,
+  courseOfBook, itemById, renoWeekKey, storeRack,
 } from '../../shared/econ.js';
 
 const campus = loadYearCampus();
@@ -793,6 +793,15 @@ export async function runHistory(history, v) {
   /** Reading a book of `kind` after the lock: -> 'ok' or the refusal, the model updated (without the gate: a book for a course). */
   const readWant = (h, kind) => {
     const R = rec(h), d = itemById(kind)?.deptId;
+    if (!gateNow && courseOfBook(kind)) {
+      // A course Skill Book counts for its own course only, when that course is one a book of its department can be
+      // read for now; otherwise not_readable.
+      const t = bookTargetsOf(h, d).find((x) => x.c === courseOfBook(kind));
+      if (!t) return 'not_readable';
+      if (t.books >= BOOKS_PER_COURSE) return 'course_full';
+      R.progress.set(t.c, t.books + 1);
+      return 'ok';
+    }
     if (!gateNow) {
       const targets = bookTargetsOf(h, d);
       if (!targets.length) return 'no_course';
@@ -1194,6 +1203,12 @@ export async function runHistory(history, v) {
     const pl = campus.placeByName.get(String(placeName).toLowerCase());
     if (!c || !pl) return false;
     walkConn(c, pl.x, pl.z);
+    return true;
+  };
+  // Listing and buying happen on foot at the Market board (MARKET_PLACE); the counter stays at the Joe.
+  const walkToMarket = (w, c = tabOf(w)) => {
+    if (!c) return false;
+    walkConn(c, MARKET_PLACE.x, MARKET_PLACE.z);
     return true;
   };
   // Which item a step acts on (the frame itself is the real path): read from ECON's state, since an admin grant (the
@@ -1601,8 +1616,8 @@ export async function runHistory(history, v) {
             // The dormant book gate keeps its one session chest per lesson, for a declared holder.
             if (declared && !rec(h).notes.has(note)) { rec(h).notes.add(note); rec(h).value = true; expect(h, 'session_chest', 'chest.book', 1, 0, note); }
           } else if (!rec(h).notes.has(`books ${note}`)) {
-            // Every counted lesson gives LESSON_BOOKS bound Skill Books of its department, declared or not.
-            rec(h).notes.add(`books ${note}`); rec(h).value = true; expect(h, 'lesson_books', `book.${c.deptId}`, LESSON_BOOKS, 0, note);
+            // Every counted lesson gives LESSON_BOOKS bound Skill Books of its own course, declared or not.
+            rec(h).notes.add(`books ${note}`); rec(h).value = true; expect(h, 'lesson_books', courseBookId(c.id), LESSON_BOOKS, 0, note);
           }
           if (!gateNow && deptOf(h)) {
             // The lesson puts its course on a declared holder's plan when the enrolment rule allows (not grandfathered).
@@ -1825,7 +1840,7 @@ export async function runHistory(history, v) {
           const qty = s.qty || 1;
           const it = viewItem(seller, (x) => itemById(x.kind)?.tradeable === true && itemById(x.kind)?.category === 'book' && !x.bound && x.qty >= qty);
           if (!it) { stat('list: no book'); break; }
-          walkTo(seller, OWNER_ANSWERS.marketPlace);
+          walkToMarket(seller);
           const unit = itemById(it.kind).band.min;
           const want = listWhy(sh, qty, unit);
           const r = await frame(seller, { t: 'econ_mkt_list', itemId: it.id, qty, unit });
@@ -1846,7 +1861,7 @@ export async function runHistory(history, v) {
         let bought = false;
         if (bh != null && isLive(bh) && !s.cancel) {
           await openTab(buyer);
-          walkTo(buyer, OWNER_ANSWERS.marketPlace);
+          walkToMarket(buyer);
           // The listing is open in the model (not expired, its seller live): the buy settles the seller first.
           const settles = isLive(sh) && !listing.expired && !(bq > listing.left);
           const want = buyWhy(bh, sh, listing, bq);

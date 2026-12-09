@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setupDom } from './testdom.mjs';
-import { fakeNet, fakeYear, econState } from './testkit.mjs';
+import { fakeNet, fakeYear, econState, boardScene } from './testkit.mjs';
 import { installEcon } from './install.js';
 import { questNoteShowing } from './layers.js';
 import { createIntroNote } from '../mmo/guide/nevadafit.js';
@@ -38,7 +38,8 @@ async function boot({ vw, vh, compact }, { kc = 0 } = {}) {
   const net = fakeNet();
   const year = fakeYear({ level: 6, department: 'cse' });
   const ui = { showToast() {}, update() {}, closeMap() {} };
-  const api = { academics: year, places: [{ name: 'Knowledge Center', x: kc, z: 0 }], getPlayer: () => ({ x: 0, z: 0 }), guide: { setPin() {} }, isMobile: compact };
+  const scene = boardScene(kc, true); // at the Market board (where the market prompt shows)
+  const api = { academics: year, places: [scene.place], getPlayer: scene.player, guide: { setPin() {} }, isMobile: compact };
   const econ = installEcon({ net, world: { places: [], buildings: [] } }, api, ui, { doc: dom.doc, win: dom.win, loadMarket: () => import('./market-install.js') });
   net.recv({ t: 'econ_cfg', on: true, book: false, market: 'on' });
   net.recv(econState({ enrol: [{ courseId: 'cse-1', sessionsLeft: 4 }], tasks: DAILY, atJoe: true, silver: 10, mkt: { canList: true } }));

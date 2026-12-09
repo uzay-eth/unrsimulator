@@ -9,7 +9,7 @@ import { createPresenceServer } from '../core/server.js';
 import { loadConfig } from '../core/config.js';
 import { FLAG_GROUNDED, PROTOCOL_VERSION } from '../../shared/protocol.js';
 import { NO_DAILY_CAP_COOLDOWN_MS, QUEST_REWARDS, courseById, renoDayKey, totalXpForLevel } from '../../shared/academics.js';
-import { MARKET, OWNER_ANSWERS, PAGE_PRICES, TASK_DWELL_MS, TASK_MIN_GAP_MS, TASK_REWARD, UNR_WELCOME_SILVER, itemById, nextTasks, renoWeekKey, storeRack } from '../../shared/econ.js';
+import { MARKET, MARKET_PLACE, OWNER_ANSWERS, PAGE_PRICES, TASK_DWELL_MS, TASK_MIN_GAP_MS, TASK_REWARD, UNR_WELCOME_SILVER, itemById, nextTasks, renoWeekKey, storeRack } from '../../shared/econ.js';
 import { run as runCli } from '../admin/cli.js';
 import { loadYearCampus } from '../year/campus.js';
 import { attachYear } from '../year/index.js';
@@ -714,12 +714,13 @@ test('open a chest with pity (seeded rng), read a book into its course, no_cours
     assert.equal(chest.qty, 2);
     const r = await send(c, { t: 'econ_use', itemId: chest.id });
     assert.equal(r.ok, true, r.code);
-    // rng max: 4 books; the first is the pity book (cse, the only course with room), the rest uniform (last dept).
-    assert.deepEqual(r.opened, [{ kind: 'book.cse', qty: 1 }, { kind: 'book.journalism', qty: 3 }]);
+    // rng max: 4 course books; the first is the pity book (cse-1, the only on-course course), the rest from the last
+    // bucket (any course of the catalogue: its last course).
+    assert.deepEqual(r.opened, [{ kind: 'book.cse-1', qty: 1 }, { kind: 'book.journalism-4', qty: 3 }]);
     st = await stateAfter(c, st.rev);
     assert.equal(qtyOf(st, 'chest.book'), 1);
 
-    const cseBook = itemsOf(st, 'book.cse')[0];
+    const cseBook = itemsOf(st, 'book.cse-1')[0];
     const read = await send(c, { t: 'econ_use', itemId: cseBook.id });
     assert.equal(read.ok, true, read.code);
     assert.equal(read.courseId, 'cse-1');
@@ -727,11 +728,16 @@ test('open a chest with pity (seeded rng), read a book into its course, no_cours
     st = await stateAfter(c, st.rev);
     assert.deepEqual(st.progress, { 'cse-1': 1 });
     assert.deepEqual(st.passes, {});
-    assert.equal(qtyOf(st, 'book.cse'), 0);
+    assert.equal(qtyOf(st, 'book.cse-1'), 0);
 
-    const jBook = itemsOf(st, 'book.journalism')[0];
+    const jBook = itemsOf(st, 'book.journalism-4')[0];
     assert.deepEqual(await send(c, { t: 'econ_use', itemId: jBook.id, req: 'noUseReq01' }), {
-      t: 'econ_result', req: 'noUseReq01', ok: false, code: 'no_course', kind: 'book.journalism', deptId: 'journalism',
+      t: 'econ_result', req: 'noUseReq01', ok: false, code: 'not_readable', reason: 'prereq', courseId: 'journalism-4', kind: 'book.journalism-4', deptId: 'journalism',
+    });
+    ctx.econ.store.grant(h, 'book.journalism', 1, { ledgerKind: 'admin', system: true });
+    const jDept = itemsOf(ctx.econ.store.stateOf(h), 'book.journalism')[0];
+    assert.deepEqual(await send(c, { t: 'econ_use', itemId: jDept.id, req: 'noUseReq02' }), {
+      t: 'econ_result', req: 'noUseReq02', ok: false, code: 'no_course', kind: 'book.journalism', deptId: 'journalism',
     });
     assert.equal((await send(c, { t: 'econ_use', itemId: 999999 })).code, 'no_item');
     for (const itemId of ['x', 1.5, 0, -3, null, '12']) {
@@ -1357,6 +1363,7 @@ test('P1: a starter or a course reward that cannot be written fails the declarat
     assert.ok(!ys.stateOf(h).coursesCompleted.includes(course.id), 'lessons alone pass nothing');
     // The 20th book is the completing action: a reward that cannot be written rolls the read back with the completion.
     if (!st.enrolled(h).some((e) => e.courseId === course.id)) assert.equal(st.enrol(h, course.id).ok, true);
+    st.grant(h, 'book.cse', 1, { ledgerKind: 'admin', system: true });
     const books0 = qtyOf(st.stateOf(h), 'book.cse');
     fault('course_reward');
     let failed;
@@ -2116,7 +2123,7 @@ test('NO_DAILY_CAP=1: sessions of one course on one Reno day (past the cooldown)
     assert.deepEqual(chests(), ['cse-1#1', 'cse-1#2', 'cse-1#3']);
     assert.equal(count(ctx, 'SELECT COUNT(*) AS n FROM course_sessions WHERE holder = ? AND course_id = ? AND day_key = ?', h, 'cse-1', day), 3);
     assert.equal(qtyOf(ctx.econ.store.stateOf(h), 'chest.book'), 2, 'the starter chests only: a lesson gives no chest');
-    assert.equal(qtyOf(ctx.econ.store.stateOf(h), 'book.cse'), 3 * 3, 'three bound books per lesson');
+    assert.equal(qtyOf(ctx.econ.store.stateOf(h), 'book.cse-1'), 3 * 3, 'three bound books of the course per lesson');
     clean(ctx); // lesson_books_sessions included: 3 grants, 3 sessions
   } finally { await ctx.stop(); }
 });
@@ -2383,7 +2390,7 @@ test('the task result\'s silver is the amount credited: near the wallet cap a pa
   } finally { await ctx.stop(); }
 });
 
-test('cancel works anywhere (spec 7.1/7.2/9): a seller away from the Joe cancels a listing and gets the book back', async () => {
+test('cancel works anywhere (spec 7.1/7.2/9): a seller away from the Market board cancels a listing and gets the book back', async () => {
   const ctx = await startServer({ env: { ECON_MARKET: '1' } });
   try {
     const c = await ctx.client();
@@ -2402,13 +2409,11 @@ test('cancel works anywhere (spec 7.1/7.2/9): a seller away from the Joe cancels
       assert.equal(es.claimTask(h, task.seq, ctx.clock).ok, true);
     }
     jump(ctx, 49 * 3600_000); // the 48 h account age rule
-    const joe = place(OWNER_ANSWERS.marketPlace);
-    await moveAndWalk(c, ctx, joe.x, joe.z);
+    await moveAndWalk(c, ctx, MARKET_PLACE.x, MARKET_PLACE.z);
     const l = await send(c, { t: 'econ_mkt_list', itemId: es.stateOf(h).items.find((i) => i.kind === 'book.math').id, qty: 1, unit: 25 });
     assert.equal(l.ok, true, JSON.stringify(l));
     const kc = place('Mathewson-IGT Knowledge Center');
     await moveAndWalk(c, ctx, kc.x, kc.z);
-    await until(() => c.econ.atJoe === false, 8000, 'away from the Joe');
     const r = await send(c, { t: 'econ_mkt_cancel', listingId: l.listingId });
     assert.equal(r.ok, true, r.code);
     assert.equal(es.listingById(l.listingId).state, 'cancelled');
@@ -3269,8 +3274,7 @@ test('lock: a buy from a seller whose settle cannot run (a stale enrolment) answ
     const l = es.list(s, itemsOf(es.stateOf(s), 'book.cse')[0].id, 1, 20, { sellerName: 'Seller', at: ctx.clock });
     assert.equal(l.ok, true, JSON.stringify(l));
     r21StaleEnrol(ctx, s, 'math-1', { fault: true });
-    const joe = place(OWNER_ANSWERS.marketPlace);
-    await moveAndWalk(buyer, ctx, joe.x, joe.z);
+    await moveAndWalk(buyer, ctx, MARKET_PLACE.x, MARKET_PLACE.z);
     let r;
     try { r = await send(buyer, { t: 'econ_mkt_buy', listingId: l.listingId, qty: 1, expectUnit: 20 }); } finally { r12Untrigger(ctx); }
     assert.deepEqual([r.ok, r.code], [false, 'internal']);

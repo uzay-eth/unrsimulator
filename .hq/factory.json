@@ -1,0 +1,27 @@
+{
+  "test": "npm test",
+  "merge": "squash",
+  "risk": {
+    "high": [
+      ".hq/**",
+      "deploy/**",
+      ".github/**",
+      "docs/oss/**",
+      "server/chat/auth.js",
+      "server/chat/migrate-*.js",
+      "server/admin/**"
+    ]
+  },
+  "visual": [
+    "index.html",
+    "realm.html",
+    "public/**",
+    "src/ui/**",
+    "src/**/*.css"
+  ],
+  "hold": [
+    "docs/chat/PRIVACY*.md",
+    "docs/chat/TERMS*.md",
+    "shared/chat-terms.js"
+  ]
+}

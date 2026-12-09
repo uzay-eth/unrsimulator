@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setupDom } from './testdom.mjs';
-import { fakeNet, fakeYear, econState } from './testkit.mjs';
+import { fakeNet, fakeYear, econState, boardScene } from './testkit.mjs';
 import { installEcon } from './install.js';
 import { dockGivesWay, hudBusy } from './layers.js';
 
@@ -26,7 +26,9 @@ async function boot({ vw = 1440, vh = 900, compact = false, mobile = compact } =
   const net = fakeNet();
   const year = fakeYear({ level: 6, department: 'cse' });
   const ui = { showToast() {}, update() {}, closeMap() {} };
-  const api = { academics: year, places: [{ name: 'Knowledge Center', x: kc, z: 0 }], getPlayer: () => ({ x: 0, z: 0 }), guide: { setPin() {} }, isMobile: mobile };
+  // "at the Joe" in these tests: at the Market board, where the market prompt shows (testkit boardScene)
+  const scene = boardScene(kc, atJoe);
+  const api = { academics: year, places: [scene.place], getPlayer: scene.player, guide: { setPin() {} }, isMobile: mobile };
   const econ = installEcon({ net, world: { places: [], buildings: [] } }, api, ui, { doc: dom.doc, win: dom.win, loadMarket: () => import('./market-install.js') });
   net.recv({ t: 'econ_cfg', on: true, book: false, market: 'on' });
   net.recv(econState({ enrol: [{ courseId: 'cse-1', sessionsLeft: 4 }], tasks: DAILY, atJoe, silver: 10, mkt: { canList: true } }));
@@ -37,7 +39,7 @@ async function boot({ vw = 1440, vh = 900, compact = false, mobile = compact } =
   const shown = () => ({ dock: !dock.el.hidden, dlg: !dock.dlg.hidden, prompt: !prompt.hidden });
   let rev = 1;
   // the player walks up to the Joe, or on (a new econ_state, as the server sends it)
-  const setJoe = (on) => net.recv(econState({ rev: ++rev, enrol: [{ courseId: 'cse-1', sessionsLeft: 4 }], tasks: DAILY, atJoe: on, silver: 10, mkt: { canList: true } }));
+  const setJoe = (on) => (scene.at = on, net.recv(econState({ rev: ++rev, enrol: [{ courseId: 'cse-1', sessionsLeft: 4 }], tasks: DAILY, atJoe: on, silver: 10, mkt: { canList: true } })));
   return { ...dom, root, hud, layer, econ, dock, prompt, tick, shown, atJoe: setJoe };
 }
 

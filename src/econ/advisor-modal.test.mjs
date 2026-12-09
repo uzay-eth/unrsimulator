@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setupDom } from './testdom.mjs';
-import { fakeNet, fakeYear, econState, item } from './testkit.mjs';
+import { fakeNet, fakeYear, econState, item, AT_BOARD } from './testkit.mjs';
 import { installEcon } from './install.js';
 import { createLayers, modalShowing } from './layers.js';
 import { mountAdvisorDialogue } from '../year/academics/advisor/dialogue.js';
@@ -22,7 +22,7 @@ function boot() {
   const net = fakeNet();
   const year = fakeYear({ level: 6, department: 'cse' });
   const ui = { showToast() {}, update() {}, closeMap() {}, syncModal() {} };
-  const api = { academics: year, places: [], getPlayer: () => ({ x: 0, z: 0 }), guide: { setPin() {} }, isMobile: false, net };
+  const api = { academics: year, places: [], getPlayer: () => AT_BOARD, guide: { setPin() {} }, isMobile: false, net };
   const engine = { playing: true, input: { keys: new Set() }, net, world: { places: [], buildings: [] } };
   const econ = installEcon(engine, api, ui, { doc: dom.doc, win: dom.win, loadMarket: () => import('./market-install.js') });
   // the Advisor's chunk loads after ECON's (src/year/academics/advisor/index.js, lazy)

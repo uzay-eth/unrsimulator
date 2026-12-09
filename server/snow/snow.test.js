@@ -38,6 +38,7 @@ async function startTestServer(snowOpts = {}) {
     now: () => clock,
   });
   clearInterval(srv.hub._tickTimer);
+  hubsByUrl.set(srv.url, srv.hub);
   const snow = snowOpts === false ? null : attachSnow(srv.hub, { SNOW_ENABLED: '1' }, { now: () => clock, ...snowOpts });
   return {
     srv,
@@ -48,6 +49,10 @@ async function startTestServer(snowOpts = {}) {
   };
 }
 
+// How long a test waits for a frame that must come; only a failing test waits this long. A loaded machine (load 45 to
+// 120 on 16 cores, many test files at once) delivers frames seconds late, so the old 1.5 s went red with nothing wrong
+// (issue #44; server/core/testkit.js WAIT_MS is the same 15 s).
+const WAIT_MS = 15_000;
 function connectClient(url) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url);
@@ -77,13 +82,15 @@ function connectClient(url) {
     });
     ws.on('error', reject);
     ws.on('open', () => {
-      resolve({
+      const client = {
         ws,
         msgs,
         id: null,
+        url,
+        sentBytes: 0,
         get closedCode() { return closedCode; },
-        send(obj) { ws.send(JSON.stringify(obj)); },
-        waitFor(pred, timeoutMs = 1500) {
+        send(obj) { const str = JSON.stringify(obj); client.sentBytes += Buffer.byteLength(str); ws.send(str); },
+        waitFor(pred, timeoutMs = WAIT_MS) {
           const existing = msgs.find(pred);
           if (existing) return Promise.resolve(existing);
           return new Promise((res, rej) => {
@@ -91,7 +98,7 @@ function connectClient(url) {
             waiters.push({ pred, resolve: res, timer });
           });
         },
-        waitClose(timeoutMs = 3000) {
+        waitClose(timeoutMs = WAIT_MS) {
           if (closedCode !== null) return Promise.resolve(closedCode);
           return new Promise((res, rej) => {
             const timer = setTimeout(() => rej(new Error('timeout waiting for close')), timeoutMs);
@@ -103,7 +110,10 @@ function connectClient(url) {
           if (ws.readyState === WebSocket.OPEN) ws.close();
           await new Promise((r) => setTimeout(r, 20));
         },
-      });
+      };
+      liveClients.add(client);
+      ws.on('close', () => liveClients.delete(client));
+      resolve(client);
     });
   });
 }
@@ -151,8 +161,24 @@ async function gatherBalls(client, env, count = 1, pid = SPAWN_PILE.id) {
   for (const c of env.srv.hub.conns.values()) c.lastMsgAt = env.now();
 }
 
-function flush() {
-  return new Promise((r) => setTimeout(r, 35));
+// flush(): wait until the server has taken in every frame the test's clients sent (each connection's bytesIn, which
+// the hub counts as it handles a frame, reaches the bytes its client sent), then 35 ms for the server's answers to
+// arrive. Tests send a frame, flush, then move the fake clock or read what came back; a fixed 35 ms alone was a race
+// on a loaded machine (load 45 to 120 on 16 cores): the server handled the frame after the clock had moved (issue #44).
+const hubsByUrl = new Map(); // a test server's url -> its hub
+const liveClients = new Set(); // every open client of this file: { url, id, sentBytes }
+async function flush() {
+  const end = Date.now() + WAIT_MS;
+  for (;;) {
+    const behind = [...liveClients].filter((c) => {
+      const conn = c.id ? hubsByUrl.get(c.url)?.conns.get(c.id) : null;
+      return conn && !conn.closing && !conn.closed && conn.bytesIn < c.sentBytes;
+    });
+    if (!behind.length) break;
+    if (Date.now() > end) throw new Error(`flush: the server has not taken in what ${behind.length} client(s) sent`);
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  await new Promise((r) => setTimeout(r, 35));
 }
 
 test('SNOW_ENABLED defaults to off and leaves server identical to main', async () => {

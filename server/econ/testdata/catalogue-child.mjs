@@ -3,7 +3,7 @@
 import { createPresenceServer } from '../../core/server.js';
 import { loadConfig } from '../../core/config.js';
 import { COURSES, DEPARTMENTS, courseById } from '../../../shared/academics.js';
-import { BOOK_KIND_COUNT, ITEMS, PASS_CAP } from '../../../shared/econ.js';
+import { BOOK_KIND_COUNT, COURSE_BOOK_COUNT, ITEMS, PASS_CAP, courseBookId } from '../../../shared/econ.js';
 import { planFor, planIssues, planProgress } from '../../../shared/degree-plans.js';
 import { loadYearCampus } from '../../year/campus.js';
 import { attachYear } from '../../year/index.js';
@@ -33,7 +33,9 @@ try {
   const extra = courseById(EXTRA_ID);
   out.courses = COURSES.length;
   out.extra = extra && { id: extra.id, tier: extra.tier, prereq: extra.prereq, sessionsRequired: extra.sessionsRequired, deptId: extra.deptId };
-  out.bookKinds = ITEMS.filter((i) => i.category === 'book').length;
+  out.bookKinds = ITEMS.filter((i) => i.category === 'book' && !i.courseId).length;
+  out.courseBookKinds = COURSE_BOOK_COUNT;
+  out.extraBook = courseBookId(EXTRA_ID);
   out.bookKindCount = BOOK_KIND_COUNT;
   out.departments = DEPARTMENTS.length;
   out.passCap = PASS_CAP;

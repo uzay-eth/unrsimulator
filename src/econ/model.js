@@ -32,6 +32,12 @@ export function courseCode(id, opts) {
   return `${departmentById(c.deptId)?.short || c.deptId} ${c.tier}`;
 }
 
+/** A course book's course code as its item name gives it ("MATH 181" of "MATH 181 Skill Book"). */
+export function courseBookCode(it) {
+  const name = typeof it?.name === 'string' ? it.name : '';
+  return name.endsWith(' Skill Book') ? name.slice(0, -' Skill Book'.length) : String(it?.courseId || '');
+}
+
 /** What a kind is, as the tooltip and the action row show it. */
 export function itemInfo(kind, { bound = false } = {}) {
   const it = itemById(kind);
@@ -44,7 +50,14 @@ export function itemInfo(kind, { bound = false } = {}) {
       return { ...base, color: BOX_COLOR, does: 'Open: 1 clothing piece', verb: 'Open' };
     case 'book': {
       const d = departmentById(it.deptId);
-      return { ...base, color: d ? hexColor(d.color) : '#8fb8ee', deptId: it.deptId, does: `Read: +1 book read for a ${d ? d.name : ''} course`.replace('  ', ' '), verb: 'Read', loop: BOOK_LOOP_TEXT };
+      const color = d ? hexColor(d.color) : '#8fb8ee';
+      if (typeof it.courseId === 'string') {
+        // a course book counts for its own course only (named by the item: "MATH 181 Skill Book")
+        const code = courseBookCode(it);
+        return { ...base, color, deptId: it.deptId, courseId: it.courseId, code, wild: false, does: `Read: +1 book read for ${code}`, verb: 'Read', loop: BOOK_LOOP_TEXT };
+      }
+      // a department book: a wildcard for any course of its department the holder can read now
+      return { ...base, color, deptId: it.deptId, courseId: null, code: null, wild: true, does: `Wildcard: +1 book read for any ${d ? d.name + ' ' : ''}course`, verb: 'Read', loop: BOOK_LOOP_TEXT };
     }
     case 'wear':
       return { ...base, color: hexColor(it.color), wearSlot: it.wearSlot, rarity: it.rarity, does: `Wear: ${WEAR_LABEL[it.wearSlot] || it.wearSlot}${it.rarity ? ' · ' + it.rarity : ''}`, verb: 'Wear' };

@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { fakeClock, fakeHub, capturingMailer, tick } from './testkit.js';
-import { startServer, client, sleep } from '../core/testkit.js';
+import { startServer, client, until } from '../core/testkit.js';
 import { openStore } from './store.js';
 import { createChat } from './index.js';
 import { run } from '../admin/cli.js';
@@ -219,8 +219,12 @@ test('over real sockets and the real hub: guest code bursts after a mute sweep o
   for (let i = 0; i < 10; i++) { const g = client(srv); await g.type('welcome'); guests.push(g); }
   assert.equal(cli(admin, 'mute', users[0].pid, '10m', 'live-test').code, 0);
   const bogus = { t: 'auth_code', email: 'notunr@example.com', code: '000000', ...TERMS };
+  const before = new Map(guests.map((g) => [g, g.frames.length]));
   for (const g of guests) for (let i = 0; i < 8; i++) g.send(bogus);
-  await sleep(150);
+  // wait until every one of the 80 frames has its answer (one 'auth' or 'err' frame each), not a fixed 150 ms: on a
+  // loaded machine the server answers late (issue #44); the count below is then read after all 80 were handled
+  const answers = (g) => g.frames.slice(before.get(g)).filter((f) => f.t === 'auth' || f.t === 'err').length;
+  await until(() => guests.every((g) => answers(g) >= 8), 'an answer to each of the 80 guest frames');
   for (const g of guests) assert.ok(g.frames.some((f) => f.t === 'auth' && f.error === 'invalid'));
   assert.equal(resolved, users.length, '80 guest frames cost exactly one sweep of the 12 signed-in players');
 

@@ -21,6 +21,7 @@ async function startTestServer(mmoOpts = {}) {
     now: () => clock,
   });
   clearInterval(srv.hub._tickTimer);
+  hubsByUrl.set(srv.url, srv.hub);
   const mmo = mmoOpts === false ? null : attachMmo(srv.hub, { MMO_ENABLED: '1' }, { now: () => clock, botSilentP: 0, realInvites: true, ...mmoOpts });
   return {
     srv, mmo, hub: srv.hub,
@@ -31,6 +32,10 @@ async function startTestServer(mmoOpts = {}) {
   };
 }
 
+// How long a test waits for a frame that must come; only a failing test waits this long. A loaded machine (load 45 to
+// 120 on 16 cores, many test files at once) delivers frames seconds late, so the old 1.5 s went red with nothing wrong
+// (issue #44; server/core/testkit.js WAIT_MS is the same 15 s).
+const WAIT_MS = 15_000;
 function connectClient(url) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url);
@@ -47,12 +52,13 @@ function connectClient(url) {
     });
     ws.on('close', (code) => { closedCode = code; });
     ws.on('error', reject);
-    ws.on('open', () => resolve({
-      ws, msgs, id: null,
+    ws.on('open', () => {
+      const client = {
+      ws, msgs, id: null, url, sentBytes: 0,
       get closedCode() { return closedCode; },
-      send(obj) { ws.send(JSON.stringify(obj)); },
-      sendRaw(s) { ws.send(s); },
-      waitFor(pred, timeoutMs = 1500) {
+      send(obj) { client.sendRaw(JSON.stringify(obj)); },
+      sendRaw(s) { client.sentBytes += Buffer.byteLength(s); ws.send(s); },
+      waitFor(pred, timeoutMs = WAIT_MS) {
         const existing = msgs.find(pred);
         if (existing) return Promise.resolve(existing);
         return new Promise((res, rej) => {
@@ -62,11 +68,33 @@ function connectClient(url) {
       },
       drain() { msgs.length = 0; },
       async close() { if (ws.readyState === WebSocket.OPEN) ws.close(); await new Promise((r) => setTimeout(r, 20)); },
-    }));
+      };
+      liveClients.add(client);
+      ws.on('close', () => liveClients.delete(client));
+      resolve(client);
+    });
   });
 }
 
-const flush = () => new Promise((r) => setTimeout(r, 40));
+// flush(): wait until the server has taken in every frame the test's clients sent (each connection's bytesIn, which
+// the hub counts as it handles a frame, reaches the bytes its client sent), then 40 ms for the server's answers to
+// arrive. Tests send a frame, flush, then move the fake clock or read what came back; a fixed 40 ms alone was a race
+// on a loaded machine (load 45 to 120 on 16 cores): the server handled the frame after the clock had moved (issue #44).
+const hubsByUrl = new Map(); // a test server's url -> its hub
+const liveClients = new Set(); // every open client of this file: { url, id, sentBytes }
+async function flush() {
+  const end = Date.now() + WAIT_MS;
+  for (;;) {
+    const behind = [...liveClients].filter((c) => {
+      const conn = c.id ? hubsByUrl.get(c.url)?.conns.get(c.id) : null;
+      return conn && !conn.closing && !conn.closed && conn.bytesIn < c.sentBytes;
+    });
+    if (!behind.length) break;
+    if (Date.now() > end) throw new Error(`flush: the server has not taken in what ${behind.length} client(s) sent`);
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  await new Promise((r) => setTimeout(r, 40));
+}
 const mmoMsgs = (c) => c.msgs.filter((m) => typeof m.t === 'string' && m.t.startsWith('mmo_') && m.t !== 'mmo_cfg');
 
 // An MMO client: like src/mmo it sends its (here empty) block list on join; `list: false` joins without it.
@@ -324,11 +352,12 @@ test('rate limit: the 5th invite in a minute is limited, and the same target wit
     for (let i = 0; i < 5; i++) {
       a.drain();
       a.send({ t: 'mmo_invite', kind: 'duel', to: targets[i].id });
-      await flush();
-      const sent = a.msgs.find((m) => m.t === 'mmo_sent');
-      const res = a.msgs.find((m) => m.t === 'mmo_result');
-      answers.push(sent ? 'sent' : res.state);
-      if (sent) { a.send({ t: 'mmo_cancel', inv: sent.inv }); await flush(); } // free the "one open" slot
+      // the server's answer (sent, or a result), not a fixed 40 ms: the clock must not move before the server has
+      // handled the frame, and on a loaded machine 40 ms was not enough (issue #44)
+      const ans = await a.waitFor((m) => m.t === 'mmo_sent' || m.t === 'mmo_result');
+      const sent = ans.t === 'mmo_sent' ? ans : null;
+      answers.push(sent ? 'sent' : ans.state);
+      if (sent) { a.send({ t: 'mmo_cancel', inv: sent.inv }); await a.waitFor((m) => m.t === 'mmo_result' && m.inv === sent.inv); } // free the "one open" slot
       env.advance(gaps[i]); // all five attempts land inside one minute
     }
     assert.deepEqual(answers, ['sent', 'sent', 'sent', 'sent', 'limited']);
@@ -343,7 +372,7 @@ test('rate limit: the 5th invite in a minute is limited, and the same target wit
       x.send({ t: 'mmo_invite', kind: 'duel', to: y.id });
       const first = await x.waitFor((m) => m.t === 'mmo_sent');
       x.send({ t: 'mmo_cancel', inv: first.inv });
-      await flush();
+      await x.waitFor((m) => m.t === 'mmo_result' && m.inv === first.inv); // handled before the clock moves (not a fixed 40 ms)
       env2.advance(20_000); // bucket has refilled one token; cooldown still holds
       x.drain();
       x.send({ t: 'mmo_invite', kind: 'duel', to: y.id });
@@ -848,6 +877,7 @@ test('every ambient player answers by default: nobody is silent unless botSilent
   const cfg = loadConfig({ PORT: '0', QUIET: '1', ALLOWED_ORIGINS: 'http://127.0.0.1:4173' });
   const srv = await createPresenceServer(cfg, { chatModule: false, huntModule: false, ambientModule: false, simModule: false, now: () => clock });
   clearInterval(srv.hub._tickTimer);
+  hubsByUrl.set(srv.url, srv.hub);
   const mmo = attachMmo(srv.hub, { MMO_ENABLED: '1' }, { now: () => clock }); // the defaults, as on the box
   const env = { srv, hub: srv.hub, mmo };
   try {
@@ -974,6 +1004,7 @@ async function startBoth(mmoOpts = {}, snowOpts = {}) {
   const cfg = loadConfig({ PORT: '0', QUIET: '1', ALLOWED_ORIGINS: 'http://127.0.0.1:4173' });
   const srv = await createPresenceServer(cfg, { chatModule: false, huntModule: false, ambientModule: false, simModule: false, now: () => clock });
   clearInterval(srv.hub._tickTimer);
+  hubsByUrl.set(srv.url, srv.hub);
   const snow = attachSnow(srv.hub, { SNOW_ENABLED: '1' }, { now: () => clock, botThrowBackP: 0, botInitiateP: 0, ...snowOpts });
   const mmo = attachMmo(srv.hub, { MMO_ENABLED: '1' }, { now: () => clock, realInvites: true, ...mmoOpts });
   const env = {

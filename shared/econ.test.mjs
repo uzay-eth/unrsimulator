@@ -83,10 +83,10 @@ function creatorWearColors() {
   return colors;
 }
 
-test('catalogue ids are unique and books match the nine departments', () => {
+test('catalogue ids are unique; department books match the nine departments', () => {
   const ids = ITEMS.map((item) => item.id);
   assert.equal(new Set(ids).size, ids.length);
-  const books = ITEMS.filter((item) => item.category === 'book');
+  const books = ITEMS.filter((item) => item.category === 'book' && !item.courseId);
   assert.equal(books.length, 9);
   assert.equal(DEPARTMENT_IDS.length, 9);
   for (const dept of DEPARTMENTS) {
@@ -107,7 +107,7 @@ test('catalogue ids are unique and books match the nine departments', () => {
 
 test('spec D6: exactly one book kind per catalogue department, and PASS_CAP from the catalogue', () => {
   // Fails loudly when the catalogue's department set and the book kinds differ (CLASS PR 3 adds courses, not kinds).
-  const bookDepts = ITEMS.filter((item) => item.category === 'book').map((item) => item.deptId).sort();
+  const bookDepts = ITEMS.filter((item) => item.category === 'book' && !item.courseId).map((item) => item.deptId).sort();
   const catalogueDepts = [...new Set([...DEPARTMENTS.map((d) => d.id), ...COURSES.map((c) => c.deptId)])].sort();
   assert.deepEqual(bookDepts, catalogueDepts, 'book kinds must match the catalogue departments one to one');
   assert.equal(BOOK_KIND_COUNT, DEPARTMENTS.length);

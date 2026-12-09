@@ -63,6 +63,8 @@ export function createInventory({
   // a Skill Book's Read goes through the Read dialog (books.js): readBook(item, recheck), where recheck() is the item as
   // the player still sees it, or null; bookHint(item) is the tooltip's line on where the book goes now (or null)
   readBook = null, bookHint = () => null, catalogOpts = () => undefined,
+  // a Skill Book's lines for the tooltip and the action bar (books.js bookLines): [{ cls, text }]; null: bookHint's one line
+  bookLines = null,
 } = {}) {
   let page = 0;
   let focus = 0;
@@ -223,12 +225,14 @@ export function createInventory({
   });
 
   // ---- presses (a finger)
+  let pressActed = false; // a press that acted (tap selected, hold used) cancels its touchend, so no click lands on what it opened
   const press = createPress({
     setTimer, clearTimer,
     onStart: (p) => showRing(p.x0, p.y0),
     onEnd: () => hideRing(),
     onHold: (target) => {
       lastTouch = now(); // the browser's own long-press contextmenu / click that may follow is not a second use
+      pressActed = true; // and its touchend is cancelled, so no click lands on the dialog the hold opened
       // the item the finger went down on, and only while it is still in that place: a state that moved it (Sort, a
       // claim, a new chest) during the hold cancels the press (render), and this check holds even without a render
       const it = heldItem(target);
@@ -236,7 +240,7 @@ export function createInventory({
       vibrate(15);
       useItem(it);
     },
-    onTap: (target) => { select(target); keepAboveAct(target.el); },
+    onTap: (target) => { pressActed = true; select(target); keepAboveAct(target.el); },
   });
 
   function wireSlot(s, targetOf) {
@@ -246,9 +250,11 @@ export function createInventory({
       const it = itemOf(targetOf());
       if (it) useItem(it);
     });
+    s.addEventListener('touchend', (e) => { if (pressActed) { pressActed = false; if (e.cancelable !== false) e.preventDefault?.(); } });
     s.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch' || e.pointerType === 'pen') {
         lastTouch = now();
+        pressActed = false;
         hideTip();
         // bound to the item under the finger now (its id and place), never to the slot: no hold on an empty slot (a tap
         // there only clears the selection)
@@ -458,28 +464,38 @@ export function createInventory({
     const name = h('strong', 'econ-tip-name', it.qty > 1 ? `${info.name} ×${it.qty}` : info.name);
     tip.style.setProperty('--econ-c', info.color);
     tip.append(name);
-    if (info.does) tip.append(h('span', 'econ-tip-does', info.does));
+    // a course book's own lines name its course (bookTipLines), so its "Read: …" line would say it twice
+    if (info.does && !info.courseId) tip.append(h('span', 'econ-tip-does', info.does));
     if (info.category === 'book') {
-      let where = null;
-      try { where = bookHint(it); } catch { where = null; }
-      if (where) tip.append(h('span', 'econ-tip-where', where));
+      for (const l of bookTipLines(it)) tip.append(h('span', 'econ-tip-where econ-tip-' + l.cls, l.text));
     }
     if (info.loop) tip.append(h('small', 'econ-tip-loop', info.loop));
     tip.append(h('small', 'econ-tip-trade ' + (info.tradeable ? 'is-trade' : 'is-bound'), info.tradeable ? 'Tradeable' : 'Bound: cannot be traded or sold'));
     tip.append(h('small', 'econ-tip-keys', 'Right-click: ' + (info.verb || 'Use')));
     tip.hidden = false;
-    const r = anchor?.getBoundingClientRect?.(), f = el.getBoundingClientRect?.();
-    if (r && f) {
-      tip.style.left = Math.round(r.left - f.left + r.width / 2) + 'px';
-      tip.style.top = Math.round(r.top - f.top) + 'px';
-    }
+    placeTip(anchor);
+  }
+  /** A book's lines (its course, books read, read for it or why not; a wildcard's department), never a throw. */
+  function bookTipLines(it) {
+    try {
+      if (typeof bookLines === 'function') return (bookLines(it) || []).filter((l) => l && l.text);
+      const where = bookHint(it);
+      return where ? [{ cls: 'bar', text: where }] : [];
+    } catch { return []; }
   }
   function hideTip() { tip.hidden = true; }
+  /** Over the slot; under it when the words would run off the top of the screen and there is more room below. */
   function placeTip(anchor) {
     const r = anchor?.getBoundingClientRect?.(), f = el.getBoundingClientRect?.();
-    if (r && f) {
-      tip.style.left = Math.round(r.left - f.left + r.width / 2) + 'px';
-      tip.style.top = Math.round(r.top - f.top) + 'px';
+    if (!r || !f) return;
+    tip.style.left = Math.round(r.left - f.left + r.width / 2) + 'px';
+    tip.style.top = Math.round(r.top - f.top) + 'px';
+    tip.classList.remove('is-below');
+    const t = tip.getBoundingClientRect?.();
+    const vh = Number(win?.innerHeight) || 0;
+    if (t && t.height > 0 && t.top < 4 && (!vh || vh - r.bottom > r.top)) {
+      tip.classList.add('is-below');
+      tip.style.top = Math.round(r.bottom - f.top) + 'px';
     }
   }
   function showFindTip(f, anchor) {
@@ -705,8 +721,15 @@ export function createInventory({
     const ico = h('span', 'econ-ico');
     ico.innerHTML = iconFor(info);
     s.append(ico);
+    if (info.category === 'book') s.append(bookTag(info));
     if (it.qty > 1) s.append(h('span', 'econ-qty', String(it.qty)));
     s.setAttribute('aria-label', `${info.name}${it.qty > 1 ? ' ×' + it.qty : ''}. ${info.does}`);
+  }
+  /** On a Skill Book's slot: its course code ("MATH 181"), or "Any" for a department book (a wildcard). */
+  function bookTag(info) {
+    const tag = h('span', 'econ-book-tag' + (info.wild ? ' is-wild' : ''), info.wild ? 'Any' : info.code || '');
+    tag.setAttribute('aria-hidden', 'true'); // the slot's name says it
+    return tag;
   }
   function renderAct() {
     const it = selectedItem();
@@ -728,7 +751,9 @@ export function createInventory({
     }
     const info = itemInfo(it.kind, { bound: it.bound });
     actName.textContent = it.qty > 1 ? `${info.name} ×${it.qty}` : info.name;
-    actDoes.textContent = `${info.does}${info.does ? ' · ' : ''}${info.tradeable ? 'Tradeable' : 'Bound'}`;
+    // a Skill Book also says its course and books read, and whether it reads now (a finger has no tooltip)
+    const lines = info.category === 'book' && it.place === 'bag' ? bookTipLines(it).map((l) => l.text) : [];
+    actDoes.textContent = [lines.length && info.courseId ? null : info.does, ...lines, info.tradeable ? 'Tradeable' : 'Bound'].filter(Boolean).join(' · ');
     actUse.textContent = it.place === 'pending' ? 'Move in' : info.verb || 'Use';
     actUse.disabled = !info.usable && it.place !== 'pending';
     act.hidden = false;

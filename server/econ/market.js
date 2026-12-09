@@ -18,7 +18,7 @@
 // (fail closed). A sweep every 60 s (and once at start-up, after index.js's reconcile and invariant check) expires due
 // listings and removes the open listings of banned sellers.
 import { levelOfXp, renoDayKey } from '../../shared/academics.js';
-import { MARKET, OWNER_ANSWERS, validReq } from '../../shared/econ.js';
+import { MARKET, MARKET_PLACE, validMarketKinds, validReq } from '../../shared/econ.js';
 import { bool } from '../core/config.js';
 import { Bucket } from '../core/ratelimit.js';
 
@@ -41,13 +41,20 @@ const optStr = (v) => (v === undefined || v === null ? null : v);
 
 /**
  * attachMarket(deps) -> market api, or null when the switch is off.
- * deps: { env, store, yearStore, year, hub, now, log, send, canStudy, atJoe, pushState, takeAction(holderId, t),
+ * deps: { env, store, yearStore, year, hub, now, log, send, canStudy, atMarket(conn) -> { ok, code? }, pushState,
+ *         takeAction(holderId, t),
  *         broadcastCfg(), econApi() (index.js's api: marketReadonly), chatStore() }
  */
 export function attachMarket(deps) {
   const sw = marketSwitch(deps.env);
   if (sw === 'off') return null;
-  const { store, yearStore, year, now, send, canStudy, atJoe, pushState, takeAction } = deps;
+  const { store, yearStore, year, now, send, canStudy, pushState, takeAction } = deps;
+  // Listing and buying need the player on foot at the Market board (MARKET_PLACE); a missing check refuses.
+  const atMarket = (c) => { try { return deps.atMarket?.(c) || { ok: false, code: 'not_at_place' }; } catch { return { ok: false, code: 'not_at_place' }; } };
+  const placeFail = (c) => {
+    const here = atMarket(c);
+    return here.ok === true ? null : fail(here.code === 'must_walk' ? 'must_walk' : 'not_at_place', { place: MARKET_PLACE.id });
+  };
   const relookHolder = typeof deps.relookHolder === 'function' ? deps.relookHolder : () => {};
   const log = (ev, data) => { try { deps.log?.(ev, data); } catch { /* ignore */ } };
   const chatStore = () => { try { return deps.chatStore?.() || null; } catch { return null; } };
@@ -184,7 +191,8 @@ export function attachMarket(deps) {
       if (mode() !== 'on') return fail('market_readonly');
       const why = connWhy(conn, holderId, t, true);
       if (why) return fail(why);
-      if (!atJoe(conn)) return fail('not_at_place', { place: OWNER_ANSWERS.marketPlace });
+      const away = placeFail(conn);
+      if (away) return away;
       const sellerName = conn.account?.displayName || conn.name || '';
       return store.listInTx(holderId, msg.itemId, msg.qty, msg.unit, { sellerName, at: t });
     }, {
@@ -199,7 +207,8 @@ export function attachMarket(deps) {
       if (mode() !== 'on') return fail('market_readonly');
       const why = connWhy(conn, holderId, t, false);
       if (why) return fail(why);
-      if (!atJoe(conn)) return fail('not_at_place', { place: OWNER_ANSWERS.marketPlace });
+      const away = placeFail(conn);
+      if (away) return away;
       const l = store.listingById(msg.listingId);
       let ipShared = false;
       if (l && l.state === 'open' && l.seller !== holderId) {
@@ -276,14 +285,17 @@ export function attachMarket(deps) {
   // ---- reads ----
 
   function onQuery(conn, holderId, msg, t) {
-    const filter = { cat: optStr(msg.cat), kind: optStr(msg.kind), dept: optStr(msg.dept) };
+    // kinds: exact item ids the client resolved from typed text (no free text reaches the server), checked here first.
+    if (!validMarketKinds(optStr(msg.kinds))) { reply(conn, reqOf(msg), fail('bad_args')); return; }
+    const kinds = Array.isArray(msg.kinds) ? [...msg.kinds] : null;
+    const filter = { cat: optStr(msg.cat), kind: optStr(msg.kind), dept: optStr(msg.dept), kinds };
     const page = msg.page === undefined || msg.page === null ? 0 : msg.page;
     const exclude = excludedSellers(holderId, store.marketSellers(filter, t) || []); // null: marketPage refuses too
     const r = store.marketPage({ ...filter, page, exclude, viewer: holderId, at: t });
     if (!r.ok) { reply(conn, reqOf(msg), r); return; }
     // The filters are echoed (null when unset) so the client can match an answer to its query. total = matching rows.
     send(conn, {
-      t: 'econ_mkt_page', page: r.page, cat: filter.cat, kind: filter.kind, dept: filter.dept, total: r.total,
+      t: 'econ_mkt_page', page: r.page, cat: filter.cat, kind: filter.kind, dept: filter.dept, kinds, total: r.total,
       median: r.median, rows: r.rows,
     });
   }

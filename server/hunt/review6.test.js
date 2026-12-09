@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { huntServer, player, signIn, spots, sleep, walkTo } from './testkit.js';
+import { huntServer, player, signIn, spots, sleep, walkTo, fakeClock } from './testkit.js';
+import { until } from '../core/testkit.js';
 import { campus } from '../ambient/sim/index.js';
 import { stadiumSurface } from './stadium.js';
 import { accountReport } from './report.js';
@@ -351,25 +352,30 @@ test('N5-2 (2A) / Codex B1: replacing tabs renews no burst: sprints chained thro
 });
 
 test('N5-2 (2B): rapid replacing tabs across campus inside the holder\'s cooldown warp nobody: each successor is moved back to the holder\'s place', async (t) => {
-  const srv = await huntServer(t, { season: active() });
+  // the hunt's clock stands still (fakeClock): the six replacements are inside the holder's 2 s teleport cooldown
+  // however long a loaded machine takes for them (it took 2060 ms at load 100, and the test went red on its premise).
+  // The hub's movement keeps the real clock: el below still bounds how far a tab may legally walk.
+  const clock = fakeClock();
+  const srv = await huntServer(t, { season: active(), clock });
   const ok = await account(srv, 'n52b@unr.edu');
   const P = [lonely[0]];
   for (const s of lonely) if (P.length < 7 && P.every((q) => far(q, s) > 200)) P.push(s);
   assert.equal(P.length, 7);
   let cur = await player(srv, { auth: ok.token });
   cur.state(P[0].x, P[0].y, P[0].z); await sleep(60);
-  const t0 = Date.now();
+  const t0 = Date.now(), h0 = clock.now();
   let first = null;
   for (let i = 1; i < 7; i++) {
     const next = await player(srv, { auth: ok.token });
     assert.deepEqual(await cur.next((m) => m.t === 'session_replaced', 2000), { t: 'session_replaced' });
     assert.equal(await cur.closedP, 4001);
     next.state(P[i].x, P[i].y, P[i].z); await sleep(40);
-    if (i === 1) first = accepted(srv, next); // first jump starts the holder's cooldown
+    // first jump starts the holder's cooldown: read where it landed once the server has it, not after a fixed 40 ms
+    if (i === 1) first = await until(() => { const p = accepted(srv, next); return p && far(p, P[1]) < 1 && { ...p }; }, 'the first jump landed');
     cur = next;
   }
   const el = Date.now() - t0;
-  assert.ok(el < TELEPORT_COOLDOWN_MS, `all inside one cooldown (${el} ms)`);
+  assert.ok(clock.now() - h0 < TELEPORT_COOLDOWN_MS, `all inside one cooldown on the hunt's clock (${clock.now() - h0} ms)`);
   const end = accepted(srv, cur);
   const maxLegal = H_BUDGET_MAX + MAX_SPEED * (el / 1000) + 1;
   assert.ok(far(end, first) <= maxLegal, `no warps across 6 replacements: moved ${far(end, first).toFixed(1)} m (legal <= ${maxLegal.toFixed(1)} m)`);

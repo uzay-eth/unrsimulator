@@ -11,9 +11,9 @@ import { marketOkText } from './market-install.js';
 import { ERROR_TEXT, addErrorText, errorText } from './errors.js';
 import { MARKET_ERROR_TEXT, MARKET_WHY_TEXT, marketErrorText, marketWhyText } from './market-errors.js';
 import { installEcon } from './install.js';
-import { fakeNet, fakeYear, econState, item } from './testkit.mjs';
+import { fakeNet, fakeYear, econState, item, AT_BOARD } from './testkit.mjs';
 import { setupDom, fire } from './testdom.mjs';
-import { listingFee, salesTax, sellerNet } from '../../shared/econ.js';
+import { MARKET_AWAY_TEXT, listingFee, salesTax, sellerNet } from '../../shared/econ.js';
 
 const MKT_STATE = { atJoe: true, silver: 500, caps: { bonusLeft: 3, counterLeft: 6, listingsLeft: 7 }, mkt: { canList: true } };
 
@@ -38,9 +38,11 @@ function setup({ state = {}, market = 'on', open = true, year: yr = null, accoun
   net.recv(econState({ ...MKT_STATE, ...state }));
   const layers = createLayers({ api: {}, doc: dom.doc, win: dom.win });
   const toasts = [];
-  const mkt = createMarket({ client, layers, toast: (t) => toasts.push(t), doc: dom.doc, win: dom.win, now, setTimer: dom.setTimer, clearTimer: dom.clearTimer, autoFocus: () => false, vibrate() {} });
+  // the player at the Market board, unless the test's state says otherwise (atJoe: false here means "away from it")
+  const where = { at: state.atJoe !== false };
+  const mkt = createMarket({ client, layers, toast: (t) => toasts.push(t), doc: dom.doc, win: dom.win, now, setTimer: dom.setTimer, clearTimer: dom.clearTimer, autoFocus: () => false, vibrate() {}, atMarket: () => where.at });
   if (open) mkt.open();
-  return { ...dom, hud, net, year, client, layers, mkt, toasts, now, tick, live: () => live };
+  return { ...dom, hud, net, year, client, layers, mkt, toasts, now, tick, where, live: () => live };
 }
 const pageMsg = (rows, { page = 0, total = rows.length, median = {} } = {}) => ({ t: 'econ_mkt_page', page, total, median, rows });
 const row = (id, kind, unit, extra = {}) => ({ id, kind, qty: 1, unit, sellerName: 'Ada', expires: 5_000_000 + 30 * 3600_000, own: false, ...extra });
@@ -167,7 +169,7 @@ test('price_changed: the list is refreshed and the player is told (installed pat
   const toasts = [];
   const ui = { showToast: (t) => toasts.push(t), update() {}, closeMap() {} };
   let loads = 0;
-  const econ = installEcon({ net, world: { places: [], buildings: [] } }, { academics: year, places: [], getPlayer: () => null, isMobile: false }, ui, {
+  const econ = installEcon({ net, world: { places: [], buildings: [] } }, { academics: year, places: [], getPlayer: () => AT_BOARD, isMobile: false }, ui, {
     doc: dom.doc, win: dom.win, loadMarket: () => { loads++; return import('./market-install.js'); },
   });
   net.recv({ t: 'econ_cfg', on: true, market: 'on' });
@@ -194,14 +196,15 @@ test('price_changed: the list is refreshed and the player is told (installed pat
   econ.dispose();
 });
 
-test('away from the Joe the window is read-only with "Walk to the Joe to trade."; readonly mode shows a banner', () => {
+test('away from the Market board the window is read-only and says where to trade; readonly mode shows a banner', () => {
   const st = { atJoe: false, items: [item(1, 'book.cse', 0)] };
   const k = setup({ state: st });
   k.net.recv(pageMsg([row(41, 'book.nursing', 19)]));
   const banner = k.mkt._.banner;
   assert.equal(banner.hidden, false);
   assert.equal(banner.textContent, WALK_TEXT);
-  assert.equal(WALK_TEXT, 'Walk to the Joe to trade.');
+  assert.equal(WALK_TEXT, MARKET_AWAY_TEXT);
+  assert.equal(WALK_TEXT, 'Walk to the Market board on the Quad to list or buy. You can browse from anywhere.');
   assert.equal(q(k.mkt.el, '.econ-mkt-buybtn').disabled, true);
   k.mkt.setTab('sell');
   q(k.mkt.el, '[data-item="1"]').click();
@@ -216,7 +219,8 @@ test('away from the Joe the window is read-only with "Walk to the Joe to trade."
   q(k.mkt.el, '.econ-mkt-cancel').click();
   q(k.hud.querySelector('[data-win="econ-mkt-cancel"]'), '.econ-ok').click();
   assert.deepEqual({ ...k.net.last(), req: 'x' }, { t: 'econ_mkt_cancel', req: 'x', listingId: 9 });
-  // walk in: buying and listing open up
+  // walk to the board: buying and listing open up (with the next frame drawn)
+  k.where.at = true;
   k.net.recv(econState({ ...MKT_STATE, rev: 2, items: st.items }));
   assert.equal(banner.hidden, true);
   k.mkt.setTab('buy');
@@ -232,19 +236,19 @@ test('away from the Joe the window is read-only with "Walk to the Joe to trade."
   r.mkt.setTab('sell');
   q(r.mkt.el, '[data-item="1"]').click();
   assert.equal(q(r.mkt.el, '.econ-mkt-list-btn').disabled, true);
-  const m = tradeMode({ cfg: { market: 'readonly' }, state: { atJoe: true, student: true, mkt: { canList: true }, caps: { listingsLeft: 3 } }, canAct: true });
+  const m = tradeMode({ cfg: { market: 'readonly' }, atMarket: true, state: { atJoe: true, student: true, mkt: { canList: true }, caps: { listingsLeft: 3 } }, canAct: true });
   assert.deepEqual([m.buy, m.list, m.cancel], [false, false, true]);
   assert.equal(marketMode('on'), 'on');
   assert.equal(marketMode('readonly'), 'readonly');
   for (const v of [false, true, undefined, null, 'off', 1]) assert.equal(marketMode(v), 'off', String(v));
   // buying needs Level 5 and a signed-in student too (the server's rule): the reason shows instead of the walk line
-  const lv = tradeMode({ cfg: { market: 'on' }, state: { atJoe: true, student: true, mkt: { canList: false, why: 'level_required' } }, canAct: true });
+  const lv = tradeMode({ cfg: { market: 'on' }, atMarket: true, state: { atJoe: true, student: true, mkt: { canList: false, why: 'level_required' } }, canAct: true });
   assert.deepEqual([lv.buy, lv.list, lv.cancel], [false, false, true]);
   assert.equal(lv.line, 'Reach Level 5 to buy and sell on the market.');
-  const young = tradeMode({ cfg: { market: 'on' }, state: { atJoe: true, student: true, mkt: { canList: false, why: 'account_too_new' }, caps: { listingsLeft: 5 } }, canAct: true });
+  const young = tradeMode({ cfg: { market: 'on' }, atMarket: true, state: { atJoe: true, student: true, mkt: { canList: false, why: 'account_too_new' }, caps: { listingsLeft: 5 } }, canAct: true });
   assert.deepEqual([young.buy, young.list, young.line], [true, false, null], 'a new account may buy, not list');
   // a visitor at the Joe: may look, not trade
-  const v = tradeMode({ cfg: { market: 'on' }, state: { atJoe: true, student: false }, canAct: true });
+  const v = tradeMode({ cfg: { market: 'on' }, atMarket: true, state: { atJoe: true, student: false }, canAct: true });
   assert.equal(v.buy, false);
   assert.equal(v.line, MARKET_WHY_TEXT.visitor);
 });
@@ -284,7 +288,7 @@ test('the Sell tab says mkt.why unless the banner already says it (readonly, off
   assert.equal(r.mkt._.banner.textContent, READONLY_TEXT);
   r.mkt.setTab('sell');
   assert.equal(q(r.mkt.el, '.econ-mkt-why')?.textContent, lvText);
-  assert.equal(tradeMode({ cfg: { market: 'readonly' }, state: { atJoe: true, student: true, mkt: st.mkt }, canAct: true }).bannerWhy, null);
+  assert.equal(tradeMode({ cfg: { market: 'readonly' }, atMarket: true, state: { atJoe: true, student: true, mkt: st.mkt }, canAct: true }).bannerWhy, null);
   // offline: the banner says so; the reason stays on the Sell tab
   const o = setup({ state: st });
   o.net.state = 'closed'; o.net.emit('state', 'closed'); o.year.set({ online: false });
@@ -312,7 +316,7 @@ test('every market error code has its own sentence; not_at_place names the Joe f
     seen.add(t);
   }
   assert.equal(seen.size, codes.length, 'no two codes share a sentence');
-  assert.equal(errorText('not_at_place', { action: { t: 'econ_mkt_buy' }, t: 'econ_result' }), 'Walk to the Joe (Joe Crowley Student Union) to trade.');
+  assert.equal(errorText('not_at_place', { action: { t: 'econ_mkt_buy' }, t: 'econ_result' }), MARKET_AWAY_TEXT);
   assert.equal(errorText('not_at_place', { action: { t: 'econ_task' } }), ERROR_TEXT.not_at_place);
   assert.equal(errorText('price_band', { kind: 'wear.top.tahoe-ember' }), 'Tahoe Ember Coat: the price must be 200–20,000 Wolf Bucks each.');
   // the extras the server sends with a refusal (place, reason, unit, qtyLeft, min, max)
@@ -324,7 +328,7 @@ test('every market error code has its own sentence; not_at_place names the Joe f
   assert.equal(errorText('price_changed', { ...buy, unit: 21 }), 'The price changed to 21 Wolf Bucks each before you bought. The list is refreshed.');
   assert.equal(errorText('listing_gone', { ...buy, qtyLeft: 2 }), 'Only 2 left on that listing. The list is refreshed: buy 2 or fewer.');
   assert.equal(errorText('listing_gone', buy), MARKET_ERROR_TEXT.listing_gone);
-  assert.equal(errorText('not_at_place', { action: { t: 'econ_mkt_list' }, place: 'Joe Crowley Student Union' }), 'Walk to the Joe (Joe Crowley Student Union) to trade.');
+  assert.equal(errorText('not_at_place', { action: { t: 'econ_mkt_list' }, place: 'Joe Crowley Student Union' }), MARKET_AWAY_TEXT);
 });
 
 test('not_at_place for a study task at the Joe keeps its own sentence, with the market loaded', async () => {
@@ -346,7 +350,7 @@ test('not_at_place for a study task at the Joe keeps its own sentence, with the 
   assert.equal(atJoe, 'Walk to Joe Crowley Student Union first.');
   assert.doesNotMatch(atJoe, /trade/);
   assert.equal(errorText('level_required', { action: { t: 'econ_use' }, need: 3 }), 'Reach Level 3 first.', 'other ECON codes keep their own sentences');
-  assert.equal(errorText('not_at_place', { action: { t: 'econ_mkt_buy' } }), 'Walk to the Joe (Joe Crowley Student Union) to trade.');
+  assert.equal(errorText('not_at_place', { action: { t: 'econ_mkt_buy' } }), MARKET_AWAY_TEXT);
   econ.dispose();
   // the hook goes with the market: the ECON sentences only
   assert.equal(errorText('not_at_place', { action: { t: 'econ_mkt_buy' } }), ERROR_TEXT.not_at_place);
@@ -564,14 +568,15 @@ test('a finger: a press that moves more than 6 px picks nothing; a still long pr
   assert.ok(q(k.mkt.el, '.econ-mkt-form'), 'the long press picked the book');
 });
 
-test('entry points: inventory "Market prices", the prompt at the Joe; nothing is loaded while the market is off', async () => {
+test('entry points: inventory "Market", the prompt at the Market board; nothing is loaded while the market is off', async () => {
   const dom = setupDom();
   const hud = dom.el('div'); hud.className = 'ui-hud'; dom.doc.body.append(hud);
   const net = fakeNet();
   const year = fakeYear({ level: 6 });
   const ui = { showToast() {}, update() {}, closeMap() {} };
   let loads = 0;
-  const econ = installEcon({ net, world: { places: [], buildings: [] } }, { academics: year, places: [], getPlayer: () => null }, ui, {
+  let pos = AT_BOARD;
+  const econ = installEcon({ net, world: { places: [], buildings: [] } }, { academics: year, places: [], getPlayer: () => pos }, ui, {
     doc: dom.doc, win: dom.win, loadMarket: () => { loads++; return import('./market-install.js'); },
   });
   net.recv({ t: 'econ_cfg', on: true, market: 'off' });
@@ -584,20 +589,21 @@ test('entry points: inventory "Market prices", the prompt at the Joe; nothing is
   assert.equal(loads, 1);
   ui.update(1);
   const prompt = hud.querySelector('.econ-mkt-prompt');
-  assert.ok(prompt && !prompt.hidden, 'the Market prompt at the Joe');
+  assert.ok(prompt && !prompt.hidden, 'the Market prompt at the board');
+  assert.equal(q(prompt, '.econ-mkt-prompt-btn').textContent, 'Open the Market');
   q(prompt, '.econ-mkt-prompt-btn').click();
   assert.ok(econ._.market.market.isOpen);
   ui.update(1);
   assert.equal(prompt.hidden, true, 'no prompt over the open window');
   econ._.market.close();
-  net.recv(econState({ rev: 2, atJoe: false }));
+  pos = { x: AT_BOARD.x + 40, z: AT_BOARD.z };
   ui.update(1);
-  assert.equal(prompt.hidden, true, 'no prompt away from the Joe');
+  assert.equal(prompt.hidden, true, 'no prompt away from the board');
   // the inventory button, read-only from anywhere
   econ.openInventory();
   const btn = hud.querySelector('.econ-inv .econ-mkt-open');
   assert.ok(btn && !btn.hidden);
-  assert.equal(btn.textContent, 'Market prices');
+  assert.equal(btn.textContent, 'Market');
   btn.click();
   assert.ok(econ._.market.market.isOpen);
   assert.equal(econ._.market.market.tab, 'buy');
@@ -636,7 +642,7 @@ async function installWithHud(hudFirst) {
   const panels = new Set();
   const toasts = [];
   const ui = { showToast: (t) => toasts.push(t), update() {}, closeMap() { panels.clear(); } };
-  const api = { academics: year, places: [], getPlayer: () => null, isMobile: false };
+  const api = { academics: year, places: [], getPlayer: () => AT_BOARD, isMobile: false };
   const hudListener = hudEsc({ api, panels });
   if (hudFirst) dom.win.addEventListener('keydown', hudListener, true);
   const econ = installEcon({ net, world: { places: [], buildings: [] } }, api, ui, { doc: dom.doc, win: dom.win, loadMarket: () => import('./market-install.js') });

@@ -5,7 +5,7 @@
 // confirm, and nothing is sent for anyone until YEAR has re-bound the socket to the new holder.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeNet, fakeYear, econState, item } from './testkit.mjs';
+import { fakeNet, fakeYear, econState, item, AT_BOARD } from './testkit.mjs';
 import { setupDom } from './testdom.mjs';
 import { installEcon } from './install.js';
 import { openedText, NO_STATE_TEXT } from './inventory.js';
@@ -50,7 +50,7 @@ async function boot({ pid = 'pidA', kind = 'account', state = A_STATE, market = 
   const toasts = [];
   let pin = null;
   const api = {
-    academics: year, places: [], getPlayer: () => ({ x: 0, z: 0 }), isMobile: false,
+    academics: year, places: [], getPlayer: () => AT_BOARD, isMobile: false,
     guide: { setPin(p) { pin = p; return p; }, getPin: () => pin, clearPin() { pin = null; } },
   };
   const ui = { showToast: (t) => toasts.push(t), update() {}, closeMap() {} };

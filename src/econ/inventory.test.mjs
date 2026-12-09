@@ -184,7 +184,7 @@ test('phone: a tap selects and shows the action row (Use / Destroy); Destroy ask
   assert.equal(t.net.of('econ_use').length, 0, 'a tap does not use');
   assert.equal(t.inv._.act.hidden, false);
   assert.match(t.inv._.act.textContent, /Nursing Skill Book ×5/);
-  assert.match(t.inv._.act.textContent, /Read: \+1 book read for a Nursing course/);
+  assert.match(t.inv._.act.textContent, /Wildcard: \+1 book read for any Nursing course/);
   assert.equal(t.inv._.actUse.textContent, 'Read');
   assert.ok(t.slot(3).classList.contains('is-sel'));
   t.inv._.actUse.click();

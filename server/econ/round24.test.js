@@ -19,6 +19,7 @@ import { run } from '../admin/cli.js';
 import { attachEcon } from './index.js';
 import { openEconStore, econSchemaStatus } from './store.js';
 import { adjust } from './admin.js';
+import { MARKET_PLACE } from '../../shared/econ.js';
 
 const campus = loadYearCampus();
 const start = 1_700_000_000_000;
@@ -65,7 +66,7 @@ function world({ auth = null } = {}) {
     off() { e?.close(); e = null; }, end() { hub.econHeld?.stop(); e?.close(); y.close(); w.chat?.close(); },
     tab(pid, id = 'test1') {
       const ws = new EventEmitter(); ws.readyState = 1;
-      const c = { id, ws, inbox: [], account: { pid, displayName: pid }, name: pid, meta: {}, phase: 'live', ready: true, level: 1, mv: {}, pos: { x: 0, y: 0, z: 0 }, buckets: { '*': { take: () => true } }, known: new Set(), onMsg() {} };
+      const c = { id, ws, inbox: [], account: { pid, displayName: pid }, name: pid, meta: {}, phase: 'live', ready: true, level: 1, mv: {}, pos: { x: MARKET_PLACE.x, y: 0, z: MARKET_PLACE.z }, buckets: { '*': { take: () => true } }, known: new Set(), onMsg() {} };
       ws.on('message', c.onMsg); hub.conns.set(c.id, c); for (const fn of joins) fn(c);
       c.frame = (m) => ws.emit('message', Buffer.from(JSON.stringify(m)), false);
       c.frame({ t: 'year_hello' });

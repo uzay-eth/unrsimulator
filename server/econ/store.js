@@ -16,8 +16,9 @@ import {
   COUNTER, COURSE_REWARD, ITEMS, MARKET, MAX_ENROLLED, MAX_PAGES, MAX_SILVER, MERGE_SILVER_CAP, PAGE_PRICES, PASS_CAP,
   PENDING_SOFT_CAP, SESSION_CHEST, STARTER_GRANT, TASK_BONUS_PER_DAY, TASK_DWELL_MS, TASK_MIN_GAP_MS, TASK_REWARD,
   WELCOME_SILVER, UNR_WELCOME_SILVER, OPEN_TASKS, LESSON_BOOKS,
-  bookIdFor, bookTargets, canRead, defaultBookTarget, firstFreeSlot, itemById, listingFee, nextTasks, rollBookChest, rollClothingBox, salesTax, slotCount,
-  stackSize, storeRack, validPrice, validReq,
+  bookIdFor, bookTargets, canRead, courseBookId, courseBookRefusal, courseChestPlan, defaultBookTarget, firstFreeSlot, itemById,
+  listingFee, nextTasks, rollBookChest, rollClothingBox, rollCourseChest, salesTax, slotCount,
+  stackSize, storeRack, validMarketKinds, validPrice, validReq,
 } from '../../shared/econ.js';
 
 export const REQUEST_TTL_MS = 7 * 86400000;
@@ -717,9 +718,34 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     return { silver: s, ledgerId: id };
   }
 
+  /**
+   * The Book Chest buckets of one holder now (shared courseChestPlan), reads only: the server's catalogue, the major,
+   * the plan, passed courses, books read, and the books held in the bag and in Pending.
+   */
+  function chestPlan(holderId) {
+    const h = liveHolder(holderId);
+    if (!h) return { onCourse: [], major: [], any: [], pity: false };
+    const held = {};
+    for (const r of [...q.bagAll.all(holderId), ...q.pendingAll.all(holderId)]) {
+      if (itemById(r.kind)?.category === 'book') held[r.kind] = (held[r.kind] || 0) + Number(r.qty);
+    }
+    const majorDeptId = validDepartmentId(h.department);
+    return courseChestPlan({
+      catalogue: coursesForCatalog(catalogOpts),
+      declared: !!majorDeptId,
+      majorDeptId: majorDeptId || null,
+      enrolled: q.enrolAll.all(holderId).map((e) => e.course_id),
+      completed: completedOf(holderId),
+      progress: progressMap(holderId),
+      held,
+    });
+  }
+
   function openContainerBody(holderId, itemId, opts) {
-    const { need = null, pity = null } = asOpts(opts);
-    if (!validWeights(need) || !validWeights(pity)) return fail('bad_args');
+    // `courses: true` (the book rule): a Book Chest drops course books from the holder's chest plan. need / pity are
+    // the dormant book gate's department weights.
+    const { need = null, pity = null, courses = false } = asOpts(opts);
+    if (!validWeights(need) || !validWeights(pity) || typeof courses !== 'boolean') return fail('bad_args');
     const no = holderRefusal(holderId);
     if (no) return no;
     if (!isPosInt(itemId)) return fail('bad_args');
@@ -731,7 +757,9 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     ensureWalletRow(holderId);
     const at = now();
     const lk = 'chest_open'; // spec 8.1: one kind for chests and boxes; item_kind tells them apart
-    const drops = cat === 'chest' ? rollBookChest({ rng, need, pity }) : rollClothingBox({ rng });
+    const drops = cat !== 'chest' ? rollClothingBox({ rng })
+      : courses ? rollCourseChest({ rng, plan: chestPlan(holderId) })
+        : rollBookChest({ rng, need, pity });
     // Only bind_contents decides (a merged chest carries it); the container's own bound flag does not.
     const bindOut = Number(row.bind_contents) === 1 ? 1 : 0;
     ledger(holderId, lk, { itemKind: row.kind, qty: -1, itemId: Number(row.id), at });
@@ -842,18 +870,35 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     }
     const item = itemById(row.kind);
     if (!item || item.category !== 'book') return fail('no_use', { reason: 'not_book' });
-    const targets = targetsFor(holderId, item.deptId);
-    if (!targets.length) {
-      // A declared holder with a full plan: the client says to drop a course (`full`).
-      const full = validDepartmentId(liveHolder(holderId)?.department) && Number(q.enrolLoad.get(holderId).n) >= MAX_ENROLLED;
-      return fail('no_course', { deptId: item.deptId, kind: item.id, ...(full ? { full: true } : {}) });
-    }
     let target;
-    if (courseId != null) {
-      target = targets.find((x) => x.courseId === courseId);
-      if (!target) return fail('not_target', { courseId, deptId: item.deptId, kind: item.id });
+    if (typeof item.courseId === 'string') {
+      // A course Skill Book counts for its own course only, when that course is readable now (bookTargets' rule);
+      // otherwise the reason says why. A read never enrols.
+      if (courseId != null && courseId !== item.courseId) return fail('not_target', { courseId, deptId: item.deptId, kind: item.id });
+      const h = liveHolder(holderId);
+      const reason = courseBookRefusal({
+        course: lookupCourse(item.courseId),
+        completed: completedOf(holderId),
+        declared: !!validDepartmentId(h?.department),
+        enrolled: q.enrolAll.all(holderId).map((e) => e.course_id),
+        load: Number(q.enrolLoad.get(holderId).n),
+      });
+      if (reason) return fail('not_readable', { reason, courseId: item.courseId, deptId: item.deptId, kind: item.id });
+      const read = Math.min(BOOKS_PER_COURSE, booksRead(holderId, item.courseId));
+      target = { courseId: item.courseId, books: read, full: read >= BOOKS_PER_COURSE };
     } else {
-      target = defaultBookTarget(targets) || targets[0];
+      const targets = targetsFor(holderId, item.deptId);
+      if (!targets.length) {
+        // A declared holder with a full plan: the client says to drop a course (`full`).
+        const full = validDepartmentId(liveHolder(holderId)?.department) && Number(q.enrolLoad.get(holderId).n) >= MAX_ENROLLED;
+        return fail('no_course', { deptId: item.deptId, kind: item.id, ...(full ? { full: true } : {}) });
+      }
+      if (courseId != null) {
+        target = targets.find((x) => x.courseId === courseId);
+        if (!target) return fail('not_target', { courseId, deptId: item.deptId, kind: item.id });
+      } else {
+        target = defaultBookTarget(targets) || targets[0];
+      }
     }
     if (target.full) return fail('course_full', { courseId: target.courseId, deptId: item.deptId, kind: item.id });
     ensureWalletRow(holderId);
@@ -886,8 +931,8 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
 
   /**
    * A counted lesson's books, inside YEAR's session transaction, before YEAR writes the session row: LESSON_BOOKS
-   * bound Skill Books of the course's department, any live holder (declared or not). `n` = the course's recorded
-   * sessions + 1, so the note '<courseId>#<n>' names exactly this lesson and a second call for it grants nothing.
+   * bound Skill Books of the lesson's own course (`book.<courseId>`), any live holder (declared or not). `n` = the
+   * course's recorded sessions + 1, so the note '<courseId>#<n>' names exactly this lesson and a second call for it grants nothing.
    * Always lands (system placement: Pending when the bag is full).
    */
   function lessonBooksBody(holderId, courseId, at) {
@@ -896,7 +941,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     const course = isStr(courseId) ? lookupCourse(courseId) : null;
     const t = at === undefined ? now() : at;
     if (!course || !isTime(t)) return fail('bad_args');
-    const book = bookIdFor(course.deptId);
+    const book = courseBookId(course.id);
     if (!book) return fail('bad_args');
     const n = Number(q.sessionsOfCourse.get(holderId, course.id)?.n || 0) + 1;
     const note = `${course.id}#${n}`;
@@ -2398,13 +2443,14 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   const KIND_RE = /^[a-z0-9.-]{1,64}$/;
 
   /** WHERE clause over open, unexpired listings for a filter { cat, kind, dept } and seller ids to leave out. */
-  function marketWhere({ cat = null, kind = null, dept = null } = {}, at, exclude = []) {
+  function marketWhere({ cat = null, kind = null, dept = null, kinds = null } = {}, at, exclude = []) {
     const where = ["l.state = 'open'", 'l.expires > ?'];
     const args = [at];
     if (cat === 'book') where.push("l.kind LIKE 'book.%'");
     else if (cat === 'wear') where.push("l.kind LIKE 'wear.%'");
     if (kind != null) { where.push('l.kind = ?'); args.push(kind); }
     if (dept != null) { where.push('l.kind = ?'); args.push(`book.${dept}`); }
+    if (kinds != null) { where.push('l.kind IN (SELECT value FROM json_each(?))'); args.push(JSON.stringify(kinds)); }
     if (exclude.length) { where.push('l.seller NOT IN (SELECT value FROM json_each(?))'); args.push(JSON.stringify(exclude)); }
     return { sql: where.join(' AND '), args };
   }
@@ -2414,6 +2460,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     if (f.cat != null && f.cat !== 'book' && f.cat !== 'wear') return false;
     if (f.kind != null && (typeof f.kind !== 'string' || !KIND_RE.test(f.kind) || itemById(f.kind)?.tradeable !== true)) return false;
     if (f.dept != null && (typeof f.dept !== 'string' || !bookIdFor(f.dept))) return false;
+    if (!validMarketKinds(f.kinds)) return false;
     return true;
   }
 
@@ -2442,12 +2489,12 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
    * ids to leave out (blocked either way, banned). -> { ok, page, total, median{kind:unit}, rows } (no holder ids, no pids).
    */
   function marketPage(opts) {
-    const { cat = null, kind = null, dept = null, page = 0, exclude = [], viewer = null, at = now() } = asOpts(opts);
-    if (!validFilter({ cat, kind, dept }) || !Number.isInteger(page) || page < 0 || page > 10000 || !isTime(at)) {
+    const { cat = null, kind = null, dept = null, kinds: wanted = null, page = 0, exclude = [], viewer = null, at = now() } = asOpts(opts);
+    if (!validFilter({ cat, kind, dept, kinds: wanted }) || !Number.isInteger(page) || page < 0 || page > 10000 || !isTime(at)) {
       return fail('bad_args');
     }
     const ex = (Array.isArray(exclude) ? exclude : []).filter((n) => Number.isInteger(n));
-    const w = marketWhere({ cat, kind, dept }, at, ex);
+    const w = marketWhere({ cat, kind, dept, kinds: wanted }, at, ex);
     const total = Number(db.prepare(`SELECT COUNT(*) AS n FROM econ_listings l WHERE ${w.sql}`).get(...w.args).n);
     const rows = db.prepare(`SELECT l.* FROM econ_listings l WHERE ${w.sql}
       ORDER BY l.unit_price ASC, l.created ASC, l.id ASC LIMIT ? OFFSET ?`).all(...w.args, MARKET.pageSize, page * MARKET.pageSize);
@@ -2455,6 +2502,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     const kinds = new Set(rows.map((r) => r.kind));
     if (kind != null) kinds.add(kind);
     if (dept != null) kinds.add(`book.${dept}`);
+    for (const k of wanted || []) kinds.add(k);
     for (const k of kinds) {
       const m = median(k);
       if (m != null) med[k] = m;
@@ -3056,6 +3104,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     booksRead: (holderId, courseId) => (isPosInt(holderId) && isStr(courseId) ? booksRead(holderId, courseId) : 0),
     progressOf: (holderId) => (isPosInt(holderId) ? progressMap(holderId) : {}),
     targetsFor: (holderId, deptId) => (isPosInt(holderId) && isStr(deptId) ? targetsFor(holderId, deptId) : []),
+    chestPlan: (holderId) => (isPosInt(holderId) ? chestPlan(holderId) : { onCourse: [], major: [], any: [], pity: false }),
     courseBars,
     counterOn: (holderId, dayKey) => (isPosInt(holderId) && isDay(dayKey) ? counterOn(holderId, dayKey) : 0),
     checkInvariants,

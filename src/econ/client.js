@@ -25,7 +25,7 @@
 //   already shows what the action did). `pending` and `isBusy` read the same entries: they are freed together.
 // - an econ_result is shown only for a req still unanswered here: a late answer for a dropped action is ignored.
 import { DEPARTMENT_IDS, validCourseId } from '../../shared/academics.js';
-import { BOOKS_PER_COURSE, validReq } from '../../shared/econ.js';
+import { BOOKS_PER_COURSE, validMarketKinds, validReq } from '../../shared/econ.js';
 
 const REQ_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-'; // 64: one byte & 63 per char
 export const REQ_LEN = 16;
@@ -173,16 +173,23 @@ export function marketMode(v) {
   return v === 'on' || v === 'readonly' ? v : 'off';
 }
 
-/** A market query as the server takes it: { cat?, kind?, dept?, page }. */
+/**
+ * A market query as the server takes it: { cat?, kind?, dept?, kinds?, page }. kinds: exact item ids (a search the
+ * client resolved; no free text goes), sent only when shared/econ.js validMarketKinds takes them, in one order.
+ */
 export function normQuery(q = {}) {
   const out = {};
   if (MKT_CATS.has(q.cat)) out.cat = q.cat;
   if (typeof q.kind === 'string' && q.kind) out.kind = q.kind.slice(0, 64);
   if (typeof q.dept === 'string' && q.dept) out.dept = q.dept.slice(0, 32);
+  if (Array.isArray(q.kinds) && q.kinds.length) {
+    const kinds = [...new Set(q.kinds.filter((k) => typeof k === 'string'))].sort();
+    if (validMarketKinds(kinds)) out.kinds = kinds;
+  }
   out.page = int(q.page);
   return out;
 }
-export const queryKey = (q) => { const n = normQuery(q); return `${n.cat || ''}|${n.kind || ''}|${n.dept || ''}|${n.page}`; };
+export const queryKey = (q) => { const n = normQuery(q); return `${n.cat || ''}|${n.kind || ''}|${n.dept || ''}|${(n.kinds || []).join(',')}|${n.page}`; };
 
 /** econ_mkt_page / _mine / _hist → clean objects (no pids are expected; unknown fields dropped). */
 export function normPage(m) {
@@ -634,9 +641,9 @@ export function createEconClient({
         let sq = null;
         // only an answer to a read still outstanding on this socket and holder is cached: after a sign-in the list is
         // cleared, so a late page made for the previous holder (its own rows, its block filter) is never kept
-        if (m.cat != null || m.kind != null || m.dept != null) {
+        if (m.cat != null || m.kind != null || m.dept != null || Array.isArray(m.kinds)) {
           // the server echoed the query (not required by the frozen protocol; used if it comes)
-          const key = queryKey({ cat: m.cat, kind: m.kind, dept: m.dept, page: data.page });
+          const key = queryKey({ cat: m.cat, kind: m.kind, dept: m.dept, kinds: m.kinds, page: data.page });
           sq = takeRead((e) => e.kind === 'query' && e.key === key);
         } else {
           sq = takeRead((e) => e.kind === 'query' && e.q.page === data.page && t - e.at <= QUERY_WAIT_MS);

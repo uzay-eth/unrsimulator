@@ -9,7 +9,7 @@ import { createPresenceServer } from '../core/server.js';
 import { loadConfig } from '../core/config.js';
 import { FLAG_GROUNDED, PROTOCOL_VERSION } from '../../shared/protocol.js';
 import { renoDayKey } from '../../shared/academics.js';
-import { MARKET, MAX_SILVER, OWNER_ANSWERS, listingFee, salesTax } from '../../shared/econ.js';
+import { COURSE_BOOK_ITEMS, ITEMS, MARKET, MARKET_PLACE, MAX_SILVER, OWNER_ANSWERS, atMarketPlace, listingFee, salesTax } from '../../shared/econ.js';
 import { loadYearCampus } from '../year/campus.js';
 import { attachYear } from '../year/index.js';
 import { attachEcon } from './index.js';
@@ -93,7 +93,7 @@ async function startServer({ env = { ECON_MARKET: '1' }, chat = fakeChat() } = {
   const srv = await createPresenceServer(cfg, {
     chatModule: false, huntModule: false, ambientModule: false, simModule: false, now: () => clock,
   });
-  const year = attachYear(srv.hub, { YEAR_ENABLED: '1' }, {
+  const year = attachYear(srv.hub, { YEAR_ENABLED: '1', ...env }, {
     force: true, dbFile: ':memory:', campus: yearCampus, now: () => clock, classDurationMs: 0, classCooldownMs: 0,
   });
   const ctx = {
@@ -170,11 +170,12 @@ async function moveAndWalk(client, ctx, x, z) {
 }
 
 const joe = yearCampus.placeByName.get(OWNER_ANSWERS.marketPlace.toLowerCase());
-async function toJoe(ctx, c) {
-  await moveAndWalk(c, ctx, joe.x, joe.z);
+/** Walk on foot to the Market board (MARKET_PLACE), where listing and buying are allowed. */
+async function toMarket(ctx, c) {
+  await moveAndWalk(c, ctx, MARKET_PLACE.x, MARKET_PLACE.z);
   ctx.advance(1100);
   ctx.hub.tickOnce();
-  await until(() => c.econ?.atJoe === true, 8000, 'atJoe');
+  await until(() => { const p = ctx.hub.conns.get(c.id)?.pos; return p && atMarketPlace(p.x, p.z); }, 8000, 'at the Market board');
 }
 
 const db = (ctx) => ctx.year.store.db;
@@ -197,15 +198,15 @@ function makeEligible(ctx, h) {
   db(ctx).prepare('UPDATE econ_wallet SET tasks_done = 10 WHERE holder = ?').run(h);
 }
 
-/** A signed-in tab: account pid, eligible to list (unless opts.eligible is false), standing at the Joe. */
-async function account(ctx, pid, name, { eligible = true, joe: atJoe = true } = {}) {
+/** A signed-in tab: account pid, eligible to list (unless opts.eligible is false), standing at the Market board. */
+async function account(ctx, pid, name, { eligible = true, market: atMarket = true } = {}) {
   const c = await ctx.client();
   const conn = ctx.hub.conns.get(c.id);
   conn.account = { id: pid, pid, displayName: name };
   const h = await hello(ctx, c);
   assert.equal(ctx.year.store.stateOf(h).kind, 'account');
   if (eligible) makeEligible(ctx, h);
-  if (atJoe) await toJoe(ctx, c);
+  if (atMarket) await toMarket(ctx, c);
   c.send({ t: 'econ_hello' });
   await sleep(30);
   return { c, h, conn, pid, name };
@@ -272,7 +273,7 @@ test('eligibility: signed_in_only, level_required, account_too_new, tasks_requir
     const g = await ctx.client();
     const gh = await hello(ctx, g);
     give(ctx, gh, 'book.nursing', 3, 500);
-    await toJoe(ctx, g);
+    await toMarket(ctx, g);
     const gb = itemsOf(ctx, gh, 'book.nursing', 'bag')[0];
     assert.equal((await send(g, { t: 'econ_mkt_list', itemId: gb.id, qty: 1, unit: 20 })).code, 'signed_in_only');
 
@@ -321,16 +322,21 @@ test('eligibility: signed_in_only, level_required, account_too_new, tasks_requir
   }
 });
 
-test('list rules: the Joe, worn, bound, chests, quantity, bands at both edges, fee rounding, split rows, Silver for the fee', async () => {
+test('list rules: the Market board, worn, bound, chests, quantity, bands at both edges, fee rounding, split rows, Silver for the fee', async () => {
   const ctx = await startServer();
   try {
-    const s = await account(ctx, 'pid_mk_list', 'Heron', { joe: false });
+    const s = await account(ctx, 'pid_mk_list', 'Heron', { market: false });
     give(ctx, s.h, 'book.nursing', 50, 1000);
     const book = itemsOf(ctx, s.h, 'book.nursing', 'bag')[0];
+    // A tab that has not walked yet is refused (must_walk); on foot away from the board, not_at_place.
     const r0 = await send(s.c, { t: 'econ_mkt_list', itemId: book.id, qty: 1, unit: 20 });
-    assert.equal(r0.code, 'not_at_place');
-    assert.equal(r0.place, OWNER_ANSWERS.marketPlace);
-    await toJoe(ctx, s.c);
+    assert.equal(r0.code, 'must_walk');
+    assert.equal(r0.place, MARKET_PLACE.id);
+    await moveAndWalk(s.c, ctx, joe.x, joe.z);
+    const r00 = await send(s.c, { t: 'econ_mkt_list', itemId: book.id, qty: 1, unit: 20 });
+    assert.equal(r00.code, 'not_at_place');
+    assert.equal(r00.place, MARKET_PLACE.id);
+    await toMarket(ctx, s.c);
 
     // Band edges (books 10..400, common 50..1000, rare 200..20000) and quantity.
     for (const [unit, code] of [[9, 'price_band'], [401, 'price_band'], [0, 'bad_args'], [10.5, 'bad_args'], ['20', 'bad_args']]) {
@@ -401,6 +407,229 @@ test('list rules: the Joe, worn, bound, chests, quantity, bands at both edges, f
   }
 });
 
+test('market place: listing and buying need the player on foot at the Market board; the Joe is not the market; a mounted or just-teleported player is refused; browsing works anywhere; the counter stays at the Joe', async () => {
+  const ctx = await startServer();
+  try {
+    const s = await account(ctx, 'pid_mk_place_s', 'Plover');
+    const b = await account(ctx, 'pid_mk_place_b', 'Godwit');
+    give(ctx, s.h, 'book.math-5', 6, 1000);
+    give(ctx, b.h, 'chest.book', 1, 1000);
+    const book = itemsOf(ctx, s.h, 'book.math-5', 'bag')[0];
+    // A course book has the Skill Book band (10..400), the 1 % fee and the 8 % tax.
+    for (const unit of [9, 401]) assert.equal((await send(s.c, { t: 'econ_mkt_list', itemId: book.id, qty: 1, unit })).code, 'price_band', `unit ${unit}`);
+    const sellerSilver0 = silverOf(ctx, s.h);
+    const listed = await send(s.c, { t: 'econ_mkt_list', itemId: book.id, qty: 2, unit: 30 });
+    assert.equal(listed.ok, true, listed.code);
+    assert.equal(listed.fee, listingFee(2, 30));
+    assert.equal(silverOf(ctx, s.h), sellerSilver0 - listingFee(2, 30));
+
+    // At the Joe, on foot: the market is not there (list and buy), the counter is.
+    await moveAndWalk(b.c, ctx, joe.x, joe.z);
+    await moveAndWalk(s.c, ctx, joe.x, joe.z);
+    ctx.advance(1100);
+    ctx.hub.tickOnce();
+    await until(() => s.c.econ?.atJoe === true, 8000, 'atJoe');
+    const atJoeBuy = await send(b.c, { t: 'econ_mkt_buy', listingId: listed.listingId, qty: 1, expectUnit: 30 });
+    assert.deepEqual([atJoeBuy.ok, atJoeBuy.code, atJoeBuy.place], [false, 'not_at_place', MARKET_PLACE.id]);
+    const atJoeList = await send(s.c, { t: 'econ_mkt_list', itemId: book.id, qty: 1, unit: 30 });
+    assert.deepEqual([atJoeList.ok, atJoeList.code, atJoeList.place], [false, 'not_at_place', MARKET_PLACE.id]);
+    const sold = await send(s.c, { t: 'econ_counter_sell', kind: 'book.math-5', qty: 1 });
+    assert.equal(sold.ok, true, sold.code);
+    // Browsing from the Joe (anywhere) still works.
+    const q = newReq();
+    b.c.send({ t: 'econ_mkt_query', req: q, kinds: ['book.math-5'] });
+    const page = await b.c.next('econ_mkt_page', 0);
+    assert.equal(page.total, 1);
+
+    // Just outside the board's radius: refused; on its edge: allowed.
+    await moveAndWalk(b.c, ctx, MARKET_PLACE.x + MARKET_PLACE.r + 3, MARKET_PLACE.z);
+    const out = await send(b.c, { t: 'econ_mkt_buy', listingId: listed.listingId, qty: 1, expectUnit: 30 });
+    assert.equal(out.code, 'not_at_place');
+    await moveAndWalk(b.c, ctx, MARKET_PLACE.x + MARKET_PLACE.r - 1, MARKET_PLACE.z);
+    const buyerSilver0 = silverOf(ctx, b.h);
+    const sellerSilver1 = silverOf(ctx, s.h);
+    const edge = await send(b.c, { t: 'econ_mkt_buy', listingId: listed.listingId, qty: 1, expectUnit: 30 });
+    assert.equal(edge.ok, true, edge.code);
+    assert.equal(silverOf(ctx, b.h), buyerSilver0 - 30);
+    assert.equal(silverOf(ctx, s.h), sellerSilver1 + 30 - salesTax(1, 30));
+    assert.equal(qtyOf(ctx, b.h, 'book.math-5', 'bag'), 1, 'the buyer has the course book, unbound and tradeable');
+
+    // Mounted (on a broom) at the board: must_walk.
+    b.conn.meta = { ...(b.conn.meta || {}), broom: true };
+    const mounted = await send(b.c, { t: 'econ_mkt_buy', listingId: listed.listingId, qty: 1, expectUnit: 30 });
+    assert.deepEqual([mounted.ok, mounted.code, mounted.place], [false, 'must_walk', MARKET_PLACE.id]);
+    delete b.conn.meta.broom;
+
+    // Teleported straight onto the board: must_walk until the player has walked.
+    ctx.advance(2500);
+    s.c.send({ t: 'tp', to: [MARKET_PLACE.x, MARKET_PLACE.z] });
+    await sleep(25);
+    s.c.send({ t: 's', p: [MARKET_PLACE.x, 0, MARKET_PLACE.z, 0, 0, FLAG_GROUNDED], seq: ++s.c.seq });
+    await sleep(25);
+    ctx.hub.tickOnce();
+    await until(() => { const p = s.conn.pos; return p && atMarketPlace(p.x, p.z); }, 8000, 'teleported onto the board');
+    const tp = await send(s.c, { t: 'econ_mkt_list', itemId: book.id, qty: 1, unit: 30 });
+    assert.deepEqual([tp.ok, tp.code, tp.place], [false, 'must_walk', MARKET_PLACE.id]);
+    await toMarket(ctx, s.c);
+    const walked = await send(s.c, { t: 'econ_mkt_list', itemId: book.id, qty: 1, unit: 30 });
+    assert.equal(walked.ok, true, walked.code);
+
+    // Cancel works anywhere, as before.
+    await moveAndWalk(s.c, ctx, joe.x, joe.z);
+    const cancel = await send(s.c, { t: 'econ_mkt_cancel', listingId: walked.listingId });
+    assert.equal(cancel.ok, true, cancel.code);
+    clean(ctx);
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('market browse kinds: exact item ids, ANDed with the other filters, echoed; empty, too many, duplicates, unknown, untradeable or non-array answer bad_args', async () => {
+  const ctx = await startServer();
+  try {
+    const s = await account(ctx, 'pid_mk_kinds_s', 'Stilt');
+    const v = await account(ctx, 'pid_mk_kinds_v', 'Avocet', { market: false });
+    give(ctx, s.h, 'book.math-5', 5, 2000);
+    give(ctx, s.h, 'book.math', 5, 0);
+    give(ctx, s.h, 'book.cse-1', 5, 0);
+    for (const [kind, unit] of [['book.math-5', 40], ['book.math', 20], ['book.cse-1', 30]]) {
+      const it = itemsOf(ctx, s.h, kind, 'bag')[0];
+      const r = await send(s.c, { t: 'econ_mkt_list', itemId: it.id, qty: 2, unit });
+      assert.equal(r.ok, true, r.code);
+    }
+    const query = async (extra) => {
+      ctx.advance(600); // browse reads: 2 a second per holder
+      const req = newReq();
+      const start = v.c.inbox.length;
+      v.c.send({ t: 'econ_mkt_query', req, ...extra });
+      return until(() => v.c.inbox.slice(start).find((m) => m.t === 'econ_mkt_page' || (m.t === 'econ_result' && m.req === req)), 8000, 'page');
+    };
+    const two = await query({ kinds: ['book.math-5', 'book.math'] });
+    assert.equal(two.t, 'econ_mkt_page');
+    assert.deepEqual(two.rows.map((r) => r.kind), ['book.math', 'book.math-5']);
+    assert.deepEqual(two.kinds, ['book.math-5', 'book.math']);
+    assert.equal(two.total, 2);
+    const anded = await query({ kinds: ['book.math-5', 'book.cse-1'], kind: 'book.cse-1' });
+    assert.deepEqual(anded.rows.map((r) => r.kind), ['book.cse-1']);
+    const none = await query({ kinds: ['book.nres-1'] });
+    assert.deepEqual([none.total, none.rows.length], [0, 0]);
+    const all = await query({});
+    assert.deepEqual([all.total, all.kinds], [3, null]);
+    // One more distinct, valid, tradeable id than the bound allows.
+    const tooMany = ITEMS.filter((i) => i.tradeable).map((i) => i.id).slice(0, MARKET.maxKinds + 1);
+    assert.equal(tooMany.length, MARKET.maxKinds + 1);
+    for (const bad of [[], ['book.math', 'book.math'], ['book.nope'], ['chest.book'], ['BOOK.MATH'], 'book.math', { 0: 'book.math' }, [7], tooMany]) {
+      const r = await query({ kinds: bad });
+      assert.deepEqual([r.t, r.ok, r.code], ['econ_result', false, 'bad_args'], JSON.stringify(bad));
+    }
+    clean(ctx);
+  } finally {
+    await ctx.stop();
+  }
+});
+
+test('market browse frame size: 60 longest tradeable kinds and all 56 course books answer a page; 61 kinds fail kinds validation under 2048 bytes; non-query frames stay capped at 512 bytes', async (t) => {
+  const ctx = await startServer({ env: { ECON_MARKET: '1', CREDITS_120: '1' } });
+  try {
+    assert.equal(ctx.year.store.credits120, true);
+    const s = await account(ctx, 'pid_mk_qcap_s', 'Curlew');
+    const v = await account(ctx, 'pid_mk_qcap_v', 'Whimbrel', { market: false });
+    give(ctx, s.h, 'book.journalism-5', 2, 1000);
+    give(ctx, s.h, 'book.math-5', 2, 0);
+    for (const [kind, unit] of [['book.journalism-5', 25], ['book.math-5', 35]]) {
+      const r = await listKind(ctx, s, kind, 1, unit);
+      assert.equal(r.ok, true, r.code);
+    }
+
+    const tradeableByLen = ITEMS.filter((i) => i.tradeable).map((i) => i.id)
+      .sort((a, b) => b.length - a.length || (a < b ? -1 : 1));
+    const longest60 = tradeableByLen.slice(0, MARKET.maxKinds);
+    const longest61 = tradeableByLen.slice(0, MARKET.maxKinds + 1);
+    const allCourseBooks = COURSE_BOOK_ITEMS.map((i) => i.id);
+    assert.equal(longest60.length, 60);
+    assert.equal(longest61.length, 61);
+    assert.equal(allCourseBooks.length, 56);
+
+    const queryFrame = async (frame) => {
+      jump(ctx, 600);
+      const start = v.c.inbox.length;
+      const raw = JSON.stringify(frame);
+      v.c.send(raw);
+      const ans = await until(
+        () => v.c.inbox.slice(start).find((m) => m.t === 'econ_mkt_page' || (m.t === 'econ_result' && m.req === frame.req)),
+        8000,
+        'query answer',
+      );
+      return { ans, bytes: Buffer.byteLength(raw, 'utf8') };
+    };
+
+    await t.test('60 longest valid tradeable ids with a 32-char req answer econ_mkt_page with kinds echoed', async () => {
+      const req = 'q'.repeat(30) + '60';
+      assert.equal(req.length, 32);
+      const { ans, bytes } = await queryFrame({ t: 'econ_mkt_query', req, cat: 'book', page: 0, kinds: longest60 });
+      assert.ok(bytes > 512 && bytes < 2048, `60-kind query size ${bytes}`);
+      assert.equal(ans.t, 'econ_mkt_page');
+      assert.deepEqual(ans.kinds, longest60);
+      assert.equal(ans.cat, 'book');
+      assert.equal(ans.page, 0);
+      assert.equal(ans.total, 1);
+      assert.deepEqual(ans.rows.map((r) => r.kind), ['book.journalism-5']);
+    });
+
+    await t.test('all 56 course books answer a page', async () => {
+      const req = 'q'.repeat(30) + '56';
+      assert.equal(req.length, 32);
+      const { ans, bytes } = await queryFrame({ t: 'econ_mkt_query', req, cat: 'book', page: 0, kinds: allCourseBooks });
+      assert.ok(bytes > 512 && bytes < 2048, `56-course-book query size ${bytes}`);
+      assert.equal(ans.t, 'econ_mkt_page');
+      assert.deepEqual(ans.kinds, allCourseBooks);
+      assert.equal(ans.total, 2);
+      assert.deepEqual(ans.rows.map((r) => r.kind), ['book.journalism-5', 'book.math-5']);
+    });
+
+    await t.test('61 tradeable ids under 2048 bytes reach market validation and answer bad_args', async () => {
+      const req = 'q'.repeat(30) + '61';
+      assert.equal(req.length, 32);
+      const readsBefore = ctx.econ.market.stats.reads;
+      const { ans, bytes } = await queryFrame({ t: 'econ_mkt_query', req, cat: 'book', page: 0, kinds: longest61 });
+      assert.ok(bytes > 512 && bytes < 2048, `61-kind query size ${bytes}`);
+      assert.deepEqual(ans, { t: 'econ_result', req, ok: false, code: 'bad_args' });
+      assert.equal(ctx.econ.market.stats.reads, readsBefore + 1, 'refused by validMarketKinds, not frame size');
+    });
+
+    await t.test('non-query econ_ frames over 512 bytes and queries over 2048 bytes are refused bad_args', async () => {
+      const reqList = newReq();
+      const rawList = JSON.stringify({ t: 'econ_mkt_list', req: reqList, itemId: 1, qty: 1, unit: 20, pad: 'x'.repeat(520) });
+      assert.ok(Buffer.byteLength(rawList, 'utf8') > 512 && Buffer.byteLength(rawList, 'utf8') < 2048);
+      const mktRejBefore = ctx.econ.market.stats.rejected;
+      jump(ctx, 600);
+      v.c.send(rawList);
+      assert.deepEqual(await v.c.result(reqList), { t: 'econ_result', req: reqList, ok: false, code: 'bad_args' });
+      assert.equal(ctx.econ.market.stats.rejected, mktRejBefore, 'non-query market frame refused before market handler');
+
+      const reqSort = newReq();
+      const rawSort = JSON.stringify({ t: 'econ_sort', req: reqSort, pad: 'x'.repeat(520) });
+      assert.ok(Buffer.byteLength(rawSort, 'utf8') > 512 && Buffer.byteLength(rawSort, 'utf8') < 2048);
+      jump(ctx, 600);
+      v.c.send(rawSort);
+      assert.deepEqual(await v.c.result(reqSort), { t: 'econ_result', req: reqSort, ok: false, code: 'bad_args' });
+
+      const reqOver = newReq();
+      const rawOver = JSON.stringify({ t: 'econ_mkt_query', req: reqOver, kinds: ['book.math-5'], pad: 'x'.repeat(2050) });
+      assert.ok(Buffer.byteLength(rawOver, 'utf8') > 2048 && Buffer.byteLength(rawOver, 'utf8') < 4096);
+      const readsBefore = ctx.econ.market.stats.reads;
+      jump(ctx, 600);
+      v.c.send(rawOver);
+      assert.deepEqual(await v.c.result(reqOver), { t: 'econ_result', req: reqOver, ok: false, code: 'bad_args' });
+      assert.equal(ctx.econ.market.stats.reads, readsBefore, 'oversized query refused before market handler');
+    });
+
+    clean(ctx);
+  } finally {
+    await ctx.stop();
+  }
+});
+
 test('listing_cap: 10 open, then 20 new per Reno day; listingsLeft follows both; a new day resets the daily count', async () => {
   const ctx = await startServer();
   try {
@@ -430,7 +659,7 @@ test('listing_cap: 10 open, then 20 new per Reno day; listingsLeft follows both;
     jump(ctx, 24 * HOUR);
     s.c.send({ t: 'econ_hello' });
     await until(() => s.c.econ.caps.listingsLeft === 5, 8000, 'listingsLeft 5 next day');
-    await toJoe(ctx, s.c);
+    await toMarket(ctx, s.c);
     assert.equal((await list1()).ok, true);
     clean(ctx);
   } finally {
@@ -528,11 +757,11 @@ test('buy: self_buy, price_changed, listing_gone, not_enough_silver, partial buy
 test('sort and paging: by unit then oldest, 20 per page; expired-but-unswept rows are not shown', async () => {
   const ctx = await startServer();
   try {
-    const s = await account(ctx, 'pid_mk_page', 'Rail', { joe: false });
-    const t = await account(ctx, 'pid_mk_page2', 'Snipe', { joe: false });
+    const s = await account(ctx, 'pid_mk_page', 'Rail', { market: false });
+    const t = await account(ctx, 'pid_mk_page2', 'Snipe', { market: false });
     give(ctx, s.h, 'book.math', 50, 1000);
     give(ctx, t.h, 'book.math', 50, 1000);
-    const u = await account(ctx, 'pid_mk_page3', 'Scoter', { joe: false });
+    const u = await account(ctx, 'pid_mk_page3', 'Scoter', { market: false });
     give(ctx, u.h, 'book.math', 50, 1000);
     const units = [30, 12, 30, 12, 50, 11, 400, 10, 10, 99, 12];
     for (let i = 0; i < 25; i++) {
@@ -542,7 +771,7 @@ test('sort and paging: by unit then oldest, 20 per page; expired-but-unswept row
       const r = store(ctx).list(who.h, row.id, 1, units[i % units.length], { sellerName: who.name, at: ctx.clock });
       assert.equal(r.ok, true, r.code);
     }
-    const viewer = await account(ctx, 'pid_mk_page_v', 'Teal', { joe: false });
+    const viewer = await account(ctx, 'pid_mk_page_v', 'Teal', { market: false });
     const all = store(ctx).marketPage({ page: 0, at: ctx.clock, exclude: [] });
     const p0 = await read(viewer.c, { t: 'econ_mkt_query', page: 0 }, 'econ_mkt_page');
     const p1 = await read(viewer.c, { t: 'econ_mkt_query', page: 1 }, 'econ_mkt_page');
@@ -854,9 +1083,9 @@ test('blocks either way hide rows and stop a buy; no pid or holder id in any mar
   const ctx = await startServer();
   try {
     const v = await account(ctx, 'pid_mk_blk_v', 'Ruff');
-    const s1 = await account(ctx, 'pid_mk_blk_1', 'Sora', { joe: false });
-    const s2 = await account(ctx, 'pid_mk_blk_2', 'Rhea', { joe: false });
-    const s3 = await account(ctx, 'pid_mk_blk_3', 'Veery', { joe: false });
+    const s1 = await account(ctx, 'pid_mk_blk_1', 'Sora', { market: false });
+    const s2 = await account(ctx, 'pid_mk_blk_2', 'Rhea', { market: false });
+    const s3 = await account(ctx, 'pid_mk_blk_3', 'Veery', { market: false });
     give(ctx, v.h, 'chest.book', 1, 500);
     const ids = {};
     for (const s of [s1, s2, s3]) {
@@ -905,8 +1134,8 @@ test('blocks either way hide rows and stop a buy; no pid or holder id in any mar
 test('no chat store: no filter and no ban sweep', async () => {
   const ctx = await startServer({ chat: null });
   try {
-    const v = await account(ctx, 'pid_mk_nochat_v', 'Pipit', { joe: false });
-    const s = await account(ctx, 'pid_mk_nochat_s', 'Twite', { joe: false });
+    const v = await account(ctx, 'pid_mk_nochat_v', 'Pipit', { market: false });
+    const s = await account(ctx, 'pid_mk_nochat_s', 'Twite', { market: false });
     give(ctx, s.h, 'book.math', 2, 100);
     const row = itemsOf(ctx, s.h, 'book.math', 'bag')[0];
     assert.equal(store(ctx).list(s.h, row.id, 1, 20, { sellerName: s.name, at: ctx.clock }).ok, true);
@@ -987,7 +1216,7 @@ test('invariant flag and admin mode force readonly; econ market on after a clean
 test('rates: market reads 2/s per holder (burst 4, shared by tabs); actions share the ECON action bucket', async () => {
   const ctx = await startServer();
   try {
-    const a = await account(ctx, 'pid_mk_rate', 'Shrike', { joe: false });
+    const a = await account(ctx, 'pid_mk_rate', 'Shrike', { market: false });
     const b = await secondTab(ctx, a);
     ctx.advance(10_000);
     const start = [a.c.inbox.length, b.c.inbox.length];
@@ -1038,7 +1267,7 @@ test('shared IP hash: the trade is allowed and flagged; the admin report shows c
     assert.equal(r2.ok, true, r2.code);
     // The next Reno day still counts as within a day of the shared address.
     jump(ctx, 20 * HOUR);
-    await toJoe(ctx, b.c);
+    await toMarket(ctx, b.c);
     const r3 = await send(b.c, { t: 'econ_mkt_buy', listingId: l.listingId, qty: 1, expectUnit: 20 });
     assert.equal(r3.ok, true, r3.code);
     const notes = db(ctx).prepare("SELECT holder, note FROM econ_ledger WHERE kind = 'buy' ORDER BY id").all().map((r) => [Number(r.holder), r.note]);
@@ -1156,7 +1385,7 @@ test('malformed fields answer bad_args (socket and store), before any listing is
 test('market reads check time: marketPage and marketSellers refuse bad times instead of showing expired rows', async () => {
   const ctx = await startServer();
   try {
-    const s = await account(ctx, 'pid_mk_time', 'Teal', { joe: false });
+    const s = await account(ctx, 'pid_mk_time', 'Teal', { market: false });
     give(ctx, s.h, 'book.math', 2, 100);
     const row = itemsOf(ctx, s.h, 'book.math', 'bag')[0];
     assert.equal(store(ctx).list(s.h, row.id, 1, 20, { sellerName: s.name, at: ctx.clock }).ok, true);
@@ -1222,7 +1451,7 @@ test('buy into a full bag: the bought row goes to Pending, past its soft cap', a
 test('sold while away, 105 sales: oldest first, 100 in the first state and 5 in the next; each sale sent exactly once', async () => {
   const ctx = await startServer();
   try {
-    const s = await account(ctx, 'pid_mk_many_s', 'Bittern', { joe: false });
+    const s = await account(ctx, 'pid_mk_many_s', 'Bittern', { market: false });
     const b = Number(ctx.year.store.account('pid_mk_many_b').id);
     give(ctx, s.h, 'book.math', 50, 100);
     give(ctx, s.h, 'book.math', 50);
@@ -1313,7 +1542,7 @@ test('seller near MAX_SILVER: the cap is checked on the net the seller ends with
 test('flag recovery: `econ market on` while still dirty is kept; the first clean sweep after the fix lifts the flag', async () => {
   const ctx = await startServer();
   try {
-    const s = await account(ctx, 'pid_mk_recover', 'Gadwall', { joe: false });
+    const s = await account(ctx, 'pid_mk_recover', 'Gadwall', { market: false });
     give(ctx, s.h, 'book.math', 1, 100);
     db(ctx).prepare('UPDATE econ_wallet SET silver = silver + 1 WHERE holder = ?').run(s.h);
     assert.ok(ctx.econ.checkInvariants().length > 0);
@@ -1336,7 +1565,7 @@ test('flag recovery: `econ market on` while still dirty is kept; the first clean
 test('exactly 100 unseen sales: one state carries them, `more` is false and no follow-up state is pushed', async () => {
   const ctx = await startServer();
   try {
-    const s = await account(ctx, 'pid_mk_100_s', 'Garganey', { joe: false });
+    const s = await account(ctx, 'pid_mk_100_s', 'Garganey', { market: false });
     const b = Number(ctx.year.store.account('pid_mk_100_b').id);
     give(ctx, s.h, 'book.math', 50, 100);
     give(ctx, s.h, 'book.math', 50);
@@ -1374,8 +1603,8 @@ test('shapes before reads: a blocked or banned seller\'s listing answers bad_arg
   const ctx = await startServer();
   try {
     const v = await account(ctx, 'pid_mk_ord_v', 'Shoveler');
-    const s1 = await account(ctx, 'pid_mk_ord_1', 'Wigeon', { joe: false });
-    const s2 = await account(ctx, 'pid_mk_ord_2', 'Gadwall', { joe: false });
+    const s1 = await account(ctx, 'pid_mk_ord_1', 'Wigeon', { market: false });
+    const s2 = await account(ctx, 'pid_mk_ord_2', 'Gadwall', { market: false });
     give(ctx, v.h, 'chest.book', 1, 500);
     const ids = {};
     for (const s of [s1, s2]) {
@@ -1446,7 +1675,7 @@ test('list checks every field shape before the item is read: no item, worn, ches
 test('a live sale with an older unseen sale is folded into the next state, never sent live and then again', async () => {
   const ctx = await startServer();
   try {
-    const s = await account(ctx, 'pid_mk_fold_s', 'Teal', { joe: false });
+    const s = await account(ctx, 'pid_mk_fold_s', 'Teal', { market: false });
     const b = await account(ctx, 'pid_mk_fold_b', 'Eider');
     give(ctx, s.h, 'book.math', 3, 100);
     give(ctx, b.h, 'chest.book', 1, 500);
@@ -1528,7 +1757,7 @@ test('flag raised while the seq cannot be read stays closed: an earlier `on` doe
 test('a live sale whose mark fails to move is not pushed again in the state right after the live frame', async () => {
   const ctx = await startServer();
   try {
-    const s = await account(ctx, 'pid_mk_markerr_s', 'Smew', { joe: false });
+    const s = await account(ctx, 'pid_mk_markerr_s', 'Smew', { market: false });
     const b = await account(ctx, 'pid_mk_markerr_b', 'Goldeneye');
     give(ctx, s.h, 'book.math', 2, 100);
     give(ctx, b.h, 'chest.book', 1, 500);
@@ -1562,7 +1791,7 @@ test('fault: a block check that throws hides the seller\'s rows and refuses the 
   const ctx = await startServer();
   try {
     const v = await account(ctx, 'pid_mk_fblk_v', 'Teal');
-    const s = await account(ctx, 'pid_mk_fblk_s', 'Wren', { joe: false });
+    const s = await account(ctx, 'pid_mk_fblk_s', 'Wren', { market: false });
     give(ctx, v.h, 'chest.book', 1, 500);
     give(ctx, s.h, 'book.math', 2, 100);
     const row = itemsOf(ctx, s.h, 'book.math', 'bag')[0];

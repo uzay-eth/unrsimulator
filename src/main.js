@@ -183,6 +183,7 @@ async function boot() {
     // ECON (VITE_ECON=1 builds only; folded away otherwise): the bookstore counter in the Joe, where Skill Books are sold
     if (import.meta.env.VITE_ECON === '1') merged.push({ name: 'Bookstore counter', kind: 'poi', x: 3.46, z: -176.98, aka: ['Bookstore', 'Sell Skill Books', 'Joe bookstore'] });
     api.places = merged.sort((a, b) => a.name.localeCompare(b.name));
+    if (import.meta.env.VITE_ECON === '1' && import.meta.env.VITE_ECON_MARKET === '1') econP?.then((m) => { const mp = m.marketPlace?.(); if (mp) { api.places.push(mp); api.places.sort((a, b) => a.name.localeCompare(b.name)); } }, () => {}); // the Market board: the one shared place entry (shared/econ.js MARKET_PLACE), added when the ECON chunk has loaded (boot never waits for it here; this runs before boot's own await of econP below, so before the HUD and map are built)
     if (snowMod) {
       const snow = snowMod.createSnowSystem(engine, api);
       api.snow = snow.api;

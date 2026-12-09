@@ -14,7 +14,7 @@ import { huntFinds, watchFinds } from './finds.js';
 import { createEconClient } from './client.js';
 import { createLayers, hudBusy } from './layers.js';
 import { createInventory, WAIT_TEXT } from './inventory.js';
-import { bookHint, createReader, lessonBooksText, readResultText, yearView } from './books.js';
+import { bookHint, bookLines, createReader, lessonBooksText, readResultText, yearView } from './books.js';
 import { createGuide } from './guide.js';
 import { mountCharacterSections, renderPlan, renderWear } from './character.js';
 import { createDock } from './dock.js';
@@ -116,11 +116,14 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
     if (!res) toast(`${OWNER_ANSWERS.marketPlace} is not on the map yet.`);
     return res;
   };
+  // a guide pin to one of ECON's places by its map name (the market chunk's board): ids start with "econ-"
+  const showPlace = (id, place, title) => guideToPlace(api, ui, engine.world || api.world, { id: 'econ-' + id, place, title });
   const reader = createReader({ client, layers, year, toast, autoFocus: () => !api.isMobile, guardOnline, sent, onShowJoe: showJoe });
   const inv = createInventory({
     client, layers, toast, reducedMotion, visitorNote,
     readBook: (it, recheck) => reader.open(it, recheck),
     bookHint: (it) => bookHint(client.state, yearView(year), it),
+    bookLines: (it) => bookLines(client.state, yearView(year), it),
     catalogOpts,
     // the hunt's finds in the Bag's one grid (finds.js): shown, never acted on
     finds: () => huntFinds(api),
@@ -187,6 +190,9 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
       .then((m) => {
         if (disposed) return null;
         market = m.installMarket({ client, layers, inv, toast, doc, win, ...(timers || {}), autoFocus: () => !api.isMobile, closePanels: () => ui?.closeMap?.(),
+          // the board's place: the player's position (display only), the catalogue for the search, the way there
+          player: () => (typeof api?.getPlayer === 'function' ? api.getPlayer() : engine?.player) || null,
+          catalogOpts, showPlace,
           onPrompt: () => dock.settle(), host: () => { dock.mount(); return dock.col; },
           windowOpen: () => layers.count > 0 || !!api.mmo?.windows?.top?.() || layers.blocked });
         return market;
@@ -230,9 +236,9 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
     // a lesson gave Skill Books: told once, when econ_state.lastLessonBooks changes (the first one after a connect, a
     // reconnect or a holder change is the baseline: a grant made while away shows only in the bar)
     client.on('lesson_books', (g) => toast(lessonBooksText(g, catalogOpts(), LESSON_BOOKS))),
-    // another holder: a way to the Joe shown for the last one goes too
+    // another holder: a way to the Joe (or another ECON place) shown for the last one goes too
     client.on('holder', () => {
-      try { if (String(api?.guide?.getPin?.()?.id || '') === 'quest:' + JOE_PIN) api.guide.clearPin?.(); } catch {}
+      try { if (String(api?.guide?.getPin?.()?.id || '').startsWith('quest:econ-')) api.guide.clearPin?.(); } catch {}
     }),
   ];
   // the Declare window or a class mini-game came up: ECON's windows close and the dock / prompt step aside at once

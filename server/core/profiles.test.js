@@ -9,7 +9,11 @@ import { WebSocket } from 'ws';
 import { openProfileStore } from './profiles.js';
 import { validateCustomName, validName } from './names.js';
 import { createPresenceServer } from './server.js';
-import { testConfig, client, LOOK } from './testkit.js';
+import { testConfig, client, LOOK, until } from './testkit.js';
+
+// wait until the server has dropped these closed connections (its retire ran, the name is free or held as it should
+// be), not a fixed 40 ms: on a loaded machine the next hello came first and got the name suffixed (issue #44)
+const dropped = (srv, ...ids) => until(() => ids.every((id) => !srv.hub.conns.has(id)), 'the server to drop the closed connection');
 import { createLink } from '../../src/net/link.js';
 
 const state = (x, z, y = 0, sp = 3, st = 4) => ({ t: 's', p: [x, y, z, 0, sp, st] });
@@ -128,7 +132,7 @@ test('ONBOARD_ENABLED=1: custom names validate on server, suffix collisions, rej
 
   // Reconnect with resume token after live rename keeps 'Elena' even if stale hello.name='A_lex' is sent!
   p2.close();
-  await new Promise((r) => setTimeout(r, 40));
+  await dropped(srv, w2.id);
   const p2Back = client(srv, { hello: false });
   await p2Back.open;
   p2Back.send({ t: 'hello', v: 1, look: LOOK, resume: w2.resume, name: 'A_lex' });
@@ -227,10 +231,10 @@ test('ONBOARD_ENABLED=1: signed-in persistence, no self-collision, no cross-acco
 
   // 3. Multi-tab: Tab 1 (a1) updates look to f12; Tab 2 (linkA2) renames -> Tab 2 must NOT clobber Tab 1's f12 look!
   a1.send({ t: 'look', look: LOOK_F12 });
-  await new Promise((r) => setTimeout(r, 50));
+  await until(() => profiles.get(PID_A)?.look?.body === 'f12', 'the look saved').catch(() => {}); // not a fixed 50 ms (issue #44)
   assert.equal(profiles.get(PID_A).look.body, 'f12');
   linkA2.setName('Can U');
-  await new Promise((r) => setTimeout(r, 80));
+  await until(() => profiles.get(PID_A)?.name === 'Can U', 'the name saved').catch(() => {}); // not a fixed 80 ms
   assert.equal(profiles.get(PID_A).name, 'Can U');
   assert.equal(profiles.get(PID_A).look.body, 'f12', 'multi-tab rename preserved sibling tab look');
 
@@ -366,7 +370,7 @@ test('ONBOARD_ENABLED=1: signed-in persistence, no self-collision, no cross-acco
   assert.equal(wg1.name, 'Hannah Kim');
   const resumeTok = wg1.resume;
   g1.close();
-  await new Promise((r) => setTimeout(r, 40));
+  await dropped(srv, wg1.id);
 
   const g2 = client(srv, { hello: false });
   await g2.open;
@@ -451,7 +455,7 @@ test('ONBOARD_ENABLED=1: signed-in persistence, no self-collision, no cross-acco
   assert.equal(profilesOn.get('acct_on_2'), null, 'no profile saved for unsaved colliding account');
   const o2ResumeTok = wo2.resume;
   o2.close();
-  await new Promise((r) => setTimeout(r, 40));
+  await dropped(srvOn, wo2.id);
 
   // B reconnects with its resume token while A is still online -> keeps 'Diego Ramirez 2', MUST NOT save to profiles
   const o2Res = client(srvOn, { hello: false });
@@ -465,7 +469,7 @@ test('ONBOARD_ENABLED=1: signed-in persistence, no self-collision, no cross-acco
   // A and B both leave, resume holds expire, then B joins fresh -> gets unsuffixed 'Diego Ramirez' back
   o1.close();
   o2Res.close();
-  await new Promise((r) => setTimeout(r, 40));
+  await dropped(srvOn, wo1.id, wo2Res.id);
   clkOn += 10 * 60 * 1000;
   const o2Fresh = client(srvOn, { hello: false });
   await o2Fresh.open;

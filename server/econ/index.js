@@ -1,5 +1,5 @@
 // ECON server module (design: docs/designs/econ-books-market.md sections 2, 4, 5, 6, 9, 10, 12).
-// Attaches after YEAR: intercepts econ_* frames the way YEAR intercepts year_* (conn.onMsg wrapper, max 512 bytes),
+// Attaches after YEAR: intercepts econ_* frames the way YEAR intercepts year_* (conn.onMsg wrapper, max 512 bytes; 2048 for econ_mkt_query),
 // answers with econ_result + econ_state, registers the YEAR hooks (session gate, in-transaction store hooks), runs the
 // study-task arrival tick, the start-up grandfather pass and reconciles, and an hourly invariant check.
 // Off unless ECON_ENABLED=1 (and YEAR attached); the book gate only with ECON_BOOK_GATE=1. The market (
@@ -9,9 +9,9 @@
 // (footCheck, canStudy, the Joe, enrolment rules) and calls only *InTx store functions, so a replay of a committed req
 // returns the stored result without re-checking, and a refusal stores nothing (the client may retry the same req).
 import { MAX_FRAME_BYTES } from '../../shared/protocol.js';
-import { DEPARTMENT_IDS, courseById, renoDayKey } from '../../shared/academics.js';
+import { courseById, renoDayKey } from '../../shared/academics.js';
 import {
-  BOOKS_PER_COURSE, COUNTER, OWNER_ANSWERS, TASK_REWARD, bookNeed, computeNeed, defaultBookTarget, itemById, renoWeekKey, storeRack,
+  BOOKS_PER_COURSE, COUNTER, OWNER_ANSWERS, TASK_REWARD, atMarketPlace, computeNeed, itemById, renoWeekKey, storeRack,
   taskById, validReq, wearItems,
 } from '../../shared/econ.js';
 import { bool } from '../core/config.js';
@@ -21,6 +21,8 @@ import { attachMarket } from './market.js';
 
 const WS_OPEN = 1;
 const MAX_FRAME = 512;
+// Market browse frames can carry up to MARKET.maxKinds (60) exact item ids; stays below MAX_FRAME_BYTES (4096).
+const MAX_QUERY_FRAME = 2048;
 const ECON_RE = /"t"\s*:\s*"econ_|\\u[0-9a-f]{4}/i;
 /** A frame that names an econ_ type literally: answered bad_args by ECON even when it is not valid JSON. */
 const ECON_LITERAL_RE = /^\s*\{[\s\S]*"t"\s*:\s*"econ_/;
@@ -47,6 +49,8 @@ class EconHeldError extends Error {
 /** Listing expiry when the market module is off (ECON_MARKET unset): same 60 s as the market's sweep (spec 7.2). */
 const EXPIRY_EVERY_MS = 60_000;
 const JOE_R = 40;
+/** The campus place ECON names to YEAR's footCheck (no distance limit) for the on-foot rule at the Market board. */
+const MARKET_FOOT_ANCHOR = 'The Quad';
 // Stored-result fields kept for the server's own after-commit steps, never sent: ledgerId, and deedKey (the task bonus
 // XP deed fixed at the first commit, granted exactly again on a replay).
 const RESULT_DROP = new Set(['ledgerId', 'deedKey']);
@@ -230,7 +234,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   // Market (market.js): null unless ECON_MARKET is 1 or readonly. Its deps are hoisted functions of this closure.
   const market = attachMarket({
     env, store, yearStore, year, hub, now, log: (ev, data) => log(ev, data), send: (c, o) => send(c, o),
-    canStudy: (c) => canStudy(c), atJoe: (c) => atJoe(c), pushState: (h) => pushState(h), holderOf: (c) => holderOf(c),
+    canStudy: (c) => canStudy(c), atMarket: (c) => atMarket(c), pushState: (h) => pushState(h), holderOf: (c) => holderOf(c),
     joinedTo: (c, h) => joinedTo(c, h),
     relookHolder: (h) => relookHolder(h),
     takeAction: (h, t) => holderRt(h).bucket.take(t),
@@ -290,6 +294,19 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   function atJoe(conn) {
     const r = year.footCheck(conn, OWNER_ANSWERS.marketPlace, JOE_R);
     return !!r?.ok;
+  }
+
+  /**
+   * On foot at the Market board (MARKET_PLACE) -> { ok: true } | { ok: false, code: 'must_walk' | 'not_at_place' }.
+   * YEAR's footCheck gives the on-foot rule (live, grounded, not flying or mounted, walked since a teleport): it is
+   * asked about a campus place with no distance limit, so only its `ok: true` passes and anything else refuses. The
+   * distance is then ECON's own test of the same position YEAR checks against the one market entry.
+   */
+  function atMarket(conn) {
+    const foot = year.footCheck(conn, MARKET_FOOT_ANCHOR, Infinity);
+    if (!foot?.ok) return { ok: false, code: foot?.code === 'must_walk' ? 'must_walk' : 'not_at_place' };
+    const p = conn?.pos;
+    return atMarketPlace(Number(p?.x), Number(p?.z)) ? { ok: true } : { ok: false, code: 'not_at_place' };
   }
 
   // ---- reads ----
@@ -603,7 +620,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       usedPass = true;
       markDirty(holderId);
     }
-    // The lesson's books: LESSON_BOOKS bound Skill Books of the course's department, for every holder.
+    // The lesson's books: LESSON_BOOKS bound Skill Books of the lesson's own course, for every holder.
     // The dormant book gate keeps its one session chest per lesson.
     const where = bookGate ? 'session_chest' : 'lesson_books';
     let g;
@@ -969,20 +986,16 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   }
 
   function needInputs(holderId) {
+    // The book rule: the store rolls course books from the holder's chest plan (on-course set, major, any; pity),
+    // read inside the open transaction. Department books no longer drop.
+    if (!bookGate) return { courses: true };
     const es = store.stateOf(holderId);
     const books = {};
     for (const it of es.items) {
       const item = itemById(it.kind);
       if (item?.category === 'book') books[item.deptId] = (books[item.deptId] || 0) + it.qty;
     }
-    if (bookGate) return gateNeedInputs(holderId, es, books);
-    // The need list is the holder's read targets with room (the default pick of each department).
-    const courses = [];
-    for (const deptId of DEPARTMENT_IDS) {
-      const target = defaultBookTarget(store.targetsFor(holderId, deptId));
-      if (target) courses.push({ deptId, books: target.books });
-    }
-    return bookNeed({ courses, books });
+    return gateNeedInputs(holderId, es, books);
   }
 
   /** The dormant book gate's need rule (sessions short of passes; ECON_BOOK_GATE, never set by a release). */
@@ -1146,7 +1159,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
     stats.frames++;
     if (!okRate) { stats.rate++; stats.rejected++; return true; }
     if (!isEcon) { reply(conn, null, fail('bad_args')); return true; } // reply() counts the rejection
-    if (len > MAX_FRAME) { reply(conn, reqOf(msg), fail('bad_args')); return true; }
+    if (len > (msg.t === 'econ_mkt_query' ? MAX_QUERY_FRAME : MAX_FRAME)) { reply(conn, reqOf(msg), fail('bad_args')); return true; }
     // Econ_hello is a join attempt; clearing `joined` is its first statement, before any
     // read (the holder's identity below included), so a hello that fails anywhere leaves the socket unjoined.
     if (msg.t === 'econ_hello') unjoin(entryOf(conn));

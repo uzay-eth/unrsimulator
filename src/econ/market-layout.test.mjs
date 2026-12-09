@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { installMarket } from './market-install.js';
 import { createLayers } from './layers.js';
-import { ready, econState } from './testkit.mjs';
+import { ready, econState, AT_BOARD } from './testkit.mjs';
 
 const CSS = readFileSync(new URL('./market.css', import.meta.url), 'utf8');
 
@@ -90,9 +90,9 @@ test('the prompt goes into the column it is given (host), never into an inline p
     const k = ready();
     k.net.recv({ t: 'econ_cfg', on: true, book: false, market: 'on' });
     const col = k.el('div'); col.className = 'econ-col'; k.hud.append(col);
-    const mi = installMarket({ client: k.client, layers: createLayers({ api: {}, doc: k.doc, win: k.win }), doc: k.doc, win: k.win, autoFocus: () => false, isCompact: () => compact, host: () => col });
+    const mi = installMarket({ client: k.client, layers: createLayers({ api: {}, doc: k.doc, win: k.win }), doc: k.doc, win: k.win, autoFocus: () => false, isCompact: () => compact, host: () => col, player: () => AT_BOARD });
     k.net.recv(econState({ atJoe: true, silver: 10, mkt: { canList: true } }));
-    assert.equal(mi.prompt.hidden, false, 'shown as soon as the state says the Joe');
+    assert.equal(mi.prompt.hidden, false, 'shown as soon as the state comes, at the board');
     assert.equal(mi.prompt.parentNode, col);
     for (const p of ['left', 'top', 'right', 'bottom', 'width', 'transform', '--econ-mkt-prompt-w', '--econ-mkt-prompt-top']) {
       assert.equal(mi.prompt.style.getPropertyValue?.(p) || mi.prompt.style[p] || '', '', p);
@@ -127,7 +127,7 @@ test('a plain MMO window opened after the market is last in DOM order and top of
     close: (id) => stack.close(id), top: () => stack.top(),
   };
   const layers = createLayers({ api: { mmo: { windows } }, doc: k.doc, win: k.win });
-  const mi = installMarket({ client: k.client, layers, doc: k.doc, win: k.win, autoFocus: () => false });
+  const mi = installMarket({ client: k.client, layers, doc: k.doc, win: k.win, autoFocus: () => false, player: () => AT_BOARD });
   mi.open('buy');
   const quests = k.el('section'); quests.className = 'mmo-win';
   windows.open(quests, { id: 'quests' });
@@ -150,7 +150,7 @@ test('the Joe prompt hides while an ECON layer or an MMO window is open, and com
   const hud = dom.el('div'); hud.className = 'ui-hud'; dom.doc.body.append(hud);
   const net = fakeNet();
   let mmoTop = null;
-  const api = { academics: fakeYear({ level: 6 }), places: [], getPlayer: () => null, isMobile: false, mmo: { windows: { top: () => mmoTop } } };
+  const api = { academics: fakeYear({ level: 6 }), places: [], getPlayer: () => AT_BOARD, isMobile: false, mmo: { windows: { top: () => mmoTop } } };
   const ui = { showToast() {}, update() {}, closeMap() {} };
   const econ = installEcon({ net, world: { places: [], buildings: [] } }, api, ui, { doc: dom.doc, win: dom.win, loadMarket: () => import('./market-install.js') });
   net.recv({ t: 'econ_cfg', on: true, market: 'on' });
@@ -191,7 +191,7 @@ async function marketOn({ mmo }) {
   root.append(hud); dom.doc.body.append(root);
   const stack = [];
   let layer = null;
-  const api = { academics: fakeYear({ level: 6 }), places: [], getPlayer: () => null, isMobile: false };
+  const api = { academics: fakeYear({ level: 6 }), places: [], getPlayer: () => AT_BOARD, isMobile: false };
   if (mmo) {
     layer = dom.el('div'); layer.className = 'mmo-layer'; hud.append(layer);
     api.mmo = { windows: { // as src/mmo/index.js: layer.append, then the stack

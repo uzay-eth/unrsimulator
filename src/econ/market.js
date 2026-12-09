@@ -1,12 +1,15 @@
 // The Market window (spec 7 and 11; messages in spec 9): tabs Buy | Sell | My listings | History.
 // Prices and listings can be read from anywhere, and a listing can be cancelled from anywhere; listing and buying only
-// at the board in the Joe (econ_state.atJoe). The server checks every rule again. Built only while VITE_ECON_MARKET=1
-// (and VITE_ECON=1).
-// No CSS import here, so node --test can load it.
+// at the Market board (shared/econ.js MARKET_PLACE: one entry for the place, its point and radius; `atMarket()` says
+// whether the player stands there, display only). The server checks every rule again, on foot at that place.
+// Books are found by course: the search box resolves a course code or name to exact item kinds on the client
+// (searchBooks) and sends only those (the `kinds` filter); no typed text reaches the server.
+// Built only while VITE_ECON_MARKET=1 (and VITE_ECON=1). No CSS import here, so node --test can load it.
 import { h } from '../ui/util.js';
-import { DEPARTMENTS, hexColor } from '../../shared/academics.js';
-import { MARKET, bandFor, itemById, listingFee, salesTax, sellerNet, validPrice } from '../../shared/econ.js';
-import { itemInfo } from './model.js';
+import { DEPARTMENTS, courseById, departmentById, hexColor } from '../../shared/academics.js';
+import { COURSE_BOOK_ITEMS, MARKET, MARKET_AWAY_TEXT, bandFor, bookIdFor, itemById, listingFee, salesTax, sellerNet, validMarketKinds, validPrice } from '../../shared/econ.js';
+import { queryKey } from './client.js';
+import { courseBookCode, courseCode, itemInfo } from './model.js';
 import { amount, fillMoney, money, moneyEl, moneyName, moneyRange } from './money.js';
 import { iconFor, NO_STATE_TEXT } from './inventory.js';
 import { marketWhyText } from './market-errors.js';
@@ -18,7 +21,9 @@ export const TABS = Object.freeze([
   Object.freeze({ id: 'mine', label: 'My listings' }),
   Object.freeze({ id: 'hist', label: 'History' }),
 ]);
-export const WALK_TEXT = 'Walk to the Joe to trade.';
+export const WALK_TEXT = MARKET_AWAY_TEXT;
+/** Listings are kept while their seller is offline (the server's rule), said on My listings. */
+export const KEPT_TEXT = 'Your listings stay up while you are offline, until they sell, you cancel them or they end after 3 days.';
 export const READONLY_TEXT = 'The market is read-only right now: you can look and cancel your listings, but not buy or list.';
 const OFFLINE_TEXT = 'Not connected to the campus server right now.';
 const TOUCH_CLICK_GUARD_MS = 600;
@@ -94,6 +99,49 @@ export function awayText(sales) {
   return `While you were away you sold ${shown}${more > 0 ? `; and ${more} more sale${more > 1 ? 's' : ''} (see History)` : ''}.`;
 }
 
+const normText = (t) => String(t ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * The Skill Books a search means: typed text -> exact kinds. Each word must start a word of a course book's code
+ * ("MATH 181", or "MATH181" run together), its course's name or its department's; the department books of the matched
+ * courses come too, as wildcards for them. Only courses of the catalogue the server runs (`credits120`).
+ * -> null for empty text; else { kinds (sorted, valid for the `kinds` filter, or [] when none or too many), courses
+ *    [{ courseId, code, title }], wild [deptId], tooMany }.
+ */
+export function searchBooks(text, { credits120 } = {}) {
+  const q = normText(text).slice(0, 60).trim();
+  if (!q) return null;
+  const words = q.split(' ');
+  const joined = q.replace(/ /g, '');
+  const opts = { credits120: credits120 === true };
+  const courses = [];
+  for (const it of COURSE_BOOK_ITEMS) {
+    const c = courseById(it.courseId, opts);
+    if (!c) continue;
+    const d = departmentById(it.deptId);
+    const code = courseCode(it.courseId, opts);
+    const hay = normText([code, courseBookCode(it), c.title, d?.name, d?.short].join(' ')).split(' ');
+    const codes = [normText(code).replace(/ /g, ''), normText(courseBookCode(it)).replace(/ /g, '')];
+    const hit = words.every((w) => hay.some((x) => x.startsWith(w))) || (joined.length > 1 && codes.some((x) => x.startsWith(joined)));
+    if (hit) courses.push({ courseId: it.courseId, code, title: c.title, kind: it.id, deptId: it.deptId });
+  }
+  const wild = [...new Set(courses.map((c) => c.deptId))].filter((d) => bookIdFor(d));
+  const kinds = [...new Set([...courses.map((c) => c.kind), ...wild.map((d) => bookIdFor(d))])].sort();
+  const tooMany = kinds.length > MARKET.maxKinds;
+  return { kinds: !tooMany && kinds.length && validMarketKinds(kinds) ? kinds : [], courses, wild, tooMany };
+}
+
+/** The line under the search box: what it found, or how to find more. */
+export function searchLine(found) {
+  if (!found) return '';
+  if (found.tooMany) return `${found.courses.length} courses match. Type more of a course code or name.`;
+  if (!found.courses.length) return 'No course matches. Try a course code like MATH 181, or a name like Calculus.';
+  const codes = found.courses.map((c) => c.code);
+  const named = found.courses.length === 1 ? `${codes[0]} (${found.courses[0].title})` : codes.length <= 4 ? codes.join(', ') : `${codes.slice(0, 3).join(', ')} and ${codes.length - 3} more`;
+  const wild = found.wild.map((d) => departmentById(d)?.short).filter(Boolean);
+  return `Books for ${named}${wild.length ? `, and ${wild.join(', ')} wildcard books` : ''}.`;
+}
+
 // the listing rules a buyer must pass as well (the server's order: signed in, Level 5, student); the 48 h age and the
 // 10 own tasks are for listing only
 const BUY_WHY = new Set(['signed_in_only', 'level_required', 'visitor']);
@@ -103,9 +151,10 @@ const BUY_WHY = new Set(['signed_in_only', 'level_required', 'visitor']);
  * buy and list need the board, the market on and a live connection, and the holder rules (mkt.why); cancel works
  * from anywhere, also in readonly.
  */
-export function tradeMode({ cfg, state, canAct }) {
+export function tradeMode({ cfg, state, canAct, atMarket = false }) {
   const market = cfg?.market === 'on' || cfg?.market === 'readonly' ? cfg.market : 'off';
-  const atJoe = !!state?.atJoe;
+  // at the Market board (display only: the server checks on foot at the place); never without this holder's state
+  const atJoe = !!state && !!atMarket;
   const live = !!canAct;
   const why = state?.mkt?.canList === true ? null : state?.mkt?.why || null;
   const buyWhy = state && state.student === false ? 'visitor' : BUY_WHY.has(why) ? why : null;
@@ -125,10 +174,14 @@ export function tradeMode({ cfg, state, canAct }) {
 export function createMarket({
   client, layers, toast = () => {}, doc = document, win = window, autoFocus = () => true, now = () => Date.now(),
   setTimer = setTimeout, clearTimer = clearTimeout, vibrate = (ms) => { try { globalThis.navigator?.vibrate?.(ms); } catch {} },
+  // atMarket(): the player stands at the Market board now; catalogOpts(): { credits120 } for the search;
+  // showWay(): a way to the board (the guide pin), or null
+  atMarket = () => false, catalogOpts = () => ({}), showWay = null,
 } = {}) {
   let opened = false;
   let tab = 'buy';
-  const filter = { cat: 'book', dept: null };
+  // search: the text typed and what it resolved to (searchBooks); both belong to one holder
+  const filter = { cat: 'book', dept: null, search: '', found: null };
   let buyPage = 0;
   let histPage = 0;
   let pick = null; // item id picked on the Sell tab
@@ -170,11 +223,66 @@ export function createMarket({
   const banner = h('p', 'econ-mkt-line');
   banner.setAttribute('role', 'status');
   banner.hidden = true;
+  // away from the board, the way there, beside the line that says to walk there
+  const wayBtn = h('button', 'econ-btn econ-mkt-way', 'Show the way');
+  wayBtn.type = 'button';
+  wayBtn.setAttribute('aria-label', 'Show the way to the Market board');
+  wayBtn.hidden = true;
+  wayBtn.addEventListener('click', () => { if (typeof showWay === 'function') { close(); showWay(); } });
+  const lineBox = h('div', 'econ-mkt-linebox');
+  lineBox.hidden = true;
+  lineBox.append(banner, wayBtn);
+  // the search for books by course (Buy tab): outside the redrawn body, so typing keeps its focus and caret
+  const search = h('div', 'econ-mkt-search');
+  search.hidden = true;
+  const searchIn = h('input', 'econ-mkt-q');
+  searchIn.type = 'search';
+  searchIn.setAttribute('aria-label', 'Search Skill Books by course code or name');
+  searchIn.setAttribute('placeholder', 'Course code or name: MATH 181, Calculus');
+  searchIn.setAttribute('maxlength', '60');
+  searchIn.setAttribute('autocomplete', 'off');
+  searchIn.setAttribute('enterkeyhint', 'search');
+  const searchX = h('button', 'econ-btn econ-mkt-q-x', 'Clear');
+  searchX.type = 'button';
+  searchX.setAttribute('aria-label', 'Clear the search');
+  searchX.hidden = true;
+  const searchNote = h('small', 'econ-mkt-q-note');
+  searchNote.setAttribute('role', 'status');
+  const searchRow = h('div', 'econ-mkt-q-row');
+  searchRow.append(searchIn, searchX);
+  search.append(searchRow, searchNote);
   const body = h('div', 'mmo-win-body econ-mkt-body allow-scroll');
   const foot = h('div', 'econ-mkt-foot');
   const silverEl = h('span', 'econ-silver');
   foot.append(silverEl);
-  el.append(head, tabsEl, banner, body, foot);
+  el.append(head, tabsEl, lineBox, search, body, foot);
+
+  let searchTimer = null;
+  function setSearch(text, { now: at = false } = {}) {
+    if (searchTimer != null) { clearTimer(searchTimer); searchTimer = null; }
+    const apply = () => {
+      searchTimer = null;
+      filter.search = String(text ?? '').slice(0, 60);
+      filter.found = searchBooks(filter.search, catalogOpts() || {});
+      if (filter.found) { filter.cat = 'book'; filter.dept = null; }
+      buyPage = 0;
+      load();
+      render();
+    };
+    if (at) apply(); else searchTimer = setTimer(apply, 250);
+  }
+  searchIn.addEventListener('input', () => { searchX.hidden = !searchIn.value; setSearch(searchIn.value); });
+  searchIn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault?.(); setSearch(searchIn.value, { now: true }); searchIn.blur?.(); }
+  });
+  searchX.addEventListener('click', () => { searchIn.value = ''; searchX.hidden = true; setSearch('', { now: true }); });
+  function clearSearch() {
+    if (searchTimer != null) { clearTimer(searchTimer); searchTimer = null; }
+    searchIn.value = '';
+    searchX.hidden = true;
+    filter.search = '';
+    filter.found = null;
+  }
 
   // a finger: a long press does what a tap does (the same as the inventory), and moving more than 6 px cancels it,
   // so a scroll of the list never buys or picks anything
@@ -184,11 +292,17 @@ export function createMarket({
     onTap: (fn) => { lastTouch = tnow(); fn?.(); },
   });
   function wirePress(node, fn) {
+    // a press that acted (a tap, or a long press) ends with its touchend cancelled: the browser then sends no click of
+    // its own for that touch, which would land on what the press just opened under the finger (the Buy dialog's
+    // confirm button: one tap would buy)
+    let acted = false;
     node.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
       lastTouch = tnow();
-      press.down(e.pointerId, e.clientX, e.clientY, fn);
+      acted = false;
+      press.down(e.pointerId, e.clientX, e.clientY, () => { acted = true; fn(); });
     });
+    node.addEventListener('touchend', (e) => { if (acted) { acted = false; if (e.cancelable !== false) e.preventDefault?.(); } });
     node.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' || e.pointerType === 'pen') press.move(e.pointerId, e.clientX, e.clientY); });
     node.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch' || e.pointerType === 'pen') { press.up(e.pointerId); lastTouch = tnow(); } });
     node.addEventListener('pointercancel', () => press.cancel());
@@ -196,7 +310,7 @@ export function createMarket({
     node.addEventListener('click', () => { if (tnow() - lastTouch < TOUCH_CLICK_GUARD_MS) return; fn(); });
   }
 
-  const mode = () => tradeMode({ cfg: client.cfg, state: client.state, canAct: client.canAct });
+  const mode = () => tradeMode({ cfg: client.cfg, state: client.state, canAct: client.canAct, atMarket: !!atMarket() });
 
   // ---- tabs
   function setTab(id) {
@@ -206,13 +320,20 @@ export function createMarket({
     load();
     render();
   }
-  const buyQuery = () => ({ ...(filter.cat ? { cat: filter.cat } : {}), ...(filter.cat === 'book' && filter.dept ? { dept: filter.dept } : {}), page: buyPage });
-  const queryKeyOf = (q) => `${q.cat || ''}|${q.kind || ''}|${q.dept || ''}|${q.page}`;
+  const buyQuery = () => ({
+    ...(filter.cat ? { cat: filter.cat } : {}),
+    ...(filter.cat === 'book' && filter.dept && !filter.found ? { dept: filter.dept } : {}),
+    ...(filter.cat === 'book' && filter.found?.kinds.length ? { kinds: filter.found.kinds } : {}),
+    page: buyPage,
+  });
+  // a search that found nothing (or too much) asks the server nothing: its list is empty here
+  const searchEmpty = () => filter.cat === 'book' && !!filter.found && !filter.found.kinds.length;
+  const queryKeyOf = queryKey;
 
   /** Ask for what the open tab shows (served from the client's cache while fresh). */
   function load(force = false) {
     if (!opened) return;
-    if (tab === 'buy') client.mktQuery(buyQuery(), { force });
+    if (tab === 'buy') { if (!searchEmpty()) client.mktQuery(buyQuery(), { force }); }
     else if (tab === 'mine') client.mktMine({ force });
     else if (tab === 'hist') client.mktHistory(histPage, { force });
     else if (tab === 'sell') {
@@ -234,11 +355,11 @@ export function createMarket({
       c.type = 'button';
       c.setAttribute('data-cat', id);
       c.setAttribute('aria-pressed', String(filter.cat === id));
-      c.addEventListener('click', () => { filter.cat = id; filter.dept = null; buyPage = 0; load(); render(); });
+      c.addEventListener('click', () => { if (id !== 'book') clearSearch(); filter.cat = id; filter.dept = null; buyPage = 0; load(); render(); });
       cats.append(c);
     }
     wrap.append(cats);
-    if (filter.cat === 'book') {
+    if (filter.cat === 'book' && !filter.found) {
       const depts = h('div', 'econ-chips econ-chips-dept allow-scroll');
       depts.setAttribute('role', 'group');
       depts.setAttribute('aria-label', 'Department');
@@ -259,10 +380,11 @@ export function createMarket({
       }
       wrap.append(depts);
     }
+    if (searchEmpty()) return wrap; // the line under the search box says why
     const q = buyQuery();
     const data = cachedPage(q);
     if (!data) { wrap.append(h('p', 'econ-empty', 'Loading listings…')); return wrap; }
-    if (!data.rows.length) wrap.append(h('p', 'econ-empty', filter.cat === 'wear' ? 'No clothing for sale right now.' : 'No books for sale right now.'));
+    if (!data.rows.length) wrap.append(h('p', 'econ-empty', filter.cat === 'wear' ? 'No clothing for sale right now.' : filter.found ? 'None of these books are for sale right now.' : 'No books for sale right now.'));
     const list = h('ul', 'econ-mkt-list');
     for (const r of data.rows) list.append(buyRow(r, m));
     if (data.rows.length) wrap.append(list);
@@ -286,7 +408,7 @@ export function createMarket({
     const t = h('div', 'econ-mkt-t');
     const top = h('div', 'econ-mkt-l1');
     top.append(name, q);
-    const sub = h('small', 'econ-mkt-l2', `${r.sellerName || 'A student'} · ${leftText(r.expires, now())}`);
+    const sub = h('small', 'econ-mkt-l2', `${info.wild ? 'Wildcard: any course of its department · ' : ''}${r.sellerName || 'A student'} · ${leftText(r.expires, now())}`);
     t.append(top, sub);
     const price = moneyEl('econ-mkt-price', r.unit, { label: `${money(r.unit)} each` });
     li.append(ico, t, price);
@@ -579,6 +701,7 @@ export function createMarket({
     const data = client.mktMine({ peek: true });
     if (!data) { wrap.append(h('p', 'econ-empty', 'Loading your listings…')); return wrap; }
     wrap.append(h('p', 'econ-mkt-caps', `${data.open.length} of ${MARKET.maxOpen} open · listings left today: ${n0(client.state?.caps?.listingsLeft)}`));
+    wrap.append(h('p', 'econ-mkt-kept', KEPT_TEXT));
     if (!data.open.length) wrap.append(h('p', 'econ-empty', 'You have no open listings.'));
     const list = h('ul', 'econ-mkt-list');
     for (const l of data.open) {
@@ -651,6 +774,13 @@ export function createMarket({
     }
     banner.textContent = m.line || '';
     banner.hidden = !m.line;
+    lineBox.hidden = !m.line;
+    // away from the board: the way there (the board's place on the map), only where the line says to walk there
+    wayBtn.hidden = !(m.line === WALK_TEXT && typeof showWay === 'function');
+    // the search: Buy tab only, with this holder's state
+    search.hidden = !(tab === 'buy' && client.state);
+    searchNote.textContent = searchLine(filter.found);
+    searchNote.hidden = !filter.found;
     banner.classList.toggle('is-readonly', m.readonly);
     el.classList.toggle('is-trade', m.buy || m.cancel);
     const st = client.state;
@@ -736,6 +866,9 @@ export function createMarket({
   function onHolder() {
     closeDialogs();
     press.cancel();
+    clearSearch(); // the last holder's search and what it found go too
+    filter.cat = 'book';
+    filter.dept = null;
     pick = null;
     sellQty = 1;
     sellUnit = 0;
@@ -780,7 +913,7 @@ export function createMarket({
     buyDialog,
     cancelDialog,
     choose,
-    _: { body, banner, tabBtns, press, filter, get buyPage() { return buyPage; }, set buyPage(v) { buyPage = v; } },
-    dispose() { close(); closeDialogs(); press.cancel(); unsubscribe(); offHolder?.(); },
+    _: { body, banner, wayBtn, search, searchIn, searchX, searchNote, tabBtns, press, filter, setSearch, get buyPage() { return buyPage; }, set buyPage(v) { buyPage = v; } },
+    dispose() { close(); closeDialogs(); clearSearch(); press.cancel(); unsubscribe(); offHolder?.(); },
   };
 }

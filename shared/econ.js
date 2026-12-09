@@ -1,12 +1,11 @@
 // Shared economy catalogue, chest rolls, market integer math, and study-task pools.
 // Plain data and pure functions. Every random choice takes an injected rng(n) → integer in [0, n).
 // No Math.random. Money amounts are integers (Wolf Bucks; internal keys keep the name `silver`).
-import { BOOKS_PER_COURSE, DEPARTMENTS, DEPARTMENT_IDS, COURSES, courseById, departmentById, renoDayKey } from './academics.js';
+import { BASE_COURSES, BOOKS_PER_COURSE, COURSE_CREDITS, DEPARTMENTS, DEPARTMENT_IDS, COURSES, EXPANDED_COURSES, courseById, departmentById, renoDayKey } from './academics.js';
 
-// COURSES / DEPARTMENTS are the academic catalogue skill books sit on. Books are per department (one kind covers
-// every course of that department), so the roll functions do not read courses. Every count here comes from the
-// catalogue (spec D6): a catalogue with more courses needs no change in this file.
-void courseById;
+// COURSES / DEPARTMENTS are the academic catalogue skill books sit on. Every course has its own Skill Book
+// (`book.<courseId>`, read only for that course); the older department books (`book.<deptId>`) stay valid as a wildcard
+// for any readable course of their department and no longer drop. Every count here comes from the catalogue (spec D6).
 
 /** Owner's working answers. Change a decision here and nowhere else. */
 export const OWNER_ANSWERS = Object.freeze({
@@ -50,10 +49,10 @@ export const TASK_REWARD = Object.freeze({ chests: 1, silver: 25, xp: 20 });
  * server grants no session chest.
  */
 export const SESSION_CHEST = Object.freeze({ chests: 1 });
-/** Bound Skill Books of the course's department that every counted lesson gives (any holder, declared or not). */
+/** Bound Skill Books of the lesson's own course that every counted lesson gives (any holder, declared or not). */
 export const LESSON_BOOKS = 3;
 /** The rule in one sentence, shown wherever books appear. */
-export const BOOK_LOOP_TEXT = 'Study tasks and lessons give Book Chests and Skill Books. Read a Skill Book and it counts for your course in that department. 20 books read = course passed (+3 credits).';
+export const BOOK_LOOP_TEXT = `Get Skill Books for your courses from lessons, study tasks and Book Chests. Each book counts for its own course: ${BOOKS_PER_COURSE} books read = course passed (+${COURSE_CREDITS} credits). Sell the books you cannot use at the counter or trade them in the Market.`;
 export { BOOKS_PER_COURSE };
 export const COURSE_REWARD = Object.freeze({ silver: 100, boxes: 1 });
 export const STARTER_GRANT = Object.freeze({ chests: 2, silver: 100 });
@@ -64,7 +63,7 @@ export const COUNTER = Object.freeze({ bookPrice: 8, dailyBooks: 6 });
 export const MERGE_SILVER_CAP = 1000;
 /** Most passes one department can hold: the most sessions any catalogue course requires (spec D6). */
 export const PASS_CAP = Math.max(1, ...COURSES.map((c) => Number(c.sessionsRequired) || 0));
-/** Book kinds are exactly the catalogue's departments (spec D6). */
+/** Department book kinds: exactly the catalogue's departments (spec D6). Course books are counted by COURSE_BOOK_COUNT. */
 export const BOOK_KIND_COUNT = DEPARTMENTS.length;
 export const MAX_SILVER = 100000000;
 export const MARKET = Object.freeze({
@@ -78,6 +77,8 @@ export const MARKET = Object.freeze({
   minOwnTasks: 10,
   medianWindow: 20,
   pageSize: 20,
+  /** Most exact item ids one browse may filter on (`kinds`). */
+  maxKinds: 60,
 });
 
 const BOOK_BAND = Object.freeze({ min: 10, max: 400 });
@@ -95,6 +96,27 @@ function bookItem(dept) {
     stack: 50,
     tradeable: true,
     deptId: dept.id,
+    band: BOOK_BAND,
+  });
+}
+
+// One Skill Book per course of every catalogue the server can run: the widest catalogue first, then any base course
+// it lacks (today none: the base catalogue's ids are a subset), so a catalogue with more courses needs no change here.
+// Named by the course code: "MATH 181 Skill Book".
+const BOOK_COURSES = (() => {
+  const ids = new Set(EXPANDED_COURSES.map((c) => c.id));
+  return [...EXPANDED_COURSES, ...BASE_COURSES.filter((c) => !ids.has(c.id))];
+})();
+
+function courseBookItem(course) {
+  return Object.freeze({
+    id: `book.${course.id}`,
+    name: `${course.code || course.title} Skill Book`,
+    category: 'book',
+    stack: 50,
+    tradeable: true,
+    courseId: course.id,
+    deptId: course.deptId,
     band: BOOK_BAND,
   });
 }
@@ -153,6 +175,7 @@ export const ITEMS = Object.freeze([
     tradeable: false,
   }),
   ...DEPARTMENTS.map(bookItem),
+  ...BOOK_COURSES.map(courseBookItem),
   ...WEAR_SPECS.map((spec) => wearItem(...spec)),
 ]);
 
@@ -172,9 +195,40 @@ export function isItemId(id) {
   return typeof id === 'string' && ITEM_MAP.has(id);
 }
 
+/** The department book of `deptId` (a wildcard for that department's courses), or null. Never a course book. */
 export function bookIdFor(deptId) {
+  if (typeof deptId !== 'string' || !DEPARTMENT_IDS.includes(deptId)) return null;
   const id = `book.${deptId}`;
   return ITEM_MAP.has(id) ? id : null;
+}
+
+/** Course Skill Books, one per course of every catalogue (the widest first), in catalogue order. */
+export const COURSE_BOOK_ITEMS = Object.freeze(ITEMS.filter((item) => item.category === 'book' && typeof item.courseId === 'string'));
+export const COURSE_BOOK_COUNT = COURSE_BOOK_ITEMS.length;
+const COURSE_BOOK_BY_COURSE = new Map(COURSE_BOOK_ITEMS.map((item) => [item.courseId, item]));
+
+/** The Skill Book of course `courseId` (`book.<courseId>`), or null for an unknown course. */
+export function courseBookId(courseId) {
+  if (typeof courseId !== 'string') return null;
+  return COURSE_BOOK_BY_COURSE.get(courseId)?.id || null;
+}
+
+/** True for a course Skill Book (`book.<courseId>`); false for a department book and anything else. */
+export function isCourseBook(id) {
+  const item = itemById(id);
+  return !!item && item.category === 'book' && typeof item.courseId === 'string';
+}
+
+/** True for a department Skill Book (`book.<deptId>`, the wildcard). */
+export function isDeptBook(id) {
+  const item = itemById(id);
+  return !!item && item.category === 'book' && typeof item.courseId !== 'string';
+}
+
+/** The course a course Skill Book counts for, or null (a department book, an unknown id). */
+export function courseOfBook(id) {
+  const item = itemById(id);
+  return item && item.category === 'book' && typeof item.courseId === 'string' ? item.courseId : null;
 }
 
 export function stackSize(id) {
@@ -353,6 +407,187 @@ export function noCourseText(deptId) {
   const dept = departmentById(deptId);
   const name = dept ? dept.name : 'matching';
   return `Enrol in a ${name} course to read this, or sell it at the bookstore counter in the Joe.`;
+}
+
+// ---- course Skill Books: reading, refusals, texts ----
+
+/** Where to take a book that cannot be read now. */
+export const BOOK_SELL_HINT = 'Sell it at the counter or trade it in the Market.';
+
+/**
+ * Why a course Skill Book cannot be read now (econ_result { ok:false, code:'not_readable', reason, courseId, kind }):
+ * - passed: the course is passed already;
+ * - prereq: its prerequisite is not passed yet;
+ * - not_on_plan: a declared holder without the course on the plan (and room to add it);
+ * - plan_full: a declared holder without the course on the plan, and the plan holds MAX_ENROLLED courses;
+ * - not_offered: the course is not in the catalogue the server runs.
+ */
+export const COURSE_BOOK_REASONS = Object.freeze(['passed', 'prereq', 'not_on_plan', 'plan_full', 'not_offered']);
+
+function courseCode(courseId) {
+  const c = courseById(courseId, { credits120: true });
+  return c ? c.code : 'this course';
+}
+
+/**
+ * Why a course Skill Book cannot be read, pure. `course` is the course in the server's catalogue (null: not offered);
+ * `completed` the passed course ids; `declared`; `enrolled` the plan's course ids; `load` the courses counting toward
+ * MAX_ENROLLED (default: enrolled.length). -> reason (COURSE_BOOK_REASONS) or null when it can be read. A read never enrols: a course off the plan stays off it.
+ */
+export function courseBookRefusal({ course, completed, declared, enrolled, load } = {}) {
+  if (!course || typeof course.id !== 'string') return 'not_offered';
+  const done = completed instanceof Set ? completed : new Set(Array.isArray(completed) ? completed : []);
+  if (done.has(course.id)) return 'passed';
+  if (course.prereq && !done.has(course.prereq)) return 'prereq';
+  if (declared) {
+    const plan = Array.isArray(enrolled) ? enrolled : [];
+    const used = Number.isFinite(load) ? load : plan.length;
+    if (!plan.includes(course.id)) return used >= MAX_ENROLLED ? 'plan_full' : 'not_on_plan';
+  }
+  return null;
+}
+
+/** The text for a refused course-book read, ending with where to take the book. */
+export function courseBookRefusalText(reason, courseId) {
+  const code = courseCode(courseId);
+  let first;
+  switch (reason) {
+    case 'passed': first = `You have passed ${code} already.`; break;
+    case 'prereq': {
+      const c = courseById(courseId, { credits120: true });
+      first = c?.prereq ? `Pass ${courseCode(c.prereq)} first to read this.` : `${code} is not open to you yet.`;
+      break;
+    }
+    case 'not_on_plan': first = `${code} is not on your degree plan.`; break;
+    case 'plan_full': first = `${code} is not on your degree plan, and your plan is full (${MAX_ENROLLED} courses).`; break;
+    case 'not_offered': first = `${code} is not offered this year.`; break;
+    default: first = `You cannot read this ${code} Skill Book now.`;
+  }
+  return `${first} ${BOOK_SELL_HINT}`;
+}
+
+// ---- the market place (one entry: the server's on-foot check, the client's marker and hook) ----
+
+/**
+ * The Market board: listing and buying need the player on foot within `r` metres of (x, z). Browsing works anywhere;
+ * selling to the counter stays at the Joe. The Quad's snowman area in front of Morrill Hall (the snowmen and forts
+ * stand at about x 134-146, z 517-530). Move or restyle the spot by changing this entry alone.
+ */
+export const MARKET_PLACE = Object.freeze({ id: 'quad-market', name: 'Market board', x: 140, z: 524, r: 14 });
+
+/** Is (x, z) at the market place? Pure distance test; the server adds YEAR's on-foot rule. */
+export function atMarketPlace(x, z, place = MARKET_PLACE) {
+  if (!place || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+  return Math.hypot(x - place.x, z - place.z) <= place.r;
+}
+
+export const MARKET_PROMPT_TEXT = 'Open the Market';
+/** The answer to a list or buy away from the board (codes not_at_place, must_walk, with place: MARKET_PLACE.id). */
+export const MARKET_AWAY_TEXT = 'Walk to the Market board on the Quad to list or buy. You can browse from anywhere.';
+
+/**
+ * The browse filter `kinds`: absent or null for no filter, otherwise 1..MARKET.maxKinds distinct exact ids of
+ * tradeable items (the client resolves typed text to ids; no free text reaches the server).
+ */
+export function validMarketKinds(kinds) {
+  if (kinds === undefined || kinds === null) return true;
+  if (!Array.isArray(kinds) || kinds.length < 1 || kinds.length > MARKET.maxKinds) return false;
+  const seen = new Set();
+  for (const k of kinds) {
+    if (typeof k !== 'string' || seen.has(k) || itemById(k)?.tradeable !== true) return false;
+    seen.add(k);
+  }
+  return true;
+}
+
+// ---- Book Chests: course books, weighted toward the holder's courses ----
+
+/**
+ * Per mille of a chest's picks per bucket: the holder's on-course set, other courses of the major's department, any
+ * course of the active catalogue. An empty bucket falls through to the next.
+ */
+export const CHEST_BUCKETS = Object.freeze({ onCourse: 800, major: 130, any: 70 });
+
+/**
+ * A chest's buckets for one holder, pure. `catalogue` the server's course list; `declared`, `majorDeptId`;
+ * `enrolled` the plan's course ids; `completed` passed ids; `progress` {courseId: books read}; `held` {itemKind: qty}.
+ * - onCourse [[courseId, weight]]: declared: enrolled readable courses with room; undeclared: unlocked unfinished
+ *   courses with books read, or every unlocked unfinished course when none has. Weight max(room, 21 - room) minus
+ *   that course's books held; a course whose held books cover its room drops out.
+ * - major [courseId]: the major department's other courses (declared only).
+ * - any [courseId]: every course of the catalogue.
+ * - pity: the on-course set is not empty and nothing held can be read for it (no course book of those courses, no
+ *   department book of their departments): the chest's first pick is on-course.
+ */
+export function courseChestPlan({ catalogue, declared, majorDeptId, enrolled, completed, progress, held } = {}) {
+  const list = (Array.isArray(catalogue) ? catalogue : []).filter((c) => c && typeof c.id === 'string');
+  const done = completed instanceof Set ? completed : new Set(Array.isArray(completed) ? completed : []);
+  const plan = new Set(Array.isArray(enrolled) ? enrolled : []);
+  const readOf = (id) => Math.min(BOOKS_PER_COURSE, asCount(progress?.[id]));
+  const heldOf = (kind) => (held && typeof held === 'object' && kind ? asCount(held[kind]) : 0);
+  const open = list.filter((c) => !done.has(c.id) && (!c.prereq || done.has(c.prereq)) && readOf(c.id) < BOOKS_PER_COURSE);
+  let set;
+  if (declared) set = open.filter((c) => plan.has(c.id));
+  else {
+    const started = open.filter((c) => readOf(c.id) > 0);
+    set = started.length ? started : open;
+  }
+  const pull = (room) => Math.max(room, BOOKS_PER_COURSE + 1 - room);
+  const onCourse = [];
+  for (const c of set) {
+    const room = BOOKS_PER_COURSE - readOf(c.id);
+    const have = heldOf(courseBookId(c.id));
+    if (have < room) onCourse.push([c.id, pull(room) - have]);
+  }
+  const inSet = new Set(set.map((c) => c.id));
+  const major = declared && typeof majorDeptId === 'string'
+    ? list.filter((c) => c.deptId === majorDeptId && !inSet.has(c.id)).map((c) => c.id)
+    : [];
+  const any = list.map((c) => c.id);
+  const usable = set.some((c) => heldOf(courseBookId(c.id)) > 0 || heldOf(bookIdFor(c.deptId)) > 0);
+  return { onCourse, major, any, pity: set.length > 0 && !usable && onCourse.length > 0 };
+}
+
+/**
+ * One Book Chest under the course-book rule. Aggregated drops [{id, qty}], sorted by id. `plan` from courseChestPlan.
+ * Draws: the count (BOOK_COUNT_WEIGHTS); per pick a bucket roll rng(1000) (none for a pity pick) and the pick; then
+ * the clothing bonus exactly as rollBookChest draws it.
+ */
+export function rollCourseChest({ rng, plan, buckets = CHEST_BUCKETS }) {
+  const onPairs = (Array.isArray(plan?.onCourse) ? plan.onCourse : [])
+    .filter((p) => Array.isArray(p) && courseBookId(p[0]) && typeof p[1] === 'number' && p[1] > 0);
+  const major = (Array.isArray(plan?.major) ? plan.major : []).filter((id) => courseBookId(id));
+  const any = (Array.isArray(plan?.any) ? plan.any : []).filter((id) => courseBookId(id));
+  const count = weightedPick(rng, BOOK_COUNT_WEIGHTS);
+  const qtyById = new Map();
+  const add = (id, qty) => qtyById.set(id, (qtyById.get(id) || 0) + qty);
+  for (let i = 0; i < count; i++) {
+    let bucket;
+    if (i === 0 && plan?.pity === true && onPairs.length > 0) bucket = 0;
+    else {
+      const roll = rng(1000);
+      bucket = roll < buckets.onCourse ? 0 : roll < buckets.onCourse + buckets.major ? 1 : 2;
+    }
+    if (bucket === 0 && onPairs.length === 0) bucket = 1;
+    if (bucket === 1 && major.length === 0) bucket = 2;
+    let courseId;
+    if (bucket === 0) courseId = weightedPick(rng, onPairs);
+    else if (bucket === 1) courseId = major[rng(major.length)];
+    else if (any.length > 0) courseId = any[rng(any.length)];
+    else continue;
+    add(courseBookId(courseId), 1);
+  }
+  const roll = rng(10000);
+  const rareAt = CLOTHING_BONUS.rarePer10000;
+  const uncommonAt = rareAt + CLOTHING_BONUS.uncommonPer10000;
+  if (roll < rareAt) {
+    const pool = wearItems('rare');
+    add(pool[rng(pool.length)].id, 1);
+  } else if (roll < uncommonAt) {
+    const pool = wearItems('uncommon');
+    add(pool[rng(pool.length)].id, 1);
+  }
+  return sortedDrops(qtyById);
 }
 
 function weightPairs(weights) {

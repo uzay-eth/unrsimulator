@@ -1,6 +1,6 @@
 // Plain-English text for every ECON error code the server sends (docs/designs/econ-books-market.md section 9).
 import { DEFAULT_CREDITS_120, courseById, departmentById, DECLARE_MIN_LEVEL } from '../../shared/academics.js';
-import { itemById, COUNTER, BOOKS_PER_COURSE, MAX_ENROLLED, noCourseText } from '../../shared/econ.js';
+import { itemById, COUNTER, BOOKS_PER_COURSE, BOOK_SELL_HINT, COURSE_BOOK_REASONS, MAX_ENROLLED, courseBookRefusalText, courseOfBook, noCourseText } from '../../shared/econ.js';
 import { moneyName } from './money.js';
 
 // a number from a server frame, never a throw (an object such as { valueOf: 1, toString: 1 } reads as NaN)
@@ -49,6 +49,7 @@ export const ERROR_TEXT = Object.freeze({
   no_course: 'There is no course to read this book for. Sell it at the bookstore counter in the Joe.',
   not_target: 'That course cannot take this book now. Open the book again to pick a course.',
   course_full: `That course already has ${BOOKS_PER_COURSE} books read.`,
+  not_readable: `You cannot read this Skill Book now. ${BOOK_SELL_HINT}`,
   lessons_done: 'Lessons done. Read Skill Books to finish the course.',
 });
 
@@ -134,6 +135,15 @@ export function errorText(code, ctx = {}) {
     case 'no_course':
       if (ctx?.full === true) return dept ? planFullText(dept.id) : `Your plan is full (${MAX_ENROLLED} courses): drop one to read this book.`;
       return dept ? noCourseText(dept.id) : ERROR_TEXT.no_course;
+    case 'not_readable': {
+      // a course book read for its own course was refused: the reason in words, then where the book can go (a bound one
+      // cannot be sold, so it says that instead)
+      const courseId = typeof ctx?.courseId === 'string' ? ctx.courseId : courseOfBook(ctx?.kind);
+      const reason = COURSE_BOOK_REASONS.includes(ctx?.reason) ? ctx.reason : null;
+      if (!courseId || !courseOfBook(`book.${courseId}`)) return ERROR_TEXT.not_readable;
+      const text = courseBookRefusalText(reason, courseId);
+      return ctx?.meta?.bound === true ? text.replace(BOOK_SELL_HINT, 'Bound to you: it cannot be sold.') : text;
+    }
     case 'not_target':
     case 'course_full': {
       const c120 = ctx && 'credits120' in ctx ? ctx.credits120 === true : DEFAULT_CREDITS_120;

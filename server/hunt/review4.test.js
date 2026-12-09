@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { huntServer, player, signIn, walkTo, spots, sleep, POLICY_MODES, modeOpts, lastPick, showsFlaggedPath } from './testkit.js';
+import { huntServer, player, signIn, walkTo, spots, sleep, fakeClock, POLICY_MODES, modeOpts, lastPick, showsFlaggedPath } from './testkit.js';
+import { until, WAIT_MS } from '../core/testkit.js';
 import { campus } from '../ambient/sim/index.js';
 import { stadiumSurface } from './stadium.js';
 import { accountReport } from './report.js';
@@ -115,30 +116,35 @@ test('R1: Neon\'s sequence (0.7 m into the stand\'s back wall, +2.8 m/s elevator
 
 // ---------------------------------------------------------------- R2 (HIGH)
 test('R2a: a tp sent before the first state, inside the holder\'s teleport cooldown, is refused (rate)', async (t) => {
-  const srv = await huntServer(t, { season: active() });
+  const srv = await huntServer(t, { season: active(), clock: fakeClock() }); // the hunt's clock stands still: b joins inside the 2 s cooldown however slow the machine
   const ok = await account(srv, 'r2a@unr.edu');
   const P = lonely[2], R = lonely.find((s) => far(s, P) > 400);
   const a = await player(srv, { auth: ok.token });
   a.state(P.x, P.y, P.z); await sleep(60);
   a.send({ t: 'tp', to: [R.x, R.z] }); await sleep(40);
-  a.state(R.x, R.y, R.z); await sleep(60);
+  a.state(R.x, R.y, R.z);
+  await until(() => accepted(srv, a) && far(accepted(srv, a), R) < 0.5, 'the teleport landed').catch(() => {}); // not a fixed 60 ms (issue #44)
   assert.ok(far(accepted(srv, a), R) < 0.5, 'landed: the holder\'s cooldown runs');
   const b = await player(srv, { auth: ok.token });
   const n = b.frames.length;
   b.send({ t: 'tp', to: [P.x, P.z] });
-  const e = await b.nextAfter(n, (m) => m.t === 'err' && m.m === 'tp', 1000).catch(() => null);
+  const e = await b.nextAfter(n, (m) => m.t === 'err' && m.m === 'tp', WAIT_MS).catch(() => null); // a deadline for an answer that must come (issue #44)
   assert.equal(e?.code, 'rate', 'the early request is refused like any other tp in the cooldown');
   await a.close(); await b.close();
 });
 
 test('R2b: 15 held reconnects in a few ms inside the cooldown move the accepted position no farther than one connection that stayed', async (t) => {
-  const srv = await huntServer(t, { season: active() });
+  // the hunt's clock stands still (fakeClock): the 15 reconnects are inside the holder's 2 s teleport cooldown however
+  // long they take. On the real clock a loaded machine took 2.4 s for them, the cooldown ran out in the middle, and the
+  // legal teleport that followed read as this bug (800 m). The hub's own movement keeps the real clock (el below).
+  const srv = await huntServer(t, { season: active(), clock: fakeClock() });
   const ok = await account(srv, 'r2b@unr.edu');
   const P = lonely[3], R = lonely.find((s) => far(s, P) > 400), target = lonely.find((s) => far(s, R) > 300 && far(s, P) > 300);
   let c = await player(srv, { auth: ok.token });
   c.state(P.x, P.y, P.z); await sleep(60);
   c.send({ t: 'tp', to: [R.x, R.z] }); await sleep(40);
-  c.state(R.x, R.y, R.z); await sleep(60);
+  c.state(R.x, R.y, R.z);
+  await until(() => accepted(srv, c) && far(accepted(srv, c), R) < 0.5, 'the teleport landed'); // not a fixed 60 ms (issue #44)
   const t0 = Date.now();
   for (let i = 0; i < 15; i++) {
     await c.close();

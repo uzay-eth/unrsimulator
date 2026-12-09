@@ -27,8 +27,11 @@ test('D6: one extra catalogue course flows through need, pity, enrol, chests, pl
     sessionsRequired: 4,
     deptId: 'geology',
   });
-  // Exactly one book kind per department, whatever the course count.
+  // Exactly one department book kind per department, whatever the course count; one course book per course, the
+  // extra course included.
   assert.equal(r.bookKinds, 9);
+  assert.equal(r.courseBookKinds, 57);
+  assert.equal(r.extraBook, 'book.geology-99');
   assert.equal(r.bookKindCount, r.departments);
   assert.equal(r.passCap, 4);
   assert.deepEqual(r.planIssues, [], 'plans list only real courses; the new one is simply unplanned');

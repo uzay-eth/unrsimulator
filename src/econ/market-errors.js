@@ -1,7 +1,7 @@
 // Plain-English text for the market's error codes and its `why` reasons (spec 7 and 9).
 // Only the market chunk imports this file, so a VITE_ECON=1 build without the market carries none of these sentences;
 // installMarket adds marketErrorText to errors.js (addErrorText), so the result toasts speak for market actions too.
-import { MARKET, bandFor, itemById } from '../../shared/econ.js';
+import { MARKET, MARKET_AWAY_TEXT, bandFor, itemById } from '../../shared/econ.js';
 import { money, moneyName, moneyRange } from './money.js';
 
 export const MARKET_ERROR_TEXT = Object.freeze({
@@ -36,7 +36,9 @@ export const isMarketAction = (ctx) => /^econ_mkt_/.test(ctx?.action?.t || ctx?.
 export function marketErrorText(code, ctx = {}) {
   const mkt = isMarketAction(ctx);
   switch (code) {
-    case 'not_at_place': return mkt ? 'Walk to the Joe (Joe Crowley Student Union) to trade.' : null;
+    // listing and buying happen at the Market board (shared/econ.js MARKET_PLACE), on foot; browsing anywhere
+    case 'not_at_place': return mkt ? MARKET_AWAY_TEXT : null;
+    case 'must_walk': return mkt ? 'Walk to the Market board on foot: not on the broom, and not right after a teleport.' : null;
     case 'level_required': return mkt ? MARKET_WHY_TEXT.level_required : null;
     case 'signed_in_only': return mkt ? 'Sign in to trade on the market.' : null;
     case 'visitor': return mkt ? MARKET_WHY_TEXT.visitor : null;

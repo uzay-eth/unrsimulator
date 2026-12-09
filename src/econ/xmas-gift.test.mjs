@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setupDom } from './testdom.mjs';
-import { fakeNet, fakeYear, econState } from './testkit.mjs';
+import { fakeNet, fakeYear, econState, boardScene } from './testkit.mjs';
 import { installEcon } from './install.js';
 import { readFileSync } from 'node:fs';
 import { dockGivesWay } from './layers.js';
@@ -31,7 +31,8 @@ async function boot(o, { kc = 0, atJoe = true } = {}) {
   dom.win.setMedia(o.media);
   const net = fakeNet();
   const ui = { showToast() {}, update() {}, closeMap() {} };
-  const api = { academics: fakeYear({ level: 6, department: 'cse' }), places: [{ name: 'Knowledge Center', x: kc, z: 0 }], getPlayer: () => ({ x: 0, z: 0 }), guide: { setPin() {} }, isMobile: o.compact };
+  const scene = boardScene(kc, atJoe); // "at the Joe" here: at the Market board, where the market prompt shows
+  const api = { academics: fakeYear({ level: 6, department: 'cse' }), places: [scene.place], getPlayer: scene.player, guide: { setPin() {} }, isMobile: o.compact };
   const econ = installEcon({ net, world: { places: [], buildings: [] } }, api, ui, { doc: dom.doc, win: dom.win, loadMarket: () => import('./market-install.js') });
   net.recv({ t: 'econ_cfg', on: true, book: false, market: 'on' });
   net.recv(econState({ enrol: [{ courseId: 'cse-1', sessionsLeft: 4 }], tasks: TASKS, atJoe, silver: 10, mkt: { canList: true } }));
