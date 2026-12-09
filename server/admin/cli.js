@@ -16,6 +16,8 @@ import { renoStamp } from '../hunt/time.js';
 import { openYearStore } from '../year/store.js';
 import { openEconStore } from '../econ/store.js';
 import { accountHolderId, holderRefBeyondEcon, liveHolderRef, adjust as econAdjust, econSchema, hasEconTables, marketSection, report as econReport, unrChestReport as econUnrChestReport, setMarketMode, PENDING_MERGES_MSG, NOT_LAUNCHED_MSG } from '../econ/admin.js';
+import { openPetStore } from '../pets/store.js';
+import { clearPetName, grantPet, hasPetTables, petSchema } from '../pets/admin.js';
 import { openStatsStore, KEEP_DAYS_DEFAULT } from '../stats/store.js';
 import { buildCliPayload, formatStatsTable } from '../stats/report.js';
 
@@ -50,6 +52,10 @@ econ (DATA_DIR/year.sqlite; works with the server running or stopped):
   econ adjust <pid> silver <+-n> <reason>          add or take Wolf Bucks (ledger kind admin)
   econ adjust <pid> item <kind> <+-qty> <reason>   add or take items of one kind (taken from the bag and Pending)
   econ market readonly|on             market mode the market server reads (econ_meta market_mode)
+
+pets (DATA_DIR/year.sqlite; works with the server running or stopped):
+  pets grant <pid> <kind> [level]     grant 1 bound pet seal (ledger kind admin) and set level 1..10
+  pets clear-name <pid> <kind>        clear a pet's custom name for moderation
 
 hunt (DATA_DIR/hunt.sqlite; the season from this shell's SEASON_* variables, so load the server's env files, or
 --season ID for a season the server has stored; bans from DATA_DIR/chat.sqlite):
@@ -512,6 +518,77 @@ export function run(argv, { env = process.env, out = console.log, store: injecte
           return 0;
         }
         return fail('econ report | econ unr-chest report | econ adjust ... | econ market readonly|on');
+      }
+      case 'pets': {
+        const sub = args.shift();
+        const petAudit = (what, data) => {
+          try { store.audit(actor, what, data); } catch (err) { out(`applied; audit log not written: ${clean(String(err?.code || err?.message || err))}`); }
+        };
+        const Y = year();
+        if (!Y) return fail('no year.sqlite here');
+        if (sub === 'grant') {
+          const usage = 'pets grant <pid|holder=<id>> <kind> [level]';
+          const target = args.shift();
+          const kind = args.shift();
+          const lvStr = args.shift();
+          if (!target || !kind || args.length) return fail(usage);
+          const byHolder = /^holder=/.test(target);
+          const pid = byHolder ? null : needPid(target);
+          if (!pid && !byHolder) return fail(usage);
+          let level = 1;
+          if (lvStr !== undefined) {
+            if (!/^\d{1,2}$/.test(lvStr)) return fail('level must be a whole number from 1 to 10');
+            level = Number(lvStr);
+            if (level < 1 || level > 10) return fail('level must be a whole number from 1 to 10');
+          }
+          let E;
+          try { E = econ(); } catch (err) { return fail(`could not read the ECON tables in year.sqlite (${clean(String(err?.code || err?.message || err))}); nothing written, run it again`); }
+          if (!E) {
+            let st;
+            try { st = econSchema(Y.db); } catch (err) { return fail(`could not read the ECON tables in year.sqlite (${clean(String(err?.code || err?.message || err))}); nothing written, run it again`); }
+            return fail(st.state === 'refused'
+              ? `the ECON tables in year.sqlite are not the released schema (${clean(st.found)}); ECON stays off until an operator drops them`
+              : 'no ECON tables in year.sqlite (the server creates them on its first start with ECON_ENABLED=1)');
+          }
+          let ps;
+          try { ps = petSchema(Y.db); } catch (err) { return fail(`could not read the pet tables in year.sqlite (${clean(String(err?.code || err?.message || err))}); nothing written, run it again`); }
+          if (ps.state === 'other') return fail(`the pet tables in year.sqlite are not the pets-1 schema (${clean(ps.found || 'unknown')}); nothing written`);
+          if (byHolder && holderRefBeyondEcon(target)) return fail(`${clean(target)} is beyond the holder ids ECON handles (up to ${Number.MAX_SAFE_INTEGER}); nothing written`);
+          const holderId = byHolder ? liveHolderRef(Y, target) : accountHolderId(Y, pid);
+          if (!holderId) return fail(byHolder ? `no live year holder ${clean(target)}` : `no year record for account ${pid}`);
+          const who = pid ?? `holder=${holderId}`;
+          const P = openPetStore({ yearStore: Y });
+          let r;
+          try { r = grantPet(Y, E, P, holderId, { kind, level, reason: `${actor}: pets grant ${kind} lv${level}` }); }
+          catch (err) { return fail(`pets grant failed: ${clean(String(err?.message || err))}`); }
+          if (r.code === 'pending_merges') return fail(PENDING_MERGES_MSG);
+          if (r.code === 'not_launched') return fail(NOT_LAUNCHED_MSG);
+          if (!r.ok) return fail(`pets grant refused: ${r.code}`);
+          out(`granted ${who} (holder ${holderId}): ${clean(r.kind)} lv${r.level} (xp=${r.xp}${r.pending ? ', pending' : ''}); invariants ${r.invariantsClean ? 'clean' : 'NOT clean (run econ report)'}`);
+          petAudit('pets_grant', { ...(pid ? { pid } : {}), holder: holderId, kind: r.kind, level: r.level });
+          return 0;
+        }
+        if (sub === 'clear-name') {
+          const usage = 'pets clear-name <pid|holder=<id>> <kind>';
+          const target = args.shift();
+          const kind = args.shift();
+          if (!target || !kind || args.length) return fail(usage);
+          const byHolder = /^holder=/.test(target);
+          const pid = byHolder ? null : needPid(target);
+          if (!pid && !byHolder) return fail(usage);
+          if (!hasPetTables(Y.db)) return fail('no pet tables in year.sqlite');
+          if (byHolder && holderRefBeyondEcon(target)) return fail(`${clean(target)} is beyond the holder ids ECON handles (up to ${Number.MAX_SAFE_INTEGER}); nothing written`);
+          const holderId = byHolder ? liveHolderRef(Y, target) : accountHolderId(Y, pid);
+          if (!holderId) return fail(byHolder ? `no live year holder ${clean(target)}` : `no year record for account ${pid}`);
+          const who = pid ?? `holder=${holderId}`;
+          const P = openPetStore({ yearStore: Y });
+          const r = clearPetName(Y, P, holderId, { kind });
+          if (!r.ok) return fail(`pets clear-name refused: ${r.code}`);
+          out(`cleared pet name for ${who} (holder ${holderId}): ${clean(r.kind)}`);
+          petAudit('pets_clear_name', { ...(pid ? { pid } : {}), holder: holderId, kind: r.kind });
+          return 0;
+        }
+        return fail('pets grant <pid|holder=<id>> <kind> [level] | pets clear-name <pid|holder=<id>> <kind>');
       }
       default:
         out(HELP);

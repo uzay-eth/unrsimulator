@@ -41,7 +41,7 @@ export const READ_GAP_MS = 500;
 export const PAGE_TTL_MS = 20_000;
 const QUERY_WAIT_MS = 10_000; // a query unanswered this long is taken as dropped
 const MKT_WHY = new Set(['signed_in_only', 'level_required', 'account_too_new', 'tasks_required', 'visitor']);
-const MKT_CATS = new Set(['book', 'wear']);
+const MKT_CATS = new Set(['book', 'wear', 'pet']);
 const WEAR_SLOTS = new Set(WEAR_SLOT_IDS); // WARDROBE: every slot of shared/econ-season.js ('hands' is new)
 
 /**

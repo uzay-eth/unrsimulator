@@ -151,6 +151,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
   const ipCreates = new Map();    // capKey -> Bucket (limits guest holder creation per address)
   const botAcadCache = new Map(); // bot.id -> { key, level, banner, data }
   const holderListeners = new Set(); // fn(conn, holderId | null, reason) after a connection's holder changes
+  const petFlowListeners = new Set(); // fn(holderId, { footMetres, at }) on active exploration minutes (PETS)
   let econGate = null;                // optional ECON gate: { canStart(holderId, course, conn), store: {...InTx hooks} }
   let closed = false;
   let acadSeq = 1;
@@ -202,6 +203,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
         carryFoot: 0,
         carryMount: 0,
         pendingMetres: 0,
+        petFootMetres: 0,
         activeClass: null,  // { deptId, startedAt, endsAt, connId }
         knownDeeds: store.knownDeeds(holderId),
         version: ++acadSeq,
@@ -1463,6 +1465,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
           } else {
             rt.carryFoot += d / SERVER_XP_RULES.footMetres;
             if (rt.carryFoot >= 1) { const n = Math.floor(rt.carryFoot); rt.carryFoot -= n; xpGain += n; }
+            if (grounded) rt.petFootMetres = (rt.petFootMetres || 0) + d;
           }
           rt.pendingMetres += d;
           if (xpGain > 0 || rt.pendingMetres >= 25) {
@@ -1480,9 +1483,18 @@ export function attachYear(hub, env = process.env, opts = {}) {
     // Per-holder active minute XP (at most +2 XP per 60 s across ALL open tabs, only while active within 90 s).
     if (t - rt.lastMinuteAt >= MINUTE_MS) {
       rt.lastMinuteAt = t;
+      const footMetres = rt.petFootMetres || 0;
+      rt.petFootMetres = 0;
       if (t - rt.lastActiveAt <= ACTIVE_WINDOW_MS) {
         store.addFlow(rt.id, { xp: SERVER_XP_RULES.perMinute, metres: 0, minutes: 1, at: t });
         syncHolder(rt, 'time');
+        if (petFlowListeners.size) {
+          for (const fn of [...petFlowListeners]) {
+            try { fn(rt.id, { footMetres, at: t }); } catch (err) {
+              hub.log?.('year_pet_flow_err', { holder: rt.id, err: String(err?.message || err) });
+            }
+          }
+        }
       }
     }
 
@@ -1791,6 +1803,12 @@ export function attachYear(hub, env = process.env, opts = {}) {
       holderListeners.add(fn);
       return () => { holderListeners.delete(fn); };
     },
+    /** fn(holderId, { footMetres, at }) on each active exploration minute (grounded on-foot metres only; PETS). */
+    onPetFlow(fn) {
+      if (typeof fn !== 'function') return () => {};
+      petFlowListeners.add(fn);
+      return () => { petFlowListeners.delete(fn); };
+    },
     holderCreatedAt(holderId) { return store.holderCreatedAt(holderId); },
     /**
      * The class running for this holder right now, or null: `{ courseId, startedAt }` for a timer class or a CLASS
@@ -1855,6 +1873,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
       states.clear();
       holders.clear();
       holderListeners.clear();
+      petFlowListeners.clear();
       econGate = null;
       store.setEconHooks(null);
       store.setTxHooks?.(null); // round 23 (Neon r22): ECON's transaction hooks too

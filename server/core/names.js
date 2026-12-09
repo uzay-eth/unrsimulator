@@ -314,7 +314,7 @@ function matchesGuestTag(rawTokens, foldedReadings) {
  * blocked words & squashed phrases, staff/system/NPC roles, talkable NPCs, and real-people across BOTH
  * exact homoglyph-folded AND visual I<->l readings (while keeping real names like Ciara, Iris, Ian, Dev Patel passing).
  */
-export function validateCustomName(raw, { filter = null, realPeople = null } = {}) {
+export function validateCustomName(raw, { filter = null, realPeople = null, allowGuestTag = false } = {}) {
   const shape = checkNameShape(raw);
   if (!shape.ok) return shape;
   const name = shape.name;
@@ -334,7 +334,7 @@ export function validateCustomName(raw, { filter = null, realPeople = null } = {
   ) {
     return { ok: false, code: 'chars' };
   }
-  if (isLegacyGuestName(name)) return { ok: false, code: 'bot' };
+  if (!allowGuestTag && isLegacyGuestName(name)) return { ok: false, code: 'bot' };
 
   const flt = filter || loadFilter();
   const extra = loadBlockedExtra();
@@ -353,7 +353,7 @@ export function validateCustomName(raw, { filter = null, realPeople = null } = {
   }
 
   const rawTokens = name.split(/[\s_'-]+/u).filter(Boolean);
-  if (matchesGuestTag(rawTokens, readings)) return { ok: false, code: 'bot' };
+  if (!allowGuestTag && matchesGuestTag(rawTokens, readings)) return { ok: false, code: 'bot' };
 
   // Build joined variants and token lists across all readings (exact, I->l, l->i) + leet skeletons
   const joinedSet = new Set();

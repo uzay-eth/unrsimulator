@@ -121,13 +121,16 @@ const onlyVp = (args.find((a) => a.startsWith('--vp=')) || '--vp=').slice(5).spl
 const noCq = args.includes('--no-cq');
 const noGrid = args.includes('--no-grid');
 const windowsOnly = args.includes('--windows');
-const gridOnly = args.includes('--grid-only') || windowsOnly || args.includes('--wardrobe-only');
+const gridOnly = args.includes('--grid-only') || windowsOnly || args.includes('--wardrobe-only') || args.includes('--pets-only');
 const wprobe = args.includes('--wprobe');
 // WARDROBE: --wardrobe: the same run with src/wardrobe installed in every state (tools/wardrobe-fit/harness.js: the Bag
 // with the wear slots at its top) and, in each grid shell, its own pass (the Bag worn and bare, the season's stall);
 // --wardrobe-only: that pass alone over the grid
 const wardrobeOnly = args.includes('--wardrobe-only');
 const wardrobe = args.includes('--wardrobe') || wardrobeOnly;
+// PETS: --pets / --pets-only: Bag with Pets header button & pet tiles, HUD pet badge zero-overlap, Companion Pets window
+const petsOnly = args.includes('--pets-only');
+const pets = args.includes('--pets') || petsOnly;
 const jobs = Math.max(1, Number((args.find((a) => a.startsWith('--jobs=')) || '--jobs=4').slice(7)) || 4);
 // --shell=calm,no-mmo,...: grid shells whose tag has every word
 const onlyShell = (args.find((a) => a.startsWith('--shell=')) || '--shell=').slice(8).split(',').filter(Boolean);
@@ -162,12 +165,12 @@ if (!HUD_HINT || !HUD_HINT.includes('<kbd>')) throw new Error('econ-fit: the key
 const BROOM_HINT = /addedHintSpan\.innerHTML = '([^']+)';/.exec(readFileSync(join(ROOT, 'src/fly/ui.js'), 'utf8'))?.[1];
 if (!BROOM_HINT || !BROOM_HINT.includes('<kbd>')) throw new Error('econ-fit: the broom key markup was not found in src/fly/ui.js');
 const bundle = await build({
-  entryPoints: [join(ROOT, wardrobe ? 'tools/wardrobe-fit/harness.js' : 'tools/econ-fit/harness.js')], bundle: true, format: 'iife', write: false, platform: 'browser',
-  target: 'es2022', define: { 'import.meta.env': '{}', __HUD_HINT_HTML__: JSON.stringify(HUD_HINT), __BROOM_HINT_HTML__: JSON.stringify(BROOM_HINT) }, logLevel: 'error',
+  entryPoints: [join(ROOT, pets ? 'tools/pets-fit/harness.js' : wardrobe ? 'tools/wardrobe-fit/harness.js' : 'tools/econ-fit/harness.js')], bundle: true, format: 'iife', write: false, platform: 'browser',
+  target: 'es2022', define: { 'import.meta.env': JSON.stringify(pets ? { VITE_PETS: '1' } : {}), __HUD_HINT_HTML__: JSON.stringify(HUD_HINT), __BROOM_HINT_HTML__: JSON.stringify(BROOM_HINT) }, logLevel: 'error',
 });
 const js = bundle.outputFiles[0].text;
 // animations and transitions off: every box is measured where it settles
-let css = [...CSS, ...(wardrobe ? ['src/wardrobe/wardrobe.css', 'src/wardrobe/shop.css'] : [])].map((f) => `/* ${f} */\n${readFileSync(join(ROOT, f), 'utf8')}`).join('\n')
+let css = [...CSS, ...(wardrobe ? ['src/wardrobe/wardrobe.css', 'src/wardrobe/shop.css'] : []), ...(pets ? ['src/pets/pets.css'] : [])].map((f) => `/* ${f} */\n${readFileSync(join(ROOT, f), 'utf8')}`).join('\n')
   + '\n*, *::before, *::after { animation: none !important; transition: none !important; }'
   + '\nbody.econfit-pe, body.econfit-pe * { pointer-events: auto !important; }';
 if (noCq) css = dropContainerQueries(css).replaceAll('@supports not (container-type: inline-size)', '@supports (display: block)');
@@ -294,6 +297,13 @@ try {
         for (const f of res.out) failures.push(`${vp.name} ${theme} wardrobe ${f.sel} ${f.kind} ${f.px}px [${f.box}]`);
         if (wprobe) for (const bb of res.boxes) console.log(`wprobe ${vp.name} ${bb}`);
       }
+      if (pets && !only.length) {
+        checks++;
+        let res;
+        try { res = await page.evaluate((opts) => window.econFit.pets(opts), o); } catch (e) { res = { ran: 1, out: [{ kind: 'error', sel: 'pets ' + String(e.message).split('\n')[0], px: 0 }], boxes: [] }; }
+        for (const f of res.out) failures.push(`${vp.name} ${theme} pets ${f.sel} ${f.kind} ${f.px}px [${f.box}]`);
+        if (wprobe) for (const bb of res.boxes) console.log(`pprobe ${vp.name} ${bb}`);
+      }
       if (!noOverlap) {
         const { neighbours, needsMmo } = await page.evaluate(() => ({ neighbours: window.econFit.neighbours, needsMmo: window.econFit.needsMmo }));
         for (const mmo of [true, false]) {
@@ -335,12 +345,19 @@ try {
         await page.setViewportSize({ width: t.vp.width, height: t.vp.height });
         shellsRun++;
         if (shellsRun % 100 === 0) process.stderr.write(`grid: ${shellsRun} of ${total} shells, ${failures.length} failures so far\n`);
-        if (!wardrobeOnly) {
+        if (!wardrobeOnly && !petsOnly) {
           let res;
           try { res = await page.evaluate((opts) => window.econFit.windows(opts), t.o); } catch (e) { res = { ran: 1, out: [{ kind: 'error', sel: 'windows ' + String(e.message).split('\n')[0], px: 0 }], boxes: [] }; }
           checks++; windowsRun += res.ran;
           for (const f of res.out) failures.push(`grid ${t.vp.name} ${t.tag} windows ${f.sel} ${f.kind} ${f.px}px [${f.box}]`);
           if (wprobe) for (const b of res.boxes) console.log(`wprobe ${t.vp.name} ${t.tag} ${b}`);
+        }
+        if (pets) {
+          let res;
+          try { res = await page.evaluate((opts) => window.econFit.pets(opts), t.o); } catch (e) { res = { ran: 1, out: [{ kind: 'error', sel: 'pets ' + String(e.message).split('\n')[0], px: 0 }], boxes: [] }; }
+          checks++; wardrobeRun += res.ran;
+          for (const f of res.out) failures.push(`grid ${t.vp.name} ${t.tag} pets ${f.sel} ${f.kind} ${f.px}px [${f.box}]`);
+          if (wprobe) for (const bb of res.boxes) console.log(`pprobe ${t.vp.name} ${t.tag} ${bb}`);
         }
         if (wardrobe) {
           let res;
@@ -351,7 +368,7 @@ try {
           for (const f of res.out) failures.push(`grid ${t.vp.name} ${t.tag} wardrobe ${f.sel} ${f.kind} ${f.px}px [${f.box}]`);
           if (wprobe) for (const bb of res.boxes) console.log(`wprobe ${t.vp.name} ${t.tag} ${bb}`);
         }
-        if (windowsOnly || wardrobeOnly) continue;
+        if (windowsOnly || wardrobeOnly || petsOnly) continue;
         for (const sc of scenes) {
           if (onlyScene.length && !onlyScene.includes(sc)) continue;
           let res;

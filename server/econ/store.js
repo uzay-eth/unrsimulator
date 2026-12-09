@@ -22,6 +22,7 @@ import {
 } from '../../shared/econ.js';
 import { GIFT_MAX_WB } from '../../shared/season.js'; // SEASON: the most one Christmas Gift pays
 import { UNR_CHEST_ID, isUnrWear, rollUnrChest } from '../../shared/econ-unr.js';
+import { PET_MAX_TASK_WB, isPetKind, petShopPriceOf } from '../../shared/pets.js'; // PETS: companion pet seals & bonuses
 
 export const REQUEST_TTL_MS = 7 * 86400000;
 /**
@@ -47,6 +48,9 @@ export const LEDGER_KINDS = Object.freeze([
   'season_gift', // SEASON (server/season): the Wolf Bucks of a Christmas Gift, note 'santa <day>'
   'season_buy', // WARDROBE: one seasonal piece bought at the season's stall (docs/designs/wardrobe-christmas.md)
   'unr_chest', // UNR Verification Chest: one bound chest.unr once per UNR-verified account
+  'pet_buy', // PETS: companion pet adopted at the Pet Stall (docs/designs/pets.md)
+  'pet_drop', // PETS: rare sealed pet dropped from a Book Chest or course completion
+  'pet_bonus', // PETS: capped Wolf Bucks bonus on the first 3 paid study tasks per Reno day
 ]);
 /** Task bonus XP (spec D2, 9): a paid task_reward row's note is '<dayKey>#<seq> <deedKey>'; YEAR's deed for it. */
 const LEDGER_KIND_SET = new Set(LEDGER_KINDS);
@@ -423,6 +427,8 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   P('itemToBag', "UPDATE econ_items SET place = 'bag', slot = ?, wear_slot = NULL, listing = NULL WHERE id = ?");
   P('itemToWorn', "UPDATE econ_items SET place = 'worn', slot = NULL, wear_slot = ?, listing = NULL WHERE id = ?");
   P('itemSlot', 'UPDATE econ_items SET slot = ? WHERE id = ?');
+  P('itemBind', "UPDATE econ_items SET bound = 1 WHERE id = ? AND holder = ? AND place = 'bag'");
+  let petHooks = null;
   // Grandfathering (spec 6.6) is derived from data, never a flag on the enrolment row: a course is grandfathered for a
   // holder while econ_grandfather lists it (written once by the grandfather pass with gate_on_at; drop and re-enrol never
   // touch it; a merge moves it; forget deletes it).
@@ -780,6 +786,25 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
       applyPlacement(holderId, d.id, bindOut, 0, plan, origin, at);
       opened.push({ kind: d.id, qty: d.qty });
     }
+    if (row.kind === 'chest.book' && petHooks?.onChestOpenInTx) {
+      try {
+        petHooks.onChestOpenInTx(holderId, {
+          chestRow: row,
+          bindOut,
+          opened,
+          at,
+          grantPetDrop: (dropKind, dropBind, note) => {
+            if (!isPetKind(dropKind)) return false;
+            const b = dropBind ? 1 : 0;
+            const plan = planPlacement(holderId, dropKind, 1, b, 0);
+            const origin = ledger(holderId, 'pet_drop', { itemKind: dropKind, qty: 1, itemId: Number(row.id), note: note || 'chest', at });
+            applyPlacement(holderId, dropKind, b, 0, plan, origin, at);
+            opened.push({ kind: dropKind, qty: 1 });
+            return true;
+          },
+        });
+      } catch { /* pet hook never rolls back chest open */ }
+    }
     bump(holderId);
     return { ok: true, opened, bound: bindOut === 1 };
   }
@@ -801,6 +826,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     ledger(holderId, 'read', { itemKind: row.kind, qty: -1, dept: item.deptId, pass: 1, itemId: Number(row.id) });
     takeFrom(row, 1);
     bump(holderId);
+    try { petHooks?.onBookReadInTx?.(holderId, { kind: row.kind, courseId: null, at: now() }); } catch { /* pet hook never rolls back book read */ }
     return { ok: true, deptId: item.deptId, passes: passes + 1 };
   }
 
@@ -932,6 +958,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     } finally {
       readRewards = outer;
     }
+    try { petHooks?.onBookReadInTx?.(holderId, { kind: row.kind, courseId: target.courseId, at: t }); } catch { /* pet hook never rolls back book read */ }
     return {
       ok: true, kind: row.kind, deptId: item.deptId, courseId: target.courseId, books, booksPerCourse: BOOKS_PER_COURSE,
       bound: Number(row.bound) === 1, completed,
@@ -1289,9 +1316,14 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     if (row.place === 'worn') return fail('worn');
     if (row.place !== 'bag') return fail('no_item');
     if (!isPosInt(qty) || qty > Number(row.qty)) return fail('bad_args');
+    if (petHooks?.canDestroyInTx) {
+      const block = petHooks.canDestroyInTx(holderId, row);
+      if (typeof block === 'string' && block) return fail(block);
+    }
     ensureWalletRow(holderId);
     ledger(holderId, 'destroy', { itemKind: row.kind, qty: -qty, itemId: Number(row.id) });
     takeFrom(row, qty);
+    try { petHooks?.onAfterDestroyInTx?.(holderId, row, now()); } catch { /* pet hook never rolls back destroy */ }
     bump(holderId);
     return { ok: true, kind: row.kind, qty };
   }
@@ -1396,6 +1428,55 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     applyPlacement(holderId, kind, 0, 0, plan, origin, now());
     bump(holderId);
     return { ok: true, kind, price: piece.seasonPrice };
+  }
+
+  /**
+   * PETS: adopt one Pet Stall companion for its catalogue price into the Bag (never Pending).
+   * Charge, item placement and `pet_buy` ledger row commit in one transaction.
+   */
+  function petBuyBody(holderId, kind, opts) {
+    const { bound = false } = asOpts(opts);
+    const no = holderRefusal(holderId);
+    if (no) return no;
+    const price = petShopPriceOf(kind);
+    if (price == null) return fail('not_for_sale');
+    const w = ensureWalletRow(holderId);
+    if (Number(w.silver) < price) return fail('not_enough_silver');
+    const b = bound ? 1 : 0;
+    const plan = planPlacement(holderId, kind, 1, b, 0);
+    if (plan.pendingQty > 0 || !plan.newBag.length) return fail('bag_full');
+    const at = now();
+    const origin = ledger(holderId, 'pet_buy', { itemKind: kind, qty: 1, silver: -price, at });
+    const ins = q.itemIns.run(holderId, kind, 1, b, 0, 'bag', plan.newBag[0].slot, null, at, origin);
+    bump(holderId);
+    return { ok: true, kind, price, bound: b === 1, itemId: Number(ins.lastInsertRowid) };
+  }
+
+  /** PETS: bond an unbound Bag pet seal (`bound = 1`) on first summon. */
+  function bindItemBody(holderId, itemId) {
+    const no = holderRefusal(holderId);
+    if (no) return no;
+    if (!isPosInt(itemId)) return fail('bad_args');
+    const row = ownedItem(holderId, itemId);
+    if (!row || row.place !== 'bag' || !isPetKind(row.kind)) return fail('no_item');
+    if (Number(row.bound) !== 1) {
+      q.itemBind.run(itemId, holderId);
+      bump(holderId);
+    }
+    return { ok: true, id: Number(row.id), kind: row.kind };
+  }
+
+  /** PETS: admin CLI grant of one bound Bag seal (`ledgerKind: 'admin'`, system placement). */
+  function petAdminGrantBody(holderId, kind, note) {
+    const no = holderRefusal(holderId);
+    if (no) return no;
+    if (!isPetKind(kind)) return fail('bad_args');
+    return grantBody(holderId, kind, 1, {
+      bound: true,
+      ledgerKind: 'admin',
+      note: isStr(note) && note ? note.slice(0, 200) : 'pets grant',
+      system: true,
+    });
   }
 
   function pageBuyBody(holderId) {
@@ -1641,9 +1722,38 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
         throw new Error(`econ: task XP deed not written (${d?.retired ? 'retired' : 'refused'})`);
       }
     }
+    let petSilver = 0;
+    let petXp = 0;
+    if (petHooks?.onTaskClaimInTx) {
+      try {
+        petHooks.onTaskClaimInTx(holderId, {
+          seq,
+          dayKey,
+          paid: bonus,
+          at,
+          creditBonus: (wb, note) => {
+            if (!bonus || !Number.isInteger(wb) || wb < 1 || wb > PET_MAX_TASK_WB) return 0;
+            const room = silverRoom(holderId);
+            if (room <= 0) return 0;
+            const take = Math.min(wb, room);
+            const c = creditSilver(holderId, 'pet_bonus', take, isStr(note) ? note.slice(0, 120) : null, at);
+            petSilver += c.silver;
+            return c.silver;
+          },
+          grantDeed: (key, xp) => {
+            if (!bonus || !isStr(key) || !Number.isInteger(xp) || xp <= 0) return { granted: false };
+            const d = yearStore.grantDeedInTx(holderId, key, xp, 0, at);
+            if (d?.granted) petXp += d.xp || 0;
+            return d || { granted: false };
+          },
+        });
+      } catch { /* pet hook never rolls back task claim */ }
+    }
     return {
       ok: true, taskId: seq, chest: TASK_REWARD.chests, silver: g.silver, xp: bonus ? TASK_REWARD.xp : 0,
       pending: g.pending > 0 ? 1 : 0, deedKey,
+      ...(petSilver ? { petSilver } : {}),
+      ...(petXp ? { petXp } : {}),
     };
   }
 
@@ -1784,6 +1894,24 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
       ledgerKind: 'course_reward', silver: COURSE_REWARD.silver, note: courseId, system: true,
     });
     if (g.ok && readRewards?.holder === holderId) readRewards.paid.set(courseId, { silver: g.silver, boxes: COURSE_REWARD.boxes });
+    if (g.ok && petHooks?.onCourseRewardInTx) {
+      try {
+        const dropAt = at === undefined ? now() : at;
+        petHooks.onCourseRewardInTx(holderId, {
+          courseId,
+          at: dropAt,
+          grantPetDrop: (dropKind, dropBind, note) => {
+            if (!isPetKind(dropKind)) return false;
+            const b = dropBind ? 1 : 0;
+            const plan = planPlacement(holderId, dropKind, 1, b, 0);
+            const origin = ledger(holderId, 'pet_drop', { itemKind: dropKind, qty: 1, note: note || `course:${courseId}`, at: dropAt });
+            applyPlacement(holderId, dropKind, b, 0, plan, origin, dropAt);
+            bump(holderId);
+            return true;
+          },
+        });
+      } catch { /* pet hook never rolls back course reward */ }
+    }
     return g.ok ? { ok: true, granted: true, courseId, boxes: COURSE_REWARD.boxes, silver: g.silver } : g;
   }
 
@@ -1994,6 +2122,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     mergeEnrol(guestId, accountId, t);
     if (!carries(gt)) {
       if (paced || marked) bump(accountId);
+      petHooks?.onMergeInTx?.(guestId, accountId, { carried: false, at: t });
       return { ok: true, carried: false, dropped: false };
     }
     ensureWalletRow(guestId);
@@ -2012,6 +2141,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     bump(guestId);
     if (!first) {
       if (pages || paced || marked) bump(accountId);
+      petHooks?.onMergeInTx?.(guestId, accountId, { carried: false, at: t });
       return pages ? { ok: true, carried: false, dropped: true, pages: pages.pages } : { ok: true, carried: false, dropped: true };
     }
 
@@ -2080,6 +2210,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     // writer: both sides were cleaned by steps a and b first, and YEAR's completions are final by now, so no carried row
     // is stale.
 
+    petHooks?.onMergeInTx?.(guestId, accountId, { carried: true, at: t });
     bump(accountId);
     return result;
   }
@@ -2300,6 +2431,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     db.prepare('DELETE FROM econ_progress WHERE holder = ?').run(holderId);
     db.prepare('DELETE FROM econ_guide WHERE holder = ?').run(holderId);
     const ledgerRows = Number(db.prepare('DELETE FROM econ_ledger WHERE holder = ?').run(holderId).changes);
+    petHooks?.onForgetInTx?.(holderId);
     q.metaSet.run('forget_open', '0');
     return { ok: true, listingsRemoved: listings.length, ledgerRows };
   }
@@ -2520,6 +2652,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     const args = [at];
     if (cat === 'book') where.push("l.kind LIKE 'book.%'");
     else if (cat === 'wear') where.push("l.kind LIKE 'wear.%'");
+    else if (cat === 'pet') where.push("l.kind LIKE 'pet.%'");
     if (kind != null) { where.push('l.kind = ?'); args.push(kind); }
     if (dept != null) { where.push('l.kind = ?'); args.push(`book.${dept}`); }
     if (kinds != null) { where.push('l.kind IN (SELECT value FROM json_each(?))'); args.push(JSON.stringify(kinds)); }
@@ -2529,7 +2662,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
 
   function validFilter(f) {
     if (!f || typeof f !== 'object') return false;
-    if (f.cat != null && f.cat !== 'book' && f.cat !== 'wear') return false;
+    if (f.cat != null && f.cat !== 'book' && f.cat !== 'wear' && f.cat !== 'pet') return false;
     if (f.kind != null && (typeof f.kind !== 'string' || !KIND_RE.test(f.kind) || itemById(f.kind)?.tradeable !== true)) return false;
     if (f.dept != null && (typeof f.dept !== 'string' || !bookIdFor(f.dept))) return false;
     if (!validMarketKinds(f.kinds)) return false;
@@ -3019,6 +3152,9 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   const counterSellInTx = inTx('counterSellInTx', counterSellBody);
   const storeBuyInTx = inTx('storeBuyInTx', storeBuyBody);
   const seasonBuyInTx = inTx('seasonBuyInTx', seasonBuyBody); // WARDROBE
+  const petBuyInTx = inTx('petBuyInTx', petBuyBody); // PETS
+  const bindItemInTx = inTx('bindItemInTx', bindItemBody); // PETS
+  const petAdminGrantInTx = inTx('petAdminGrantInTx', petAdminGrantBody); // PETS
   const pageBuyInTx = inTx('pageBuyInTx', pageBuyBody);
   const spendInTx = inTx('spendInTx', spendBody);
   const enrolInTx = inTx('enrolInTx', enrolBody);
@@ -3222,6 +3358,14 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     counterSellInTx, counterSell: outer(counterSellInTx),
     storeBuyInTx, storeBuy: outer(storeBuyInTx),
     seasonBuyInTx, seasonBuy: outer(seasonBuyInTx), // WARDROBE
+    petBuyInTx, petBuy: outer(petBuyInTx), // PETS
+    bindItemInTx, bindItem: outer(bindItemInTx), // PETS
+    petAdminGrantInTx, petAdminGrant: outer(petAdminGrantInTx), // PETS
+    setPetHooks(hooks) {
+      petHooks = hooks && typeof hooks === 'object' ? hooks : null;
+      return () => { if (petHooks === hooks) petHooks = null; };
+    },
+    sessionsOfCourse: (holderId, courseId) => (isPosInt(holderId) && isStr(courseId) ? Number(q.sessionsOfCourse.get(holderId, courseId)?.n || 0) : 0),
     pageBuyInTx, pageBuy: outer(pageBuyInTx),
     spendInTx,
     enrolInTx, enrol: outer(enrolInTx),

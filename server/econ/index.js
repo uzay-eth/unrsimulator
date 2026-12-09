@@ -238,6 +238,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   undo.push(() => { closed = true; unwrapAll(); });
   let flushQueued = false;
   let lastTickAt = -Infinity;
+  let petHooks = null; // PETS (server/pets): optional in-tx hooks registered via api.setPetHooks
   // Market (market.js): null unless ECON_MARKET is 1 or readonly. Its deps are hoisted functions of this closure.
   const market = attachMarket({
     env, store, yearStore, year, hub, now, log: (ev, data) => log(ev, data), send: (c, o) => send(c, o),
@@ -670,6 +671,24 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
     // and a later failure in the same transaction rolls back both).
     if (usedPass) store.afterCommit(() => { stats.passesUsed++; });
     if (g?.granted) { store.afterCommit(() => { if (bookGate) stats.sessionChests++; else stats.lessonBooks++; }); markDirty(holderId); }
+    if (petHooks?.onCourseSessionInTx) {
+      try {
+        const t = Number.isFinite(at) ? at : now();
+        const sessionN = store.sessionsOfCourse(holderId, course.id) + 1;
+        petHooks.onCourseSessionInTx(holderId, {
+          courseId: course.id,
+          sessionN,
+          baseXp: course.sessionXp,
+          at: t,
+          grantDeed: (key, xp) => {
+            if (typeof key !== 'string' || !key || !Number.isInteger(xp) || xp <= 0) return { granted: false };
+            return yearStore.grantDeedInTx(holderId, key, xp, 0, t) || { granted: false };
+          },
+        });
+      } catch (err) {
+        log('econ_hook_err', { where: 'pet_session', holder: holderId, err: String(err?.message || err) });
+      }
+    }
     return true;
   }
 
@@ -1885,9 +1904,45 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       if (r.granted) pushState(holderId);
       return { ok: true, granted: r.granted, silver: r.silver };
     },
+    // PETS (server/pets): economy store handle, stall place test, hook registration and idempotent request runner.
+    store,
+    setPetHooks(hooks) {
+      petHooks = hooks && typeof hooks === 'object' ? hooks : null;
+      const off = store.setPetHooks(petHooks);
+      return () => { if (petHooks === hooks) petHooks = null; off(); };
+    },
+    atPetStall: (conn) => !closed && (atMarket(conn).ok || atJoe(conn)),
+    pushState: (holderId) => { if (!closed) pushState(holderId); },
+    syncYear: (holderId, reason = 'pet_bonus') => {
+      if (!closed) year.syncHolder?.(holderId, reason, (c) => holderOf(c) === holderId);
+    },
+    runPetRequest(conn, req, fn, after) {
+      const storeReq = typeof req === 'string' && req.startsWith('pet:') ? 'pet_' + req.slice(4) : req;
+      if (closed || typeof fn !== 'function' || !validReq(storeReq)) return { result: fail('bad_args'), replay: false, holderId: null };
+      const holderId = holderOf(conn);
+      if (holderId == null || !entered(conn, holderId)) return { result: fail('retired'), replay: false, holderId: null };
+      let r;
+      let ran = false;
+      try {
+        r = store.withRequest(holderId, storeReq, () => { ran = true; return fn(holderId); });
+      } catch (err) {
+        log('econ_err', { id: conn?.id, msg: 'pet_req', err: String(err?.message || err) });
+        return { result: fail('internal'), replay: false, holderId };
+      }
+      const res = r && typeof r === 'object' ? r : fail('internal');
+      if (res.ok) {
+        if (typeof after === 'function') {
+          try { after(res, { replay: !ran, holderId }); } catch (err) { log('econ_err', { id: conn?.id, msg: 'pet_after', err: String(err?.message || err) }); }
+        }
+        pushState(holderId);
+      }
+      return { result: res, replay: !ran, holderId };
+    },
     close() {
       if (closed) return;
       closed = true;
+      petHooks = null;
+      try { store.setPetHooks(null); } catch { /* ignore */ }
       if (hourlyTimer) clearInterval(hourlyTimer);
       market?.close();
       unJoin();

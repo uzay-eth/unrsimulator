@@ -208,8 +208,9 @@ export function createOverlay(ctx, link, net) {
     const selfB = link.self.bubble && link.self.bubble.until > nowMs ? link.self.bubble : null;
     const showOwn = !!net?.showOwnTag;
     const npcs = ctx.npcs?.talkables?.() || null;
+    const petTagList = typeof net?.petTags === 'function' ? net.petTags() : null;
     const nNames = nameOrder ? nameOrder.length : 0;
-    if (!nNames && !selfB && !showOwn && !(npcs && npcs.length) && !drewLast) {
+    if (!nNames && !selfB && !showOwn && !(npcs && npcs.length) && !(petTagList && petTagList.length) && !drewLast) {
       if (helpHiddenByPlate) clearHelpOcclusion();
       return; // nothing to draw, nothing to clear
     }
@@ -385,6 +386,42 @@ export function createOverlay(ctx, link, net) {
       }
       g.textAlign = 'center';
       any = true;
+    }
+    // Companion pet tags: drawn after player and NPC plates so they never cover student or staff names.
+    if (petTagList && petTagList.length) {
+      const pfs = small ? 9.5 : 11;
+      const pth = small ? 14 : 16;
+      const maxPetTags = small ? 3 : 6;
+      g.font = `600 ${pfs}px ${FONT}`;
+      g.textAlign = 'center';
+      let drawnPets = 0;
+      for (let i = 0; i < petTagList.length && drawnPets < maxPetTags; i++) {
+        const pt = petTagList[i];
+        if (!pt || !pt.text) continue;
+        const d2 = Number(pt.d2) || 0;
+        if (d2 > 22 * 22) continue;
+        if (!project(pt.x, pt.y, pt.z)) continue;
+        const d = Math.sqrt(d2);
+        const alpha = pt.own ? 0.92 : Math.max(0, Math.min(0.88, (22 - d) / 7));
+        if (alpha <= 0.05) continue;
+        const tw = Math.ceil(g.measureText(pt.text).width + (small ? 10 : 14));
+        const rx = Math.max(3, Math.min(W - tw - 3, scr.x - tw / 2));
+        const ry = Math.max(3, Math.min(H - pth - 3, scr.y - pth));
+        if (hit(rx, ry, tw, pth)) continue;
+        place(rx, ry, tw, pth, alpha);
+        g.globalAlpha = alpha * 0.72;
+        g.fillStyle = '#0c1b2c';
+        rrect(rx, ry, tw, pth, pth / 2); g.fill();
+        g.globalAlpha = alpha * 0.34;
+        g.strokeStyle = pt.own ? '#b8d7f6' : '#8fb0d4';
+        g.lineWidth = 1;
+        rrect(rx + 0.5, ry + 0.5, tw - 1, pth - 1, (pth - 1) / 2); g.stroke();
+        g.globalAlpha = alpha;
+        g.fillStyle = pt.own ? '#e8f3ff' : '#d2e4f6';
+        g.fillText(pt.text, rx + tw / 2, ry + pth / 2 + 0.5);
+        drawnPets++;
+        any = true;
+      }
     }
     g.globalAlpha = 1;
     drewLast = any;

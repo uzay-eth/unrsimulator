@@ -4,6 +4,7 @@
 import { BASE_COURSES, BOOKS_PER_COURSE, COURSE_CREDITS, DEPARTMENTS, DEPARTMENT_IDS, COURSES, EXPANDED_COURSES, courseById, departmentById, renoDayKey } from './academics.js';
 import { SEASON_WEAR } from './econ-season.js'; // WARDROBE: the seasonal pieces (their own file, one line here)
 import { UNR_CHEST, UNR_CHEST_ID, UNR_WEAR, rollUnrChest } from './econ-unr.js'; // UNR Verification Chest + bound varsity set
+import { PET_ITEMS } from './pets.js'; // PETS: companion pet seals (docs/designs/pets.md)
 
 export { UNR_CHEST, UNR_CHEST_ID, UNR_WEAR, rollUnrChest };
 
@@ -184,6 +185,7 @@ export const ITEMS = Object.freeze([
   ...WEAR_SPECS.map((spec) => wearItem(...spec)),
   ...SEASON_WEAR, // WARDROBE: rarity 'seasonal', so in no box, chest or rack pool
   ...UNR_WEAR,    // UNR exclusive: rarity 'exclusive', bound, in no box, chest, rack or stall pool
+  ...PET_ITEMS,   // PETS: companion pet seals (category 'pet', stack 1)
 ]);
 
 const ITEM_MAP = new Map(ITEMS.map((item) => [item.id, item]));

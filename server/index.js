@@ -44,6 +44,11 @@ if (/^(1|true|yes|on)$/i.test(String(process.env.BROOM_UPGRADES || '').trim())) 
   try { broom = (await import('./broom/index.js')).attachBroom(srv.hub, cfg.env); } catch (e) { console.error(`broom: ${e.message}`); }
 }
 
+let pets = null; // server/pets: companion pets, off unless PETS_ENABLED=1 (needs YEAR_ENABLED=1 and ECON_ENABLED=1; client: VITE_PETS=1)
+if (/^(1|true|yes|on)$/i.test(String(process.env.PETS_ENABLED || '').trim())) {
+  try { pets = (await import('./pets/index.js')).attachPets(srv.hub, cfg.env); } catch (e) { console.error(`pets: ${e.message}`); }
+}
+
 let ownerStats = null; // server/stats: owner-only daily aggregate counts (DATA_DIR/stats.sqlite + stats/latest.json), off unless STATS_ENABLED=1
 if (cfg.statsEnabled) {
   try { ownerStats = (await import('./stats/index.js')).attachStats(srv.hub, cfg.env); } catch (e) { console.error(`stats: ${e.message}`); }
@@ -66,6 +71,7 @@ async function shutdown(sig) {
   force.unref();
   try { snow?.close?.(); } catch { /* ignore */ }
   try { broom?.close?.(); } catch { /* ignore */ }
+  try { pets?.close?.(); } catch { /* ignore */ }
   try { season?.close?.(); } catch { /* ignore */ }
   try { mmo?.close?.(); } catch { /* ignore */ }
   // ECON held (an ECON-off merge it could not replay, server/econ/index.js holdEcon): stop the retry; a retry that

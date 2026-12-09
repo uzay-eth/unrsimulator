@@ -67,6 +67,15 @@ export function itemInfo(kind, { bound = false } = {}) {
     }
     case 'wear':
       return { ...base, color: hexColor(it.color), wearSlot: it.wearSlot, rarity: it.rarity, does: `Wear: ${WEAR_LABEL[it.wearSlot] || it.wearSlot}${it.rarity ? ' · ' + it.rarity : ''}`, verb: 'Wear' };
+    case 'pet':
+      return {
+        ...base,
+        color: hexColor(it.color),
+        species: it.species,
+        rarity: it.rarity,
+        does: base.bound ? 'Summon or dismiss companion pet' : 'Unseal & bond companion pet',
+        verb: base.bound ? 'Summon' : 'Unseal',
+      };
     default:
       return { ...base, color: '#8a94a3', does: '', usable: false };
   }

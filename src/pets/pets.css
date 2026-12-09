@@ -1,0 +1,357 @@
+/* Companion pets: Bag header button, Bag tile name and level, HUD badge, Companion Pets window,
+   and the level-up card. Flat navy panels and Wolf Pack silver/gold, the same tokens as the Bag. */
+.pet-bag-btn, .pet-win, .pet-confirm, .pet-hud-badge, .pet-levelup {
+  --e-ink: var(--m-ink, #f4f7fb);
+  --e-dim: var(--m-dim, rgba(228, 235, 244, .72));
+  --e-bg: var(--panel-bg, rgba(11, 18, 30, .95));
+  --e-bg-hi: var(--panel-bg-hi, rgba(11, 18, 30, .98));
+  --e-line: var(--panel-border, rgba(206, 220, 238, .24));
+  --e-acc: var(--m-acc, #8fc2ff);
+  --e-gold: var(--m-gold, #f2cf88);
+  --e-warn: var(--m-warn, #ffb3a3);
+  --e-btn: var(--m-btn, rgba(255, 255, 255, .08));
+  --e-btn-hi: var(--m-btn-hi, rgba(255, 255, 255, .16));
+  --e-r: var(--panel-radius, 10px);
+  --e-rs: var(--panel-radius-sm, 6px);
+  --e-font: var(--m-font, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  --e-head: var(--m-head, var(--e-font));
+  --e-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
+  --econ-ctl-bottom: calc(var(--sab, 0px) + 236px);
+  --econ-btn-col: calc(var(--sar, 0px) + 176px);
+  --econ-joy: calc(var(--sal, 0px) + 230px);
+}
+
+/* ---------- Bag header: sits in the existing head row, adds no height to the Bag body ---------- */
+.econ-inv-head .pet-bag-btn {
+  flex: none;
+  align-self: center;
+  height: 22px;
+  min-height: 0;
+  max-width: 148px;
+  margin: 0;
+  padding: 0 8px;
+  font-size: 11px;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.econ-inv-head .pet-bag-btn[hidden] { display: none !important; }
+
+/* ---------- species icons ---------- */
+.pet-ico { display: block; width: 100%; height: 100%; }
+.pet-ico .pet-ico-line { fill: none; stroke: rgba(244, 247, 251, .9); stroke-width: 1.25; }
+.pet-ico .pet-ico-ink { fill: #140e18; }
+.pet-ico .pet-ico-gold { fill: #dfb968; }
+.pet-ico-wrap {
+  display: grid; place-items: center; flex: none; width: 36px; height: 36px;
+  color: var(--pet-c, var(--e-ink));
+}
+.pet-ico-wrap .ei-body, .pet-hud-ico .ei-body, .pet-levelup-ico .ei-body { fill: currentColor; }
+.pet-ico-wrap .ei-lid, .pet-hud-ico .ei-lid { fill: color-mix(in srgb, currentColor 72%, #fff); }
+
+/* ---------- Bag pet tiles: level pill, one-line name, active outline. Nothing grows the slot. ---------- */
+.econ-slot.is-pet { color: var(--econ-c, var(--e-ink)); }
+.pet-slot-lv {
+  position: absolute; top: 2px; left: 2px; z-index: 2;
+  font-size: 9px; font-weight: 700; line-height: 1.15; letter-spacing: .02em;
+  padding: 1px 3px; border-radius: 3px;
+  color: #f4f7fb; background: rgba(8, 12, 20, .92);
+  pointer-events: none;
+}
+.pet-slot-name {
+  position: absolute; left: 1px; right: 1px; bottom: 1px; z-index: 2;
+  font-size: 9px; line-height: 1.15; font-weight: 600;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-align: center; color: #f4f7fb; background: rgba(8, 12, 20, .78);
+  border-radius: 2px; padding: 0 2px;
+  pointer-events: none;
+}
+.econ-slot.is-pet.is-pet-active {
+  border-color: var(--e-gold, #f2cf88);
+  box-shadow: 0 0 0 1px var(--e-gold, #f2cf88), 0 0 8px rgba(242, 207, 136, .45);
+}
+
+/* ---------- HUD badge ---------- */
+.pet-hud-badge {
+  position: fixed; z-index: 24; pointer-events: auto;
+  display: flex; align-items: center; gap: 6px;
+  max-width: 176px; height: 42px; margin: 0; padding: 3px 10px 9px 6px;
+  border-radius: 999px; border: 1px solid var(--e-line);
+  background: var(--e-bg-hi); color: var(--e-ink);
+  box-shadow: var(--e-shadow); font-family: var(--e-font); cursor: pointer;
+}
+.pet-hud-badge[hidden] { display: none !important; }
+.pet-hud-ico {
+  flex: none; width: 28px; height: 28px; display: grid; place-items: center;
+  color: var(--pet-c, var(--e-gold));
+}
+.pet-hud-ico .pet-ico { width: 28px; height: 28px; }
+.pet-hud-text { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1; }
+.pet-hud-name {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 700 12px/1.1 var(--e-head);
+}
+.pet-hud-lv {
+  flex: none; font: 700 9px/1 var(--e-head); letter-spacing: .04em;
+  color: #1a1408; background: var(--e-gold); border-radius: 999px; padding: 2px 4px;
+}
+.pet-hud-xp-track {
+  position: absolute; left: 38px; right: 12px; bottom: 5px; height: 4px;
+  border-radius: 99px; background: rgba(255, 255, 255, .20); overflow: hidden;
+  pointer-events: none;
+}
+.pet-hud-xp-fill {
+  display: block; height: 100%; width: 0; background: var(--e-acc); border-radius: inherit;
+}
+.pet-hud-xp-track.is-max .pet-hud-xp-fill,
+.pet-hud-badge.is-max .pet-hud-xp-fill { background: var(--e-gold); }
+
+/* Desktop: just to the right of the centred level strip (.mmo-abar is about 224 px wide). */
+@media (min-width: 1161px) {
+  .pet-hud-badge {
+    bottom: calc(var(--sab, 0px) + 12px);
+    left: calc(50% + 128px);
+    top: auto; right: auto; transform: none;
+  }
+}
+/* Narrow desktop: top-left, under the clock and clear of chat (bottom-left) and the econ column (right). */
+@media (min-width: 701px) and (max-width: 1160px) {
+  .pet-hud-badge {
+    top: calc(var(--sat, 0px) + 64px);
+    left: 12px;
+    bottom: auto; right: auto; transform: none;
+    max-width: 176px;
+  }
+}
+/* Phone portrait: cleanly above the bottom-left Chat pill, clear of quest cards, minimap, joystick and touch buttons. */
+@media (max-width: 700px) {
+  .pet-hud-badge,
+  body.compact .pet-hud-badge,
+  .unr-ui.compact .pet-hud-badge {
+    top: auto;
+    right: auto;
+    left: calc(var(--sal, 0px) + 10px);
+    bottom: calc(var(--sab, 0px) + 226px);
+    transform: none;
+    max-width: 164px;
+    height: 40px;
+    padding: 2px 10px 9px 5px;
+  }
+  .pet-hud-badge .pet-hud-xp-track,
+  body.compact .pet-hud-badge .pet-hud-xp-track,
+  .unr-ui.compact .pet-hud-badge .pet-hud-xp-track {
+    left: 36px; right: 11px; bottom: 5px; height: 4px;
+  }
+}
+body.compact .pet-hud-badge,
+.unr-ui.compact .pet-hud-badge {
+  max-width: 164px;
+}
+/* Short landscape phones (844×390): a centred pill under the top edge, between clock and minimap. */
+@media (max-height: 500px) and (orientation: landscape) {
+  body.compact .pet-hud-badge,
+  .unr-ui.compact .pet-hud-badge {
+    top: calc(var(--sat, 0px) + 8px);
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    transform: translateX(-50%);
+    max-width: 168px;
+    max-height: 40px;
+  }
+}
+
+body.has-modal .pet-hud-badge,
+body.mmo-has-win .pet-hud-badge,
+body.yr-has-modal .pet-hud-badge,
+body.calm-menu-open .pet-hud-badge,
+body.chat-typing .pet-hud-badge,
+body:has(> .econ-inv.mmo-win) .pet-hud-badge,
+body:has(.mmo-win:not([hidden])) .pet-hud-badge,
+.ui-hud.has-modal .pet-hud-badge,
+.ui-hud.mmo-has-win .pet-hud-badge,
+.mmo-esc-on.has-modal .pet-hud-badge,
+.mmo-esc-on.mmo-has-win .pet-hud-badge,
+.unr-ui.yr-has-modal .pet-hud-badge,
+.unr-ui.calm-menu-open .pet-hud-badge,
+.ui-hud.chat-typing .pet-hud-badge,
+.mmo-esc-on.chat-typing .pet-hud-badge,
+.ui-hud:has(.mmo-win:not([hidden])) .pet-hud-badge { display: none !important; }
+
+.econ-inv.pets-on .econ-act {
+  flex-wrap: wrap;
+  background: var(--c-bg-solid, #0b121e);
+  z-index: 5;
+  isolation: isolate;
+  box-shadow: 0 -6px 14px rgba(0, 0, 0, .55);
+}
+.econ-inv.pets-on .econ-act-info { flex: 1 1 100%; }
+
+/* ---------- Companion Pets window ---------- */
+.pet-win.mmo-win, .mmo-win + .pet-win.mmo-win {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(460px, calc(100vw - 24px));
+  max-height: min(620px, calc(100dvh - 48px));
+  display: flex; flex-direction: column; overflow: hidden; pointer-events: auto;
+  color: var(--e-ink); font-family: var(--e-font);
+  background: var(--e-bg); border: 1px solid var(--e-line); border-radius: var(--e-r);
+  box-shadow: var(--e-shadow); z-index: 31;
+}
+.unr-ui:not(.compact) .mmo-on .pet-win.mmo-win,
+.unr-ui:not(.compact) .mmo-on .mmo-win + .pet-win.mmo-win {
+  top: calc((100% + var(--mmo-win-top, 0px) - var(--mmo-win-bottom, 0px)) / 2);
+  max-height: calc(100% - var(--mmo-win-top, 0px) - var(--mmo-win-bottom, 0px));
+  background: var(--e-bg-hi);
+}
+.mmo-layer .pet-win.mmo-win, .mmo-layer .mmo-win + .pet-win.mmo-win { z-index: auto; }
+.pet-head {
+  flex: none; display: flex; align-items: center; gap: 8px;
+  padding: 10px 10px 8px 16px; border-bottom: 1px solid var(--e-line);
+}
+.pet-title { flex: 1; margin: 0; font: 600 17px/1.2 var(--e-head); }
+.pet-win .mmo-x {
+  flex: none; width: 32px; height: 32px; border-radius: 999px;
+  border: 1px solid var(--e-line); background: var(--e-btn); color: var(--e-ink);
+  font-size: 19px; line-height: 1; cursor: pointer;
+}
+.pet-tabs {
+  flex: none; display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--e-line);
+}
+.pet-tab {
+  font: 600 13px/1.2 var(--e-head); color: var(--e-dim); background: none; border: 0;
+  border-bottom: 2px solid transparent; padding: 8px 10px; cursor: pointer;
+}
+.pet-tab.is-on { color: var(--e-ink); border-bottom-color: var(--e-gold); }
+.pet-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+  padding: 12px 14px 14px; display: grid; gap: 12px; align-content: start;
+}
+.pet-body > * { min-width: 0; }
+.pet-h { margin: 0; font: 700 13px/1.2 var(--e-head); }
+.pet-note, .pet-empty, .pet-blurb, .pet-away-text {
+  margin: 0; color: var(--e-dim); font-size: 13px; line-height: 1.35;
+}
+.pet-hero-card, .pet-bag-row, .pet-stall-row, .pet-drop-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0;
+  padding: 8px; border: 1px solid var(--e-line); border-radius: var(--e-rs);
+  background: rgba(255, 255, 255, .04);
+}
+.pet-hero-card { align-items: flex-start; }
+.pet-hero-ico, .pet-hero-card .pet-ico-wrap {
+  width: 56px; height: 56px; border-radius: 12px;
+  background: rgba(255, 255, 255, .04);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pet-c, var(--e-gold)) 55%, transparent), 0 0 16px color-mix(in srgb, var(--pet-c, var(--e-gold)) 35%, transparent);
+}
+.pet-hero-meta, .pet-bag-meta, .pet-stall-meta { flex: 1 1 110px; min-width: 0; display: grid; gap: 4px; }
+.pet-hero-row, .pet-bag-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.pet-hero-name, .pet-bag-name, .pet-stall-name {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 700 15px/1.2 var(--e-head);
+}
+.pet-lv, .pet-pill {
+  flex: none; justify-self: start; font: 700 10px/1 var(--e-head); letter-spacing: .03em;
+  padding: 3px 6px; border-radius: 999px; color: #1a1408; background: var(--e-gold);
+}
+.pet-pill.is-bound { color: var(--e-ink); background: rgba(255, 255, 255, .1); }
+.pet-pill.is-trade, .pet-pill.is-seal { color: #062028; background: #7fd4ea; }
+.pet-with-you { flex: none; font-size: 11px; color: var(--e-gold); }
+.pet-xp-track { position: relative; }
+.pet-xp-track {
+  display: block; height: 8px; border-radius: 99px; background: rgba(0, 0, 0, .45);
+  border: 1px solid rgba(255, 255, 255, .12); overflow: hidden;
+}
+.pet-xp-fill { display: block; height: 100%; width: 0; background: var(--e-acc); }
+.pet-xp-track.is-max .pet-xp-fill { background: var(--e-gold); }
+.pet-xp-label, .pet-daily, .pet-bonus { font-size: 12px; color: var(--e-dim); }
+.pet-bonus { color: var(--e-gold); }
+.pet-bag-rows, .pet-stall-list, .pet-drop-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pet-bag-row.is-active { border-color: var(--e-gold); }
+.pet-rename { display: grid; gap: 6px; margin: 0; min-width: 0; }
+.pet-rename-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pet-rename-input {
+  flex: 1 1 0; width: 0; min-width: 0; height: 34px; padding: 0 10px;
+  border-radius: var(--e-rs); border: 1px solid var(--e-line);
+  background: rgba(0, 0, 0, .28); color: var(--e-ink); font: 600 14px/1 var(--e-font);
+}
+.pet-rename-count { flex: none; font: 600 11px/1 var(--e-font); color: var(--e-dim); font-variant-numeric: tabular-nums; }
+.pet-rename-preview { margin: 0; font-size: 12px; color: var(--e-dim); }
+.pet-rename-preview.is-bad, .pet-rename-error { color: var(--e-warn); }
+.pet-rename-error { margin: 0; font-size: 12px; }
+.pet-rename-error[hidden] { display: none !important; }
+.pet-rename-acts, .pet-away-acts, .econ-confirm-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.pet-price { font: 700 13px/1 var(--e-head); color: var(--e-gold); }
+.pet-away {
+  display: grid; gap: 8px; padding: 10px; border-radius: var(--e-rs);
+  border: 1px solid var(--e-line); background: rgba(255, 255, 255, .03);
+}
+.pet-drops { display: grid; gap: 8px; }
+
+/* ---------- level-up card ---------- */
+.pet-levelup {
+  position: fixed; z-index: 45; pointer-events: none;
+  top: calc(var(--sat, 0px) + 16px); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px;
+  max-width: min(420px, calc(100vw - 24px));
+  padding: 8px 14px 8px 8px; border-radius: 14px;
+  background: var(--e-bg-hi); color: var(--e-ink);
+  border: 1px solid color-mix(in srgb, var(--e-gold) 65%, var(--e-line));
+  box-shadow: var(--e-shadow);
+  animation: pet-levelup-in .35s ease both;
+}
+.pet-levelup[hidden] { display: none !important; }
+.pet-levelup-ico { flex: none; width: 36px; height: 36px; color: var(--e-gold); }
+.pet-levelup-copy { display: grid; gap: 2px; min-width: 0; }
+.pet-levelup-title { font: 700 14px/1.25 var(--e-head); }
+.pet-levelup-bonus { font-size: 12px; color: var(--e-gold); }
+@keyframes pet-levelup-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pet-levelup { animation: none; }
+}
+
+/* ---------- phones: sheet above the touch controls, opaque, toast hidden behind it ---------- */
+.compact .pet-win, .compact .pet-confirm, body.compact .pet-win, body.compact .pet-confirm {
+  --econ-side: calc(var(--sal, 0px) + 8px);
+  --econ-side-r: calc(var(--sar, 0px) + 8px);
+}
+.compact .pet-win.mmo-win, .compact .mmo-win + .pet-win.mmo-win,
+body.compact .pet-win.mmo-win, body.compact .mmo-win + .pet-win.mmo-win {
+  left: var(--econ-side); right: var(--econ-side-r); top: auto;
+  bottom: var(--econ-ctl-bottom); transform: none; width: auto;
+  max-height: calc(100vh - var(--econ-ctl-bottom) - var(--sat, 0px) - 56px);
+  border-radius: var(--e-r); background: var(--e-bg-hi);
+}
+@media (max-width: 700px) {
+  .pet-win.mmo-win, .mmo-win + .pet-win.mmo-win {
+    left: calc(var(--sal, 0px) + 8px); right: calc(var(--sar, 0px) + 8px); top: auto;
+    bottom: var(--econ-ctl-bottom); transform: none; width: auto;
+    max-height: calc(100dvh - var(--econ-ctl-bottom) - var(--sat, 0px) - 56px);
+    background: var(--e-bg-hi);
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .compact .pet-win.mmo-win, .compact .mmo-win + .pet-win.mmo-win,
+  body.compact .pet-win.mmo-win, body.compact .mmo-win + .pet-win.mmo-win {
+    top: calc(var(--sat, 0px) + 8px); bottom: calc(var(--sab, 0px) + 8px);
+    left: auto; right: var(--econ-btn-col);
+    width: min(420px, calc(100vw - var(--econ-joy) - var(--econ-btn-col) - 16px));
+    max-height: none;
+  }
+}
+.compact .pet-win .econ-btn, .compact .pet-confirm .econ-btn,
+body.compact .pet-win .econ-btn, body.compact .pet-confirm .econ-btn { min-height: 40px; }
+
+@supports (color: rgb(from red r g b / 1)) {
+  .pet-win.mmo-win, .mmo-win + .pet-win.mmo-win,
+  .compact .pet-win.mmo-win, .compact .mmo-win + .pet-win.mmo-win,
+  .econ-confirm.pet-confirm.mmo-win,
+  .econ-inv.pets-on .econ-act {
+    background: rgb(from var(--e-bg-hi) r g b / 1);
+  }
+}
+.unr-ui.compact .ui-hud:has(.pet-win.mmo-win:not([hidden])) .toast,
+body.compact .ui-hud:has(.pet-win.mmo-win:not([hidden])) .toast,
+body.compact:has(.pet-win.mmo-win:not([hidden])) .toast { visibility: hidden; }

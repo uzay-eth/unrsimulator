@@ -26,6 +26,7 @@ export const WALK_TEXT = MARKET_AWAY_TEXT;
 export const KEPT_TEXT = 'Your listings stay up while you are offline, until they sell, you cancel them or they end after 3 days.';
 export const READONLY_TEXT = 'The market is read-only right now: you can look and cancel your listings, but not buy or list.';
 const OFFLINE_TEXT = 'Not connected to the campus server right now.';
+const PETS_ON = !!(import.meta.env && import.meta.env.VITE_PETS === '1');
 const TOUCH_CLICK_GUARD_MS = 600;
 
 const n0 = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : 0);
@@ -42,11 +43,11 @@ export function sellLines(qty, unit) {
  * What the Sell tab offers from the bag: books and clothing only. A bound or worn piece is shown but cannot be
  * picked, with the reason; chests, boxes, Pending and listed items are not shown.
  */
-export function sellable(state) {
+export function sellable(state, { pets = PETS_ON } = {}) {
   const out = [];
   for (const it of Array.isArray(state?.items) ? state.items : []) {
     const def = itemById(it.kind);
-    if (!def || (def.category !== 'book' && def.category !== 'wear')) continue;
+    if (!def || (def.category !== 'book' && def.category !== 'wear' && !(pets && def.category === 'pet'))) continue;
     if (it.place !== 'bag' && it.place !== 'worn') continue;
     let why = null;
     if (it.place === 'worn') why = 'Worn: take it off first';
@@ -350,7 +351,8 @@ export function createMarket({
     const cats = h('div', 'econ-chips');
     cats.setAttribute('role', 'group');
     cats.setAttribute('aria-label', 'Show');
-    for (const [id, label] of [['book', 'Books'], ['wear', 'Clothes']]) {
+    const catList = PETS_ON ? [['book', 'Books'], ['wear', 'Clothes'], ['pet', 'Pets']] : [['book', 'Books'], ['wear', 'Clothes']];
+    for (const [id, label] of catList) {
       const c = h('button', 'econ-chip' + (filter.cat === id ? ' is-on' : ''), label);
       c.type = 'button';
       c.setAttribute('data-cat', id);
@@ -384,7 +386,7 @@ export function createMarket({
     const q = buyQuery();
     const data = cachedPage(q);
     if (!data) { wrap.append(h('p', 'econ-empty', 'Loading listings…')); return wrap; }
-    if (!data.rows.length) wrap.append(h('p', 'econ-empty', filter.cat === 'wear' ? 'No clothing for sale right now.' : filter.found ? 'None of these books are for sale right now.' : 'No books for sale right now.'));
+    if (!data.rows.length) wrap.append(h('p', 'econ-empty', filter.cat === 'pet' ? 'No pets for sale right now.' : filter.cat === 'wear' ? 'No clothing for sale right now.' : filter.found ? 'None of these books are for sale right now.' : 'No books for sale right now.'));
     const list = h('ul', 'econ-mkt-list');
     for (const r of data.rows) list.append(buyRow(r, m));
     if (data.rows.length) wrap.append(list);

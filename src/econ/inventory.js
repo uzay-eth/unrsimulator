@@ -35,9 +35,20 @@ const ICON = {
   shoes: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-body" d="M5 18l3-8h6l2 5 9 3a3 3 0 0 1 2 3v2H5z"/></svg>',
   hat: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-body" d="M8 19a8 8 0 0 1 16 0zM4 20h24v3H4z"/></svg>',
   hands: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-body" d="M11 27V14.5a5 5 0 0 1 10 0v3.1l2.3-2a1.9 1.9 0 0 1 2.6 2.7L21 23.6V27z"/><path class="ei-lock" d="M11 23h10"/></svg>', // WARDROBE: gloves
+  pet: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="ei-body" cx="16" cy="19.5" r="5.5"/><circle class="ei-body" cx="9.2" cy="13.2" r="2.4"/><circle class="ei-body" cx="13.8" cy="9.5" r="2.4"/><circle class="ei-body" cx="18.2" cy="9.5" r="2.4"/><circle class="ei-body" cx="22.8" cy="13.2" r="2.4"/></svg>',
   unknown: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="ei-body" cx="16" cy="16" r="9"/></svg>',
 };
+let petIconProvider = null;
+/** PETS (src/pets): register a species SVG icon provider for Bag slots and Market rows. */
+export function setPetIconProvider(fn) {
+  petIconProvider = typeof fn === 'function' ? fn : null;
+}
 export function iconFor(info) {
+  if (info.category === 'pet') {
+    const svg = petIconProvider?.(info);
+    if (typeof svg === 'string' && svg) return svg;
+    return ICON.pet;
+  }
   if (info.category === 'wear') return ICON[info.wearSlot] || ICON.top;
   return ICON[info.category] || ICON.unknown;
 }
@@ -150,15 +161,19 @@ export function createInventory({
   actInfo.append(actName, actDoes);
   const actUse = h('button', 'econ-btn econ-act-use', 'Use');
   actUse.type = 'button';
+  const actPetName = h('button', 'econ-btn econ-act-pet-name', 'Name');
+  actPetName.type = 'button';
+  actPetName.hidden = true;
   const actDestroy = h('button', 'econ-btn is-warn econ-act-destroy', 'Destroy');
   actDestroy.type = 'button';
-  act.append(actInfo, actUse, actDestroy);
+  act.append(actInfo, actUse, actPetName, actDestroy);
   actUse.addEventListener('click', () => {
     const it = selectedItem();
     if (it) useItem(it);
     else if (wearPart?.selectedWorn?.()) wearPart.takeOff(); // WARDROBE: a worn piece is selected: Take off
   });
-  actDestroy.addEventListener('click', () => { const it = selectedItem(); if (it) destroyDialog(it); });
+  actPetName.addEventListener('click', () => { const it = selectedItem(); if (it) petPart?.onName?.(it); });
+  actDestroy.addEventListener('click', () => { const it = selectedItem(); if (it && !actDestroy.disabled) destroyDialog(it); });
 
   const foot = h('div', 'econ-foot');
   const silver = h('span', 'econ-silver');
@@ -206,6 +221,7 @@ export function createInventory({
   const wearHost = h('div', 'wd-host');
   wearHost.hidden = true;
   let wearPart = null; // { render(), selectedWorn() -> item | null, takeOff(), clear() }
+  let petPart = null; // PETS (src/pets): header button, pet tile badge/name, tooltip, action bar and summon/unseal route
   body.append(paid, guideHost, wearHost, pendWrap, joe, extras, pages, visitor, bagHint, grid, act, empty);
 
   const tip = h('div', 'econ-tip');
@@ -457,6 +473,12 @@ export function createInventory({
       readBook(it, () => heldItem(ref));
       return null;
     }
+    // PETS: summon, dismiss or confirm-unseal through the companion pets client (never econ_use)
+    if (info.category === 'pet' && typeof petPart?.usePet === 'function') {
+      const ref = { place: 'bag', id: it.id, slot: it.slot };
+      petPart.usePet(it, () => heldItem(ref));
+      return null;
+    }
     return sent(client.use(it.id, { slot: it.slot, kind: it.kind }), 'use:' + it.id);
   }
   function setFocus(i, move) {
@@ -477,18 +499,23 @@ export function createInventory({
   function showTip(it, anchor) {
     if (!it) { hideTip(); return; }
     const info = itemInfo(it.kind, { bound: it.bound });
+    const petTip = info.category === 'pet' && typeof petPart?.tipLines === 'function' ? petPart.tipLines(it, info) : null;
     tip.replaceChildren();
-    const name = h('strong', 'econ-tip-name', it.qty > 1 ? `${info.name} ×${it.qty}` : info.name);
+    const displayTitle = petTip?.name || info.name;
+    const name = h('strong', 'econ-tip-name', it.qty > 1 ? `${displayTitle} ×${it.qty}` : displayTitle);
     tip.style.setProperty('--econ-c', info.color);
     tip.append(name);
     // a course book's own lines name its course (bookTipLines), so its "Read: …" line would say it twice
-    if (info.does && !info.courseId) tip.append(h('span', 'econ-tip-does', info.does));
+    if (info.does && !info.courseId && !petTip) tip.append(h('span', 'econ-tip-does', info.does));
     if (info.category === 'book') {
       for (const l of bookTipLines(it)) tip.append(h('span', 'econ-tip-where econ-tip-' + l.cls, l.text));
     }
+    if (petTip?.lines) {
+      for (const l of petTip.lines) if (l && l.text) tip.append(h('span', 'econ-tip-where econ-tip-' + (l.cls || 'bar'), l.text));
+    }
     if (info.loop) tip.append(h('small', 'econ-tip-loop', info.loop));
     tip.append(h('small', 'econ-tip-trade ' + (info.tradeable ? 'is-trade' : 'is-bound'), info.tradeable ? 'Tradeable' : 'Bound: cannot be traded or sold'));
-    tip.append(h('small', 'econ-tip-keys', 'Right-click: ' + (info.verb || 'Use')));
+    tip.append(h('small', 'econ-tip-keys', 'Right-click: ' + (petTip?.verb || info.verb || 'Use')));
     tip.hidden = false;
     placeTip(anchor);
   }
@@ -727,7 +754,7 @@ export function createInventory({
     painted.set(s, it || null);
     s.replaceChildren();
     s.classList.toggle('is-empty', !it);
-    s.classList.remove('is-chest', 'is-box', 'is-book', 'is-wear', 'is-bound', 'is-opening');
+    s.classList.remove('is-chest', 'is-box', 'is-book', 'is-wear', 'is-pet', 'is-pet-active', 'is-bound', 'is-opening');
     s.removeAttribute('data-kind');
     if (!it) { s.setAttribute('aria-label', 'Empty slot'); s.style.removeProperty?.('--econ-c'); return; }
     const info = itemInfo(it.kind, { bound: it.bound });
@@ -736,11 +763,15 @@ export function createInventory({
     if (info.bound) s.classList.add('is-bound');
     s.style.setProperty('--econ-c', info.color);
     const ico = h('span', 'econ-ico');
-    ico.innerHTML = iconFor(info);
+    const customPetSvg = info.category === 'pet' && typeof petPart?.iconFor === 'function' ? petPart.iconFor(info) : null;
+    ico.innerHTML = customPetSvg || iconFor(info);
     s.append(ico);
     if (info.category === 'book') s.append(bookTag(info));
     if (it.qty > 1) s.append(h('span', 'econ-qty', String(it.qty)));
     s.setAttribute('aria-label', `${info.name}${it.qty > 1 ? ' ×' + it.qty : ''}. ${info.does}`);
+    if (info.category === 'pet') {
+      try { petPart?.decorateSlot?.(s, it, info); } catch (e) { console.error('[pets] slot', e); }
+    }
   }
   /** On a Skill Book's slot: its course code ("MATH 181"), or "Any" for a department book (a wildcard). */
   function bookTag(info) {
@@ -754,6 +785,8 @@ export function createInventory({
     for (const s of findEls) s.classList.toggle('is-sel', !it && s.getAttribute('data-find') === findSel);
     const find = !it && findSel ? findList.find((f) => f.id === findSel) : null;
     actUse.hidden = actDestroy.hidden = !!find;
+    actPetName.hidden = true;
+    actDestroy.disabled = false;
     if (find) {
       // a find: its words only, no Use and no Destroy (no ECON action ever names one)
       actName.textContent = find.n > 1 ? `${find.name} ×${find.n}` : find.name;
@@ -782,6 +815,17 @@ export function createInventory({
       if (i >= 0 && i < SLOTS_PER_PAGE) slotEls[i].classList.add('is-sel');
     }
     const info = itemInfo(it.kind, { bound: it.bound });
+    const petAct = info.category === 'pet' && typeof petPart?.actState === 'function' ? petPart.actState(it, info) : null;
+    if (petAct) {
+      actName.textContent = petAct.name || info.name;
+      actDoes.textContent = petAct.does || [info.does, info.tradeable ? 'Tradeable' : 'Bound'].filter(Boolean).join(' · ');
+      actUse.textContent = it.place === 'pending' ? 'Move in' : (petAct.useLabel || info.verb || 'Use');
+      actUse.disabled = it.place === 'pending' ? false : Boolean(petAct.useDisabled);
+      actDestroy.disabled = Boolean(petAct.destroyDisabled);
+      actPetName.hidden = it.place !== 'bag' || !petAct.showNameBtn;
+      act.hidden = false;
+      return;
+    }
     actName.textContent = it.qty > 1 ? `${info.name} ×${it.qty}` : info.name;
     // a Skill Book also says its course and books read, and whether it reads now (a finger has no tooltip)
     const lines = info.category === 'book' && it.place === 'bag' ? bookTipLines(it).map((l) => l.text) : [];
@@ -801,6 +845,7 @@ export function createInventory({
     visitor.textContent = note || '';
     wearHost.hidden = !st || !wearPart; // WARDROBE
     try { wearPart?.render?.(); } catch (e) { console.error('[wardrobe] panel', e); } // it empties itself without a state
+    try { petPart?.render?.(); } catch (e) { console.error('[pets] bag', e); } // PETS: header button state
     if (!st) {
       // nothing of a previous holder stays in the DOM either (hidden or not): the Joe counter, the pending strip, the
       // slots and the money are emptied
@@ -964,6 +1009,13 @@ export function createInventory({
       wearPart = part || null;
       wearHost.replaceChildren(...(part?.el ? [part.el] : []));
       el.classList.toggle('wd-on', !!part);
+      if (opened) render();
+    },
+    setPetPart(part) {
+      if (petPart?.headerBtn?.parentNode === head) petPart.headerBtn.remove();
+      petPart = part || null;
+      if (petPart?.headerBtn) head.insertBefore(petPart.headerBtn, x);
+      el.classList.toggle('pets-on', !!petPart);
       if (opened) render();
     },
     clearSelection() { selected = null; findSel = null; renderAct(); },

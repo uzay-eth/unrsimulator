@@ -7,6 +7,7 @@ import { createOverlay } from './overlay.js';
 const ECON_EXT = !!(import.meta.env && import.meta.env.VITE_ECON === '1'); // econ_* frames go out only from a VITE_ECON=1 build
 const BROOM_EXT = !!(import.meta.env && import.meta.env.VITE_BROOM_UPGRADES === '1'); // broom_* frames (the Broom Master) go out only from a VITE_BROOM_UPGRADES=1 build
 const SEASON_EXT = !!(import.meta.env && import.meta.env.VITE_SEASON_SANTA === '1'); // season_* frames go out only from a VITE_SEASON_SANTA=1 build
+const PET_EXT = !!(import.meta.env && import.meta.env.VITE_PETS === '1'); // pet_* frames (companion pets) go out only from a VITE_PETS=1 build
 
 // ?server=ws://host:port/ws (runtime) overrides VITE_PRESENCE_URL (build time); neither means offline.
 // Security (review finding #2): a link like `?play&server=wss://evil/ws` must not be able to point a production build at
@@ -111,6 +112,7 @@ export function createNet(ctx, opts = {}) {
     get student() { return link.student; },   // {gate, student} from the server while STUDENT_GATE=1, else null (src/ui/social/student.js)
     showOwnTag: false,                         // draw a name tag over the local player too
     selfAcademic: null,                        // wave 3 YEAR: { dept, standing, sim: false } when VITE_YEAR_LABELS=1
+    petTags: null,                             // PETS: optional () => [{ x, y, z, text, own, d2 }] for subtle pet nameplates
     get onCorrection() { return link.onCorrection; },
     set onCorrection(fn) { link.onCorrection = typeof fn === 'function' ? fn : null; },
     chat: link.chat,
@@ -125,7 +127,7 @@ export function createNet(ctx, opts = {}) {
     phrase(i) { return link.phrase(i); },
     // src/mmo (MMO_ENABLED), src/year/academics (YEAR_ENABLED) and src/econ (ECON_ENABLED; only in a VITE_ECON=1 build). Replies of all
     // three (mmo_*, year_*, econ_*) are not link.js cases: they reach every net.on('message') listener, which picks its own prefix.
-    sendExt(obj) { return !!obj && typeof obj.t === 'string' && (obj.t.startsWith('mmo_') || obj.t.startsWith('year_') || (ECON_EXT && obj.t.startsWith('econ_')) || (BROOM_EXT && obj.t.startsWith('broom_')) || (SEASON_EXT && obj.t.startsWith('season_'))) && link.state === 'online' && !!link.send(obj); },
+    sendExt(obj) { return !!obj && typeof obj.t === 'string' && (obj.t.startsWith('mmo_') || obj.t.startsWith('year_') || (ECON_EXT && obj.t.startsWith('econ_')) || (BROOM_EXT && obj.t.startsWith('broom_')) || (SEASON_EXT && obj.t.startsWith('season_')) || (PET_EXT && obj.t.startsWith('pet_'))) && link.state === 'online' && !!link.send(obj); },
     setBroom(on) { return link.state === 'online' && link.send({ t: 'broom', on: !!on }); },
     ownLook() { return look; },
     setLevel(level) { link.setLevel(level); },
