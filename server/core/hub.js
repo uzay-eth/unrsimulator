@@ -57,7 +57,13 @@ export const DEFAULT_TIMING = {
   snapSkipBytes: 256 * 1024,  // skip snapshots for a client whose send buffer is above this
   killBytes: 2 * 1024 * 1024, // terminate a client whose send buffer is above this
   closeGraceMs: 1_000,        // a closed socket whose peer ignores the close handshake is terminated after this
+  funnelTimeoutMs: 60_000,    // a pre-hello funnel load probe socket (FUNNEL_STATS=1 only) is closed after this
 };
+
+// Pre-hello frames of the first-session funnel's load probe socket (server/stats/funnel.js). Routed only while the
+// funnel is attached (hub.funnel); otherwise such a first frame is a missing hello like any other.
+const FUNNEL_PRE_TYPES = new Set(['funnel_open', 'funnel_fail']);
+const FUNNEL_PRE_MAX_FRAMES = 4;
 
 const WS_OPEN = 1;
 export const ID_QUARANTINE_MS = 10 * 60_000;
@@ -82,6 +88,7 @@ export function createHub(cfg, opts = {}) {
   const joinHooks = [];        // fn(conn) after a real player's welcome
   const leaveHooks = [];       // fn(conn) synchronously when a live real player retires
   const renameHooks = [];      // fn(conn, requestedName) after an account rename
+  const stateHooks = [];       // fn(conn, r, first, t) after a real player's accepted state (r: applyState's result)
   const sockets = new Set();   // every counted socket's conn, including before hello (closing ones are not counted)
   const perIp = new Map();     // capKey(ip) (IPv4, or the IPv6 /64) -> counted socket count
   const capOf = (key) => (isV6Key(key) ? (cfg.maxPerV6Prefix ?? 250) : cfg.maxPerIp);
@@ -320,6 +327,8 @@ export function createHub(cfg, opts = {}) {
     onJoin(fn) { joinHooks.push(fn); return () => { const i = joinHooks.indexOf(fn); if (i >= 0) joinHooks.splice(i, 1); }; },
     onLeave(fn) { leaveHooks.push(fn); return () => { const i = leaveHooks.indexOf(fn); if (i >= 0) leaveHooks.splice(i, 1); }; },
     onRename(fn) { renameHooks.push(fn); return () => { const i = renameHooks.indexOf(fn); if (i >= 0) renameHooks.splice(i, 1); }; },
+    onState(fn) { stateHooks.push(fn); return () => { const i = stateHooks.indexOf(fn); if (i >= 0) stateHooks.splice(i, 1); }; },
+    funnel: null, // server/stats/funnel.js while STATS_ENABLED=1 and FUNNEL_STATS=1 (pre-hello load probes, GET /health funnel)
     onExpression(fn) { exprHooks.push(fn); return () => { const i = exprHooks.indexOf(fn); if (i >= 0) exprHooks.splice(i, 1); }; },
     // A bot comes online: id from the shared allocator, a list name unique among everyone online and among the
     // names held for reconnects. Returns the entry (the caller moves it by writing entry/pos) or null when full.
@@ -507,7 +516,9 @@ export function createHub(cfg, opts = {}) {
 
     tickOnce, sweep,
     health() {
-      return { ok: true, players: hub.online(), uptimeS: Math.round((now() - startedAt) / 1000), version: cfg.version || '0', protocol: PROTOCOL_VERSION, chat: hub.features.chat, pm: hub.features.pm, stream: hub.features.stream };
+      const h = { ok: true, players: hub.online(), uptimeS: Math.round((now() - startedAt) / 1000), version: cfg.version || '0', protocol: PROTOCOL_VERSION, chat: hub.features.chat, pm: hub.features.pm, stream: hub.features.stream };
+      if (hub.funnel?.advertised === true) h.funnel = true; // STATS_ENABLED=1 and FUNNEL_STATS=1 only
+      return h;
     },
     statsSnapshot(reset = false) {
       const t = stats.tickMs.slice().sort((a, b) => a - b);
@@ -590,6 +601,11 @@ export function createHub(cfg, opts = {}) {
       sockets.delete(conn);
       const n = (perIp.get(conn.capKey) || 1) - 1;
       if (n <= 0) perIp.delete(conn.capKey); else perIp.set(conn.capKey, n);
+    }
+    if (conn.phase === 'funnel') {
+      // a funnel load probe (never a player): the funnel decides whether this close was a failure
+      try { hub.funnel?.onPreHelloClose?.(conn); } catch (e) { hub.log('stats_error', { where: 'funnel_close', err: String(e?.message || e).slice(0, 200) }); }
+      return;
     }
     if (conn.phase !== 'live' || conns.get(conn.id) !== conn) {
       // closed during hello after chat/hunt attached it (e.g. no_name or concurrent replace): let it go there too
@@ -702,11 +718,18 @@ export function createHub(cfg, opts = {}) {
       }
       const type = msg.t;
       if (conn.phase === 'hello') {
-        if (type !== 'hello') return closeConn(conn, CLOSE.violation, 'hello', 'no_hello');
+        if (type !== 'hello') {
+          if (hub.funnel && FUNNEL_PRE_TYPES.has(type)) return onFunnelPre(conn, msg, t);
+          return closeConn(conn, CLOSE.violation, 'hello', 'no_hello');
+        }
         return void onHello(conn, msg).catch((e) => {
           hub.log('server_error', { where: 'hello', err: e.stack });
           closeConn(conn, CLOSE.violation, 'server', 'hello_error');
         });
+      }
+      if (conn.phase === 'funnel') {
+        if (hub.funnel && FUNNEL_PRE_TYPES.has(type)) return onFunnelPre(conn, msg, t);
+        return closeConn(conn, CLOSE.violation, 'hello', 'funnel_violation');
       }
       if (conn.phase !== 'live') return; // joining: the client should wait for welcome
       switch (type) {
@@ -731,6 +754,15 @@ export function createHub(cfg, opts = {}) {
       hub.log('server_error', { where: 'message', id: conn.id, err: e.stack });
       err(conn, 'server');
     }
+  }
+
+  // A funnel load probe frame before (instead of) hello: at most FUNNEL_PRE_MAX_FRAMES per socket; the socket never
+  // becomes a player (never in conns, no join/leave). server/stats/funnel.js validates and counts.
+  function onFunnelPre(conn, msg, t) {
+    conn.funnelFrames = (conn.funnelFrames || 0) + 1;
+    if (conn.funnelFrames > FUNNEL_PRE_MAX_FRAMES) return closeConn(conn, CLOSE.violation, 'hello', 'funnel_violation');
+    conn.phase = 'funnel';
+    try { hub.funnel.handlePreHello(conn, msg, t); } catch (e) { hub.log('stats_error', { where: 'funnel_pre', err: String(e?.message || e).slice(0, 200) }); }
   }
 
   function limited(conn, type, t) {
@@ -980,6 +1012,9 @@ export function createHub(cfg, opts = {}) {
     // the hunt sees only accepted positions (after the clamp above), never what the client claimed
     if (hunt?.onState) {
       try { hunt.onState(conn, r, first, t); } catch (e) { hub.log('hunt_error', { where: 'onState', err: e.stack }); }
+    }
+    for (const fn of stateHooks) {
+      try { fn(conn, r, first, t); } catch (e) { hub.log('state_hook_error', { where: 'onState', err: e.stack }); }
     }
   }
 
@@ -1233,7 +1268,8 @@ export function createHub(cfg, opts = {}) {
     const t = now();
     for (const c of [...sockets]) {
       if (gone(c)) continue;
-      if (c.phase !== 'live' && t - c.openedAt > timing.helloTimeoutMs) closeConn(c, CLOSE.violation, 'hello', 'hello_timeout');
+      if (c.phase === 'funnel') { if (t - c.openedAt > timing.funnelTimeoutMs) closeConn(c, 1000, null, 'funnel_timeout'); }
+      else if (c.phase !== 'live' && t - c.openedAt > timing.helloTimeoutMs) closeConn(c, CLOSE.violation, 'hello', 'hello_timeout');
       else if (t - c.lastMsgAt > timing.idleMs) closeConn(c, CLOSE.idle, 'idle', 'idle');
     }
     names.sweep(t);

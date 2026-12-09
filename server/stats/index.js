@@ -2,6 +2,8 @@
 // Off unless STATS_ENABLED=1. Stores only aggregate daily counts per Reno calendar day
 // (America/Los_Angeles) in DATA_DIR/stats.sqlite (400-day retention) and writes an hourly
 // summary snapshot to DATA_DIR/stats/latest.json. Adds no HTTP endpoint.
+// With FUNNEL_STATS=1 as well, the anonymous first-session funnel (./funnel.js) is created here, its counters flushed
+// in the same transaction as the daily rows, and GET /health says `funnel: true` (server/core/hub.js).
 //
 // Privacy: no IP addresses, IP hashes, emails, names, account IDs, holder IDs, or chat
 // contents are ever written to stats.sqlite or latest.json. Within-day visitor deduplication
@@ -14,6 +16,7 @@ import { dataDir } from '../chat/store.js';
 import { createRenoClock, dayAfter, dayBefore, renoDayStartOf, renoNextDayStart } from './time.js';
 import { KEEP_DAYS_DEFAULT, emptyDayRow, openStatsStore, publicDayRow } from './store.js';
 import { buildLatestPayload, writeLatestJson } from './report.js';
+import { createFunnel, isFunnelEnabled } from './funnel.js';
 
 const MAX_DAILY_KEYS = 100_000;
 const DEFAULT_FLUSH_MS = 30_000;
@@ -60,6 +63,12 @@ export function attachStats(hub, env = process.env, opts = {}) {
 
   // Rolled-over days waiting to commit to SQLite (retains counts across transient WAL write locks; bounded to keepDays).
   const pendingDays = new Map();
+
+  // The first-session funnel (FUNNEL_STATS=1 on top of STATS_ENABLED=1; tests: opts.funnel = true | {options}).
+  const funnelOn = opts.funnel === false ? false : (opts.funnel ? true : isFunnelEnabled(env));
+  const funnel = funnelOn
+    ? createFunnel({ hub, now, env, opts: typeof opts.funnel === 'object' && opts.funnel ? opts.funnel : {}, logError })
+    : null;
 
   const t0 = now();
   const startInfo = renoClock(t0);
@@ -487,6 +496,7 @@ export function attachStats(hub, env = process.env, opts = {}) {
     ensureDay(t);
     accrueActiveSessions(t);
     syncEconLedger(t);
+    if (funnel) { try { funnel.sweep(t); } catch (e) { logError('funnel_sweep', e); } }
     const cutoff = dayBefore(currentDay.day, keepDays - 1);
     prunePendingMemory(cutoff);
     const includeCurrent = (dirty || !persistedDay) && currentDay.day >= cutoff;
@@ -496,9 +506,10 @@ export function attachStats(hub, env = process.env, opts = {}) {
       rowsToWrite.push(currentDay);
     }
     const meta = econWatermarkDirty && econWatermark !== null ? { last_econ_ledger_id: String(econWatermark) } : null;
-    if (!rowsToWrite.length && !pendingPruneCutoff && !meta) return;
+    const funnelDeltas = funnel?.hasDeltas() ? funnel.takeDeltas() : null;
+    if (!rowsToWrite.length && !pendingPruneCutoff && !meta && !funnelDeltas) return;
     try {
-      store.flushBatch(rowsToWrite, pendingPruneCutoff, meta);
+      store.flushBatch(rowsToWrite, pendingPruneCutoff, meta, funnelDeltas, t);
       pendingDays.clear();
       pendingPruneCutoff = null;
       econWatermarkDirty = false;
@@ -507,6 +518,7 @@ export function attachStats(hub, env = process.env, opts = {}) {
         dirty = false;
       }
     } catch (e) {
+      funnel?.restoreDeltas(funnelDeltas);
       logError('flush_batch', e);
     }
   }
@@ -587,6 +599,7 @@ export function attachStats(hub, env = process.env, opts = {}) {
 
   function onChatEvent(ev, data) {
     if (closed) return;
+    if (funnel) { try { funnel.onChatEvent(ev, data); } catch (e) { logError('funnel_chat', e); } }
     const t = now();
     ensureDay(t);
     switch (ev) {
@@ -645,6 +658,7 @@ export function attachStats(hub, env = process.env, opts = {}) {
 
   function onYearEvent(ev, data) {
     if (closed) return;
+    if (funnel) { try { funnel.onYearEvent(ev, data); } catch (e) { logError('funnel_year', e); } }
     const t = now();
     ensureDay(t);
     switch (ev) {
@@ -722,12 +736,15 @@ export function attachStats(hub, env = process.env, opts = {}) {
 
   const unJoin = hub?.onJoin?.(safe('onJoin', onJoin)) || (() => {});
   const unLeave = hub?.onLeave?.(safe('onLeave', onLeave)) || (() => {});
+  const unFunnelJoin = funnel ? (hub?.onJoin?.(safe('funnel_join', funnel.onJoin)) || (() => {})) : () => {};
+  const unFunnelLeave = funnel ? (hub?.onLeave?.(safe('funnel_leave', funnel.onLeave)) || (() => {})) : () => {};
   bindModules();
 
   // Track any real connections that joined before attachStats() ran.
   if (hub?.conns) {
     for (const c of hub.conns.values()) {
       safe('onJoin_existing', onJoin)(c);
+      if (funnel) safe('funnel_join_existing', funnel.onJoin)(c);
     }
   }
 
@@ -758,12 +775,13 @@ export function attachStats(hub, env = process.env, opts = {}) {
     : null;
   latestTimer?.unref?.();
 
-  try { hub?.log?.('stats_loaded', { on: true, keepDays, latest: !!latestFile }); } catch {}
+  try { hub?.log?.('stats_loaded', { on: true, keepDays, latest: !!latestFile, funnel: !!funnel }); } catch {}
 
   const api = {
     store,
     latestFile,
     keepDays,
+    funnel,
     flush(t = now()) { flush(t); },
     writeLatest(t = now()) { return writeLatestNow(t); },
     snapshot(t = now()) {
@@ -784,6 +802,8 @@ export function attachStats(hub, env = process.env, opts = {}) {
         }
         activeSessions.clear();
         syncEconLedger(t);
+        // every open and grace-period first session ends now; its exit goes in the same transaction
+        if (funnel) { try { funnel.finalizeAll(t); } catch (e) { logError('funnel_close', e); } }
         const cutoff = dayBefore(currentDay.day, keepDays - 1);
         prunePendingMemory(cutoff);
         const rowsToWrite = [...pendingDays.values()];
@@ -792,8 +812,9 @@ export function attachStats(hub, env = process.env, opts = {}) {
           rowsToWrite.push(currentDay);
         }
         const meta = econWatermarkDirty && econWatermark !== null ? { last_econ_ledger_id: String(econWatermark) } : null;
-        if (rowsToWrite.length || pendingPruneCutoff || meta) {
-          store.flushBatch(rowsToWrite, pendingPruneCutoff, meta);
+        const funnelDeltas = funnel?.hasDeltas() ? funnel.takeDeltas() : null;
+        if (rowsToWrite.length || pendingPruneCutoff || meta || funnelDeltas) {
+          store.flushBatch(rowsToWrite, pendingPruneCutoff, meta, funnelDeltas, t);
           pendingDays.clear();
           pendingPruneCutoff = null;
           econWatermarkDirty = false;
@@ -819,6 +840,9 @@ export function attachStats(hub, env = process.env, opts = {}) {
       if (latestTimer) clearInterval(latestTimer);
       try { unJoin(); } catch {}
       try { unLeave(); } catch {}
+      try { unFunnelJoin(); } catch {}
+      try { unFunnelLeave(); } catch {}
+      try { funnel?.close(); } catch {}
       try { offChat?.(); } catch {}
       try { offYear?.(); } catch {}
       offChat = null;

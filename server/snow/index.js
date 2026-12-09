@@ -1788,6 +1788,8 @@ export function attachSnow(hub, env = process.env, opts = {}) {
 
   const api = {
     stats,
+    /** Owner perk: does this account pid hold infinite snow (the last poll's list)? Read-only (server/stats/funnel.js). */
+    hasPerk(pid) { return typeof pid === 'string' && perkPids.has(pid); },
     getCarry(actorId) {
       const st = connStates.get(actorId) || botStates.get(actorId);
       return st ? st.snowballs : 0;

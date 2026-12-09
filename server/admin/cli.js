@@ -21,7 +21,8 @@ import { clearPetName, grantPet, hasPetTables, petSchema } from '../pets/admin.j
 import { golemReport, golemSchema, requestSpawn } from '../golem/admin.js';
 import { forgetSnowPerkIfPresent, listSnowPerks, setSnowPerk, snowPerkSchema } from '../snow/admin.js';
 import { openStatsStore, KEEP_DAYS_DEFAULT } from '../stats/store.js';
-import { buildCliPayload, formatStatsTable } from '../stats/report.js';
+import { buildCliPayload, buildFunnelPayload, formatFunnelTable, formatStatsTable } from '../stats/report.js';
+import { dayBefore as statsDayBefore, renoParts as statsRenoParts } from '../stats/time.js';
 
 const HELP = `UNR Simulator chat admin (DATA_DIR=${dataDir()})
 
@@ -83,6 +84,9 @@ hunt (DATA_DIR/hunt.sqlite; the season from this shell's SEASON_* variables, so 
 
 stats (DATA_DIR/stats.sqlite; works with the server running or stopped; off unless STATS_ENABLED=1):
   stats [--days N] [--json]           daily aggregate real-player counts in Reno time (default 14 days, max 400)
+  stats funnel [--days N] [--device phone|desktop] [--json]
+                                      anonymous first-session funnel (FUNNEL_STATS=1): drop-off per milestone, last
+                                      milestone before leaving, 3D world load time, load failures (default 14 days)
 `;
 
 function parseDuration(s) {
@@ -213,9 +217,10 @@ export async function runHunt(cmd, args, { env = process.env, out = console.log,
   }
 }
 
-export function runStats(argv, { env = process.env, out = console.log, statsStore } = {}) {
+export function runStats(argv, { env = process.env, out = console.log, statsStore, nowMs } = {}) {
   const args = [...argv];
   const fail = (m) => { out(`error: ${m}`); return 2; };
+  if (args[0] === 'funnel') return runStatsFunnel(args.slice(1), { env, out, statsStore, nowMs });
   const asJson = bool(args, '--json');
   const rawDays = flag(args, '--days');
   let days = 14;
@@ -241,11 +246,44 @@ export function runStats(argv, { env = process.env, out = console.log, statsStor
   }
 }
 
-export function run(argv, { env = process.env, out = console.log, store: injected, huntStore, yearStore, statsStore } = {}) {
+/** `stats funnel [--days N] [--device phone|desktop] [--json]`: never creates or changes the database. */
+export function runStatsFunnel(argv, { env = process.env, out = console.log, statsStore, nowMs } = {}) {
+  const args = [...argv];
+  const fail = (m) => { out(`error: ${m}`); return 2; };
+  const asJson = bool(args, '--json');
+  const rawDays = flag(args, '--days');
+  let days = 14;
+  if (rawDays !== null) {
+    if (!/^\d{1,4}$/.test(rawDays)) return fail(`--days must be a whole number from 1 to ${KEEP_DAYS_DEFAULT}`);
+    days = Number(rawDays);
+    if (!Number.isInteger(days) || days < 1 || days > KEEP_DAYS_DEFAULT) return fail(`--days must be a whole number from 1 to ${KEEP_DAYS_DEFAULT}`);
+  }
+  const device = flag(args, '--device');
+  if (device !== null && device !== 'phone' && device !== 'desktop') return fail('--device must be phone or desktop');
+  if (args.length) return fail(`unexpected argument: ${clean(args[0])}`);
+  const t = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const today = statsRenoParts(t).day;
+  const minDay = statsDayBefore(today, days - 1);
+  let store = null;
+  try {
+    store = statsStore || openStatsStore({ env, readOnly: true });
+    const win = store ? store.readFunnelWindow({ minDay, device }) : null;
+    const payload = buildFunnelPayload({ window: win, daysRequested: days, device, nowMs: t });
+    if (asJson) out(JSON.stringify(payload, null, 2));
+    else out(formatFunnelTable(payload));
+    return 0;
+  } catch (e) {
+    return fail(`could not read stats database: ${clean(String(e?.message || e))}`);
+  } finally {
+    if (store && !statsStore) store.close();
+  }
+}
+
+export function run(argv, { env = process.env, out = console.log, store: injected, huntStore, yearStore, statsStore, nowMs } = {}) {
   const args = [...argv];
   const cmd = args.shift();
   if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') { out(HELP); return 0; }
-  if (cmd === 'stats') return runStats(args, { env, out, statsStore });
+  if (cmd === 'stats') return runStats(args, { env, out, statsStore, nowMs });
   if (cmd.startsWith('hunt-')) return runHunt(cmd, args, { env, out, huntStore, chatStore: injected });
   const store = injected || openStore({ env });
   const actor = env.USER || 'admin';

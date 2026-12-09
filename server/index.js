@@ -70,6 +70,11 @@ if (/^(1|true|yes|on)$/i.test(String(process.env.SNOW_GOLEM || '').trim())) {
 }
 
 let ownerStats = null; // server/stats: owner-only daily aggregate counts (DATA_DIR/stats.sqlite + stats/latest.json), off unless STATS_ENABLED=1
+// FUNNEL_STATS=1 adds the anonymous first-session funnel (needs STATS_ENABLED=1; without it: one notice, the funnel stays off)
+{
+  const notice = (await import('./stats/funnel.js')).funnelNotice(cfg.env);
+  if (notice) console.log(JSON.stringify({ ts: new Date().toISOString(), ev: 'funnel_notice', msg: notice }));
+}
 if (cfg.statsEnabled) {
   try { ownerStats = (await import('./stats/index.js')).attachStats(srv.hub, cfg.env); } catch (e) { console.error(`stats: ${e.message}`); }
 }

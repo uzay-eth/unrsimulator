@@ -4,6 +4,7 @@
 // while active; highlights the active phone touch button with a subtle pulse ring.
 import { h, noStickyFocus } from '../ui/util.js';
 import { createTutorialMachine } from './tutorial.js';
+import { funnelMark } from '../funnel/index.js';
 
 export function mountTutorial({ engine, api, ui, uiRoot, onFinish }) {
   const isMobile = !!api.isMobile;
@@ -53,7 +54,18 @@ export function mountTutorial({ engine, api, ui, uiRoot, onFinish }) {
     }
   }
 
+  // the first-session funnel (src/funnel): each completed step once, by its exact id
+  const funnelDone = new Set();
+  function noteSteps(view) {
+    for (const id of view?.completedSteps || []) {
+      if (funnelDone.has(id)) continue;
+      funnelDone.add(id);
+      funnelMark(`tut:${id}`);
+    }
+  }
+
   function render(view) {
+    noteSteps(view);
     if (!view.active || !view.step) {
       cleanup();
       return;
@@ -104,6 +116,8 @@ export function mountTutorial({ engine, api, ui, uiRoot, onFinish }) {
     isMobile,
     onChange: render,
     onFinish(result) {
+      noteSteps(result);
+      funnelMark(result.status === 'skipped' ? 'tut:skipped' : 'tut:done');
       cleanup();
       if (result.status === 'done') {
         ui.showToast?.(isMobile

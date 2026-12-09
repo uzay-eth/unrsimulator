@@ -548,6 +548,14 @@ export function createLink({ url, getLook, getLevel, getName, getLookEdited, get
       case 'student': link.student = { gate: m.gate === true, student: m.gate === true && m.student === true }; emit('student', link.student); return;
       case 'unr_verify': emit('unr_verify', m); return;
       case 'history': emit('history', m); return;
+      // the first-session funnel (src/funnel, FUNNEL_STATS=1 on the server): the sender only carries funnel_* frames, and
+      // only on the socket that advertised it
+      case 'funnel_cfg': {
+        const sock = ws;
+        emit('funnel_cfg', { on: m.on === true, send: (o) => (ws === sock && !!o && typeof o.t === 'string' && o.t.startsWith('funnel_') ? send(o) : false) });
+        return;
+      }
+      case 'funnel_ack': emit('funnel_ack', m); return;
       default: emit('message', m);
     }
   }

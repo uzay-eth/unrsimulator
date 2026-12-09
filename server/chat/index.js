@@ -556,7 +556,7 @@ export function createChat(hub, env = process.env, opts = {}) {
     const w = asAccount(conn, () => store.q.msgInsert.run(ts, msg.ch, a.pid, fromName, null, c.text, c.flags.join(',')));
     if (!w) return; // deleted or signed out meanwhile: nothing stored, nothing sent
     c.commit();
-    emitEvent('chat', { ch: msg.ch });
+    emitEvent('chat', { conn, ch: msg.ch });
     const r = w.value;
     const out = { t: 'chat', ch: msg.ch, id: Number(r.lastInsertRowid), from: { id: conn.id, pid: a.pid, name: fromName }, text: c.text, ts };
     log('chat', { ambient: false, ch: msg.ch, id: out.id });
@@ -624,7 +624,7 @@ export function createChat(hub, env = process.env, opts = {}) {
     if (!w) return;
     if (!w.value) return err(conn, 'pm_refused', 'pm');
     c.commit();
-    emitEvent('pm', {});
+    emitEvent('pm', { conn });
     const r = w.value.r;
     const toName = profileNameOf(to, w.value.name);
     const out = { t: 'pm', id: Number(r.lastInsertRowid), from: { pid: s.account.pid, name: fromName }, to: { pid: to, name: toName }, text: c.text, ts };
@@ -806,7 +806,7 @@ export function createChat(hub, env = process.env, opts = {}) {
     if (s.account) detach(conn);
     s.token = res.token;
     attach(conn, res.row);
-    if (res.event === 'new') emitEvent('account_new', { unr: isUnrRow(res.row, policy) });
+    if (res.event === 'new') emitEvent('account_new', { conn, pid: res.row.pid, unr: isUnrRow(res.row, policy) });
     log('signed_in', { id: conn.id, pid: res.account.pid });
     welcomeAccount(conn, res.token, { isNew: !!res.isNew });
   }

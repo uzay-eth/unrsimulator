@@ -711,16 +711,18 @@ export function attachYear(hub, env = process.env, opts = {}) {
     return { ok: true };
   }
 
+  // the first connection of a recipient list (a Set or an array) for the STATS events of a late grant; null when none
+  function firstConnOf(list) { for (const c of list || []) return c || null; return null; }
   // A quest paid after its claim (a held or a walk deed): the same grant as onYearQuest's. A place quest with ECON's hooks
   // installed commits with the course completions it unlocks in one transaction; a collect, or no ECON, as main does.
   // STATS counts it as any quest deed.
-  function grantLateQuest(rt, q, credits, t) {
+  function grantLateQuest(rt, q, credits, t, conn = null) {
     const atomic = !!econGate && q.kind !== 'collect';
     let res;
     // a course reward that cannot be written (an ECON hook throws) rolls the deed back: it stays held for the next try
     try { res = store.grantDeed(rt.id, 'q:' + q.id, q.xp, credits, t, ...(atomic ? [{ completeCourses: true }] : [])); }
     catch { return { granted: false, failed: true }; }
-    if (res.granted) emitEvent('quest_deed', {});
+    if (res.granted) emitEvent('quest_deed', { conn });
     return res;
   }
   // the courses a batch of late quests completed: ECON's grants completed them in their own transactions; without ECON,
@@ -791,7 +793,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
         continue; // paid by payHeldQuests as the major is declared
       }
       const credits = q.classLinked ? q.credits : 0;
-      const res = grantLateQuest(rt, q, credits, t);
+      const res = grantLateQuest(rt, q, credits, t, st.conn);
       if (res.retired) continue;
       if (!res.granted && !store.hasDeed(rt.id, qkey)) { waiting = true; continue; } // rolled back (ECON): tried again
       rt.knownDeeds.add(qkey);
@@ -821,7 +823,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
       const qkey = 'q:' + q.id;
       if (rt.knownDeeds.has(qkey) || store.hasDeed(rt.id, qkey)) { rt.knownDeeds.add(qkey); continue; }
       const credits = q.kind !== 'collect' && q.classLinked ? q.credits : 0;
-      const res = grantLateQuest(rt, q, credits, t);
+      const res = grantLateQuest(rt, q, credits, t, firstConnOf(to));
       if (!res.granted) continue;
       rt.knownDeeds.add(qkey);
       stats.quests++;
@@ -915,7 +917,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
         if (!res.granted) return;
         st.holder.knownDeeds.add(key);
         stats.quests++;
-        emitEvent('quest_deed', {});
+        emitEvent('quest_deed', { conn: st.conn });
         send(st.conn, { t: 'year_reward', kind: 'quest', id: q.id, title: q.title, xp: res.xp, credits: 0 });
         syncHolder(st.holder, 'quest');
       } finally {
@@ -978,7 +980,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
     if (res.granted) {
       st.holder.knownDeeds.add(key);
       stats.quests++;
-      emitEvent('quest_deed', {});
+      emitEvent('quest_deed', { conn: st.conn });
       send(st.conn, { t: 'year_reward', kind: 'quest', id: q.id, title: q.title, xp: res.xp, credits });
       const chk = atomic ? { completedCourses: res.completedCourses || [] } : store.checkCourseCompletions(st.holder.id, t);
       if (chk.completedCourses.length) notifyCompletedCourses(st.holder, chk.completedCourses);
@@ -1044,7 +1046,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
           return;
         }
         stats.classesStarted++;
-        emitEvent('class_start', {});
+        emitEvent('class_start', { conn: st.conn });
         rt.activeClass = issued.activeClass;
         stats.classGamesStarted++;
         for (const c of rt.conns) {
@@ -1075,7 +1077,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
         return;
       }
       stats.classesCompleted++;
-      emitEvent('class_start', {}); emitEvent('class_finish', {});
+      emitEvent('class_start', { conn: st.conn }); emitEvent('class_finish', {});
       for (const c of rt.conns) {
         send(c, {
           t: 'year_class',
@@ -1102,7 +1104,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
       endsAt: t + classDurationMs,
       connId: st.conn.id,
     };
-    emitEvent('class_start', {});
+    emitEvent('class_start', { conn: st.conn });
     for (const c of rt.conns) {
       send(c, {
         t: 'year_class',

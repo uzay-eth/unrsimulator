@@ -12,6 +12,9 @@ import { createSingleTabGuard, makeTabId } from './net/single-tab.js';
 import { hasStoredSession } from './net/link.js';
 import { resolvePresenceUrl } from './net/index.js';
 import { settleOwnerAtStart, watchOtherPages, watchOwner } from './onboard/owner.js';
+import { initFunnel, funnelAttachNet, funnelFail, funnelWorldReady } from './funnel/index.js';
+
+const bootStartMs = performance.now(); // the first-session funnel's load time starts here (src/funnel)
 
 document.title = TITLE;
 const params = new URLSearchParams(location.search);
@@ -104,6 +107,21 @@ const api = {
 };
 
 const ui = createUI(uiRoot, api);
+// The anonymous first-session funnel (src/funnel): silent unless the server advertises it (FUNNEL_STATS=1). Storage that
+// cannot be reached is no error; nothing is written unless the server says the funnel is on.
+try {
+  let ls = null, ss = null;
+  try { ls = localStorage; } catch { ls = null; }
+  try { ss = sessionStorage; } catch { ss = null; }
+  let hasSession = false;
+  try { hasSession = !!presenceUrl && hasStoredSession(presenceUrl, ls); } catch { hasSession = false; }
+  const funnel = initFunnel({
+    presenceUrl, isMobile: api.isMobile, storage: ls, tabStorage: ss, hasSession, bootStartMs,
+    fetch: typeof fetch === 'function' ? fetch.bind(window) : null, WS: typeof WebSocket === 'function' ? WebSocket : null,
+    location, crypto: window.crypto,
+  });
+  funnel?.probeHealth?.();
+} catch (e) { console.error('funnel', e); }
 const tabId = makeTabId();
 let sessionReplaced = false;
 let tabGuard = null;
@@ -118,6 +136,7 @@ const pwa = webgl2 && PWA.app ? import('./pwa/index.js').then((m) => m.initPwa(u
 
 async function boot() {
   if (!webgl2) {
+    funnelFail('webgl_unsupported');
     ui.showError(`<p><strong>This 3D campus needs WebGL 2.</strong></p><p>Your browser or device does not support it.</p>
       <p>Try a current version of Chrome, Edge, Firefox or Safari (iOS 15+), and make sure hardware acceleration is turned on.</p>`);
     return;
@@ -169,6 +188,7 @@ async function boot() {
     ui.setProgress(0.01, 'Starting up');
     await engine.load((f, label) => ui.setProgress(f, label));
     if (sessionReplaced) { engine.haltForReplaced(); return; }
+    funnelAttachNet(engine.net); // before the net connects (title screen or Play): funnel_cfg turns the funnel on
     // signing out, or signing in as someone else, starts the page again on a clean save (src/onboard/owner.js); the net
     // is made in load() and connects only later (title screen or Play), so no account frame has arrived yet
     // a sign-in whose session has no room to be kept (storage full) does not restart the page: it would come back as the
@@ -245,6 +265,7 @@ async function boot() {
     // real look: Play becomes usable when the player's realistic body is ready, or after 2.5 s (then it fades in)
     await playerBodyReady(engine, 2500);
     if (sessionReplaced) { engine.haltForReplaced(); return; }
+    funnelWorldReady(); // the campus is loaded and playable: the funnel's world_ready and load time
     if (params.has('play') || params.has('cam')) {
       // ?look=adventurer:<class>:<colourway>:<banner>  or  ?look=student  (screenshots and testing)
       if (params.has('look')) {
@@ -272,6 +293,7 @@ async function boot() {
     }, 250);
   } catch (e) {
     console.error(e);
+    funnelFail('asset_error');
     ui.showError(`<p><strong>Something went wrong while loading.</strong></p><p>${String(e.message || e).replace(/[<>&]/g, '')}</p><p>Reload the page to try again.</p>`);
   }
 }

@@ -28,6 +28,7 @@ import { acceptsDuel, answerDelayMs, PLAYER_LINES, simAnswer } from './sim.js';
 import { DUEL, snowDuelAvailable, startDuel, activeDuel, clockText, endWords, ballsWords, markerPlace } from './duel.js';
 import { createLevelUpFx, createBanner, sounds } from './fx.js';
 import { SVG, btn, frame, bar, row, personMenu, clampToView, inviteToast, questLetter } from './ui.js';
+import { funnelMark } from '../funnel/index.js';
 import { appendBadge, isVerified, VERIFIED_LABEL } from '../ui/social/verified.js';
 import { ownerFitsAccount, personEvent } from '../onboard/owner.js';
 import { createBottomBar } from './hud.js';
@@ -1079,6 +1080,7 @@ export function installMmo(engine, api, ui) {
     play('scroll');
     fire('quest', { id: q.id, state: 'offered' });
     guide?.emit('quest-start', { id: q.id, title: q.title });
+    funnelMark('first_quest'); // the first-session funnel (src/funnel): silent unless the server advertises it
     return [curNow];
   }
   function refreshStudy() {

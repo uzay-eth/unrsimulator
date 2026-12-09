@@ -3,6 +3,7 @@ import { h, isolateKeys } from './util.js';
 import { createModal } from './modal.js';
 import { TERMS_VERSION, AGE_LINE } from '../../shared/chat-terms.js';
 import { openSignupOn } from './social/student.js';
+import { funnelMark } from '../funnel/index.js';
 
 const DEFAULT_DOMAINS = ['unr.edu', 'nevada.unr.edu'];
 
@@ -211,7 +212,7 @@ export function createSignIn(api, { onChange, onDone, loadTexts = () => import('
     el: modal.el,
     get isOpen() { return modal.isOpen; },
     // every sign-in starts at the consent step (nothing about it is remembered on the device)
-    open() { acceptOnly = null; consent = null; ageBox.checked = termsBox.checked = false; step = 'consent'; render(); modal.open(); },
+    open() { funnelMark('signup_prompt'); acceptOnly = null; consent = null; ageBox.checked = termsBox.checked = false; step = 'consent'; render(); modal.open(); },
     /** a signed-in account must accept the current terms before it writes (server: terms_required) */
     openAccept(fn) { acceptOnly = fn; consent = null; ageBox.checked = termsBox.checked = false; step = 'consent'; render(); modal.open(); },
     get step() { return step; },

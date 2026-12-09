@@ -23,6 +23,7 @@ import {
 } from './store.js';
 import { attachCreator } from './create.js';
 import { mountTutorial as defaultMountTutorial } from './tutorial-ui.js';
+import { funnelMark } from '../funnel/index.js';
 
 function dispatchAll(targets, type, detail) {
   for (const t of targets) {
@@ -419,6 +420,7 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
       creator.revertInvalidName();
       if (wasFirstCreate && !state.created) {
         markCreated(state, { name: state.name, quickStart: false }, storage);
+        funnelMark('onb_created');
       }
       if (editedLook || wasFirstCreate) {
         didEditLook = false;
@@ -471,6 +473,16 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
       pendingEditedName = '';
     }
     updateReturningPill();
+  }
+
+  // The first-session funnel (src/funnel; silent unless the server advertises it): which creator screen a first-time
+  // visitor sees. create.js mirrors its mode on the title root's data-onb-mode.
+  function noteCreatorMode() {
+    if (state.created || !creator) return;
+    const m = creator.mode;
+    if (m === 'welcome') funnelMark('onb_welcome');
+    else if (m === 'step1') funnelMark('onb_step1');
+    else if (m === 'step2') funnelMark('onb_step2');
   }
 
   // ---- Title screen hook ----
@@ -526,6 +538,7 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
         ensureTitleSignIn()?.open();
       },
       onWelcomeVisitor() {
+        funnelMark('onb_visitor');
         visitorSession = true;
         pickVisitorCharacter(look, api.lookOptions || {});
         engine.net?.setVisitor?.(true);
@@ -546,6 +559,11 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
         }
       },
     });
+    try {
+      if (typeof MutationObserver === 'function' && titleCtx?.root) {
+        new MutationObserver(noteCreatorMode).observe(titleCtx.root, { attributes: true, attributeFilter: ['data-onb-mode'] });
+      }
+    } catch { /* the funnel never breaks the title screen */ }
   };
 
   // Closer 3D hero camera during character creation & Customize (desktop and portrait phone).
@@ -629,6 +647,7 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
         // Focus the name field cleanly on desktop (avoid popping the soft keyboard unasked on phones).
         if (!api.isMobile) setTimeout(() => creator?.focusName(), 90);
       }
+      noteCreatorMode();
     } else {
       detachHeroCam();
       creator?.setMode('customize');
@@ -671,6 +690,7 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
 
     if (wasFirst) {
       markCreated(state, { name: confirmName, quickStart: usedQuick }, storage);
+      funnelMark('onb_created');
       sessionFirstVisit = true;
       sessionQuickStart = usedQuick;
       didEditLook = true;

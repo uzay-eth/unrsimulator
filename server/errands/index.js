@@ -325,7 +325,11 @@ export function attachErrands(hub, env = process.env, opts = {}) {
       });
       return { ok: true, act: 'accept', errandId: offer.id, giverId: msg.profId, itemKind: offer.itemKind || null };
     });
-    if (r.ok) { stats.accepts++; log('errand_accept', { holder: who.holderId, prof: msg.profId, errand: r.errandId }); }
+    if (r.ok) {
+      stats.accepts++;
+      log('errand_accept', { holder: who.holderId, prof: msg.profId, errand: r.errandId });
+      try { hub.funnel?.onErrandAccept?.(conn); } catch { /* the funnel never breaks an errand */ }
+    }
     after(conn, msg, who.holderId, r);
   }
 

@@ -41,7 +41,71 @@ const MIGRATIONS = [
     v TEXT NOT NULL
   );
   `,
+  // v2: anonymous first-session funnel (FUNNEL_STATS=1; docs/designs/first-session-funnel.md §4). Aggregate integer
+  // counters keyed by (Reno day, device class, enum) only: no person, address, session id or account is ever stored.
+  `
+  CREATE TABLE stats_funnel_daily (
+    day        TEXT NOT NULL,
+    device     TEXT NOT NULL CHECK (device IN ('phone', 'desktop')),
+    milestone  TEXT NOT NULL,
+    count      INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, device, milestone)
+  ) WITHOUT ROWID;
+  CREATE TABLE stats_funnel_exit (
+    day        TEXT NOT NULL,
+    device     TEXT NOT NULL CHECK (device IN ('phone', 'desktop')),
+    milestone  TEXT NOT NULL,
+    count      INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, device, milestone)
+  ) WITHOUT ROWID;
+  CREATE TABLE stats_funnel_load (
+    day        TEXT NOT NULL,
+    device     TEXT NOT NULL CHECK (device IN ('phone', 'desktop')),
+    bucket     TEXT NOT NULL,
+    count      INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, device, bucket)
+  ) WITHOUT ROWID;
+  CREATE TABLE stats_funnel_fail (
+    day        TEXT NOT NULL,
+    device     TEXT NOT NULL CHECK (device IN ('phone', 'desktop')),
+    reason     TEXT NOT NULL CHECK (reason IN ('webgl_unsupported', 'asset_error', 'ws_disconnect_before_ready')),
+    count      INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, device, reason)
+  ) WITHOUT ROWID;
+  `,
 ];
+
+/** Funnel tables: logical name -> [table, key column]. */
+export const FUNNEL_TABLES = Object.freeze({
+  daily: Object.freeze(['stats_funnel_daily', 'milestone']),
+  exit: Object.freeze(['stats_funnel_exit', 'milestone']),
+  load: Object.freeze(['stats_funnel_load', 'bucket']),
+  fail: Object.freeze(['stats_funnel_fail', 'reason']),
+});
+const FUNNEL_KINDS = Object.keys(FUNNEL_TABLES);
+const FUNNEL_DEVICE_SET = new Set(['phone', 'desktop']);
+const FUNNEL_KEY_RE = /^[a-z0-9_:-]{1,32}$/;
+
+/** Keep only well-formed funnel delta rows {day, device, key, n} (n: a non-zero integer). */
+function cleanFunnelDeltas(list) {
+  const out = [];
+  for (const r of list || []) {
+    if (!r || !isDayKey(r.day) || !FUNNEL_DEVICE_SET.has(r.device) || typeof r.key !== 'string' || !FUNNEL_KEY_RE.test(r.key)) continue;
+    const n = Number(r.n);
+    if (!Number.isInteger(n) || n === 0) continue;
+    out.push({ day: r.day, device: r.device, key: r.key, n });
+  }
+  return out;
+}
+
+/** Empty funnel window (what a v1 database or an empty one reads as). */
+export function emptyFunnelWindow() {
+  return { daily: [], exit: [], load: [], fail: [] };
+}
 
 const INT_FIELDS = [
   'distinct_players',
@@ -338,6 +402,58 @@ function buildStoreApi(db, dbPath, readOnly) {
   `);
   const qPrune = readOnly ? null : db.prepare('DELETE FROM stats_daily WHERE day < ?');
 
+  // Funnel tables (v2). A read-only reader of a v1 database never prepares a statement on a missing table: it checks
+  // sqlite_master first and reads an empty funnel. Prepared lazily and cached.
+  let funnelStmts = null;
+  function funnelReady() {
+    if (funnelStmts) return funnelStmts;
+    for (const [tbl] of Object.values(FUNNEL_TABLES)) {
+      if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(tbl)) return null;
+    }
+    const st = {};
+    for (const kind of FUNNEL_KINDS) {
+      const [tbl, col] = FUNNEL_TABLES[kind];
+      st[kind] = {
+        since: db.prepare(`SELECT day, device, ${col} AS k, count FROM ${tbl} WHERE day >= ? ORDER BY day ASC`),
+        // a positive delta: additive upsert; a negative one (a retraction): only an existing row moves, never below 0
+        upsert: readOnly ? null : db.prepare(
+          `INSERT INTO ${tbl} (day, device, ${col}, count, updated_at) VALUES (?, ?, ?, ?, ?) `
+          + `ON CONFLICT(day, device, ${col}) DO UPDATE SET count = MAX(0, count + excluded.count), updated_at = excluded.updated_at`,
+        ),
+        retract: readOnly ? null : db.prepare(
+          `UPDATE ${tbl} SET count = MAX(0, count + ?), updated_at = ? WHERE day = ? AND device = ? AND ${col} = ?`,
+        ),
+        prune: readOnly ? null : db.prepare(`DELETE FROM ${tbl} WHERE day < ?`),
+      };
+    }
+    funnelStmts = st;
+    return st;
+  }
+  // A write-open store has run every migration; resolve the statements now so a flush never prepares mid-transaction.
+  if (!readOnly) funnelReady();
+
+  function writeFunnel(funnel, t) {
+    if (!funnel) return 0;
+    const st = funnelReady();
+    if (!st) return 0;
+    let n = 0;
+    for (const kind of FUNNEL_KINDS) {
+      for (const r of funnel[kind] || []) {
+        if (r.n > 0) st[kind].upsert.run(r.day, r.device, r.key, r.n, t);
+        else st[kind].retract.run(r.n, t, r.day, r.device, r.key); // a missing row is 0 already
+        n++;
+      }
+    }
+    return n;
+  }
+  function pruneFunnel(cutoffDay) {
+    const st = funnelReady();
+    if (!st) return 0;
+    let n = 0;
+    for (const kind of FUNNEL_KINDS) n += Number(st[kind].prune.run(cutoffDay).changes || 0);
+    return n;
+  }
+
   return {
     db,
     path: dbPath,
@@ -365,13 +481,28 @@ function buildStoreApi(db, dbPath, readOnly) {
       );
       return r;
     },
-    /** Atomically upsert multiple day rows, optionally prune expired days, and update meta in one BEGIN IMMEDIATE transaction. */
-    flushBatch(rows, pruneCutoff = null, meta = null) {
+    /**
+     * Atomically upsert multiple day rows, add funnel deltas, optionally prune expired days (stats_daily and every
+     * stats_funnel_* table), and update meta in one BEGIN IMMEDIATE transaction.
+     * funnel: {daily, exit, load, fail} lists of {day, device, key, n} additive deltas (n may be negative: a retraction;
+     * a count never goes below 0). Deltas for days older than pruneCutoff are dropped.
+     */
+    flushBatch(rows, pruneCutoff = null, meta = null, funnel = null, nowMs = Date.now()) {
       if (readOnly) throw new Error('stats store is read-only');
       const validRows = (rows || []).map(normalizeDayRow).filter(Boolean);
       const doPrune = isDayKey(pruneCutoff);
       const metaEntries = meta && qMetaPut ? Object.entries(meta).filter(([k, v]) => typeof k === 'string' && v != null) : [];
-      if (!validRows.length && !doPrune && !metaEntries.length) return 0;
+      let funnelRows = null;
+      let funnelCount = 0;
+      if (funnel && typeof funnel === 'object') {
+        funnelRows = {};
+        for (const kind of FUNNEL_KINDS) {
+          funnelRows[kind] = cleanFunnelDeltas(funnel[kind]).filter((r) => !doPrune || r.day >= pruneCutoff);
+          funnelCount += funnelRows[kind].length;
+        }
+      }
+      if (!validRows.length && !doPrune && !metaEntries.length && !funnelCount) return 0;
+      const ts = Number.isFinite(nowMs) ? Math.floor(nowMs) : Date.now();
       db.exec('BEGIN IMMEDIATE');
       try {
         for (const r of validRows) {
@@ -384,7 +515,8 @@ function buildStoreApi(db, dbPath, readOnly) {
             r.wb_minted, r.wb_spent, r.chests_opened, r.updated_at,
           );
         }
-        if (doPrune) qPrune.run(pruneCutoff);
+        if (funnelCount) writeFunnel(funnelRows, ts);
+        if (doPrune) { qPrune.run(pruneCutoff); pruneFunnel(pruneCutoff); }
         for (const [k, v] of metaEntries) qMetaPut.run(k, String(v));
         db.exec('COMMIT');
         return validRows.length;
@@ -403,11 +535,42 @@ function buildStoreApi(db, dbPath, readOnly) {
       if (!isDayKey(minDay)) return [];
       return qSince.all(minDay).map(normalizeDayRow).filter(Boolean);
     },
-    /** Delete rows strictly older than `cutoffDay`. Returns number of deleted rows. */
+    /** Delete rows strictly older than `cutoffDay` (stats_daily and every funnel table, one transaction). Returns the number deleted. */
     pruneBefore(cutoffDay) {
       if (readOnly) throw new Error('stats store is read-only');
       if (!isDayKey(cutoffDay)) return 0;
-      return Number(qPrune.run(cutoffDay).changes || 0);
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const n = Number(qPrune.run(cutoffDay).changes || 0) + pruneFunnel(cutoffDay);
+        db.exec('COMMIT');
+        return n;
+      } catch (e) {
+        try { db.exec('ROLLBACK'); } catch {}
+        throw e;
+      }
+    },
+    /** Whether this database has the funnel tables (v2). A v1 database opened read-only has none. */
+    hasFunnel() {
+      return !!funnelReady();
+    },
+    /**
+     * Funnel rows on or after `minDay`, optionally for one device: {daily, exit, load, fail}, each a list of
+     * {day, device, key, count}. A database without the funnel tables reads as empty.
+     */
+    readFunnelWindow({ minDay, device = null } = {}) {
+      const out = emptyFunnelWindow();
+      if (!isDayKey(minDay)) return out;
+      const st = funnelReady();
+      if (!st) return out;
+      for (const kind of FUNNEL_KINDS) {
+        for (const r of st[kind].since.all(minDay)) {
+          if (device && r.device !== device) continue;
+          const count = nonNegInt(r.count);
+          if (!isDayKey(r.day) || !FUNNEL_DEVICE_SET.has(r.device) || typeof r.k !== 'string') continue;
+          out[kind].push({ day: r.day, device: r.device, key: r.k, count });
+        }
+      }
+      return out;
     },
     close() {
       try { db.close(); } catch {}
