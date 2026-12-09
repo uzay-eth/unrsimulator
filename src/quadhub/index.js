@@ -37,13 +37,25 @@ const ADVISOR_WORDS = Object.freeze({
 const MARKER_ABOVE_GROUND = 2.45; // a role marker floats this far above the ground its character stands on
 const TALK_REACH = 4.5; // the person the box is open on is the nearest one within this distance of the player
 
+// Professor errands (src/errands) move the five hub-prof-* out of the square to their campus buildings. Decided here
+// inline (build switches + ?errands=0), never by importing src/errands, so a VITE_PROF_ERRANDS=0 build is byte for
+// byte what it was: no import of the errands chunk can appear from this file.
+const errandsParamOn = (p) => {
+  const raw = p && typeof p.get === 'function' ? p.get('errands') : null;
+  if (raw == null) return true;
+  const v = String(raw).trim().toLowerCase();
+  return !(v === '0' || v === 'off' || v === 'false');
+};
+const profErrandsActive = (params) => import.meta.env.VITE_PROF_ERRANDS === '1' && import.meta.env.VITE_ECON === '1' && errandsParamOn(params);
+
 export function installQuadHub(engine, api, ui, uiRoot, params) {
   if (!hubOn(params) || !engine?.scene || !engine.world) return null;
   const npcs = engine.npcs;
   if (!npcs || typeof npcs.placeOnHub !== 'function') return null;
   const ring = quadOutline(engine.world), frame = quadFrame(ring);
   if (!frame) return null; // a map without the lawn's outline: everyone keeps their campus place
-  const spots = hubSpots(ring);
+  const profErrands = profErrandsActive(params); // the square knows from the first frame whether the professors moved out
+  const spots = hubSpots(ring, { profErrands });
   const heightAt = (x, z) => { const y = engine.ctx?.heightAt?.(x, z); return Number.isFinite(y) ? y : 0; };
   const tier = () => (['high', 'medium', 'low'].includes(engine.quality) ? engine.quality : 'high');
   const night = () => Number(engine.nightFactor || 0);
@@ -65,7 +77,7 @@ export function installQuadHub(engine, api, ui, uiRoot, params) {
   }
 
   // --- scenery, the far people as cards, role markers -----------------------------------------------------------
-  const hub = buildHub(frame, heightAt, { quality: tier(), winter });
+  const hub = buildHub(frame, heightAt, { quality: tier(), winter, profErrands });
   engine.scene.add(hub.root);
   for (const c of hub.colliders) engine.collision?.add?.(c);
 
@@ -132,6 +144,8 @@ export function installQuadHub(engine, api, ui, uiRoot, params) {
   const advisorStands = () => !!api.academics?.advisor; // her body is drawn by her own module and is never a card
   const handle = {
     frame,
+    /** whether the professor errands moved the five professors off the square when this installed */
+    profErrands,
     /** Counts read by the frame gate and the stills: bodies + cards === people once the cards are baked. */
     get stats() {
       const s = standers.stats, adv = advisorStands() ? 1 : 0;

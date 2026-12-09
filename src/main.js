@@ -54,6 +54,11 @@ const wardrobeUI = import.meta.env.VITE_ECON === '1' && import.meta.env.VITE_WAR
 const petsUI = import.meta.env.VITE_ECON === '1' && import.meta.env.VITE_PETS === '1'
   ? () => import('./pets/index.js')
   : null;
+// src/errands (the five campus professors as daily errand givers; needs VITE_QUADHUB=1 and VITE_ECON=1): its own lazy
+// chunk, decided here at the top level for the same reason, so a VITE_PROF_ERRANDS=0 build drops src/errands/ to 0 bytes.
+const profErrandsUI = import.meta.env.VITE_ECON === '1' && import.meta.env.VITE_QUADHUB === '1' && import.meta.env.VITE_PROF_ERRANDS === '1'
+  ? () => import('./errands/index.js')
+  : null;
 
 function hasWebGL2() {
   // a build's first script (src/gl-gate.js) has already asked, before it let the early requests start; a page without
@@ -248,6 +253,8 @@ async function boot() {
       if (import.meta.env.VITE_XMAS === '1') await import('./xmas/index.js').then((m) => m.installXmas(engine, api, ui, uiRoot, params)).catch((e) => console.error('xmas', e)); // @xmas
       // The Quad market: these lines are cut from any build without VITE_QUADHUB=1 (vite.config.js), so such a build has none of it; ?hub=0 turns it off for one page // @quadhub
       if (import.meta.env.VITE_QUADHUB === '1') await import('./quadhub/index.js').then((m) => m.installQuadHub(engine, api, ui, uiRoot, params)).catch((e) => console.error('quadhub', e)); // @quadhub
+      // Professor errands: right after the Quad market, so the square it vacates and the professors it spawns are decided together; this line is cut from any build without VITE_PROF_ERRANDS=1 (vite.config.js) // @proferrands
+      if (profErrandsUI) await profErrandsUI().then((m) => m.installProfErrands(engine, api, ui, uiRoot, params)).catch((e) => console.error('errands', e)); // @proferrands
       if (import.meta.env.VITE_SEASON_SANTA === '1') await import('./season/index.js').then((m) => m.installSeason(engine, api, ui, uiRoot, params)).catch((e) => console.error('season', e)); // Santa's sleigh
     }, 250);
   } catch (e) {

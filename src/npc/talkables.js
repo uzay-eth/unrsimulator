@@ -442,6 +442,30 @@ export class TalkableManager {
     return true;
   }
 
+  /**
+   * Add a character that stands at a fixed campus spot outside the square (the five professors, src/errands):
+   * { id, name, role, level, look, lines?, x, z, heading, landmark? }. The spot is exact, so there is no search for a
+   * safe point; the body stands on the walkable ground there (walkableY). The same realistic avatar, name tag,
+   * talkable record (talkableNear, the E prompt, click-to-talk), 175 m culling and bone rest as the ten campus
+   * characters — no Quad-ring placement, no card, no tag throttling. -> false: bad spec or a known id or name.
+   */
+  addCampusPerson(spec) {
+    if (!spec || typeof spec.id !== 'string' || !spec.id || typeof spec.name !== 'string' || !spec.name) return false;
+    if (!Number.isFinite(spec.x) || !Number.isFinite(spec.z) || this.items.some((it) => it.id === spec.id || it.name === spec.name)) return false;
+    const heading = Number.isFinite(spec.heading) ? spec.heading : 0;
+    this._add({
+      id: spec.id,
+      name: spec.name,
+      role: String(spec.role || ''),
+      level: Number(spec.level) || 1,
+      landmark: typeof spec.landmark === 'string' && spec.landmark ? spec.landmark : null,
+      look: spec.look,
+      lines: Array.isArray(spec.lines) ? spec.lines : [],
+      heading,
+    }, spec.x, spec.z, { backpack: false });
+    return true;
+  }
+
   /** Replace what a campus character says (three lines): on the square they no longer speak from their building. */
   setLines(id, lines) {
     const t = this.items.find((it) => it.id === id);

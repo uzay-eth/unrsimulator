@@ -89,6 +89,8 @@ export function adjust(yearStore, econ, holderId, { silver = 0, kind = null, qty
   if (kind == null ? !Number.isInteger(silver) || silver === 0 : !itemById(kind) || !Number.isInteger(qty) || qty === 0) {
     return { ok: false, code: 'bad_args' };
   }
+  // PROF_ERRANDS: a quest parcel exists only as an active errand's (server/errands); an admin grant would be an orphan.
+  if (kind != null && qty > 0 && itemById(kind)?.category === 'quest') return { ok: false, code: 'quest_item' };
   // A refusal rolls the whole transaction back, the settle included: the
   // body throws it as AdjustRefused and it is returned here.
   try {

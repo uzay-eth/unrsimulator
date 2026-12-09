@@ -36,6 +36,8 @@ const ICON = {
   hat: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-body" d="M8 19a8 8 0 0 1 16 0zM4 20h24v3H4z"/></svg>',
   hands: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-body" d="M11 27V14.5a5 5 0 0 1 10 0v3.1l2.3-2a1.9 1.9 0 0 1 2.6 2.7L21 23.6V27z"/><path class="ei-lock" d="M11 23h10"/></svg>', // WARDROBE: gloves
   pet: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="ei-body" cx="16" cy="19.5" r="5.5"/><circle class="ei-body" cx="9.2" cy="13.2" r="2.4"/><circle class="ei-body" cx="13.8" cy="9.5" r="2.4"/><circle class="ei-body" cx="18.2" cy="9.5" r="2.4"/><circle class="ei-body" cx="22.8" cy="13.2" r="2.4"/></svg>',
+  // PROF_ERRANDS: a sealed scroll (a bound quest parcel); the seal is the ei-lock dot, the roll the ei-lid
+  quest: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-body" d="M10 5h12a3.5 3.5 0 0 1 3.5 3.5v15A3.5 3.5 0 0 1 22 27H10a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z"/><path class="ei-lid" d="M7 8.5A3.5 3.5 0 0 1 10.5 5H13v22h-2.5A3.5 3.5 0 0 1 7 23.5z"/><circle class="ei-lock" cx="19.5" cy="16" r="3.6"/><path class="ei-page" d="M13.5 10h6M13.5 13h4"/></svg>',
   unknown: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="ei-body" cx="16" cy="16" r="9"/></svg>',
 };
 let petIconProvider = null;
@@ -515,7 +517,9 @@ export function createInventory({
     }
     if (info.loop) tip.append(h('small', 'econ-tip-loop', info.loop));
     tip.append(h('small', 'econ-tip-trade ' + (info.tradeable ? 'is-trade' : 'is-bound'), info.tradeable ? 'Tradeable' : 'Bound: cannot be traded or sold'));
-    tip.append(h('small', 'econ-tip-keys', 'Right-click: ' + (petTip?.verb || info.verb || 'Use')));
+    // PROF_ERRANDS: a quest parcel says what it is for and that it cannot be used, sold or destroyed while the errand runs
+    if (info.category === 'quest') tip.append(h('small', 'econ-tip-quest', 'Bound quest parcel — deliver to complete or abandon at the professor.'));
+    else tip.append(h('small', 'econ-tip-keys', 'Right-click: ' + (petTip?.verb || info.verb || 'Use'))); // quest parcels are not usable
     tip.hidden = false;
     placeTip(anchor);
   }

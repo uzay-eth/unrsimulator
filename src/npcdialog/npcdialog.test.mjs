@@ -320,3 +320,11 @@ test('phone dialog margins read .unr-ui touch-footprint variables and stay clear
     assert.ok(740 - left - right >= 250, `${name}: landscape box width ${740 - left - right} at 740 px is readable`);
   }
 });
+
+test('dialog CSS keeps the panel opaque, hides the building course bar while open, and leaves room for phone detail cards', () => {
+  const css = readFileSync(new URL('./npcdialog.css', import.meta.url), 'utf8');
+  assert.match(css, /\.npcdlg\s*\{[\s\S]*?background:\s*#0b121e;/, 'desktop dialog background is opaque');
+  assert.match(css, /\.unr-ui\.compact \.npcdlg,\s*\.npcdlg\.is-touch\s*\{[\s\S]*?background:\s*#0b121e;/, 'phone dialog background is opaque');
+  assert.match(css, /\.npcdlg-open[^{]*\.yr-bldg-bar[^{]*\{[^}]*visibility:\s*hidden/, 'building course card is hidden while dialog is open');
+  assert.match(css, /:has\(\.npcdlg-card:not\(\[hidden\]\)\)\s+\.npcdlg-choices\s*\{[\s\S]*?max-height:/, 'phone choices cap height when a card is visible');
+});

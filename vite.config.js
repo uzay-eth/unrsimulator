@@ -27,6 +27,7 @@ export default defineConfig(({ mode, command }) => {
   const pwaOn = (env.VITE_PWA || process.env.VITE_PWA) === '1'; // night/pwa: the home-screen app, off unless VITE_PWA=1
   const xmasOn = (env.VITE_XMAS || process.env.VITE_XMAS) === '1'; // wave 3C: Christmas campus easter eggs, 0 bytes in dist when off
   const hubOn = (env.VITE_QUADHUB || process.env.VITE_QUADHUB) === '1'; // the Quad market (src/quadhub): 0 bytes in dist unless set
+  const profErrandsOn = (env.VITE_PROF_ERRANDS || process.env.VITE_PROF_ERRANDS) === '1'; // professor errands (src/errands): 0 bytes in dist unless set
   const catalog = command === 'build' ? fs.readFileSync('ASSETS.md', 'utf8') : '';
   const stamp = assetStamp(catalog);
   let outDir = '';
@@ -67,6 +68,16 @@ export default defineConfig(({ mode, command }) => {
         transform(source, id) {
           if (id.replace(/\\/g, '/').endsWith('/src/main.js') && source.includes('// @quadhub')) {
             return source.replace(/^.*\/\/ @quadhub\r?\n/gm, '');
+          }
+        },
+      }]),
+      ...(profErrandsOn ? [] : [{
+        name: 'omit-proferrands',
+        apply: 'build',
+        enforce: 'pre',
+        transform(source, id) {
+          if (id.replace(/\\/g, '/').endsWith('/src/main.js') && source.includes('// @proferrands')) {
+            return source.replace(/^.*\/\/ @proferrands\r?\n/gm, '');
           }
         },
       }]),

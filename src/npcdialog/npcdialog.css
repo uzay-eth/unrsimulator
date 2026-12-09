@@ -26,7 +26,7 @@
   width: min(460px, calc(100% - 2 * var(--npcdlg-side) - var(--sal, 0px) - var(--sar, 0px)));
   max-height: var(--npcdlg-cap);
   display: flex; flex-direction: column; overflow: hidden; pointer-events: auto;
-  color: var(--npcdlg-ink); background: var(--panel-bg, rgba(11, 18, 30, .95)); border: 1px solid var(--panel-border, rgba(206, 220, 238, .24));
+  color: var(--npcdlg-ink); background: #0b121e; border: 1px solid var(--panel-border, rgba(206, 220, 238, .24));
   border-radius: var(--panel-radius, 10px); box-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
   font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   animation: npcdlg-in .14s ease-out;
@@ -88,10 +88,24 @@
   --npcdlg-bottom: calc(max(var(--touch-stick-h, 158px), var(--touch-btns-h, 218px)) + 78px); --npcdlg-top: 184px; --npcdlg-side: 10px;
   --npcdlg-cap: var(--npcdlg-max);
   width: calc(100% - 2 * var(--npcdlg-side) - var(--sal, 0px) - var(--sar, 0px));
-  background: var(--panel-bg-hi, rgba(11, 18, 30, .98));
+  background: #0b121e;
+  font: 13.5px/1.36 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.unr-ui.compact .npcdlg-head, .npcdlg.is-touch .npcdlg-head { padding: 7px 10px; gap: 10px; }
+.unr-ui.compact .npcdlg-scroll, .npcdlg.is-touch .npcdlg-scroll { padding: 7px 10px 4px; scrollbar-width: thin; }
+.unr-ui.compact .npcdlg-text, .npcdlg.is-touch .npcdlg-text { margin: 0 0 5px; }
+.unr-ui.compact .npcdlg-card, .npcdlg.is-touch .npcdlg-card { margin: 0 0 2px; padding: 6px 10px; }
+.unr-ui.compact .npcdlg-card-kicker, .npcdlg.is-touch .npcdlg-card-kicker { font-size: 11px; line-height: 1.2; }
+.unr-ui.compact .npcdlg-card-title, .npcdlg.is-touch .npcdlg-card-title { font-size: 15px; line-height: 1.25; }
+.unr-ui.compact .npcdlg-card-row, .npcdlg.is-touch .npcdlg-card-row { padding: 3px 0; gap: 8px; font-size: 12.5px; line-height: 1.28; }
+/* when a page carries a detail card on a phone, keep the choices compact and scrollable so the full card fits above them */
+.unr-ui.compact .npcdlg:has(.npcdlg-card:not([hidden])) .npcdlg-choices,
+.npcdlg.is-touch:has(.npcdlg-card:not([hidden])) .npcdlg-choices {
+  max-height: min(100px, calc(var(--npcdlg-cap) * .30));
+  padding: 6px 10px 8px;
 }
 .unr-ui.compact .npcdlg-choice, .npcdlg.is-touch .npcdlg-choice { min-height: 44px; }
-.unr-ui.compact .npcdlg-portrait, .npcdlg.is-touch .npcdlg-portrait { width: 46px; height: 46px; }
+.unr-ui.compact .npcdlg-portrait, .npcdlg.is-touch .npcdlg-portrait { width: 44px; height: 44px; }
 .unr-ui.compact .npcdlg-x, .npcdlg.is-touch .npcdlg-x { width: 44px; height: 44px; }
 /* a touch screen shows no key hints under the choices, and its head is lower */
 .npcdlg.is-touch { --npcdlg-fixed: 114px; }
@@ -120,7 +134,7 @@
 
 /* one conversation at a time: while the box is open the first-play quest note and the Talk prompt are not drawn, and
    the economy's task column (it shares the box's part of a phone screen) steps aside as it does for a game window */
-.npcdlg-open .mmo-qnote, .npcdlg-open .talk-hint { visibility: hidden !important; }
+.npcdlg-open .mmo-qnote, .npcdlg-open .talk-hint, .npcdlg-open .yr-bldg-bar { visibility: hidden !important; }
 /* the holiday tree's own prompt sits where the box does on a desktop */
 .npcdlg-open .xmas-prompt { visibility: hidden; }
 .npcdlg-open .econ-col, .npcdlg-open .econ-task-dlg { visibility: hidden; }

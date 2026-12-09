@@ -95,6 +95,8 @@ export function createNPCs(ctx) {
     // the Quad market (src/quadhub): people who stand on the square; see TalkableManager
     placeOnHub: (id, spot, tag) => (disposed ? false : talkableMgr.placeOnHub(id, spot, tag)),
     addHubPerson: (spec) => (disposed ? false : talkableMgr.addHubPerson(spec)),
+    // a character at a fixed campus spot (the professors, src/errands); see TalkableManager.addCampusPerson
+    addCampusPerson: (spec) => (disposed ? false : talkableMgr.addCampusPerson(spec)),
     setTalkableLines: (id, lines) => (disposed ? false : talkableMgr.setLines(id, lines)),
     standers: () => (disposed ? [] : talkableMgr.standers()),
     setCarded: (id, on) => (disposed ? false : talkableMgr.setCarded(id, on)),

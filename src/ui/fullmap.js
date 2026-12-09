@@ -18,16 +18,30 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
   const title = h('div', 'fm-title', 'Map');
   const closeBtn = h('button', 'icon-btn fm-close'); closeBtn.type = 'button'; closeBtn.innerHTML = ICONS.close; closeBtn.setAttribute('aria-label', 'Close map');
   head.append(title, closeBtn);
-  const search = createSearch({
-    places, limit: api.isMobile ? 40 : 80, showAll: true, className: 'search-panel', placeholder: 'Search buildings and places',
-    onPick: (p) => onPick(p),
-    onActive: (p) => selectPlace(p, true),
-    canMark: () => !!guideApi(),
-    onMark: (p) => markTarget(p, true),
-    onEscape: () => onClose(),
-  });
   const hint = h('div', 'fm-hint', api.isMobile ? 'Tap a place on the map, or search. Pinch to zoom.' : 'Click a place or search. Scroll to zoom, drag to pan. Esc closes.');
-  side.append(head, search.el, hint);
+  // the place list is live (src/main.js assigns api.places; features such as the professors push into the same array
+  // after this map was built): the search is rebuilt when its length changes, so late entries search from the first
+  // open after they were added
+  let search = null, searchPlacesLen = -1;
+  function ensureSearch() {
+    const len = (places || []).length;
+    if (search && searchPlacesLen === len) return search;
+    search?.el?.remove();
+    search = createSearch({
+      places, limit: api.isMobile ? 40 : 80, showAll: true, className: 'search-panel', placeholder: 'Search buildings and places',
+      onPick: (p) => onPick(p),
+      onActive: (p) => selectPlace(p, true),
+      canMark: () => !!guideApi(),
+      onMark: (p) => markTarget(p, true),
+      onEscape: () => onClose(),
+    });
+    side.insertBefore(search.el, hint);
+    isolateKeys(search.input);
+    searchPlacesLen = len;
+    return search;
+  }
+  side.append(head, hint);
+  ensureSearch();
 
   const stage = h('div', 'fm-stage');
   const canvas = h('canvas', 'fm-canvas');
@@ -54,7 +68,6 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
   pulse.append(h('i', 'minimap-pulse-ring'));
   stage.append(canvas, pulse, tools, targetBar, pick);
   root.append(stage, side);
-  isolateKeys(search.input);
   closeBtn.addEventListener('click', () => onClose());
   targetClear.addEventListener('click', () => {
     guideApi()?.clearPin?.();
@@ -65,15 +78,25 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
   const g = canvas.getContext('2d');
   let W = 0, H = 0, dpr = 1;
   const view = { cx: 0, cz: 0, s: 0.6 };
-  let anim = null, dirty = true, running = false, selected = null, lastPX = NaN, lastPZ = NaN, lastPH = NaN, lastSig = 0, lastOthersT = 0, lastGuide = '';
+  let anim = null, dirty = true, running = false, selected = null, lastPX = NaN, lastPZ = NaN, lastPH = NaN, lastSig = 0, lastOthersT = 0, lastGuide = '', lastMm = '';
   const bounds = model.bounds;
 
-  // label priority: bigger buildings first, then points of interest
-  const labelled = (places || []).filter((p) => p && p.name).map((p) => {
+  // label priority: bigger buildings first, then points of interest. The list is re-read when `places` grows (the
+  // professors are pushed into api.places after this map was built), so they get a dot, a label and a tap like any place
+  const computeLabelled = () => (places || []).filter((p) => p && p.name).map((p) => {
     const b = p.ref && model.byId.get(p.ref);
     return { p, imp: b ? b.area : p.kind === 'poi' ? 400 : p.kind === 'building' ? 50 : 150 };
   }).sort((a, b) => b.imp - a.imp);
-  const placeByRef = new Map((places || []).filter((p) => p && p.ref).map((p) => [p.ref, p]));
+  let labelled = computeLabelled();
+  let placeByRef = new Map((places || []).filter((p) => p && p.ref).map((p) => [p.ref, p]));
+  let placesLen = (places || []).length;
+  function syncPlaces() {
+    const len = (places || []).length;
+    if (len === placesLen) return;
+    placesLen = len;
+    labelled = computeLabelled();
+    placeByRef = new Map((places || []).filter((p) => p && p.ref).map((p) => [p.ref, p]));
+  }
 
   function pointInRing(x, z, ring) {
     let inside = false;
@@ -186,6 +209,7 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
   // ---- drawing
   function draw() {
     if (!W) return;
+    syncPlaces();
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = OUTSIDE; g.fillRect(0, 0, W, H);
     const s = view.s;
@@ -198,11 +222,63 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
     // place dots and labels (screen space, greedy collision)
     const small = W < 700;
     const showDots = s >= 0.12, showLabels = s >= (small ? 0.4 : 0.32);
+    const labelFont = (small ? '600 11px' : '600 12px') + ' system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    const taken = [];
+    const overlaps = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+
+    // Pre-lay out professor errand markers (api.minimapMarkers) BEFORE ordinary building labels so professor badges
+    // and labels win collision checks — any colliding building label (e.g. Davidson, Journalism) steps aside cleanly.
+    const mm = api.minimapMarkers?.list?.() || null;
+    const profDraw = [];
+    if (mm && mm.length && showDots) {
+      const r = small ? 8 : 10;
+      const badgeRects = [];
+      for (const m of mm) {
+        if (!m || !Number.isFinite(m.x) || !Number.isFinite(m.z)) continue;
+        const [x, z] = toScreen(m.x, m.z);
+        if (x < -30 || z < -30 || x > W + 30 || z > H + 30) continue;
+        const br = [x - r - 1, z - r - 1, x + r + 1, z + r + 1];
+        badgeRects.push(br);
+        taken.push(br);
+        profDraw.push({ m, x, z, r, label: null });
+      }
+      if (showLabels) {
+        g.font = labelFont;
+        const profLabels = [];
+        for (let i = 0; i < profDraw.length; i++) {
+          const item = profDraw[i];
+          const { m, x, z, r } = item;
+          if (!m.label) continue;
+          const text = `${m.label}${m.role ? ' — ' + String(m.role).replace(/^Professor · /, '') : ''}`;
+          const tw = g.measureText(text).width;
+          const rightX = x + r + 4;
+          const leftX = x - r - 4 - tw;
+          const rightRect = [rightX - 2, z - 7.5, rightX + tw + 3, z + 7.5];
+          const leftRect = [leftX - 2, z - 7.5, leftX + tw + 3, z + 7.5];
+          const blocked = (rect) =>
+            badgeRects.some((br, j) => j !== i && overlaps(rect, br)) ||
+            profLabels.some((lr) => overlaps(rect, lr));
+          let chosen = null;
+          if (rightX + tw <= W - 6 && !blocked(rightRect)) chosen = { text, lx: rightX, rect: rightRect };
+          else if (leftX >= 6 && !blocked(leftRect)) chosen = { text, lx: leftX, rect: leftRect };
+          else if (!blocked(rightRect)) chosen = { text, lx: rightX, rect: rightRect };
+          else if (!blocked(leftRect)) chosen = { text, lx: leftX, rect: leftRect };
+          if (chosen) {
+            profLabels.push(chosen.rect);
+            taken.push(chosen.rect);
+            item.label = chosen;
+          }
+        }
+      }
+    }
+
     if (showDots) {
-      const taken = [];
-      g.font = (small ? '600 11px' : '600 12px') + ' system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-      g.textBaseline = 'middle'; g.lineJoin = 'round';
+      g.font = labelFont;
+      g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
       for (const { p } of labelled) {
+        // professor places are drawn by the errand-marker block below (badge + "Prof. X — Dept" label): skipping them
+        // here keeps "Prof. Ada" (api.places) and the marker label from overlapping at the same (x, z)
+        if (p.profId && api.minimapMarkers) continue;
         if (p === selected) continue;
         const [x, z] = toScreen(p.x, p.z);
         if (x < -10 || z < -10 || x > W + 10 || z > H + 10) continue;
@@ -210,11 +286,36 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
         if (!showLabels) continue;
         const tw = g.measureText(p.name).width;
         const rect = [x + 6, z - 8, x + 6 + tw, z + 8];
-        if (taken.some((t) => rect[0] < t[2] && rect[2] > t[0] && rect[1] < t[3] && rect[3] > t[1])) continue;
+        if (taken.some((t) => overlaps(rect, t))) continue;
         taken.push(rect);
         g.lineWidth = 3.4; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(p.name, x + 6, z);
         g.fillStyle = '#1d2b3d'; g.fillText(p.name, x + 6, z);
       }
+    }
+    // professor errand markers (api.minimapMarkers, read live; nothing is drawn without the provider): a badge with
+    // its glyph and a "Prof. Ada — Engineering" label, tappable like a place (Set target pins them)
+    if (profDraw.length) {
+      g.save(); // the badge sets textAlign/textBaseline/font: never leak them into the later draws
+      for (const { m, x, z, r, label } of profDraw) {
+        g.beginPath(); g.arc(x, z, r, 0, 7);
+        g.fillStyle = m.color || '#ffc94d'; g.fill();
+        g.lineWidth = 2; g.strokeStyle = 'rgba(20,16,8,.85)'; g.stroke();
+        const glyph = m.glyph === 'p' ? '?' : (m.glyph === 'b' ? '' : (m.glyph || '!'));
+        if (glyph) {
+          g.fillStyle = '#1d1408';
+          g.font = `800 ${Math.round(r * 1.15)}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+          g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText(glyph, x, z + 0.5);
+        }
+        if (label) {
+          g.font = labelFont;
+          // the glyph above left textAlign 'center': reset so the label sits cleanly beside the badge
+          g.textAlign = 'left'; g.textBaseline = 'middle';
+          g.lineWidth = 3.4; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(label.text, label.lx, z);
+          g.fillStyle = '#1d2b3d'; g.fillText(label.text, label.lx, z);
+        }
+      }
+      g.restore();
     }
     const activePin = guideApi()?.getPin?.() || null;
     if (selected && !matchesPin(activePin, selected)) {
@@ -295,6 +396,8 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
     if (sig !== lastSig && nowT - lastOthersT > 80) { lastSig = sig; lastOthersT = nowT; dirty = true; }
     const gsig = api.questGuide?.sig?.() || '';
     if (gsig !== lastGuide) { lastGuide = gsig; syncTargetUi(); dirty = true; }
+    const msig = api.minimapMarkers?.sig?.() || ''; // professor errand markers: repaint when any state changes
+    if (msig !== lastMm) { lastMm = msig; dirty = true; }
     if (dirty) { dirty = false; draw(); }
     if (!rafId) rafId = requestAnimationFrame(loop);
   }
@@ -344,11 +447,23 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
   }, { passive: false });
 
   function tapAt(x, y) {
+    syncPlaces();
     let best = null, bd = (api.isMobile ? 26 : 16) ** 2;
     for (const { p } of labelled) {
       const [sx, sy] = toScreen(p.x, p.z);
       const d = (sx - x) ** 2 + (sy - y) ** 2;
       if (d < bd) { bd = d; best = p; }
+    }
+    if (!best) { // a professor's errand badge: tappable like a place, so its pick panel offers Set target (pin)
+      const mm = api.minimapMarkers?.list?.() || null;
+      if (mm) {
+        for (const m of mm) {
+          if (!m || !Number.isFinite(m.x) || !Number.isFinite(m.z)) continue;
+          const [sx, sy] = toScreen(m.x, m.z);
+          const d = (sx - x) ** 2 + (sy - y) ** 2;
+          if (d < bd) { bd = d; best = { name: m.label, kind: 'poi', x: m.x, z: m.z, profId: m.id, role: m.role }; }
+        }
+      }
     }
     if (!best && guideApi()) {
       const [wx, wz] = toWorld(x, y);
@@ -396,7 +511,7 @@ export function createFullMap(api, model, { places, onPick, onClose }) {
           ? 'Tap any place or spot to set a target, or search. Pinch to zoom.'
           : 'Click any place or spot to set a target, or search. Scroll to zoom, drag to pan. Esc closes.';
       }
-      anim = null; selected = null; pick.hidden = true; search.clear(); search.refresh(); syncTargetUi();
+      anim = null; selected = null; pick.hidden = true; ensureSearch(); search.clear(); search.refresh(); syncTargetUi();
       running = true; dirty = true; if (!rafId) rafId = requestAnimationFrame(loop);
       if (focusSearch) setTimeout(() => search.focus(), 30);
     },

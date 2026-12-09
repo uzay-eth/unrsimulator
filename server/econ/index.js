@@ -20,6 +20,7 @@ import { EconSchemaError, openEconStore } from './store.js';
 import { attachMarket } from './market.js';
 import { attachWardrobe } from '../wardrobe/index.js'; // WARDROBE: the season's stall and look.acc
 import { UNR_CHEST_ID, isUnrWear } from '../../shared/econ-unr.js';
+import { ERRAND_REQ_PREFIX, validErrandReq } from '../../shared/prof-errands.js'; // PROF_ERRANDS (server/errands)
 
 const WS_OPEN = 1;
 const MAX_FRAME = 512;
@@ -1938,6 +1939,51 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       }
       return { result: res, replay: !ran, holderId };
     },
+    /**
+     * PROF_ERRANDS (server/errands): the module's hooks on this store ({ isActiveQuestItem, onMergeInTx }), or null to
+     * clear them. Cleared again when ECON closes.
+     */
+    setErrandHooks(hooks) {
+      if (closed) return false;
+      store.setErrandHooks(hooks || null);
+      return true;
+    },
+    /**
+     * PROF_ERRANDS: the errands module's one way to write, in the order of spendFor: the holder of the current sign-in,
+     * the join step or the lock, canStudy (skipped with allowVisitor, for an abandon), the holder's rate bucket, then
+     * withRequest under ERRAND_REQ_PREFIX + req (a req that already committed returns its stored result and runs
+     * nothing). fn({ holderId, now, store, yearStore }) runs inside the request's transaction and savepoint; a result
+     * that is not ok rolls back everything fn wrote. On ok: the holder's tabs get econ_state, and YEAR's state when fn
+     * ran now and granted XP. Never throws. -> fn's result (a replayed one included), or { ok: false, code }
+     */
+    errandAction(conn, req, fn, { allowVisitor = false } = {}) {
+      if (closed || typeof fn !== 'function' || !validErrandReq(req)) return fail('bad_args');
+      const holderId = holderOf(conn);
+      if (holderId == null || !entered(conn, holderId)) return fail('retired');
+      if (allowVisitor !== true && !canStudy(conn)) return fail('visitor');
+      if (!holderRt(holderId).bucket.take(now())) { stats.rate++; return fail('rate'); }
+      let ran = false;
+      let r;
+      try {
+        r = store.withRequest(holderId, ERRAND_REQ_PREFIX + req, () => {
+          ran = true;
+          return fn({ holderId, now: now(), store, yearStore });
+        });
+      } catch (err) {
+        log('econ_err', { id: conn.id, msg: 'errand', err: String(err?.message || err) });
+        return fail('internal');
+      }
+      if (!r || typeof r !== 'object') return fail('internal');
+      // A stored result that is not an errand's (an id another module wrote under this prefix): nothing is answered from it.
+      if (r.ok === true && !ran && typeof r.act !== 'string') return fail('bad_req');
+      if (r.ok === true) {
+        pushState(holderId);
+        if (ran && Number(r.xp) > 0) {
+          try { year.syncHolder(holderId, 'errand', (c) => holderOf(c) === holderId); } catch (err) { log('econ_err', { where: 'errand_sync', err: String(err?.message || err) }); }
+        }
+      }
+      return r;
+    },
     close() {
       if (closed) return;
       closed = true;
@@ -1950,6 +1996,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       try { unAuth?.(); } catch { /* ignore */ }
       try { unChatEvent?.(); } catch { /* ignore */ }
       offHolder();
+      try { store.setErrandHooks(null); } catch { /* ignore */ }
       try { year.econHooks(null, { prune: false }); } catch { /* ignore */ }
       try { store.detach(); } catch { /* ignore */ }
       unwrapAll();

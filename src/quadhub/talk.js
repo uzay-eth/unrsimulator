@@ -89,7 +89,14 @@ export function installHubTalk({ ui, api = null, env = {}, openBox = defaultOpen
     if (isAdvisor(npc, api)) return prev.call(this, npc);
 
     if (isHubLocalId(npc.id)) {
-      const conv = conversationFor(npc.id, env);
+      // Professor errands (src/errands): while they are on, a hub-prof-* conversation is built by the errands module
+      // (api.profErrands, registered when it installs after this); without them the faculty page below is the answer,
+      // exactly as before. No import of src/errands here, so a VITE_PROF_ERRANDS=0 build is unchanged.
+      const pe = api?.profErrands;
+      const errandsConv = pe && typeof pe.handles === 'function' && pe.handles(npc.id) && typeof pe.conversationFor === 'function'
+        ? pe.conversationFor(npc.id, env)
+        : null;
+      const conv = errandsConv || conversationFor(npc.id, env);
       if (!conv) return prev.call(this, npc);
       if (Number.isFinite(npc.x) && Number.isFinite(npc.z) && !conv.at) conv.at = { x: npc.x, z: npc.z };
       return openBox(conv);

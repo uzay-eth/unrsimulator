@@ -76,6 +76,16 @@ export function itemInfo(kind, { bound = false } = {}) {
         does: base.bound ? 'Summon or dismiss companion pet' : 'Unseal & bond companion pet',
         verb: base.bound ? 'Summon' : 'Unseal',
       };
+    case 'quest':
+      // PROF_ERRANDS: a bound quest parcel (shared/econ-errands.js). Unconditional — a rolled-back client still renders
+      // and cleans up any leftover quest item. Never usable or consumable; the desc names its recipient/destination.
+      return {
+        ...base,
+        color: hexColor(it.color, '#e6a832'),
+        does: it.desc || 'Bound quest parcel — deliver it to finish the errand.',
+        usable: false,
+        quest: true,
+      };
     default:
       return { ...base, color: '#8a94a3', does: '', usable: false };
   }

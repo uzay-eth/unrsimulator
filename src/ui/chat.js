@@ -457,6 +457,9 @@ export function createChat(api, { onTyping, onModalChange, onToast, moba = CHAT_
   }
   watch.on('features', (f) => { const n = net(); const ff = (n && n.features) || f; if (ff) { feat = toFeat(ff); syncAlways(feat.chat); } schedule(); });
   watch.on('err', (m) => {
+    // errand_* errors belong to the errands client (its disabled marker / code toast) — never a chat line, so a
+    // PROF_ERRANDS=0 server's { code: 'disabled', m: 'errand_hello' } never flashes "That part of chat is switched off."
+    if (typeof m?.m === 'string' && m.m.startsWith('errand_')) return;
     const code = m && m.code ? String(m.code) : '';
     // report first: a guest's refused report says what to do instead (launch review, Neon L2), not "sign in to write"
     if (code === 'auth_required' && m && m.ref === 'report') { sendBlocked('report_auth'); return; }

@@ -23,6 +23,10 @@ import {
 import { GIFT_MAX_WB } from '../../shared/season.js'; // SEASON: the most one Christmas Gift pays
 import { UNR_CHEST_ID, isUnrWear, rollUnrChest } from '../../shared/econ-unr.js';
 import { PET_MAX_TASK_WB, isPetKind, petShopPriceOf } from '../../shared/pets.js'; // PETS: companion pet seals & bonuses
+import { isErrandItem } from '../../shared/econ-errands.js'; // PROF_ERRANDS: bound quest parcels
+import {
+  ERRAND_PAID_WB_PER_DAY, ERRAND_REQ_PREFIX, ERRAND_WB_PER_ERRAND, validErrandReq,
+} from '../../shared/prof-errands.js';
 
 export const REQUEST_TTL_MS = 7 * 86400000;
 /**
@@ -51,7 +55,14 @@ export const LEDGER_KINDS = Object.freeze([
   'pet_buy', // PETS: companion pet adopted at the Pet Stall (docs/designs/pets.md)
   'pet_drop', // PETS: rare sealed pet dropped from a Book Chest or course completion
   'pet_bonus', // PETS: capped Wolf Bucks bonus on the first 3 paid study tasks per Reno day
+  'errand_item', // PROF_ERRANDS (server/errands): one bound quest parcel placed (+1) or taken back (-1)
+  'errand_reward', // PROF_ERRANDS: one hand-in's Wolf Bucks stipend and optional bound Skill Book, note '<paidDay>|<day>|<profId>|<slot>'
 ]);
+/** An errand_reward row's note: '<paidDay>|<day>|<profId>|<slot>' (server/errands). */
+export const ERRAND_REWARD_NOTE_RE = /^\d{4}-\d{2}-\d{2}\|\d{4}-\d{2}-\d{2}\|hub-prof-[a-z]+\|[0-2]$/;
+/** A request id of the errands module: ERRAND_REQ_PREFIX and the client's id (the prefix's ':' is outside REQ_RE). */
+const isErrandRequestId = (req) => typeof req === 'string' && req.startsWith(ERRAND_REQ_PREFIX)
+  && validErrandReq(req.slice(ERRAND_REQ_PREFIX.length));
 /** Task bonus XP (spec D2, 9): a paid task_reward row's note is '<dayKey>#<seq> <deedKey>'; YEAR's deed for it. */
 const LEDGER_KIND_SET = new Set(LEDGER_KINDS);
 
@@ -546,6 +557,18 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   // The guest whose own debts are being settled while YEAR has marked it merged and ECON has not run its merge yet
   // LiveHolder admits exactly that guest, for exactly that settle.
   let actingGuest = null;
+
+  // PROF_ERRANDS (server/errands): set while the errands module is attached, null otherwise (setErrandHooks).
+  // isActiveQuestItem(holderId, kind): a parcel an active errand still needs (destroy refuses it);
+  // onMergeInTx(guestId, accountId, at): the errand rows of a merging guest, inside this merge's transaction.
+  let errandHooks = null;
+  const errandItemQ = {
+    oneOf: db.prepare(`SELECT * FROM econ_items WHERE holder = ? AND kind = ? AND place IN ('bag', 'pending')
+      ORDER BY CASE place WHEN 'bag' THEN 0 ELSE 1 END, id LIMIT 1`),
+    count: db.prepare("SELECT COALESCE(SUM(qty), 0) AS n FROM econ_items WHERE holder = ? AND kind = ? AND place IN ('bag', 'pending')"),
+    paidOn: db.prepare(`SELECT COUNT(*) AS n FROM econ_ledger WHERE holder = ? AND kind = 'errand_reward' AND silver_delta > 0
+      AND substr(note, 1, 10) = ?`),
+  };
 
   function requireTx(name) {
     if (!db.isTransaction) throw new Error(`econ.${name} must run inside a transaction`);
@@ -1320,6 +1343,9 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
       const block = petHooks.canDestroyInTx(holderId, row);
       if (typeof block === 'string' && block) return fail(block);
     }
+    // PROF_ERRANDS: a parcel an active errand still needs stays; with the errands module off (or the errand gone) a
+    // quest item is destroyed like any other, so a rollback never strands a Bag slot.
+    if (itemById(row.kind)?.category === 'quest' && errandActive(holderId, row.kind)) return fail('quest_item');
     ensureWalletRow(holderId);
     ledger(holderId, 'destroy', { itemKind: row.kind, qty: -qty, itemId: Number(row.id) });
     takeFrom(row, qty);
@@ -2096,6 +2122,10 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     if (q.mergedGet.get(guestId)) return { ok: true, carried: false, dropped: false, already: true };
     q.mergedIns.run(guestId, accountId, t);
     mergedNow.set(accountId, guestId);
+    // PROF_ERRANDS: the guest's quest parcels never migrate (carried, dropped or empty merge alike): each kind leaves
+    // with one merge_drop row before the totals are read, and the errands module moves its own rows in this transaction.
+    dropQuestItems(guestId, accountId, t);
+    if (typeof errandHooks?.onMergeInTx === 'function') errandHooks.onMergeInTx(guestId, accountId, t);
     const gt = holderEconTotals(guestId);
     // Every merge: every request id of the guest moves to the account (results inside REQUEST_TTL_MS, older ones as tombstones),
     // so a request resent after sign-in replays or answers stale_req and is never run again on the account; the guest's
@@ -2432,6 +2462,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     db.prepare('DELETE FROM econ_guide WHERE holder = ?').run(holderId);
     const ledgerRows = Number(db.prepare('DELETE FROM econ_ledger WHERE holder = ?').run(holderId).changes);
     petHooks?.onForgetInTx?.(holderId);
+    try { errandHooks?.onForgetInTx?.(holderId); } catch {}
     q.metaSet.run('forget_open', '0');
     return { ok: true, listingsRemoved: listings.length, ledgerRows };
   }
@@ -3131,8 +3162,157 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
       SELECT holder, COUNT(*) AS c FROM econ_ledger WHERE kind = 'unr_chest' GROUP BY holder HAVING c > 1`).all()) {
       problems.push({ type: 'unr_chest_twice', holder: Number(r.holder), rows: Number(r.c) });
     }
+    // PROF_ERRANDS: parcel rows move one known quest item and nothing else; reward rows pay 0..5 WB and at most one
+    // book under a '<paidDay>|<day>|<profId>|<slot>' note, once per note, at most ERRAND_PAID_WB_PER_DAY paid a day.
+    for (const r of db.prepare("SELECT id, holder, item_kind, qty_delta, silver_delta, pass_delta FROM econ_ledger WHERE kind = 'errand_item'").all()) {
+      const qd = Number(r.qty_delta);
+      if (Number(r.silver_delta) !== 0 || Number(r.pass_delta) !== 0 || (qd !== 1 && qd !== -1) || !isErrandItem(r.item_kind)) {
+        problems.push({ type: 'errand_item_row', ledgerId: Number(r.id), holder: Number(r.holder) });
+      }
+    }
+    const errandPaid = new Map();
+    const errandNotes = new Set();
+    for (const r of db.prepare("SELECT id, holder, item_kind, qty_delta, silver_delta, pass_delta, note FROM econ_ledger WHERE kind = 'errand_reward' ORDER BY id").all()) {
+      const sd = Number(r.silver_delta), qd = Number(r.qty_delta);
+      const note = typeof r.note === 'string' ? r.note : '';
+      const bookOk = qd === 0 ? r.item_kind == null : itemById(r.item_kind)?.category === 'book';
+      if (!(sd >= 0 && sd <= ERRAND_WB_PER_ERRAND) || Number(r.pass_delta) !== 0 || !(qd === 0 || qd === 1) || !bookOk
+        || !ERRAND_REWARD_NOTE_RE.test(note)) {
+        problems.push({ type: 'errand_reward_row', ledgerId: Number(r.id), holder: Number(r.holder) });
+      }
+      const k = `${Number(r.holder)}|${note}`;
+      if (errandNotes.has(k)) problems.push({ type: 'errand_reward_twice', holder: Number(r.holder), note });
+      errandNotes.add(k);
+      if (sd > 0) {
+        const pk = `${Number(r.holder)}|${note.split('|')[0]}`;
+        errandPaid.set(pk, (errandPaid.get(pk) || 0) + 1);
+      }
+    }
+    for (const [k, n] of errandPaid) {
+      if (n > ERRAND_PAID_WB_PER_DAY) {
+        const [holder, paidDay] = k.split('|');
+        problems.push({ type: 'errand_paid_cap', holder: Number(holder), paidDay, rows: n });
+      }
+    }
     problems.push(...tradeProblems()); // market: Silver conservation per listing
     return problems;
+  }
+
+  // ---- PROF_ERRANDS (server/errands): quest parcels and hand-in rewards ----
+
+  /** A parcel the errands module says an active errand of this holder still needs. A hook that throws answers yes. */
+  function errandActive(holderId, kind) {
+    const f = errandHooks?.isActiveQuestItem;
+    if (typeof f !== 'function') return false;
+    try { return f(holderId, kind) === true; } catch { return true; }
+  }
+
+  /** A merging guest's quest items leave with one merge_drop row per kind (they never arrive on the account). */
+  function dropQuestItems(guestId, accountId, t) {
+    const rows = q.itemsOf.all(guestId).filter((r) => itemById(r.kind)?.category === 'quest');
+    if (!rows.length) return 0;
+    ensureWalletRow(guestId);
+    const byKind = new Map();
+    for (const r of rows) byKind.set(r.kind, (byKind.get(r.kind) || 0) + Number(r.qty));
+    for (const [kind, n] of byKind) ledger(guestId, 'merge_drop', { itemKind: kind, qty: -n, counterparty: accountId, note: 'quest', at: t });
+    for (const r of rows) q.itemDel.run(r.id);
+    bump(guestId);
+    return rows.length;
+  }
+
+  const errandNote = (note) => (note == null ? null : String(note).slice(0, 64));
+
+  /** One bound parcel into a free Bag slot (never Pending): refused bag_full. One errand_item row (+1). */
+  function errandGrantItemBody(holderId, itemKind, at, note) {
+    const no = holderRefusal(holderId);
+    if (no) return no;
+    const t = at === undefined ? now() : at;
+    if (!isErrandItem(itemKind) || !isTime(t)) return fail('bad_args');
+    ensureWalletRow(holderId);
+    const plan = planPlacement(holderId, itemKind, 1, 1, 0);
+    if (plan.pendingQty > 0) return fail('bag_full');
+    const origin = ledger(holderId, 'errand_item', { itemKind, qty: 1, note: errandNote(note), at: t });
+    applyPlacement(holderId, itemKind, 1, 0, plan, origin, t);
+    bump(holderId);
+    return { ok: true, kind: itemKind, ledgerId: origin };
+  }
+
+  /** One parcel of this kind back out of the Bag (or Pending), when the holder has one. -> { ok: true, removed } */
+  function errandTakeItemBody(holderId, itemKind, at, note) {
+    const no = holderRefusal(holderId);
+    if (no) return no;
+    const t = at === undefined ? now() : at;
+    if (!isErrandItem(itemKind) || !isTime(t)) return fail('bad_args');
+    const row = errandItemQ.oneOf.get(holderId, itemKind);
+    if (!row) return { ok: true, removed: false };
+    ensureWalletRow(holderId);
+    ledger(holderId, 'errand_item', { itemKind, qty: -1, itemId: Number(row.id), note: errandNote(note), at: t });
+    takeFrom(row, 1);
+    bump(holderId);
+    return { ok: true, removed: true, kind: itemKind };
+  }
+
+  /** How many of this kind the holder has in the Bag and Pending. Reads only. */
+  function hasItemKind(holderId, itemKind) {
+    if (!isPosInt(holderId) || !isStr(itemKind)) return 0;
+    return Number(errandItemQ.count.get(holderId, itemKind)?.n || 0);
+  }
+
+  /**
+   * The course Skill Book an errand of a professor of `depts` pays: an enrolled unfinished course of those departments
+   * first, else an unlocked unfinished course of them, else a Tier 1 course of them; ties broken by rngInt(n).
+   * Reads only. -> 'book.<courseId>' | null
+   */
+  function chooseErrandBook(holderId, depts, rngInt = rng) {
+    if (!liveHolder(holderId) || !Array.isArray(depts)) return null;
+    const pick = typeof rngInt === 'function' ? rngInt : rng;
+    const deptSet = new Set(depts.filter((d) => isStr(d)));
+    const done = completedOf(holderId);
+    const all = [...deptSet].flatMap((d) => coursesForDepartment(d, catalogOpts)).filter((c) => courseBookId(c.id));
+    const enrolledIds = new Set(q.enrolAll.all(holderId).map((e) => e.course_id));
+    const tiers = [
+      all.filter((c) => enrolledIds.has(c.id) && !done.has(c.id)),
+      all.filter((c) => !done.has(c.id) && (!c.prereq || done.has(c.prereq))),
+      all.filter((c) => Number(c.tier) === 1 || !c.prereq),
+    ];
+    for (const list of tiers) {
+      if (!list.length) continue;
+      const sorted = [...list].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      let i = Number(pick(sorted.length));
+      if (!Number.isInteger(i) || i < 0 || i >= sorted.length) i = 0;
+      return courseBookId(sorted[i].id);
+    }
+    return null;
+  }
+
+  /**
+   * One hand-in's reward, as ONE errand_reward row: `silver` Wolf Bucks (0..ERRAND_WB_PER_ERRAND, 0 once the paid day
+   * already has ERRAND_PAID_WB_PER_DAY paid rows, clamped to MAX_SILVER) and, with `bookKind`, one bound course Skill
+   * Book (system placement: Pending when the Bag is full, never refused). A note already paid is refused.
+   * -> { ok: true, silver, bookKind, bookPending } | { ok: false, code }
+   */
+  function errandRewardBody(holderId, opts) {
+    const no = holderRefusal(holderId);
+    if (no) return no;
+    const { silver = 0, bookKind = null, note = null, now: at } = asOpts(opts);
+    const t = at === undefined ? now() : at;
+    if (!Number.isInteger(silver) || silver < 0 || silver > ERRAND_WB_PER_ERRAND || !isTime(t)) return fail('bad_args');
+    if (typeof note !== 'string' || !ERRAND_REWARD_NOTE_RE.test(note)) return fail('bad_args');
+    if (bookKind != null && !(itemById(bookKind)?.category === 'book' && typeof itemById(bookKind).courseId === 'string')) return fail('bad_args');
+    if (q.ledgerHasKindNote.get(holderId, 'errand_reward', note)) return fail('already_paid');
+    ensureWalletRow(holderId);
+    const paidDay = note.slice(0, 10);
+    let s = silver;
+    if (s > 0 && Number(errandItemQ.paidOn.get(holderId, paidDay)?.n || 0) >= ERRAND_PAID_WB_PER_DAY) s = 0;
+    s = Math.max(0, Math.min(s, silverRoom(holderId)));
+    if (bookKind) {
+      const g = grantBody(holderId, bookKind, 1, { bound: true, ledgerKind: 'errand_reward', silver: s, note, system: true, at: t });
+      if (!g.ok) return g;
+      return { ok: true, silver: g.silver, bookKind, bookPending: g.pending > 0, ledgerId: g.ledgerId };
+    }
+    const id = ledger(holderId, 'errand_reward', { silver: s, note, at: t });
+    bump(holderId);
+    return { ok: true, silver: s, bookKind: null, bookPending: false, ledgerId: id };
   }
 
   // ---- public API ----
@@ -3208,6 +3388,10 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   const cancelInTx = inTx('cancelInTx', cancelBody);
   const expireDueInTx = inTx('expireDueInTx', expireDueBody);
   const removeSellerListingsInTx = inTx('removeSellerListingsInTx', removeSellerListingsBody);
+  // PROF_ERRANDS (server/errands)
+  const errandGrantItemInTx = inTx('errandGrantItemInTx', errandGrantItemBody);
+  const errandTakeItemInTx = inTx('errandTakeItemInTx', errandTakeItemBody);
+  const errandRewardInTx = inTx('errandRewardInTx', errandRewardBody);
 
   function markArrivedBody(holderId, seq, at) {
     const no = holderRefusal(holderId);
@@ -3263,7 +3447,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
    */
   function withRequestInTx(holderId, req, fn) {
     requireTx('withRequestInTx');
-    if (!validReq(req) || !isPosInt(holderId) || typeof fn !== 'function') return fail('bad_args');
+    if (!(validReq(req) || isErrandRequestId(req)) || !isPosInt(holderId) || typeof fn !== 'function') return fail('bad_args');
     if (!liveHolder(holderId)) return fail('retired');
     // Any failure to read the stored row (the read throws, e.g. an integer SQLite cannot hand
     // to JS, or the row is unreadable) is a tombstone: stale_req, nothing runs.
@@ -3401,6 +3585,24 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     cancelInTx, cancel: outer(cancelInTx),
     expireDueInTx, expireDue: outer(expireDueInTx),
     removeSellerListingsInTx, removeSellerListings: outer(removeSellerListingsInTx),
+
+    // PROF_ERRANDS (server/errands): the module's hooks and its in-transaction seam
+    /** Install the errands module's hooks ({ isActiveQuestItem, onMergeInTx, onForgetInTx }), or clear them with null / {}. */
+    setErrandHooks(hooks = null) {
+      const h = hooks && typeof hooks === 'object' ? hooks : null;
+      errandHooks = h && (typeof h.isActiveQuestItem === 'function' || typeof h.onMergeInTx === 'function'
+        || typeof h.onForgetInTx === 'function')
+        ? { isActiveQuestItem: typeof h.isActiveQuestItem === 'function' ? h.isActiveQuestItem : null,
+          onMergeInTx: typeof h.onMergeInTx === 'function' ? h.onMergeInTx : null,
+          onForgetInTx: typeof h.onForgetInTx === 'function' ? h.onForgetInTx : null }
+        : null;
+    },
+    get errandHooksSet() { return errandHooks !== null; },
+    errandGrantItemInTx,
+    errandTakeItemInTx,
+    errandRewardInTx, errandReward: outer(errandRewardInTx),
+    hasItemKindInTx: (holderId, itemKind) => hasItemKind(holderId, itemKind),
+    chooseErrandBookInTx: (holderId, depts, rngInt) => chooseErrandBook(holderId, depts, rngInt),
     marketCaps,
     marketSellers,
     marketPage,

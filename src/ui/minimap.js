@@ -20,7 +20,7 @@ export function createMinimap(api, model, { onOpen }) {
   const g = canvas.getContext('2d');
 
   let headingUp = storageGet(KEY) !== 'north';
-  let base = null, mpp = 1, S = 0, dpr = 1, radius = 220, lastX = NaN, lastZ = NaN, lastH = NaN, lastR = NaN, lastS = 0, lastSig = 0, lastOthers = 0, lastGuide = '', lastDraw = -1e9;
+  let base = null, mpp = 1, S = 0, dpr = 1, radius = 220, lastX = NaN, lastZ = NaN, lastH = NaN, lastR = NaN, lastS = 0, lastSig = 0, lastOthers = 0, lastGuide = '', lastMm = '', lastDraw = -1e9;
   let coneGrad = null, coneS = 0;
   const minDrawInterval = api.isMobile ? 50 : 33;
   const b = model.bounds;
@@ -76,12 +76,13 @@ export function createMinimap(api, model, { onOpen }) {
 
     // nothing moved, or within throttle window for smooth steady walking: keep the last frame
     const guideSig = api.questGuide?.sig?.() || '';
-    const forced = Number.isNaN(lastX) || S !== lastS || guideSig !== lastGuide;
+    const mmSig = api.minimapMarkers?.sig?.() || ''; // professor errand markers (absent = no-op)
+    const forced = Number.isNaN(lastX) || S !== lastS || guideSig !== lastGuide || mmSig !== lastMm;
     if (!forced && !othersChanged && p.x === lastX && p.z === lastZ && p.heading === lastH && Math.abs(radius - lastR) < 0.01) return;
     if (!forced && now - lastDraw < minDrawInterval) return;
     lastDraw = now;
     lastX = p.x; lastZ = p.z; lastH = p.heading; lastR = radius; lastS = S;
-    lastSig = sig; lastGuide = guideSig; if (othersChanged) lastOthers = now;
+    lastSig = sig; lastGuide = guideSig; lastMm = mmSig; if (othersChanged) lastOthers = now;
     const theta = headingUp ? -Math.PI / 2 + p.heading : 0;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = OUTSIDE; g.fillRect(0, 0, S, S);
@@ -117,6 +118,43 @@ export function createMinimap(api, model, { onOpen }) {
     g.fillStyle = '#1b6fd0'; g.fill();
     g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
     g.restore();
+
+    // professor errand markers (api.minimapMarkers, read live; nothing is drawn when there is no provider):
+    // a crisp badge inside the minimap circle, or a tiny subtle pip clamped to the edge ring when the professor is
+    // outside the circle's reach, so they can be spotted across campus without cluttering the map
+    const mm = api.minimapMarkers?.list?.() || null;
+    if (mm && mm.length) {
+      g.save(); // the badges set globalAlpha/textAlign/textBaseline/font: never leak them into the later draws
+      const sc = S / (2 * radius);
+      const rim = S / 2 - 11;
+      const edgeR = S / 2 - 13;
+      const cos = Math.cos(theta), sin = Math.sin(theta);
+      for (const m of mm) {
+        if (!m || !Number.isFinite(m.x) || !Number.isFinite(m.z)) continue;
+        const dx = (m.x - p.x) * sc, dz = (m.z - p.z) * sc;
+        const rx = dx * cos - dz * sin, ry = dx * sin + dz * cos;
+        const d = Math.hypot(rx, ry) || 1e-6;
+        const edge = d > rim;
+        // off-circle done/progress professors are skipped: only actionable ones (priority >= 2) get an edge pip
+        if (edge && !(m.priority >= 2)) continue;
+        const ex = S / 2 + (edge ? (rx / d) * edgeR : rx);
+        const ey = S / 2 + (edge ? (ry / d) * edgeR : ry);
+        const r = edge ? 3.6 : Math.max(6.5, S / 24);
+        g.globalAlpha = edge ? 0.85 : 1;
+        g.beginPath(); g.arc(ex, ey, r, 0, 6.2832);
+        g.fillStyle = m.color || '#ffc94d'; g.fill();
+        g.lineWidth = 1.6; g.strokeStyle = 'rgba(20,16,8,.85)'; g.stroke();
+        const glyph = m.glyph === 'p' ? '?' : (m.glyph === 'b' ? '' : (m.glyph || '!'));
+        if (glyph && !edge) { // no 8px glyph jammed inside a 3.6px edge dot: the pip stays clean
+          g.fillStyle = '#1d1408';
+          g.font = `800 ${Math.max(8, Math.round(r * 1.3))}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+          g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText(glyph, ex, ey + 0.5);
+        }
+        g.globalAlpha = 1;
+      }
+      g.restore();
+    }
 
     // quest destination marker or rim edge arrow
     const guide = api.questGuide?.get?.() || null;

@@ -43,6 +43,34 @@ export const HUB_STALLS = Object.freeze([
   stall('brooms', 'brooms', 33, 3.2, 2.0, 'BROOMS', ['hub-brooms']),
 ]);
 
+/**
+ * Ring spots vacated when PROF_ERRANDS moves the five professors out to their campus department buildings.
+ * Kept empty and walkable on the Quad square so future Quad attractions can claim them by name/coordinates.
+ */
+export const HUB_FREE_SPOTS = Object.freeze(
+  HUB_STALLS.filter((s) => s.kind === 'faculty').map((s) => Object.freeze({
+    id: s.id,
+    deg: s.deg,
+    lx: s.lx,
+    lz: s.lz,
+    faceDeg: s.faceDeg,
+    w: s.w,
+    d: s.d,
+  })),
+);
+
+const FACULTY_DEGS = new Set(HUB_FREE_SPOTS.map((s) => s.deg));
+const FACULTY_PERSON_IDS = new Set(
+  HUB_STALLS.filter((s) => s.kind === 'faculty').flatMap((s) => s.people),
+);
+
+const HUB_STALLS_NO_FACULTY = Object.freeze(HUB_STALLS.filter((s) => s.kind !== 'faculty'));
+
+/** Stalls on the Quad square: default returns HUB_STALLS unchanged; profErrands:true omits both FACULTY stalls. */
+export function quadStalls({ profErrands = false } = {}) {
+  return profErrands ? HUB_STALLS_NO_FACULTY : HUB_STALLS;
+}
+
 /** The four corners of a stall's footprint, [lx, lz] each, grown by `pad` metres on every side. */
 export function stallCorners(s, pad = 0) {
   const a = s.faceDeg * DEG, ax = Math.cos(a), az = Math.sin(a), fx = -Math.sin(a), fz = Math.cos(a); // across, front
@@ -84,6 +112,15 @@ export const HUB_PEOPLE = Object.freeze((() => {
 /** The campus characters that have a second place on the square (the server accepts a talk at either place). */
 export const HUB_MOVED_IDS = Object.freeze(Object.keys(HUB_PEOPLE).filter((id) => !isHubLocalId(id)));
 
+const HUB_PEOPLE_NO_FACULTY = Object.freeze(
+  Object.fromEntries(Object.entries(HUB_PEOPLE).filter(([id]) => !FACULTY_PERSON_IDS.has(id))),
+);
+
+/** People standing on the Quad square: default returns HUB_PEOPLE unchanged; profErrands:true omits the 5 professors. */
+export function quadPeople({ profErrands = false } = {}) {
+  return profErrands ? HUB_PEOPLE_NO_FACULTY : HUB_PEOPLE;
+}
+
 /**
  * Scenery that is not a stall. `winter`: drawn only while the holiday set is on. `solid`: [w, d] of a collider box
  * (a post for lanterns and small pines). Arches: `posts` is the half distance between the two posts, across `faceDeg`.
@@ -112,10 +149,22 @@ export const HUB_PROPS = Object.freeze([
  * ways in. Points are [lx, lz, height above the ground].
  */
 const ridge = (deg) => { const p = onRing(deg, HUB_RING_R - 1.1); return [p.lx, p.lz, 3.15]; };
+const RING_ARCS = [[213, 249], [249, 291], [291, 327], [147, 111], [111, 69], [69, 33]];
 export const HUB_STRINGS = Object.freeze([
   ...HUB_STALLS.map((s) => Object.freeze({ from: [HUB_TREE.lx, HUB_TREE.lz, 5.6], to: ridge(s.deg), sag: 0.55, bulbs: 12, palette: 'warm' })),
-  ...[[213, 249], [249, 291], [291, 327], [147, 111], [111, 69], [69, 33]].map(([a, b]) => Object.freeze({ from: ridge(a), to: ridge(b), sag: 0.45, bulbs: 9, palette: 'multi' })),
+  ...RING_ARCS.map(([a, b]) => Object.freeze({ from: ridge(a), to: ridge(b), sag: 0.45, bulbs: 9, palette: 'multi' })),
 ]);
+
+const HUB_STRINGS_NO_FACULTY = Object.freeze([
+  ...HUB_STALLS_NO_FACULTY.map((s) => Object.freeze({ from: [HUB_TREE.lx, HUB_TREE.lz, 5.6], to: ridge(s.deg), sag: 0.55, bulbs: 12, palette: 'warm' })),
+  ...RING_ARCS.filter(([a, b]) => !FACULTY_DEGS.has(a) && !FACULTY_DEGS.has(b))
+    .map(([a, b]) => Object.freeze({ from: ridge(a), to: ridge(b), sag: 0.45, bulbs: 9, palette: 'multi' })),
+]);
+
+/** Strings of bulbs on the Quad square: default returns HUB_STRINGS unchanged; profErrands:true omits strings anchored to the removed FACULTY stalls. */
+export function quadStrings({ profErrands = false } = {}) {
+  return profErrands ? HUB_STRINGS_NO_FACULTY : HUB_STRINGS;
+}
 
 /** The Market's place: one entry. Centred between the stall and its board. */
 export const HUB_MARKET = Object.freeze({ lx: -5.1, lz: 28.1, radius: 14 });
@@ -150,10 +199,10 @@ export function quadOutline(world) {
  * Where everyone of the square stands in the world: Map id -> { x, z, heading }. Empty when the map has no usable
  * outline for the lawn: then there is no square, and every caller keeps the campus places.
  */
-export function hubSpots(ring) {
+export function hubSpots(ring, { profErrands = false } = {}) {
   const out = new Map(), f = quadFrame(ring);
   if (!f) return out;
-  for (const [id, p] of Object.entries(HUB_PEOPLE)) {
+  for (const [id, p] of Object.entries(quadPeople({ profErrands }))) {
     const [x, z] = f.toWorld(p.lx, p.lz);
     out.set(id, { x, z, heading: f.headingOf(p.faceDeg) });
   }

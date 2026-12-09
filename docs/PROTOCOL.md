@@ -316,3 +316,28 @@ A `req` the server already handled is answered with the stored result: nothing i
 The broom relay's "on" frame gains two optional fields: `{t:'broom', id, on:true, w, lv}`, the wood's index (0 to 5, the
 order of `WOODS` in `shared/broom.js`) and the level (0 to 9). They are left out for the plain starter at +0, and by a
 server without the switch. A client that does not know them ignores them.
+
+## Professor Errands additions (2026-12-09, additive; docs/designs/professor-errands.md, server/errands)
+
+Only on a server with `PROF_ERRANDS=1` (needs `YEAR_ENABLED=1` and `ECON_ENABLED=1`). Without it, `server/core/hub.js`
+answers `errand_hello`, `errand_accept`, `errand_handin` and `errand_abandon` with `{t:'err', code:'disabled', m:<type>}`
+(zero violation score). The names, constants and strict validators live in `shared/prof-errands.js`.
+
+Client to server (JSON, at most 256 bytes a frame, 2 a second per connection with a burst of 4; `req` is 8 to 28 of
+`[A-Za-z0-9_-]`, prefixed `pe:` in `econ_requests`):
+
+| frame | meaning |
+|---|---|
+| `{t:'errand_hello'}` | answered with `errand_cfg` and `errand_state` |
+| `{t:'errand_accept', req, profId, slot, day, errandId}` | accept one of today's 3 daily offers from `profId` (grounded, `<= 16 m`, walked since teleport); grants a bound quest parcel in the Bag for delivery errands |
+| `{t:'errand_handin', req, profId, giverId, errandId}` | hand in the specific active errand at `profId` (recipient for `deliver_prof`, giver for `deliver_place`/`check`/`bring`); pays `30/40/50 XP` (`0` credits), `+5 WB` on the first 3 hand-ins per Reno day (`+15 WB/day` max), and a 25% bound department Skill Book roll |
+| `{t:'errand_abandon', req, profId}` | abandon the active errand from `profId` and remove its bound quest parcel (permitted for visitors too) |
+
+Server to client:
+
+| frame | when |
+|---|---|
+| `{t:'errand_cfg', on, v:1, now, day}` | on hello |
+| `{t:'errand_state', who, day, paidToday, paidCap, offers, active, doneToday}` | on hello, after any mutation (to all live tabs of the holder), on holder/auth change, on arrival, and at Reno midnight |
+| `{t:'errand_result', req, ok, code?, act?, errandId?, giverId?, itemKind?, xp?, silver?, bookKind?, bookPending?}` | answer to accept, handin, or abandon (replayed by `req` without double-charging or double-granting) |
+| `{t:'errand_event', kind:'arrived', giverId, errandId, place}` | emitted once the holder stands on foot (`<= 22 m`, `>= 2 s`, walked since teleport) at a `deliver_place` or `check` destination |

@@ -5,7 +5,7 @@
 //   hub_pools  warm additive light pools on the ground under the lanterns at night
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HUB_NORTH_EDGE, HUB_PEOPLE, HUB_PROPS, HUB_STALLS, HUB_STRINGS } from '../../shared/quad-hub.js';
+import { HUB_NORTH_EDGE, HUB_PROPS, quadPeople, quadStalls, quadStrings } from '../../shared/quad-hub.js';
 import { Collector, bakeNightLight, makeSignAtlas, poolGeometry, rng } from './kit/collector.js';
 import { buildStall, buildTent } from './kit/stalls.js';
 import { buildLightString, buildProp, buildStandingDiscs } from './kit/props.js';
@@ -25,13 +25,18 @@ function triCount(geo) {
  * Build the Quad market scenery from shared/quad-hub.js.
  * @param {object} frame  quadFrame(ring) from shared/quad-hub.js
  * @param {(x: number, z: number) => number} heightAt  ground elevation in world metres
- * @param {{ quality?: 'low'|'medium'|'high', winter?: boolean }} [opts]
+ * @param {{ quality?: 'low'|'medium'|'high', winter?: boolean, profErrands?: boolean }} [opts]
+ *   profErrands: the five professors stand at their campus buildings (src/errands), so both FACULTY stalls, their
+ *   signs and colliders, their bulb strings, and their standing discs are left out; HUB_FREE_SPOTS stays walkable.
  */
-export function buildHub(frame, heightAt = () => 0, { quality = 'high', winter = true } = {}) {
+export function buildHub(frame, heightAt = () => 0, { quality = 'high', winter = true, profErrands = false } = {}) {
   const c = new Collector(frame, heightAt, { quality, winter });
   const rand = rng(0x51ad + 7919);
+  const stalls = quadStalls({ profErrands });
+  const people = quadPeople({ profErrands });
+  const strings = quadStrings({ profErrands });
 
-  for (const s of HUB_STALLS) {
+  for (const s of stalls) {
     c.at(s.lx, s.lz, s.faceDeg);
     if (s.kind === 'tent') buildTent(c, s, rand);
     else buildStall(c, s, rand);
@@ -40,10 +45,10 @@ export function buildHub(frame, heightAt = () => 0, { quality = 'high', winter =
     c.at(p.lx, p.lz, p.faceDeg || 0);
     buildProp(c, p, rand);
   }
-  for (const st of HUB_STRINGS) {
+  for (const st of strings) {
     buildLightString(c, st, rand);
   }
-  buildStandingDiscs(c, HUB_PEOPLE, HUB_STALLS);
+  buildStandingDiscs(c, people, stalls);
 
   const uniforms = { uHubTime: { value: 0 }, uHubNight: { value: 0 } };
   const matteGeo = mergeGeometries(c.matte, false);
@@ -150,6 +155,7 @@ export function buildHub(frame, heightAt = () => 0, { quality = 'high', winter =
     pointLights: 0,
     quality,
     winter: !!winter,
+    profErrands: !!profErrands,
     poolStrength: poolGainFor(quality),
   };
 

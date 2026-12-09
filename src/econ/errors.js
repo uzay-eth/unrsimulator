@@ -51,6 +51,8 @@ export const ERROR_TEXT = Object.freeze({
   course_full: `That course already has ${BOOKS_PER_COURSE} books read.`,
   not_readable: `You cannot read this Skill Book now. ${BOOK_SELL_HINT}`,
   lessons_done: 'Lessons done. Read Skill Books to finish the course.',
+  // PROF_ERRANDS: a bound quest parcel is destroyed only by finishing or abandoning its errand (server refuses otherwise)
+  quest_item: 'Carry this parcel to its destination, or abandon the errand with the professor first.',
 });
 
 const NO_USE_REASON = Object.freeze({
