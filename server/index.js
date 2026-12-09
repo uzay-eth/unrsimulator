@@ -49,6 +49,14 @@ if (cfg.statsEnabled) {
   try { ownerStats = (await import('./stats/index.js')).attachStats(srv.hub, cfg.env); } catch (e) { console.error(`stats: ${e.message}`); }
 }
 
+// server/season: Santa's sleigh and the daily gift, off unless SEASON_SANTA=1 (the client needs VITE_SEASON_SANTA=1 too).
+// The season's file is removed at start once its lifetime is over, whether or not the switch is set (purge.js).
+let season = null;
+try { (await import('./season/purge.js')).purgeSeasonFile(cfg.env); } catch (e) { console.error(`season: ${e.message}`); }
+if (/^(1|true|yes|on)$/i.test(String(process.env.SEASON_SANTA || '').trim())) {
+  try { season = (await import('./season/index.js')).attachSeason(srv.hub, cfg.env); } catch (e) { console.error(`season: ${e.message}`); }
+}
+
 let shuttingDown = false;
 async function shutdown(sig) {
   if (shuttingDown) return;
@@ -58,6 +66,7 @@ async function shutdown(sig) {
   force.unref();
   try { snow?.close?.(); } catch { /* ignore */ }
   try { broom?.close?.(); } catch { /* ignore */ }
+  try { season?.close?.(); } catch { /* ignore */ }
   try { mmo?.close?.(); } catch { /* ignore */ }
   // ECON held (an ECON-off merge it could not replay, server/econ/index.js holdEcon): stop the retry; a retry that
   // attached left its api on hub.econ.

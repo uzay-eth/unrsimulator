@@ -1784,6 +1784,22 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       if (r?.ok) pushState(holderId);
       return r && typeof r === 'object' ? r : fail('internal');
     },
+    /**
+     * SEASON (server/season/index.js): pay the Wolf Bucks of a Christmas Gift to this connection's holder, which must be
+     * the signed-in account `pid` (the join step runs here if this socket has not run it, as for any request). Once per
+     * holder and note (the store); the holder's tabs get the usual state push. -> { ok: true, granted, silver } | { ok: false, code }
+     */
+    seasonGift(conn, pid, silver, note) {
+      if (closed || typeof pid !== 'string' || !pid || conn?.account?.pid !== pid) return fail('retired');
+      const holderId = holderOf(conn);
+      if (holderId == null) return fail('retired');
+      const who = store.holderIdentity(holderId);
+      if (!who || who.retired || who.kind !== 'account' || who.pid !== pid || !entered(conn, holderId)) return fail('retired');
+      const r = store.seasonGift(holderId, silver, note);
+      if (!r || r.ok !== true) return r || fail('internal');
+      if (r.granted) pushState(holderId);
+      return { ok: true, granted: r.granted, silver: r.silver };
+    },
     close() {
       if (closed) return;
       closed = true;

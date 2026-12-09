@@ -230,6 +230,7 @@ async function boot() {
       if (sessionReplaced || engine?.halted) return;
       if (lifeOn(params)) import('./life/index.js').then((m) => m.startLife(engine, params)).catch((e) => console.error('life', e));
       if (import.meta.env.VITE_XMAS === '1') await import('./xmas/index.js').then((m) => m.installXmas(engine, api, ui, uiRoot, params)).catch((e) => console.error('xmas', e)); // @xmas
+      if (import.meta.env.VITE_SEASON_SANTA === '1') await import('./season/index.js').then((m) => m.installSeason(engine, api, ui, uiRoot, params)).catch((e) => console.error('season', e)); // Santa's sleigh
     }, 250);
   } catch (e) {
     console.error(e);

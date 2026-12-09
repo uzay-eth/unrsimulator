@@ -20,6 +20,7 @@ import {
   listingFee, nextTasks, rollBookChest, rollClothingBox, rollCourseChest, salesTax, slotCount,
   stackSize, storeRack, validMarketKinds, validPrice, validReq,
 } from '../../shared/econ.js';
+import { GIFT_MAX_WB } from '../../shared/season.js'; // SEASON: the most one Christmas Gift pays
 
 export const REQUEST_TTL_MS = 7 * 86400000;
 /**
@@ -42,6 +43,7 @@ export const LEDGER_KINDS = Object.freeze([
   'merge_cap', 'merge_drop', 'admin', 'session_chest', 'page_refund', 'unr_welcome',
   'lesson_books', 'progress', 'pass_refund',
   'broom', // the Broom Master's burns (server/broom): written only by spendInTx below
+  'season_gift', // SEASON (server/season): the Wolf Bucks of a Christmas Gift, note 'santa <day>'
 ]);
 /** Task bonus XP (spec D2, 9): a paid task_reward row's note is '<dayKey>#<seq> <deedKey>'; YEAR's deed for it. */
 const LEDGER_KIND_SET = new Set(LEDGER_KINDS);
@@ -400,6 +402,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   P('ledgerHasKind', 'SELECT 1 AS ok FROM econ_ledger WHERE holder = ? AND kind = ? LIMIT 1');
   P('ledgerHasKindNote', 'SELECT 1 AS ok FROM econ_ledger WHERE holder = ? AND kind = ? AND note = ? LIMIT 1');
+  P('seasonGiftPaid', "SELECT silver_delta FROM econ_ledger WHERE holder = ? AND kind = 'season_gift' AND note = ? LIMIT 1");
   P('rewardNotes', "SELECT DISTINCT note FROM econ_ledger WHERE holder = ? AND kind = 'course_reward' AND note IS NOT NULL");
   P('compHas', 'SELECT 1 AS ok FROM course_completions WHERE holder = ? AND course_id = ?');
   P('counterToday', "SELECT COALESCE(-SUM(qty_delta), 0) AS n FROM econ_ledger WHERE holder = ? AND kind = 'counter_sell' AND note = ?");
@@ -1654,6 +1657,22 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     if (q.ledgerHasKind.get(holderId, 'welcome')) return { ok: true, granted: false };
     const c = creditSilver(holderId, 'welcome', WELCOME_SILVER, null, now());
     return { ok: true, granted: true, silver: c.silver };
+  }
+
+  /**
+   * SEASON (server/season): the Wolf Bucks of one Christmas Gift, once per holder and note ('santa <Reno day>'). At
+   * most GIFT_MAX_WB; pays what fits under MAX_SILVER. A note already paid answers granted: false with the amount its
+   * ledger row carries, so the caller tells the player what was really paid.
+   */
+  function seasonGiftBody(holderId, silver, note) {
+    const no = holderRefusal(holderId);
+    if (no) return no;
+    if (!Number.isInteger(silver) || silver < 1 || silver > GIFT_MAX_WB) return fail('bad_args');
+    if (!isStr(note) || note.length > 32) return fail('bad_args');
+    const paid = q.seasonGiftPaid.get(holderId, note);
+    if (paid) return { ok: true, granted: false, silver: Number(paid.silver_delta) };
+    const c = creditSilver(holderId, 'season_gift', silver, note, now());
+    return { ok: true, granted: true, silver: c.silver, ledgerId: c.ledgerId };
   }
 
   /**
@@ -2951,6 +2970,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   const completeDueInTx = inTx('completeDueInTx', completeDueBody);
   const starterInTx = inTx('starterInTx', starterBody);
   const welcomeInTx = inTx('welcomeInTx', welcomeBody);
+  const seasonGiftInTx = inTx('seasonGiftInTx', seasonGiftBody);
   const unrWelcomeInTx = inTx('unrWelcomeInTx', unrWelcomeBody);
   const courseRewardInTx = inTx('courseRewardInTx', courseRewardBody);
   const grandfatherPassInTx = inTx('grandfatherPassInTx', grandfatherBody);
@@ -3154,6 +3174,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     claimTaskInTx, claimTask: outer(claimTaskInTx),
     starterInTx, starter: outer(starterInTx),
     welcomeInTx, welcome: outer(welcomeInTx),
+    seasonGiftInTx, seasonGift: outer(seasonGiftInTx),
     unrWelcomeInTx,
     courseRewardInTx, courseReward: outer(courseRewardInTx),
     grandfatherPassInTx, grandfatherPass: outer(grandfatherPassInTx),
