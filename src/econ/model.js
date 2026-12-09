@@ -3,6 +3,7 @@
 import { DEFAULT_CREDITS_120, courseById, departmentById, hexColor } from '../../shared/academics.js';
 import { itemById, BAG_COLS, SLOTS_PER_PAGE, MAX_ENROLLED, MAX_PAGES, PAGE_PRICES, COUNTER, TASK_POOLS, BOOK_COUNT_WEIGHTS, BOOKS_PER_COURSE, BOOK_LOOP_TEXT } from '../../shared/econ.js';
 import { planFor, planProgress, BASE_PLAN_COURSE_COUNT, GRADUATION_CREDITS_TARGET } from '../../shared/degree-plans.js';
+import { WEAR_SLOT_LABEL } from '../../shared/econ-season.js';
 
 export const WEAR_SLOTS = Object.freeze([
   Object.freeze({ id: 'hat', label: 'Hat', later: true }),
@@ -10,7 +11,7 @@ export const WEAR_SLOTS = Object.freeze([
   Object.freeze({ id: 'bottom', label: 'Bottom' }),
   Object.freeze({ id: 'shoes', label: 'Shoes' }),
 ]);
-const WEAR_LABEL = Object.fromEntries(WEAR_SLOTS.map((w) => [w.id, w.label]));
+const WEAR_LABEL = { ...Object.fromEntries(WEAR_SLOTS.map((w) => [w.id, w.label])), ...WEAR_SLOT_LABEL }; // WARDROBE: 'hands'
 const CHEST_COLOR = '#d9a441';
 // how many Skill Books a Book Chest holds (shared/econ.js BOOK_COUNT_WEIGHTS: 2, 3 or 4)
 const CHEST_BOOKS = (() => {

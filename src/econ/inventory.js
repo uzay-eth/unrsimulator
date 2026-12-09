@@ -33,6 +33,7 @@ const ICON = {
   bottom: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-body" d="M9 5h14l2 22h-6l-3-14-3 14H7z"/></svg>',
   shoes: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-body" d="M5 18l3-8h6l2 5 9 3a3 3 0 0 1 2 3v2H5z"/></svg>',
   hat: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-body" d="M8 19a8 8 0 0 1 16 0zM4 20h24v3H4z"/></svg>',
+  hands: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="ei-body" d="M11 27V14.5a5 5 0 0 1 10 0v3.1l2.3-2a1.9 1.9 0 0 1 2.6 2.7L21 23.6V27z"/><path class="ei-lock" d="M11 23h10"/></svg>', // WARDROBE: gloves
   unknown: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="ei-body" cx="16" cy="16" r="9"/></svg>',
 };
 export function iconFor(info) {
@@ -151,7 +152,11 @@ export function createInventory({
   const actDestroy = h('button', 'econ-btn is-warn econ-act-destroy', 'Destroy');
   actDestroy.type = 'button';
   act.append(actInfo, actUse, actDestroy);
-  actUse.addEventListener('click', () => { const it = selectedItem(); if (it) useItem(it); });
+  actUse.addEventListener('click', () => {
+    const it = selectedItem();
+    if (it) useItem(it);
+    else if (wearPart?.selectedWorn?.()) wearPart.takeOff(); // WARDROBE: a worn piece is selected: Take off
+  });
   actDestroy.addEventListener('click', () => { const it = selectedItem(); if (it) destroyDialog(it); });
 
   const foot = h('div', 'econ-foot');
@@ -190,7 +195,11 @@ export function createInventory({
     paid.hidden = !text;
     if (text) body.scrollTop = 0; // in sight at once, however far the Bag was scrolled
   };
-  body.append(paid, guideHost, pendWrap, joe, extras, pages, visitor, bagHint, grid, act, empty);
+  // WARDROBE: the wear slots' place at the top of the Bag (src/wardrobe fills it through setWearPart; hidden without it)
+  const wearHost = h('div', 'wd-host');
+  wearHost.hidden = true;
+  let wearPart = null; // { render(), selectedWorn() -> item | null, takeOff(), clear() }
+  body.append(paid, guideHost, wearHost, pendWrap, joe, extras, pages, visitor, bagHint, grid, act, empty);
 
   const tip = h('div', 'econ-tip');
   tip.hidden = true;
@@ -413,6 +422,7 @@ export function createInventory({
   }
   function select(t) {
     findSel = null;
+    wearPart?.clear?.(); // WARDROBE: one selection at a time (a Bag slot or a worn piece)
     const it = itemOf(t);
     if (!it) { selected = null; renderAct(); return; }
     selected = it.place === 'pending' ? { place: 'pending', id: it.id } : { place: 'bag', id: it.id, slot: it.slot };
@@ -542,7 +552,7 @@ export function createInventory({
       s.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || e.pointerType === 'pen') { lastTouch = now(); hideTip(); } });
       s.addEventListener('focus', () => showFindTip(f, s));
       s.addEventListener('blur', () => hideTip());
-      s.addEventListener('click', () => { selected = null; findSel = f.id; renderAct(); keepAboveAct(s); });
+      s.addEventListener('click', () => { selected = null; wearPart?.clear?.(); findSel = f.id; renderAct(); keepAboveAct(s); });
       findEls.push(s);
       grid.append(s);
     }
@@ -744,7 +754,22 @@ export function createInventory({
       act.hidden = false;
       return;
     }
-    if (!it) { act.hidden = true; return; }
+    if (!it) {
+      // WARDROBE: a worn piece selected in the wear slots: its name and one action, Take off (never Destroy)
+      const worn = wearPart?.selectedWorn?.() || null;
+      if (worn) {
+        const info = itemInfo(worn.kind, { bound: worn.bound });
+        actName.textContent = info.name;
+        actDoes.textContent = `Worn${info.does ? ' · ' + info.does.replace(/^Wear: /, '') : ''} · ${info.tradeable ? 'Tradeable' : 'Bound'}`;
+        actUse.textContent = 'Take off';
+        actUse.disabled = false;
+        actDestroy.hidden = true;
+        act.hidden = false;
+        return;
+      }
+      act.hidden = true;
+      return;
+    }
     if (it.place === 'bag') {
       const i = it.slot - page * SLOTS_PER_PAGE;
       if (i >= 0 && i < SLOTS_PER_PAGE) slotEls[i].classList.add('is-sel');
@@ -767,6 +792,8 @@ export function createInventory({
     const note = st ? visitorNote() : null;
     visitor.hidden = !note;
     visitor.textContent = note || '';
+    wearHost.hidden = !st || !wearPart; // WARDROBE
+    try { wearPart?.render?.(); } catch (e) { console.error('[wardrobe] panel', e); } // it empties itself without a state
     if (!st) {
       // nothing of a previous holder stays in the DOM either (hidden or not): the Joe counter, the pending strip, the
       // slots and the money are emptied
@@ -862,7 +889,7 @@ export function createInventory({
     if (opened || layers.blocked) return; // the Declare window or a class mini-game is up (layers.js modalShowing)
     opened = true;
     render();
-    layers.open(el, 'econ-inventory', () => { opened = false; selected = null; findSel = null; hideTip(); press.cancel(); endDrag(); sayPaid(null); });
+    layers.open(el, 'econ-inventory', () => { opened = false; selected = null; findSel = null; wearPart?.clear?.(); hideTip(); press.cancel(); endDrag(); sayPaid(null); });
     try { el.dispatchEvent(new CustomEvent('econ-bag-open', { bubbles: true, detail: { extras } })); } catch { /* no listener, or no events here */ }
     tipArmed = false; park = null;
     // the focus the Bag takes on open shows no tooltip (it would cover the tabs and the money); an arrow key's does
@@ -915,6 +942,20 @@ export function createInventory({
     destroyDialog,
     buyPageDialog,
     guideHost,
+    // WARDROBE (src/wardrobe/index.js): the wear slots at the top of the Bag. setWearPart mounts the part's element in
+    // wearHost and makes the Bag call it (render, the selection, Take off); clearSelection and renderAct let the part
+    // keep the one selection and the action bar in step; the ring is the Bag's own long-press ring.
+    wearHost,
+    setWearPart(part) {
+      wearPart = part || null;
+      wearHost.replaceChildren(...(part?.el ? [part.el] : []));
+      el.classList.toggle('wd-on', !!part);
+      if (opened) render();
+    },
+    clearSelection() { selected = null; findSel = null; renderAct(); },
+    renderAct,
+    showRing,
+    hideRing,
     _: { joe, slotEls, bagHint, help, guideHost, pageBtns, pendStrip, act, actUse, actDestroy, tip, ring, title, sortBtn, silver, press, grid, render, get findEls() { return findEls; }, select: (i) => select({ place: 'bag', index: i }) },
     dispose() { close(); endDrag(); press.cancel(); stopOpening(); offHolder?.(); },
   };

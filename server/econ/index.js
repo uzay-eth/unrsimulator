@@ -18,6 +18,7 @@ import { bool } from '../core/config.js';
 import { Bucket } from '../core/ratelimit.js';
 import { EconSchemaError, openEconStore } from './store.js';
 import { attachMarket } from './market.js';
+import { attachWardrobe } from '../wardrobe/index.js'; // WARDROBE: the season's stall and look.acc
 
 const WS_OPEN = 1;
 const MAX_FRAME = 512;
@@ -240,6 +241,11 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
     takeAction: (h, t) => holderRt(h).bucket.take(t),
     broadcastCfg: () => broadcastCfg(),
     econApi: () => api, chatStore: () => opts.chatStore || hub.chat?._internals?.store || null,
+  });
+  // WARDROBE (server/wardrobe, WARDROBE_ENABLED=1): the season's stall (econ_wd_buy) and look.acc. Its deps are
+  // hoisted functions of this closure, like the market's.
+  const wardrobe = attachWardrobe({
+    env, hub, store, year, log: (ev, data) => log(ev, data), act: (...a) => act(...a), fail,
   });
 
   const stats = {
@@ -521,6 +527,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
     try { items = store.stateOf(holderId).items; } catch { return out; }
     for (const w of items) {
       if (w.place !== 'worn' || !w.wearSlot) continue;
+      if (!Object.hasOwn(DEFAULT_WEAR_COLOR, w.wearSlot)) continue; // WARDROBE: hat and hands have no colour field (look.acc draws them)
       const color = itemById(w.kind)?.color;
       if (Number.isInteger(color)) out.set(w.wearSlot, color);
     }
@@ -532,6 +539,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       rememberPreWear(conn, slot);
       setLookField(conn, slot, color);
     }
+    wardrobe.syncLook(conn, holderId); // WARDROBE: look.acc from the worn rows
   }
 
   /**
@@ -555,6 +563,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       if (isWearColor(slot, v) && Number.isInteger(back)) setLookField(conn, slot, back);
     }
     if (holderId != null) applyWorn(holderId, conn);
+    else wardrobe.syncLook(conn, null); // WARDROBE: no holder wears nothing
   }
 
   // ---- study tasks ----
@@ -1056,12 +1065,15 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       const piece = r.wearSlot && r.kind ? itemById(r.kind) : null;
       const slot = piece?.category === 'wear' ? r.wearSlot : null;
       const color = piece?.color;
-      if (slot && Number.isInteger(color)) {
+      if (slot && Number.isInteger(color) && Object.hasOwn(DEFAULT_WEAR_COLOR, slot)) { // WARDROBE: colour slots only
         for (const c of year.connsOfHolder(holderId)) {
           if (holderOf(c) !== holderId) continue; // never a socket mid sign-in, sign-out or switch (spec 9)
           rememberPreWear(c, slot);
           setLookField(c, slot, color);
         }
+      }
+      if (slot) { // WARDROBE: look.acc after a wear (and the swap it may have made)
+        for (const c of year.connsOfHolder(holderId)) if (holderOf(c) === holderId) wardrobe.syncLook(c, holderId);
       }
     }, () => {
       const row = itemRow(holderId, msg.itemId);
@@ -1115,6 +1127,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
         const back = Object.hasOwn(e.preWear, slot) ? e.preWear[slot] : DEFAULT_WEAR_COLOR[slot];
         delete e.preWear[slot];
         if (Number.isInteger(back)) setLookField(c, slot, back);
+        wardrobe.syncLook(c, holderId); // WARDROBE: look.acc after a take-off
       }
     });
   }
@@ -1205,6 +1218,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
         case 'econ_store_buy': onStoreBuy(conn, holderId, msg, t); break;
         case 'econ_page_buy': onPageBuy(conn, holderId, msg); break;
         case 'econ_claim_pending': act(conn, holderId, msg, () => store.claimPendingInTx(holderId, msg.itemId)); break;
+        case 'econ_wd_buy': wardrobe.onBuy(conn, holderId, msg, t); break; // WARDROBE: the season's stall
         default: reply(conn, reqOf(msg), fail('bad_args'));
       }
     } catch (err) {
@@ -1221,7 +1235,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
     // A failed read keeps the switch value (book: true when ECON_BOOK_GATE=1, so the client still shows passes). cfg is
     // advisory: the same failure refuses every class start (canStart answers internal), so nothing is ever free by it.
     try { book = gateOn(); } catch { /* keep the switch value */ }
-    return { t: 'econ_cfg', on: true, book, market: market ? market.mode() : false };
+    return { t: 'econ_cfg', on: true, book, market: market ? market.mode() : false, ...wardrobe.cfg(now()) }; // WARDROBE: its sale state
   }
 
   function entryOf(conn) {

@@ -128,7 +128,10 @@
   border-left: 3px solid var(--econ-c, var(--e-acc)); border-radius: var(--e-rs); box-shadow: var(--e-shadow); font-size: 12px; line-height: 1.3;
 }
 .econ-tip.is-below { transform: translate(-50%, 8px); }
-.econ-tip-name { font-size: 13px; color: var(--econ-c, #fff); filter: brightness(1.25); }
+/* WARDROBE: the name is the panel's ink for every item (a dark piece's own colour, Carson Night #1a2744 for one, is
+   unreadable on the dark tip); the item's colour is the square before the name and the tip's left edge. */
+.econ-tip-name { font-size: 13px; color: var(--e-ink); }
+.econ-tip-name::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; background: var(--econ-c, transparent); box-shadow: 0 0 0 1px rgba(244, 247, 251, .6); }
 .econ-tip-trade.is-trade { color: #9fe0a8; }
 .econ-tip-trade.is-bound { color: #c9b8a8; }
 .econ-tip-find { color: var(--e-dim); }

@@ -26,6 +26,7 @@
 // - an econ_result is shown only for a req still unanswered here: a late answer for a dropped action is ignored.
 import { DEPARTMENT_IDS, validCourseId } from '../../shared/academics.js';
 import { BOOKS_PER_COURSE, validMarketKinds, validReq } from '../../shared/econ.js';
+import { WEAR_SLOT_IDS } from '../../shared/econ-season.js';
 
 const REQ_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-'; // 64: one byte & 63 per char
 export const REQ_LEN = 16;
@@ -41,7 +42,19 @@ export const PAGE_TTL_MS = 20_000;
 const QUERY_WAIT_MS = 10_000; // a query unanswered this long is taken as dropped
 const MKT_WHY = new Set(['signed_in_only', 'level_required', 'account_too_new', 'tasks_required', 'visitor']);
 const MKT_CATS = new Set(['book', 'wear']);
-const WEAR_SLOTS = new Set(['hat', 'top', 'bottom', 'shoes']);
+const WEAR_SLOTS = new Set(WEAR_SLOT_IDS); // WARDROBE: every slot of shared/econ-season.js ('hands' is new)
+
+/**
+ * WARDROBE: econ_cfg.wardrobe ({ sale, endsAt, now }: the server's sale state and clock) as the client keeps it, or
+ * null when the server sends none (its switch is off). skewMs: server time minus this device's time at arrival, so a
+ * countdown never reads the device's clock alone.
+ */
+export function wardrobeCfg(w, nowMs) {
+  if (!w || typeof w !== 'object') return null;
+  const endsAt = num(w.endsAt), at = num(w.now);
+  if (!Number.isFinite(endsAt) || !Number.isFinite(at)) return null;
+  return { sale: w.sale === true, endsAt, skewMs: Number.isFinite(nowMs) ? at - nowMs : 0 };
+}
 
 function defaultRandomBytes(n) {
   const a = new Uint8Array(n);
@@ -253,7 +266,7 @@ export function createEconClient({
   net, year = null, randomBytes = defaultRandomBytes, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout,
 } = {}) {
   const handlers = new Map();
-  let cfg = { on: null, book: false, market: 'off' }; // on: null = not told yet
+  let cfg = { on: null, book: false, market: 'off', wardrobe: null }; // on: null = not told yet
   let state = null;
   let lastRawState = null;
   let lastCatalogCredits120 = undefined;
@@ -682,7 +695,7 @@ export function createEconClient({
     switch (m.t) {
       case 'econ_cfg': {
         onCfgFrame();
-        cfg = { on: m.on === true, book: m.book === true, market: marketMode(m.market) };
+        cfg = { on: m.on === true, book: m.book === true, market: marketMode(m.market), wardrobe: wardrobeCfg(m.wardrobe, now()) };
         if (cfg.market === 'off') { readQ.clear(); mkt.clear(); }
         if (!cfg.on) resetIdentity('off');
         emit('cfg', { ...cfg });
@@ -881,6 +894,8 @@ export function createEconClient({
     destroy: (id, qty) => act('econ_destroy', { itemId: id, qty }, 'destroy:' + id),
     counterSell: (kind, qty) => act('econ_counter_sell', { kind, qty }, 'counter:' + kind),
     storeBuy: (kind) => act('econ_store_buy', { kind }, 'store:' + kind),
+    /** WARDROBE: buy one seasonal piece at the season's stall (docs/designs/wardrobe-christmas.md section 5). */
+    wdBuy: (kind) => act('econ_wd_buy', { kind }, 'wd:' + kind),
     pageBuy: (meta) => act('econ_page_buy', {}, 'page', meta || null),
     claimPending: (id) => act('econ_claim_pending', { itemId: id }, 'claim:' + id),
     // market (spec 7, messages in spec 9): actions carry a req like every other action

@@ -537,6 +537,7 @@ export function createHub(cfg, opts = {}) {
   function applyClampedLook(conn, lk) {
     let out = validLook(lk);
     if (!out) return null;
+    delete out.acc; // WARDROBE: worn accessories are the server's to set (hub.setLook); a client's are dropped here
     if (hunt?.clampLook) { try { out = hunt.clampLook(conn, out) || out; } catch (e) { hub.log('hunt_error', { where: 'clampLook', err: e.stack }); } }
     if (cfg.onboardEnabled) {
       out = normalizePlayerLook(out, { allowUnrOutfit: !!chat?.isUnrConn?.(conn) }) || out;
@@ -544,6 +545,7 @@ export function createHub(cfg, opts = {}) {
       out = { ...out };
       delete out.outfit;
     }
+    if (conn.look?.acc) out = { ...out, acc: conn.look.acc }; // WARDROBE: a look edit keeps what the server set
     return out;
   }
   function originAllowed(origin, ip) {
@@ -739,6 +741,7 @@ export function createHub(cfg, opts = {}) {
     if (msg.v !== PROTOCOL_VERSION) return closeConn(conn, CLOSE.version, 'version', 'version');
     const look = validLook(msg.look);
     if (!look) return closeConn(conn, CLOSE.violation, 'invalid', 'bad_look');
+    delete look.acc; // WARDROBE: never from a client (the server derives it from the worn pieces)
     if (msg.resume !== undefined && (typeof msg.resume !== 'string' || msg.resume.length > 64)) return closeConn(conn, CLOSE.violation, 'invalid', 'bad_resume');
     if (msg.auth !== undefined && (typeof msg.auth !== 'string' || msg.auth.length > 128)) return closeConn(conn, CLOSE.violation, 'invalid', 'bad_auth');
     if (msg.tabId !== undefined && (typeof msg.tabId !== 'string' || msg.tabId.length > 64)) return closeConn(conn, CLOSE.violation, 'invalid', 'bad_tab');

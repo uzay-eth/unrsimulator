@@ -13,7 +13,7 @@ const POOL_MAX = 4;
 const SELECT_EVERY = 0.25;      // seconds between re-selecting the nearest set
 
 // every field validLook returns: an outfit or look change must re-dress the remote avatar immediately
-export const lookKey = (l) => (l ? `${l.skin}|${l.hair}|${l.hairStyle}|${l.top}|${l.bottom}|${l.shoes}|${l.hat}|${l.style}|${l.cls}|${l.colorway}|${l.banner}|${l.saddle ?? -1}|${l.trim ?? 0}|${l.body ?? ''}|${l.outfit ?? ''}` : '');
+export const lookKey = (l) => (l ? `${l.skin}|${l.hair}|${l.hairStyle}|${l.top}|${l.bottom}|${l.shoes}|${l.hat}|${l.style}|${l.cls}|${l.colorway}|${l.banner}|${l.saddle ?? -1}|${l.trim ?? 0}|${l.body ?? ''}|${l.outfit ?? ''}|${Array.isArray(l.acc) ? l.acc.join(',') : ''}` : ''); // WARDROBE: acc = worn accessories
 
 export function createRemotes(ctx, link, overlay) {
   const THREE = ctx.THREE;

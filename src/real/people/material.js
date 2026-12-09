@@ -81,6 +81,34 @@ export function recolorSkinLinear(r, g, b, pb, pt, out = [0, 0, 0]) {
   return out;
 }
 
+// WARDROBE: read rest-pose wrist and torso references from the body's skeleton (gender fallback for synthetic assets).
+function wardrobeMetrics(asset) {
+  const f = asset?.meta?.g === 'f';
+  const wrist = new THREE.Vector3(f ? 0.602 : 0.646, f ? 0.222 : 0.150, f ? 0.084 : 0.063);
+  const armDir = new THREE.Vector3(f ? 0.689 : 0.633, f ? -0.611 : -0.680, f ? 0.389 : 0.369);
+  const torso = new THREE.Vector2(f ? 0.480 : 0.452, f ? 0.470 : 0.550);
+  const mesh = asset?.lod0 || asset?.lod1;
+  const sk = mesh?.skeleton;
+  if (sk?.bones && sk.boneInverses && mesh.bindMatrix) {
+    const invBind = new THREE.Matrix4().copy(mesh.bindMatrix).invert();
+    const bp = (name) => {
+      const i = sk.bones.findIndex((b) => b.name === name);
+      if (i < 0 || !sk.boneInverses[i]) return null;
+      return new THREE.Vector3().setFromMatrixPosition(
+        new THREE.Matrix4().copy(sk.boneInverses[i]).invert().premultiply(invBind)
+      );
+    };
+    const lF = bp('Bip01_L_Forearm'), lH = bp('Bip01_L_Hand');
+    if (lF && lH) {
+      wrist.set(Math.abs(lH.x), lH.y, lH.z);
+      armDir.set(Math.abs(lH.x) - Math.abs(lF.x), lH.y - lF.y, lH.z - lF.z).normalize();
+    }
+    const sp = bp('Bip01_Spine'), sp2 = bp('Bip01_Spine2'), nk = bp('Bip01_Neck');
+    if (sp && sp2 && nk && nk.y > sp.y + 0.1) torso.set(sp2.y, nk.y - sp.y);
+  }
+  return { wrist, armDir, torso };
+}
+
 /**
  * @param asset person asset from assets.js
  * @param look  null (keep the photographed clothes) or { skin, hair, top, bottom, shoes } hex numbers (any may be null)
@@ -104,6 +132,8 @@ export function createPersonMaterial(asset, look = null, quality = 'high') {
     bottom: srgbArrToLinear(m.bottom), shoes: srgbArrToLinear(m.shoes),
   };
   const skinBaseP = sqrtVec(means.skin);
+  // WARDROBE: per-body bind-pose metrics for gloves and sweaters.
+  const wdM = wardrobeMetrics(asset);
   const u = {
     uMask: { value: maskMap },
     uSkinBase: { value: skinBaseP }, uSkinTarget: { value: skinBaseP.clone() }, uSkinOn: { value: 0 },
@@ -116,6 +146,17 @@ export function createPersonMaterial(asset, look = null, quality = 'high') {
     // cloth folds, seams and creases from the photographed colour itself (no extra download): a bump on top of the
     // normal map, strongest on garments, gentle on skin, none on eyes
     uFold: { value: quality === 'low' ? 0 : 2.2 },
+    // WARDROBE: seasonal shader pieces (all default off so ambient crowd and plain looks are unchanged).
+    uWdSweater: { value: 0 },
+    uWdSweaterCol: { value: new THREE.Vector3(1, 1, 1) },
+    uWdGloveOn: { value: 0 },
+    uWdGloveCol: { value: new THREE.Vector3(1, 1, 1) },
+    uWdShoeOn: { value: 0 },
+    uWdShoeCol: { value: new THREE.Vector3(1, 1, 1) },
+    uWdWrist: { value: wdM.wrist },
+    uWdArmDir: { value: wdM.armDir },
+    uWdTorso: { value: wdM.torso },
+    uWdSkinLum: { value: lum(means.skin) },
   };
   mat.userData.recolor = u;
   mat.userData.means = means;
@@ -137,6 +178,11 @@ uniform vec3 uBot; uniform float uBotLum; uniform float uBotOn;
 uniform vec3 uShoe; uniform float uShoeLum; uniform float uShoeOn;
 uniform float uUnrOutfit;
 uniform float uFold;
+// WARDROBE: seasonal shader uniforms (default off; zero extra texture lookups).
+uniform float uWdSweater; uniform vec3 uWdSweaterCol;
+uniform float uWdGloveOn; uniform vec3 uWdGloveCol;
+uniform float uWdShoeOn; uniform vec3 uWdShoeCol;
+uniform vec3 uWdWrist; uniform vec3 uWdArmDir; uniform vec2 uWdTorso; uniform float uWdSkinLum;
 // mask G: hair 1.0, eyes 0.5. On pure or soft-feathered skin/hair blends (m.r + m.g ≈ 1), m.g is the exact hair
 // weight across [0, 1]; elsewhere (eyes (0, 0.5), none (0, 0), skin/eye borders), require g > 0.75.
 float realHairW(vec4 m) {
@@ -193,6 +239,8 @@ vec3 realPerturb(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDir) {
 }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
 vec4 realMask = texture2D(uMask, vMapUv);
+// WARDROBE: glove mask carried to roughness pass so wool gloves stay matte.
+float wdGloveMask = 0.0;
 {
   vec4 mk = realMask;
   vec3 c = diffuseColor.rgb;
@@ -248,12 +296,93 @@ vec4 realMask = texture2D(uMask, vMapUv);
     c = mix(c, uBot * clamp(l / uBotLum, 0.0, 2.4), bot * uBotOn);
     c = mix(c, uShoe * clamp(l / uShoeLum, 0.0, 2.4), sh * uShoeOn);
   }
+  // WARDROBE: seasonal sweaters, elf-shoe green recolour, and red wool gloves with white cuff.
+  if (uWdSweater > 0.5 || uWdGloveOn > 0.5 || uWdShoeOn > 0.5) {
+    float wdAx = abs(vBindPos.x);
+    vec3 armPt = vec3(wdAx, vBindPos.y, vBindPos.z) - uWdWrist;
+    float armT = dot(armPt, uWdArmDir);
+    if (uWdSweater > 0.5 && mk.b > 0.001) {
+      float ty = (vBindPos.y - uWdTorso.x) / max(uWdTorso.y, 0.1);
+      float theta = atan(vBindPos.x, abs(vBindPos.z) < 1e-4 ? 1e-4 : vBindPos.z);
+      float sleeve = smoothstep(0.20, 0.25, wdAx);
+      vec3 armRad = armPt - uWdArmDir * armT;
+      float sAng = atan(armRad.y, abs(armRad.z) < 1e-4 ? 1e-4 : armRad.z);
+      vec3 swCol = uWdSweaterCol;
+      if (uWdSweater < 1.5) {
+        // Nordic Sweater: deep navy knit with bold white chest/upper-back diamond band and matching sleeve bands.
+        vec3 wdWhite = vec3(0.84, 0.85, 0.87);
+        vec3 wdIce = vec3(0.32, 0.50, 0.74);
+        float tri = abs(asin(clamp(sin(theta * 6.0), -1.0, 1.0))) * 0.63661977;
+        float dDia = tri + abs(ty - 0.07) / 0.135;
+        float dia = (1.0 - smoothstep(0.76, 0.84, dDia)) * smoothstep(0.22, 0.30, dDia);
+        float iceDot = 1.0 - smoothstep(0.12, 0.20, dDia);
+        float topBar = smoothstep(0.205, 0.220, ty) * (1.0 - smoothstep(0.248, 0.263, ty));
+        float botBar = smoothstep(-0.115, -0.100, ty) * (1.0 - smoothstep(-0.072, -0.057, ty));
+        float yokeTick = (1.0 - smoothstep(0.38, 0.50, tri)) * smoothstep(0.295, 0.310, ty) * (1.0 - smoothstep(0.350, 0.365, ty));
+        float hemBar = smoothstep(-0.47, -0.45, ty) * (1.0 - smoothstep(-0.40, -0.38, ty));
+        vec3 torsoCol = mix(uWdSweaterCol, wdWhite, clamp(dia + topBar + botBar + yokeTick + hemBar, 0.0, 1.0));
+        torsoCol = mix(torsoCol, wdIce, iceDot * 0.75);
+        float sTri = abs(asin(clamp(sin(sAng * 4.0), -1.0, 1.0))) * 0.63661977;
+        float sDia = 1.0 - smoothstep(0.70, 0.82, sTri + abs(armT + 0.34) / 0.052);
+        float sB1 = smoothstep(-0.415, -0.405, armT) * (1.0 - smoothstep(-0.395, -0.385, armT));
+        float sB2 = smoothstep(-0.295, -0.285, armT) * (1.0 - smoothstep(-0.275, -0.265, armT));
+        float sCuff = smoothstep(-0.095, -0.085, armT) * (1.0 - smoothstep(-0.055, -0.045, armT));
+        vec3 sleeveCol = mix(uWdSweaterCol, wdWhite, clamp(sDia + sB1 + sB2 + sCuff, 0.0, 1.0));
+        swCol = mix(torsoCol, sleeveCol, sleeve);
+      } else {
+        // Ugly Christmas Sweater: festive crimson red with green and white zigzag bands on torso and sleeves.
+        vec3 wdGreen = vec3(0.018, 0.245, 0.042);
+        vec3 wdWhite = vec3(0.84, 0.83, 0.80);
+        vec3 wdGold = vec3(0.80, 0.55, 0.06);
+        float zWave = asin(clamp(sin(theta * 7.0), -1.0, 1.0)) * 0.63661977;
+        float zy = ty + zWave * 0.058;
+        float b1G = 1.0 - smoothstep(0.062, 0.074, abs(zy - 0.25));
+        float b1W = 1.0 - smoothstep(0.022, 0.032, abs(zy - 0.25));
+        float b2G = 1.0 - smoothstep(0.092, 0.104, abs(zy + 0.01));
+        float b2W = 1.0 - smoothstep(0.016, 0.025, abs(abs(zy + 0.01) - 0.078));
+        float b2Pip = 1.0 - smoothstep(0.46, 0.58, abs(zWave) + abs(ty + 0.01) / 0.055);
+        float b3G = 1.0 - smoothstep(0.062, 0.074, abs(zy + 0.29));
+        float b3W = 1.0 - smoothstep(0.022, 0.032, abs(zy + 0.29));
+        vec3 torsoCol = mix(uWdSweaterCol, wdGreen, clamp(b1G + b2G + b3G, 0.0, 1.0));
+        torsoCol = mix(torsoCol, wdWhite, clamp(b1W + b2W + b3W, 0.0, 1.0));
+        torsoCol = mix(torsoCol, wdGold, b2Pip * b2G);
+        float sZig = asin(clamp(sin(sAng * 3.0), -1.0, 1.0)) * 0.63661977 * 0.026;
+        float sa = armT + sZig;
+        float sg1 = 1.0 - smoothstep(0.042, 0.052, abs(sa + 0.36));
+        float sw1 = 1.0 - smoothstep(0.015, 0.023, abs(sa + 0.36));
+        float sg2 = 1.0 - smoothstep(0.038, 0.048, abs(sa + 0.13));
+        float sw2 = 1.0 - smoothstep(0.014, 0.022, abs(sa + 0.13));
+        vec3 sleeveCol = mix(uWdSweaterCol, wdGreen, clamp(sg1 + sg2, 0.0, 1.0));
+        sleeveCol = mix(sleeveCol, wdWhite, clamp(sw1 + sw2, 0.0, 1.0));
+        swCol = mix(torsoCol, sleeveCol, sleeve);
+      }
+      float swShade = mix(1.0, clamp(l / max(uTopLum, 0.02), 0.25, 1.85), 0.72);
+      c = mix(c, swCol * swShade, mk.b);
+    }
+    if (uWdShoeOn > 0.5 && sh > 0.001) {
+      float shShade = mix(1.0, clamp(l / max(uShoeLum, 0.02), 0.28, 1.85), 0.72);
+      c = mix(c, uWdShoeCol * shShade, sh);
+    }
+    if (uWdGloveOn > 0.5 && wdAx > 0.44) {
+      float gBody = clamp(mk.r + mk.b, 0.0, 1.0);
+      wdGloveMask = smoothstep(-0.032, -0.020, armT) * gBody;
+      if (wdGloveMask > 0.001) {
+        float cuff = 1.0 - smoothstep(0.022, 0.034, armT);
+        vec3 gCol = mix(uWdGloveCol, vec3(0.84, 0.82, 0.78), cuff);
+        float baseL = mix(uWdSkinLum, uTopLum, mk.b / max(gBody, 0.001));
+        float gShade = mix(1.0, clamp(l / max(baseL, 0.02), 0.35, 1.65), 0.65);
+        c = mix(c, gCol * gShade, wdGloveMask);
+      }
+    }
+  }
   diffuseColor.rgb = c;
 }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor, 0.62, realMask.r);
 roughnessFactor = mix(roughnessFactor, 0.74, realHairW(realMask)); // matte strands, not a lacquered cap
-roughnessFactor = mix(roughnessFactor, 0.06, realEyeW(realMask)); // wet eyes catch the sun`)
+roughnessFactor = mix(roughnessFactor, 0.06, realEyeW(realMask)); // wet eyes catch the sun
+// WARDROBE: matte wool roughness on gloves.
+roughnessFactor = mix(roughnessFactor, 0.86, wdGloveMask);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 if (uFold > 0.0) {
   vec2 sdx = dFdx(vMapUv), sdy = dFdy(vMapUv);
@@ -266,7 +395,8 @@ if (uFold > 0.0) {
   normal = realPerturb(-vViewPosition, normal, vec2(hx - h0, hy - h0) * k, faceDirection);
 }`);
   };
-  mat.customProgramCacheKey = () => 'real-person-v12';
+  // WARDROBE: bumped program cache key once for seasonal shader uniforms.
+  mat.customProgramCacheKey = () => 'real-person-v13';
   if (look) applyLook(mat, look);
   return mat;
 }

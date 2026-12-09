@@ -104,7 +104,14 @@ function mergeGeometries(groups) {
 const SKULL = { m: { top: 0.221, hw: 0.085, zf: -0.115, zb: 0.082 }, f: { top: 0.212, hw: 0.08, zf: -0.112, zb: 0.083 } };
 // where each hat sits: `drop` the rim's centre below the top of the skull, `tilt` the rim's pitch (front up, back
 // down), `pad` the cloth and the hair under it, `slack` the room above the skull
-const WEAR = { cap: { drop: 0.08, tilt: 0.17, pad: 0.008, slack: 0.004 }, beanie: { drop: 0.088, tilt: 0.1, pad: 0.01, slack: 0.012 } };
+const WEAR = {
+  cap: { drop: 0.08, tilt: 0.17, pad: 0.008, slack: 0.004 },
+  beanie: { drop: 0.088, tilt: 0.1, pad: 0.01, slack: 0.012 },
+  // WARDROBE: skull fit entries for seasonal hats (Santa hat, Snowflake Beanie, Reindeer Antlers).
+  'santa-hat': { drop: 0.094, tilt: 0.12, pad: 0.011, slack: 0.010 },
+  'snow-beanie': { drop: 0.090, tilt: 0.1, pad: 0.01, slack: 0.012 },
+  antlers: { drop: 0.085, tilt: 0.0, pad: 0.006, slack: 0.003 },
+};
 const PRESS = 0.9;      // hair under a hat is pressed to this share of the hat's size
 const PRESS_BELOW = 0.4, PRESS_FULL = 0.06; // and eases out to its own shape this far under the rim (in hat heights)
 const SHADE = { cap: 0.6, beanie: 0.82 }; // the visor / the cuff against the crown
@@ -247,7 +254,10 @@ function pressedGeometry(person, mesh, kind) {
 }
 
 /** the body's meshes (and the hair fins) drawn with the hair pressed under `kind`, or plain again for no hat */
-function wearGeometry(person, kind) {
+// WARDROBE: exported so seasonal hats reuse skull hair pressing and restoration safely.
+export function wearGeometry(person, kind) {
+  if (!person?.meshes || !person?.bones?.head) return;
+  if (kind && !person.hatFits?.[kind]) return;
   for (const mesh of person.meshes) {
     if (!mesh.isSkinnedMesh || !mesh.geometry.getAttribute('skinIndex')) continue;
     if (!mesh.skeleton || mesh.skeleton.bones.indexOf(person.bones.head) < 0) continue; // nothing of it moves with the head
@@ -256,7 +266,7 @@ function wearGeometry(person, kind) {
     if (g !== plain) mesh.userData.hatPlain = plain;
     if (mesh.geometry !== g) mesh.geometry = g;
   }
-  const fins = person.extras.find((x) => x.name === 'hairFins'), lod0 = person.lod0;
+  const fins = person.extras?.find((x) => x.name === 'hairFins'), lod0 = person.lod0;
   if (fins && lod0) {
     const plain = plainGeometry(lod0);
     plain.computeBoundingBox();

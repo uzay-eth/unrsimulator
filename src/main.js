@@ -45,6 +45,12 @@ const broomUI = import.meta.env.VITE_BROOM_UPGRADES === '1'
   ? () => import('./broom/index.js')
   : null;
 
+// src/wardrobe (VITE_WARDROBE=1, which also needs VITE_ECON=1): the wear slots at the top of the Bag and the season's
+// stall. Its own lazy chunk, decided here for the same reason; installed after ECON (it reads api.econ).
+const wardrobeUI = import.meta.env.VITE_ECON === '1' && import.meta.env.VITE_WARDROBE === '1'
+  ? () => import('./wardrobe/index.js')
+  : null;
+
 function hasWebGL2() {
   // a build's first script (src/gl-gate.js) has already asked, before it let the early requests start; a page without
   // it (the dev server, or the file did not load) asks here
@@ -124,6 +130,8 @@ async function boot() {
     acadP?.catch(() => {});
     const econP = econUI ? econUI() : null;
     econP?.catch(() => {});
+    const wardrobeP = econP && wardrobeUI ? wardrobeUI() : null;
+    wardrobeP?.catch(() => {});
     if (sessionReplaced) return;
     const snowMod = snowP ? await snowP : null;
     snowMod?.installSnowSocketHook();
@@ -207,6 +215,7 @@ async function boot() {
     if (acadP) await acadP.then((m) => m.installAcademics(engine, api, ui)).catch((e) => console.error('academics', e)); // lazy, compiled & fetched only while VITE_YEAR_LABELS=1
     if (sessionReplaced) { engine.haltForReplaced(); return; }
     if (econP) await econP.then((m) => m.installEcon(engine, api, ui, { loadMarket: econMarketUI })).catch((e) => console.error('econ', e)); // after academics (it reads api.academics); never on a replaced tab (the halt above)
+    if (wardrobeP && api.econ) await wardrobeP.then((m) => m.installWardrobe(engine, api, ui)).catch((e) => console.error('wardrobe', e)); // after ECON: the Bag's wear slots and the season's stall
     if (broomUpP) await broomUpP.then((m) => m.installBroom(engine, api, ui)).catch((e) => console.error('broom', e)); // after econ (the Bag) and mmo (its window stack); never on a replaced tab
     if (calmUI) await calmUI.then((m) => m.installCalm(engine, api, ui, uiRoot)).catch((e) => console.error('calm', e));
     if (onboardUI) await onboardUI.then((m) => m.installOnboard(engine, api, ui, uiRoot, params, { preBody: preOnboardBody })).catch((e) => console.error('onboard', e));

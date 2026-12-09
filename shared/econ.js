@@ -2,6 +2,7 @@
 // Plain data and pure functions. Every random choice takes an injected rng(n) → integer in [0, n).
 // No Math.random. Money amounts are integers (Wolf Bucks; internal keys keep the name `silver`).
 import { BASE_COURSES, BOOKS_PER_COURSE, COURSE_CREDITS, DEPARTMENTS, DEPARTMENT_IDS, COURSES, EXPANDED_COURSES, courseById, departmentById, renoDayKey } from './academics.js';
+import { SEASON_WEAR } from './econ-season.js'; // WARDROBE: the seasonal pieces (their own file, one line here)
 
 // COURSES / DEPARTMENTS are the academic catalogue skill books sit on. Every course has its own Skill Book
 // (`book.<courseId>`, read only for that course); the older department books (`book.<deptId>`) stay valid as a wildcard
@@ -177,6 +178,7 @@ export const ITEMS = Object.freeze([
   ...DEPARTMENTS.map(bookItem),
   ...BOOK_COURSES.map(courseBookItem),
   ...WEAR_SPECS.map((spec) => wearItem(...spec)),
+  ...SEASON_WEAR, // WARDROBE: rarity 'seasonal', so in no box, chest or rack pool
 ]);
 
 const ITEM_MAP = new Map(ITEMS.map((item) => [item.id, item]));

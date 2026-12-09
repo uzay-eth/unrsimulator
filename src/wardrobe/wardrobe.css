@@ -1,0 +1,307 @@
+/* Wear panel at the top of the Bag (src/wardrobe/panel.js).
+   Flat panel look matching econ.css: shared panel tokens (--panel-*) are read with their fallbacks and never defined. */
+.wd-host {
+  min-width: 0;
+}
+.wd-host[hidden] {
+  display: none;
+}
+.wd-panel {
+  --e-ink: var(--m-ink, #f4f7fb);
+  --e-dim: var(--m-dim, rgba(228, 235, 244, .72));
+  --e-bg: var(--panel-bg, rgba(11, 18, 30, .95));
+  --e-bg-hi: var(--panel-bg-hi, rgba(11, 18, 30, .98));
+  --e-line: var(--panel-border, rgba(206, 220, 238, .24));
+  --e-acc: var(--m-acc, #8fc2ff);
+  --e-gold: var(--m-gold, #f2cf88);
+  --e-btn: var(--m-btn, rgba(255, 255, 255, .08));
+  --e-btn-hi: var(--m-btn-hi, rgba(255, 255, 255, .16));
+  --e-r: var(--panel-radius, 10px);
+  --e-rs: var(--panel-radius-sm, 6px);
+  --e-font: var(--m-font, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  --e-head: var(--m-head, var(--e-font));
+  --e-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  min-width: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--e-line);
+  color: var(--e-ink);
+  font-family: var(--e-font);
+}
+.wd-panel.is-no-pic {
+  grid-template-columns: minmax(0, 1fr);
+}
+.wd-pic {
+  display: block;
+  width: 96px;
+  height: 140px;
+  object-fit: contain;
+  border: 1px solid var(--e-line);
+  border-radius: var(--e-rs);
+  background: color-mix(in srgb, var(--e-bg-hi) 96%, #fff);
+  pointer-events: none;
+}
+.wd-panel.is-no-pic .wd-pic,
+.wd-pic[hidden] {
+  display: none;
+}
+.wd-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+.wd-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, var(--e-slot, 52px)));
+  gap: var(--e-gap, 4px);
+  min-width: 0;
+}
+.wd-panel.is-no-pic .wd-slots {
+  grid-template-columns: repeat(5, minmax(0, var(--e-slot, 52px)));
+  justify-content: center;
+}
+.wd-panel .wd-slot {
+  position: relative;
+  width: var(--e-slot, 52px);
+  height: var(--e-slot, 52px);
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px 2px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  overflow: hidden;
+  border: 1px dashed var(--e-line);
+  border-radius: calc(var(--e-rs) - 2px);
+  background: color-mix(in srgb, var(--e-bg-hi) 97.5%, #fff);
+  color: var(--e-dim);
+  cursor: default;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+}
+.wd-panel .wd-slot.is-worn {
+  border-style: solid;
+  background: color-mix(in srgb, var(--e-bg-hi) 95%, #fff);
+  color: var(--e-ink);
+  cursor: pointer;
+}
+.wd-panel .wd-slot.is-worn:hover:not(.is-busy) {
+  background: color-mix(in srgb, var(--e-bg-hi) 89%, #fff);
+}
+.wd-panel .wd-slot.is-sel {
+  border-color: var(--e-acc);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--e-acc) 50%, transparent);
+}
+.wd-panel .wd-slot.is-busy {
+  opacity: .55;
+  cursor: wait;
+}
+.wd-slot:focus-visible,
+.wd-stall-btn:focus-visible {
+  outline: 2px solid var(--e-acc);
+  outline-offset: 2px;
+}
+body.econ-dragging .wd-panel .wd-slot {
+  border-color: var(--e-acc);
+}
+.wd-ico {
+  width: 26px;
+  height: 26px;
+  display: block;
+  flex: none;
+  color: var(--econ-c, var(--e-ink));
+  pointer-events: none;
+}
+.wd-ico svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.wd-ico .ei-body,
+.econ-inv.wd-on .econ-slot[data-kind^="wear."] .ei-body {
+  fill: var(--econ-c, currentColor);
+  stroke: rgba(244, 247, 251, .5);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.wd-slot.is-empty .wd-ico {
+  color: var(--e-dim);
+  opacity: .75;
+}
+.wd-lbl {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  pointer-events: none;
+  font: 600 10px/1.1 var(--e-font);
+  color: var(--e-dim);
+}
+.wd-slot.is-worn .wd-lbl {
+  color: var(--e-ink);
+}
+.wd-panel .wd-stall-btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding: 5px 10px;
+  font: 600 12px/1.15 var(--e-font);
+  color: var(--e-gold);
+  background: var(--e-btn);
+  border: 1px solid color-mix(in srgb, var(--e-gold) 45%, var(--e-line));
+  border-radius: var(--e-rs);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wd-panel .wd-stall-btn:hover:not(:disabled) {
+  background: var(--e-btn-hi);
+}
+.wd-panel .wd-stall-btn[hidden] {
+  display: none;
+}
+
+/* Desktop Bag height limit when the wear panel is mounted (econ.css caps at 740px without it). */
+.econ-inv.mmo-win.wd-on,
+.mmo-win + .econ-inv.mmo-win.wd-on {
+  max-height: min(88vh, 880px);
+}
+
+/* Phone portrait (.compact): keep the Bag's sheet height limit and slot size; nothing widens the Bag. */
+.compact .econ-inv.mmo-win.wd-on,
+.compact .mmo-win + .econ-inv.mmo-win.wd-on {
+  max-height: min(74vh, calc(100vh - var(--econ-ctl-bottom) - var(--sat, 0px) - 56px));
+  background: var(--e-bg-hi);
+}
+/* Close the panel token's alpha on the Bag window, wear slots and stall button while the wear panel is mounted so
+   HUD toasts and 3D scene labels behind the Bag never bleed through (matches econ.css slots). */
+@supports (color: rgb(from red r g b / 1)) {
+  .econ-inv.mmo-win.wd-on,
+  .mmo-win + .econ-inv.mmo-win.wd-on,
+  .compact .econ-inv.mmo-win.wd-on,
+  .compact .mmo-win + .econ-inv.mmo-win.wd-on {
+    background: rgb(from var(--e-bg-hi) r g b / 1);
+  }
+  .wd-panel .wd-slot {
+    background: rgb(from color-mix(in srgb, var(--e-bg-hi) 97.5%, #fff) r g b / 1);
+  }
+  .wd-panel .wd-slot.is-worn {
+    background: rgb(from color-mix(in srgb, var(--e-bg-hi) 95%, #fff) r g b / 1);
+  }
+  .wd-panel .wd-slot.is-worn:hover:not(.is-busy) {
+    background: rgb(from color-mix(in srgb, var(--e-bg-hi) 89%, #fff) r g b / 1);
+  }
+  .wd-panel .wd-stall-btn {
+    background: rgb(from color-mix(in srgb, var(--e-bg-hi) 92%, #fff) r g b / 1);
+  }
+  .wd-panel .wd-stall-btn:hover:not(:disabled) {
+    background: rgb(from color-mix(in srgb, var(--e-bg-hi) 84%, #fff) r g b / 1);
+  }
+}
+/* On phones (.compact), the Bag sheet covers the HUD toast zone (y = 194 px portrait, 68 px landscape). Hide the
+   toast visually while the Bag with the wear panel is open so a wear toast never ghosts behind the panel or stall
+   button or pokes out on landscape phones (DOM hidden stays untouched). */
+.unr-ui.compact .ui-hud:has(.econ-inv.mmo-win.wd-on:not([hidden])) .toast {
+  visibility: hidden;
+}
+.compact .wd-pic {
+  height: 162px;
+}
+.compact .wd-ico {
+  width: 30px;
+  height: 30px;
+}
+.compact .wd-panel .wd-stall-btn {
+  min-height: 40px;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+
+/* Phone landscape: Bag fills full height between touch zones; upright sheets keep their cap above touch controls. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .compact .econ-inv.mmo-win.wd-on,
+  .compact .mmo-win + .econ-inv.mmo-win.wd-on {
+    max-height: none;
+  }
+}
+
+.wd-stall-short {
+  display: none;
+}
+
+/* Compact one-row layout: landscape phones (<= 520 px tall) and short upright phones (<= 780 px tall) hide the
+   picture, show five 44 px slots in one row, and swap the stall button to its short label so the Bag's first grid row
+   stays in sight and the stall button shares the row instead of wrapping onto a second line. Taller upright screens
+   (> 780 px, e.g. 390x844) and desktop keep the picture layout above. */
+@media (max-height: 520px) and (orientation: landscape), (max-height: 780px) and (orientation: portrait) {
+  .compact .wd-stall-long {
+    display: none;
+  }
+  .compact .wd-stall-short {
+    display: inline;
+  }
+  .compact .wd-panel,
+  .compact .wd-panel.is-no-pic {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-bottom: 6px;
+  }
+  .compact .wd-pic {
+    display: none;
+  }
+  .compact .wd-side {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+  }
+  .compact .wd-slots,
+  .compact .wd-panel.is-no-pic .wd-slots {
+    display: flex;
+    flex: 0 1 auto;
+    gap: 4px;
+    min-width: 0;
+  }
+  .compact .wd-panel .wd-slot {
+    width: min(44px, var(--e-slot, 44px));
+    height: min(44px, var(--e-slot, 44px));
+    flex: none;
+  }
+  .compact .wd-ico {
+    width: 22px;
+    height: 22px;
+  }
+  .compact .wd-lbl {
+    font-size: 9px;
+    line-height: 1;
+  }
+  .compact .wd-panel .wd-stall-btn {
+    width: auto;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: min(44px, var(--e-slot, 44px));
+    padding: 5px 8px;
+    font-size: 11.5px;
+    line-height: 1.15;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-panel,
+  .wd-panel * {
+    animation: none;
+    transition: none;
+  }
+}

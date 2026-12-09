@@ -20,6 +20,7 @@ import { createCharm } from './charm.js';
 import { installHubTalk } from './talk.js';
 import { wireHostedBoard } from './board-wire.js';
 import { wireHostedBroom } from './broom-wire.js';
+import { wireHostedOutfits } from './outfits-wire.js';
 import { setStoryVariant } from '../mmo/story/variant.js';
 import { HUB_GIVER_SPOTS, HUB_GIVER_PLACES, HUB_STORY_LINES } from './story-text.js';
 
@@ -104,6 +105,8 @@ export function installQuadHub(engine, api, ui, uiRoot, params) {
   const board = wireHostedBoard(api, hubMarketPlace(ring));
   // The Broom Master stands at the Brooms stall in the Tree Ring: hide the fallback NPC/workbench and wire openBroomMaster.
   const broom = wireHostedBroom(api, spots.get('hub-brooms'));
+  // The Christmas Outfits stall stands in the Tree Ring: point Wardrobe's stall spot there and wire openSeasonShop.
+  const outfits = wireHostedOutfits(api, spots.get('hub-outfits'));
 
   // --- every frame -----------------------------------------------------------------------------------------------
   let time = 0, disposed = false;
@@ -173,6 +176,7 @@ export function installQuadHub(engine, api, ui, uiRoot, params) {
           const again = registerNpcAction(name, before);
           if (before === board.door) board.rebind(again); // so that dispose still takes the square's own door away
           if (before === broom.door) broom.rebind(again);
+          if (before === outfits.door) outfits.rebind(again);
         };
       },
     },
@@ -184,6 +188,7 @@ export function installQuadHub(engine, api, ui, uiRoot, params) {
       if (engine.step === step) engine.step = baseStep;
       board.dispose();
       broom.dispose();
+      outfits.dispose();
       talk.dispose(); closeNpcDialog();
       setNpcPlace(ADVISOR_NPC.id, null);
       charm.dispose(); markers.dispose(); standers.dispose(); cards.dispose();

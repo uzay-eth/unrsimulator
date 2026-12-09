@@ -133,6 +133,7 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
   });
 
   const kindOf = (itemId) => (client.state?.items || []).find((it) => it.id === itemId)?.kind;
+  let wearInBag = false; // WARDROBE: true once src/wardrobe shows the wear slots in the Bag (wearMovedToBag below)
   const sections = mountCharacterSections({
     api,
     doc,
@@ -153,7 +154,7 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
         id: 'econ-wear', order: 20, cls: 'econ-wear-host', label: 'Wearing',
         render(el) {
           const st = client.state;
-          if (!client.active || !st) { el.replaceChildren(); return false; }
+          if (!client.active || !st || wearInBag) { el.replaceChildren(); return false; } // WARDROBE: the Bag has them then
           renderWear(el, { state: st, onUnwear: (slot) => { if (!client.unwear(slot) && !client.canAct) toast('Not connected to the campus server right now.'); } });
           return true;
         },
@@ -298,7 +299,9 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
     /** The Level-5 Declare window or a class mini-game shows: ECON opens nothing now. */
     get blocked() { return layers.blocked; },
     itemInfo,
-    _: { client, inv, dock, sections, layers, reader, guide, get market() { return market; } },
+    /** WARDROBE (src/wardrobe): the wear slots are in the Bag now, so the Character page stops showing its own. */
+    wearMovedToBag() { wearInBag = true; sections.refresh(); },
+    _: { client, inv, dock, sections, layers, reader, guide, toast, get market() { return market; } }, // WARDROBE: toast
     dispose() {
       disposed = true;
       market?.dispose();

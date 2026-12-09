@@ -70,6 +70,17 @@ function lookColours(look) {
   };
 }
 
+// WARDROBE: how worn accessories (look.acc, shared/protocol.js validAcc) are drawn. src/wardrobe registers it when its
+// chunk is in (a VITE_WARDROBE=1 build only: nothing of it is imported here); avatars made before that are dressed then.
+// dresser: { dress(person, accIds), undress(person), lod(person, level) }.
+let dresser = null;
+const dressable = new Set();
+export function setAccessoryDresser(d) {
+  dresser = d || null;
+  for (const dress of [...dressable]) dress();
+}
+const WEAR_COLOURS = ['top', 'bottom', 'shoes'];
+
 export function createRealAvatar(ctx, initialLook, classicFactory, opts) {
   const object = new THREE.Group();
   object.name = 'RealAvatar';
@@ -153,15 +164,36 @@ export function createRealAvatar(ctx, initialLook, classicFactory, opts) {
 
   // Hats (cap / beanie) are removed from the game: never attach one even from legacy saves or older clients.
   function hatFor() { if (person) setHat(person, 'none'); }
+  // WARDROBE: what this avatar wears. Other players: their look's `acc`, set by the server. The local player is not
+  // sent its own look back, so src/wardrobe gives it its worn pieces from its own Bag state (setWear below):
+  // { top, bottom, shoes (colours of worn pieces, or absent), acc }.
+  let wear = null;
+  let lodNow = -1;
+  const accIds = () => (wear ? wear.acc : look?.acc) || [];
+  const colours = (lk) => {
+    const c = lookColours(lk);
+    if (c && wear) for (const k of WEAR_COLOURS) if (Number.isInteger(wear[k])) c[k] = wear[k];
+    return c;
+  };
+  function dress() {
+    if (disposed || !person || !dresser) return;
+    try { dresser.dress(person, accIds()); lodNow = -1; } catch (e) { console.warn('[wardrobe] dress', e?.message || e); }
+  }
+  function undress() {
+    if (!person || !dresser) return;
+    try { dresser.undress(person); } catch (e) { console.warn('[wardrobe] undress', e?.message || e); }
+  }
+  dressable.add(dress);
   function place(next, id) {
     const first = !person;
-    if (person) { setHat(person, 'none'); person.dispose(); }
+    if (person) { setHat(person, 'none'); undress(); person.dispose(); }
     person = next; personId = id;
     person.footLockAlways = true; // an avatar's feet are held on the ground on every tier (phones draw it with the far mesh)
     object.add(person.object);
     person.update(0, { speed: 0, grounded: true });
     hatFor();
     if (first) person.fadeIn(0.35); // the first body fades in; a look change swaps at once
+    dress(); // WARDROBE: after the fade starts, so worn pieces wait with the rest of what the fade holds back
     person.update(0, lastState);
     readyResolve?.(true);
   }
@@ -179,7 +211,7 @@ export function createRealAvatar(ctx, initialLook, classicFactory, opts) {
       const id = isLocal ? resolveLocal(lk) : personForLook(lk, people, wantId);
       wantId = id;
       publishBody(); // a look the network already sent without the body (Play before the index) is corrected
-      if (person) { person.setLook(lookColours(lk)); if (id === personId) hatFor(lk); } // colours and hat at once
+      if (person) { person.setLook(colours(lk)); if (id === personId) { hatFor(lk); dress(); } } // colours, hat and worn accessories at once
       if (id === personId && person) return;
       // while this look's own model streams in, a person who has already arrived (same gender if possible) stands
       // in, dressed in the look's colours: other players are never empty and never the old figure
@@ -187,13 +219,13 @@ export function createRealAvatar(ctx, initialLook, classicFactory, opts) {
         const g = id[0];
         const pick = [...loadedPeople.values()].find((a) => a.meta.g === g) || loadedPeople.values().next().value;
         standIn = true;
-        place(new Person(pick, { quality: ctx.quality, look: lookColours(lk), strides: stridesFor(ix, pick), seed: 3, backpack: packColor(), shadow: useShadow() }), pick.id);
+        place(new Person(pick, { quality: ctx.quality, look: colours(lk), strides: stridesFor(ix, pick), seed: 3, backpack: packColor(), shadow: useShadow() }), pick.id);
       }
       const asset = await loadPerson(ctx, id, undefined, isLocal); // the player's own body: fetched at once
       if (disposed || token !== loadToken) return;
       strides = {};
       for (const [k, v] of Object.entries(ix.index.anims[asset.meta.g])) if (v.stride) strides[k] = v.stride;
-      const next = new Person(asset, { quality: ctx.quality, look: lookColours(lk), strides, seed: (lk?.top ?? 0) % 97, backpack: packColor(), shadow: useShadow() }); // the classic student always carries this slate pack unless disabled
+      const next = new Person(asset, { quality: ctx.quality, look: colours(lk), strides, seed: (lk?.top ?? 0) % 97, backpack: packColor(), shadow: useShadow() }); // the classic student always carries this slate pack unless disabled
       if (ctx.quality !== 'low') addHairFins(next); // +1 draw on high/medium; phones keep their count
       standIn = false;
       place(next, id);
@@ -246,16 +278,27 @@ export function createRealAvatar(ctx, initialLook, classicFactory, opts) {
       // so hairStyle resolution runs normally instead of staying pinned to the previous body.
       if (next && !('body' in next)) delete look.body;
       if (next && next.outfit !== 'unr') delete look.outfit;
+      if (next && !('acc' in next)) delete look.acc; // WARDROBE: a look without the list wears no accessory (a reused avatar keeps none)
       look.hat = 'none';
       look.style = 'student';
       look.saddle = -1;
       // the local player's body follows its picks at once (synchronously, before src/net sends this look)
       if (isLocal && people) { resolveLocal(look); wrapNet(); }
-      if (person && (!people || wantId === personId)) person.setLook(lookColours(look));
+      if (person && (!people || wantId === personId)) person.setLook(colours(look));
       retries = 0;
       if (bike) bike.setLook?.(look);
       if (horse) horse.setLook?.(look);
       mount(look);
+    },
+    /**
+     * WARDROBE: the local player's own worn pieces (see `wear` above), or null for none. Drawn here only: nothing is
+     * sent, and the look itself (what the creator edits and saves) is not changed.
+     */
+    setWear(w) {
+      if (disposed) return;
+      wear = w && typeof w === 'object' ? { top: w.top, bottom: w.bottom, shoes: w.shoes, acc: Array.isArray(w.acc) ? [...w.acc] : [] } : null;
+      if (person && (!people || wantId === personId)) person.setLook(colours(look));
+      dress();
     },
     update(dt, state = {}) {
       if (disposed) return;
@@ -294,7 +337,12 @@ export function createRealAvatar(ctx, initialLook, classicFactory, opts) {
         object.getWorldPosition(_p);
         const d = _p.distanceTo(cam.position);
         const isLowTier = (ctx.quality === 'low');
-        person.setLOD(isLowTier || d > 22 ? 1 : 0);
+        const lod = isLowTier || d > 22 ? 1 : 0;
+        person.setLOD(lod);
+        // WARDROBE: near-only pieces. The player's own are drawn on every tier (two small meshes beside the camera's
+        // subject), so a low-quality phone shows what its owner bought; other players' follow the body's level.
+        const accLod = isLocal ? 0 : lod;
+        if (dresser && accLod !== lodNow) { lodNow = accLod; dresser.lod(person, accLod); }
       }
     },
     dispose() {
@@ -303,7 +351,8 @@ export function createRealAvatar(ctx, initialLook, classicFactory, opts) {
       if (isLocal) { unwrapNet(); ctx.__realPlayerAvatar = false; } // a replacement avatar is the local one again
       readyResolve?.(false);
       ownResolve?.(false);
-      if (person) setHat(person, 'none'); // the hat's own material
+      dressable.delete(dress); // WARDROBE
+      if (person) { setHat(person, 'none'); undress(); } // the hat's own material; the accessories' meshes
       person?.dispose(); person = null;
 
       bike?.dispose(); horse?.dispose();

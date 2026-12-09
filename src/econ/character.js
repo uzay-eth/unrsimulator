@@ -4,6 +4,7 @@
 import { h } from '../ui/util.js';
 import { BOOK_LOOP_TEXT } from '../../shared/econ.js';
 import { coursesModel, itemInfo, planModel, wornBySlot, WEAR_SLOTS } from './model.js';
+import { WEAR_SLOT_LABEL } from '../../shared/econ-season.js'; // WARDROBE: the label of a slot this page does not list
 import { iconFor } from './inventory.js';
 import { bookBar } from './books.js';
 
@@ -13,9 +14,12 @@ export function renderWear(container, { state, onUnwear }) {
   wrap.append(h('div', 'econ-sec-title', 'Wearing'));
   const row = h('div', 'econ-wear-row');
   const worn = wornBySlot(state);
-  for (const w of WEAR_SLOTS) {
+  // WARDROBE: a piece worn in a slot this page does not offer (a hat, gloves: worn from the Bag in a build that has the
+  // wear slots there) still shows here with its take-off, so it is never stuck on in a build that does not.
+  const extra = Object.keys(worn).filter((id) => !WEAR_SLOTS.some((w) => w.id === id)).map((id) => ({ id, label: WEAR_SLOT_LABEL[id] || id }));
+  for (const w of [...WEAR_SLOTS, ...extra]) {
     const it = worn[w.id] || null;
-    const b = h('button', 'econ-wear-slot' + (w.later ? ' is-later' : '') + (it ? ' is-worn' : ''));
+    const b = h('button', 'econ-wear-slot' + (w.later && !it ? ' is-later' : '') + (it ? ' is-worn' : ''));
     b.type = 'button';
     b.setAttribute('data-econ-wear', w.id);
     const ico = h('span', 'econ-ico');

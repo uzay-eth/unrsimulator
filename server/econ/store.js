@@ -44,6 +44,7 @@ export const LEDGER_KINDS = Object.freeze([
   'lesson_books', 'progress', 'pass_refund',
   'broom', // the Broom Master's burns (server/broom): written only by spendInTx below
   'season_gift', // SEASON (server/season): the Wolf Bucks of a Christmas Gift, note 'santa <day>'
+  'season_buy', // WARDROBE: one seasonal piece bought at the season's stall (docs/designs/wardrobe-christmas.md)
 ]);
 /** Task bonus XP (spec D2, 9): a paid task_reward row's note is '<dayKey>#<seq> <deedKey>'; YEAR's deed for it. */
 const LEDGER_KIND_SET = new Set(LEDGER_KINDS);
@@ -1367,6 +1368,27 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     applyPlacement(holderId, kind, 0, 0, plan, origin, now());
     bump(holderId);
     return { ok: true, kind, price: piece.storePrice };
+  }
+
+  /**
+   * WARDROBE: one seasonal piece for its catalogue price (itemById(kind).seasonPrice), unbound, into the Bag. The
+   * caller (server/wardrobe) has checked its switch, the sale window and the stall place; the price is never an
+   * argument. Like the rack: a purchase never goes to Pending, and the charge, the item and the ledger row commit
+   * together (`season_buy`, silver_delta = -price, qty_delta = +1).
+   */
+  function seasonBuyBody(holderId, kind) {
+    const no = holderRefusal(holderId);
+    if (no) return no;
+    const piece = isStr(kind) ? itemById(kind) : null;
+    if (!piece || piece.category !== 'wear' || !isStr(piece.season) || !isPosInt(piece.seasonPrice)) return fail('not_for_sale');
+    const w = ensureWalletRow(holderId);
+    if (Number(w.silver) < piece.seasonPrice) return fail('not_enough_silver');
+    const plan = planPlacement(holderId, kind, 1, 0, 0);
+    if (plan.pendingQty > 0) return fail('bag_full');
+    const origin = ledger(holderId, 'season_buy', { itemKind: kind, qty: 1, silver: -piece.seasonPrice });
+    applyPlacement(holderId, kind, 0, 0, plan, origin, now());
+    bump(holderId);
+    return { ok: true, kind, price: piece.seasonPrice };
   }
 
   function pageBuyBody(holderId) {
@@ -2955,6 +2977,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   const claimPendingInTx = inTx('claimPendingInTx', claimPendingBody);
   const counterSellInTx = inTx('counterSellInTx', counterSellBody);
   const storeBuyInTx = inTx('storeBuyInTx', storeBuyBody);
+  const seasonBuyInTx = inTx('seasonBuyInTx', seasonBuyBody); // WARDROBE
   const pageBuyInTx = inTx('pageBuyInTx', pageBuyBody);
   const spendInTx = inTx('spendInTx', spendBody);
   const enrolInTx = inTx('enrolInTx', enrolBody);
@@ -3156,6 +3179,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     claimPendingInTx, claimPending: outer(claimPendingInTx),
     counterSellInTx, counterSell: outer(counterSellInTx),
     storeBuyInTx, storeBuy: outer(storeBuyInTx),
+    seasonBuyInTx, seasonBuy: outer(seasonBuyInTx), // WARDROBE
     pageBuyInTx, pageBuy: outer(pageBuyInTx),
     spendInTx,
     enrolInTx, enrol: outer(enrolInTx),

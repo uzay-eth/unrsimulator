@@ -335,12 +335,13 @@ async function boot(opts, { silver = MAX_SILVER, atJoe = true, market = 'on', pa
     places: PLACES, getPlayer: () => ({ ...at }), guide: { setPin() {} },
   };
   const econ = installEcon({ net, world: { places: [], buildings: [] } }, api, ui, { doc: document, win: window, loadMarket: () => import('../../src/econ/market-install.js') });
-  net.recv({ t: 'econ_cfg', on: true, book: false, market });
+  net.recv({ t: 'econ_cfg', on: true, book: false, market, ...ext.cfg }); // WARDROBE: ext.cfg, see the end of this file
   net.recv(econState({ silver, atJoe, pages, items, rack: RACK, enrol: declared ? ENROL : [], tasks: declared ? tasks : [], caps, now, mkt, student: dock !== 'visitor', ...state }));
   if (market !== false) await econ.marketReady;
   current = { ...s, net, year, econ, ui, toasts, api };
   if (dock === 'visitor') { visitorChip(s); layoutCalm(s); }
   if (dock === 'folded') { await tick(2); econ._.dock.el.querySelector('.econ-tasks-head')?.click(); }
+  await ext.afterBoot?.(current); // WARDROBE: see the end of this file
   return current;
 }
 
@@ -1362,3 +1363,7 @@ Object.assign(window.econFit, {
     return { ran: states.length, out, folds };
   },
 });
+
+// WARDROBE (tools/wardrobe-fit/harness.js, the sweep's --wardrobe run): what a second harness needs of this one. cfg is
+// spread into every state's econ_cfg; afterBoot runs once a state is up. Both are empty in ECON's own runs.
+export const ext = { cfg: null, afterBoot: null, kit: { boot, measure, box, desc, tick, mmoStack, snowCluster, layoutCalm, NEIGHBOURS, WIN_CLEAR, get current() { return current; } } };

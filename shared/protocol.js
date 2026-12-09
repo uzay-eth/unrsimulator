@@ -115,7 +115,26 @@ export function validLook(look) {
   out.trim = look.trim === 1 ? 1 : 0;
   if (BODIES.includes(look.body)) out.body = look.body; // optional: absent means "map the look as before"
   if (look.outfit === 'unr') out.outfit = 'unr'; // optional: server clamps to UNR-verified accounts only
+  const acc = validAcc(look.acc); // optional: worn accessories, set by the server only (a client's are dropped there)
+  if (acc) out.acc = acc;
   return out;
+}
+
+// ---- worn accessories (docs/designs/wardrobe-christmas.md): look.acc ----
+// The accessory ids of the pieces a holder wears (shared/econ-season.js gives a piece its id). Shape only here, like
+// the rest of the look: at most ACC_MAX distinct ids, sorted. The server derives the list from what the holder wears
+// and never takes it from a client; a client draws the ids it knows and ignores the others.
+export const ACC_MAX = 8;
+const ACC_RE = /^[a-z][a-z0-9-]{1,23}$/;
+/** The list as a look carries it (a sorted copy), or null for anything that is not a well-formed, non-empty list. */
+export function validAcc(v) {
+  if (!Array.isArray(v) || v.length === 0 || v.length > ACC_MAX) return null;
+  const out = [];
+  for (const id of v) {
+    if (typeof id !== 'string' || !ACC_RE.test(id) || out.includes(id)) return null;
+    out.push(id);
+  }
+  return out.sort();
 }
 
 /**
@@ -131,6 +150,7 @@ export function normalizePlayerLook(look, { allowUnrOutfit = false } = {}) {
   out.hat = 'none';
   out.saddle = -1;
   if (!allowUnrOutfit) delete out.outfit;
+  delete out.acc; // never a player's own choice and never saved: the server derives it from the worn pieces
   return out;
 }
 
