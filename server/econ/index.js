@@ -14,7 +14,7 @@ import {
   BOOKS_PER_COURSE, COUNTER, NEVADAFIT_QUEST_ID, OWNER_ANSWERS, TASK_REWARD, atMarketPlace, computeNeed, itemById, renoWeekKey, storeRack,
   taskById, validReq, wearItems,
 } from '../../shared/econ.js';
-import { bool } from '../core/config.js';
+import { bool, isPlayFirstOn } from '../core/config.js';
 import { Bucket } from '../core/ratelimit.js';
 import { EconSchemaError, openEconStore } from './store.js';
 import { attachMarket } from './market.js';
@@ -297,6 +297,20 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   function canStudy(conn) {
     if (!hub.auth?.canStudy) return !studentGateEnv;
     try { return !!hub.auth.canStudy(conn); } catch { return false; } // fail closed: a broken check is a visitor
+  }
+
+  // PLAY_FIRST (docs/designs/play-first.md, PLAY_FIRST=1 with STUDENT_GATE=1): a visitor's guest holder is paid the first
+  // chapter's reward and keeps it for the account. It may look at its Bag and handle what it already holds (arrange,
+  // wear or use, take off, throw away, close the Bag's guide: none of these moves Wolf Bucks, and each keeps its own
+  // visitor checks). Every other economy frame, also one added later, waits for the account and is answered `visitor`:
+  // the store, the counter, pages, the wardrobe stall, courses and tasks, claims, the Quad attractions, pets. So a
+  // guest's Wolf Bucks reach an account only as Wolf Bucks, by the merge's rules, never as prizes, buffs or tips. The
+  // market keeps its own account check above this one. Off: nothing here refuses anything (as before).
+  const playFirstOn = opts.playFirst != null ? !!opts.playFirst : isPlayFirstOn(env);
+  const VISITOR_FRAMES = new Set(['econ_hello', 'econ_move', 'econ_sort', 'econ_use', 'econ_unwear', 'econ_destroy', 'econ_guide_done']);
+  function visitorLocked(conn, holderId) {
+    if (!playFirstOn || canStudy(conn)) return false;
+    try { return store.holderIdentity(holderId)?.kind !== 'account'; } catch { return true; } // fail closed
   }
 
   /** Live UNR-verified account check (fail closed: no auth module or a broken check is never UNR-verified). */
@@ -1311,6 +1325,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       return true;
     }
     if (market && msg.t.startsWith('econ_mkt_')) { market.handle(conn, holderId, msg, t); return true; }
+    if (!VISITOR_FRAMES.has(msg.t) && visitorLocked(conn, holderId)) { reply(conn, reqOf(msg), fail('visitor')); return true; } // PLAY_FIRST
     if (!holderRt(holderId).bucket.take(t)) {
       stats.rate++;
       if (msg.t !== 'econ_hello') reply(conn, reqOf(msg), fail('rate'));
@@ -1918,6 +1933,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       if (closed || typeof fn !== 'function' || !validReq(req)) return fail('bad_args');
       const holderId = holderOf(conn);
       if (holderId == null || !entered(conn, holderId)) return fail('retired');
+      if (visitorLocked(conn, holderId)) return fail('visitor'); // PLAY_FIRST
       if (!holderRt(holderId).bucket.take(now())) { stats.rate++; return fail('rate'); }
       let r;
       try {
@@ -1970,6 +1986,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       if (closed || typeof fn !== 'function' || !validReq(storeReq)) return { result: fail('bad_args'), replay: false, holderId: null };
       const holderId = holderOf(conn);
       if (holderId == null || !entered(conn, holderId)) return { result: fail('retired'), replay: false, holderId: null };
+      if (visitorLocked(conn, holderId)) return { result: fail('visitor'), replay: false, holderId }; // PLAY_FIRST
       let r;
       let ran = false;
       try {
@@ -2053,6 +2070,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
       if (typeof fn !== 'function' || !storeReq || !validReq(storeReq)) return { result: fail('bad_args'), replay: false, holderId: null };
       const holderId = holderOf(conn);
       if (holderId == null || !entered(conn, holderId)) return { result: fail('retired'), replay: false, holderId: null };
+      if (visitorLocked(conn, holderId)) return { result: fail('visitor'), replay: false, holderId }; // PLAY_FIRST
       if (!holderRt(holderId).bucket.take(now())) { stats.rate++; return { result: fail('rate'), replay: false, holderId }; }
       let r;
       let ran = false;

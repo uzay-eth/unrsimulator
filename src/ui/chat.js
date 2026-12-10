@@ -15,6 +15,8 @@ import { createNetWatch } from './netutil.js';
 import { signinAvailable } from './huntutil.js';
 import { createSignIn, createReport, createUnrVerifyModal, authErrorText } from './chatmodals.js';
 import { openSignupOn } from './social/student.js';
+import { visitorPlays } from '../playfirst/flag.js';
+import { chatGuestLine, chatEmpty, chatPmTitle } from '../playfirst/copy.js';
 import {
   CHAT_BOX, FADE_TOTAL_MS, PASSIVE_MAX_DESKTOP, PASSIVE_MAX_MOBILE, MUTE_ICON, MUTED_ICON,
   passiveLines, tabLabel, mobaChannelTag, nextChannelTab, mobaPlaceholder, composerChannelBadge,
@@ -456,6 +458,7 @@ export function createChat(api, { onTyping, onModalChange, onToast, moba = CHAT_
     return true;
   }
   watch.on('features', (f) => { const n = net(); const ff = (n && n.features) || f; if (ff) { feat = toFeat(ff); syncAlways(feat.chat); } schedule(); });
+  watch.on('student', () => schedule()); // PLAY_FIRST: a visitor's words follow the server's student frame
   watch.on('err', (m) => {
     // errand_* errors belong to the errands client (its disabled marker / code toast) — never a chat line, so a
     // PROF_ERRANDS=0 server's { code: 'disabled', m: 'errand_hello' } never flashes "That part of chat is switched off."
@@ -681,7 +684,7 @@ export function createChat(api, { onTyping, onModalChange, onToast, moba = CHAT_
     const prevTop = log.scrollTop;
     log.textContent = '';
     if (tab === 'messages') {
-      if (!signedIn()) { log.append(emptyEl(moba ? 'Whispers need an account.' : 'Private messages need an account.', openSignupOn(net()) ? 'Sign in with your email to send and receive messages.' : 'Sign in with your UNR email to send and receive messages.')); }
+      if (!signedIn()) { log.append(emptyEl(visitorPlays(net()) ? chatPmTitle({ moba }) : moba ? 'Whispers need an account.' : 'Private messages need an account.', openSignupOn(net()) ? 'Sign in with your email to send and receive messages.' : 'Sign in with your UNR email to send and receive messages.')); }
       else if (!convView) {
         const list = [...convs.values()].filter((c) => !blocked.has(c.pid)).sort((a, b) => ((b.items[b.items.length - 1] || {}).ts || 0) - ((a.items[a.items.length - 1] || {}).ts || 0));
         if (!list.length) log.append(emptyEl(moba ? 'No whispers yet.' : 'No private messages yet.', moba ? 'Click a name in chat or type /w name message.' : 'Tap a name in Campus or Nearby chat, then choose Message.'));
@@ -707,7 +710,8 @@ export function createChat(api, { onTyping, onModalChange, onToast, moba = CHAT_
         for (const m of c.items) log.append(lineEl(m, 'pm'));
       }
     } else if (!signedIn() && !feat.stream) {
-      const e = emptyEl('Campus chat is for signed-in players.', openSignupOn(net()) ? 'Sign in with your email to read and write. Emotes and quick phrases (G) work for everyone.' : 'Sign in with your UNR email to read and write. Emotes and quick phrases (G) work for everyone.');
+      const pf = visitorPlays(net()) ? chatEmpty(net()) : null; // PLAY_FIRST (src/playfirst/copy.js)
+      const e = pf ? emptyEl(pf.title, pf.line) : emptyEl('Campus chat is for signed-in players.', openSignupOn(net()) ? 'Sign in with your email to read and write. Emotes and quick phrases (G) work for everyone.' : 'Sign in with your UNR email to read and write. Emotes and quick phrases (G) work for everyone.');
       const b = h('button', 'btn btn-primary btn-sm', 'Sign in'); b.type = 'button'; b.addEventListener('click', () => signIn.open()); e.append(b);
       log.append(e);
     } else {
@@ -883,7 +887,7 @@ export function createChat(api, { onTyping, onModalChange, onToast, moba = CHAT_
       }
     };
     const open = openSignupOn(net());
-    guestTxt.textContent = open
+    guestTxt.textContent = visitorPlays(net()) ? chatGuestLine(net(), { moba, canRead: !!feat.stream }) : open
       ? (moba ? 'Sign in to chat.' : 'Real people write here. Sign in with your email.')
       : (moba ? 'Sign in with UNR email to chat.' : 'Real people write here. Sign in with your UNR email.');
     if (tab === 'messages') { if (!signedIn()) guestBar.hidden = false; else showForm(); return; }

@@ -6,6 +6,7 @@ import {
   BUSKER_MUSIC_RADIUS_M, validTipAmount,
 } from '../../shared/quadfun.js';
 import { attractionIconSvg } from './icons.js';
+import { SPEND_WITH_ACCOUNT } from '../playfirst/copy.js';
 
 export const BUSKER_WIN_ID = 'qf-busker';
 
@@ -36,6 +37,7 @@ function silverOf(econClient, client) {
 
 function tipErrorText(res) {
   const code = res?.code || '';
+  if (code === 'visitor') return SPEND_WITH_ACCOUNT; // PLAY_FIRST: a visitor keeps Wolf Bucks, an account spends them
   if (code === 'quadfun_off' || code === 'disabled') return 'Juno is not playing right now.';
   if (code === 'offline') return OFFLINE_TEXT;
   if (code === 'not_enough_silver') return 'Not enough Wolf Bucks for that tip.';

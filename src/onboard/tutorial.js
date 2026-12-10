@@ -4,6 +4,8 @@
 
 export const STEP_IDS_BASE = Object.freeze(['walk', 'camera', 'run', 'jump']);
 export const STEP_IDS_BROOM = Object.freeze(['broom-mount', 'broom-fly', 'broom-land']);
+// PLAY_FIRST visitors (docs/designs/play-first.md): run and jump left out so the broom comes inside the first minute
+export const STEP_IDS_COMPACT_BASE = Object.freeze(['walk', 'camera']);
 
 const STEP_META = Object.freeze({
   walk: Object.freeze({
@@ -71,8 +73,9 @@ const STEP_META = Object.freeze({
   }),
 });
 
-export function buildTutorialSteps({ broomEnabled = true } = {}) {
-  const ids = broomEnabled ? [...STEP_IDS_BASE, ...STEP_IDS_BROOM] : [...STEP_IDS_BASE];
+export function buildTutorialSteps({ broomEnabled = true, compact = false } = {}) {
+  const base = compact ? STEP_IDS_COMPACT_BASE : STEP_IDS_BASE;
+  const ids = broomEnabled ? [...base, ...STEP_IDS_BROOM] : [...base];
   return ids.map((id) => STEP_META[id]);
 }
 
@@ -91,12 +94,13 @@ function angleDelta(a, b) {
  */
 export function createTutorialMachine({
   broomEnabled = true,
+  compact = false,
   isMobile = false,
   advanceDelayS = 0.45,
   onChange = null,
   onFinish = null,
 } = {}) {
-  const steps = buildTutorialSteps({ broomEnabled });
+  const steps = buildTutorialSteps({ broomEnabled, compact });
   let idx = 0;
   let finished = false;
   let status = 'active'; // 'active' | 'done' | 'skipped'

@@ -214,7 +214,7 @@ test('merge: the carrying guest\'s +30 arrives with a zero-delta marker; the acc
   } finally { await ctx.stop(); }
 });
 
-test('merge: an account already paid keeps its one row; its first carrying guest\'s 30 WB carry like any Wolf Bucks', async () => {
+test('merge: an account already paid keeps its one row; its first carrying guest\'s NevadaFIT 30 WB do not arrive (PLAY_FIRST)', async () => {
   const ctx = await startServer();
   try {
     const store = ctx.year.store;
@@ -225,9 +225,12 @@ test('merge: an account already paid keeps its one row; its first carrying guest
     const g = Number(store.createGuest('nf-guest-paid').id);
     assert.equal(store.grantDeed(g, KEY, Q.xp, Q.credits, ctx.clock + 1).silver, 30);
     assert.equal(store.mergeGuestToAccount(g, acc, ctx.clock + 2).merged, true);
-    // course_reward's convention: the guest's paid Wolf Bucks arrive through merge_in (one carrying merge per
-    // account, MERGE_SILVER_CAP), no second quest_reward row is written, and nothing new is minted.
-    assert.equal(wallet(db, acc), accBefore + 30);
+    // PLAY_FIRST (docs/designs/play-first.md) changed this on purpose: the starter is once per player, so the guest's
+    // 30 WB from its own quest_reward row do not arrive on an account already paid (one merge_cap row says so); no
+    // second quest_reward row is written, and nothing new is minted.
+    assert.equal(wallet(db, acc), accBefore);
+    assert.deepEqual(db.prepare("SELECT note FROM econ_ledger WHERE holder = ? AND kind = 'merge_cap'").all(acc).map((r) => r.note),
+      ['quest_reward nevadafit dropped 30']);
     assert.deepEqual(rowsOf(db, acc).map((r) => [r.silver_delta, r.counterparty]), [[30, null]]);
     assert.equal(store.grantDeed(acc, KEY, Q.xp, Q.credits, ctx.clock + 3).granted, false);
     clean(ctx);

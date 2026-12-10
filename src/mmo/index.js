@@ -20,6 +20,10 @@ import { NEVADAFIT_ID, NEVADAFIT_QUEST, actionForQuest, formatCompletion, syncRe
 import { arrivalHintFor, arrivalRadiusForTarget, inLandZone, landBeside, mountedMode, questArrivalRadius } from './guide/land.js';
 import { isStoryNpc, leftClickPlan, rightClickPlan, storyPersonKey, talkReady, withStoryDuel, talkOptionsFor } from './guide/npc-talk.js';
 import { canStudy, isVisitor, openEnroll, openSignupOn, enrollLabel } from '../ui/social/student.js';
+import { mountSavePrompt } from '../playfirst/prompt.js';
+import '../playfirst/prompt.css';
+import { trackerLine } from '../playfirst/copy.js';
+import { playFirstGate, playFirstLine, playFirstCompletion, visitorQuestsPanel, watchPlayFirstClaims } from './playfirst.js';
 import { buildingAt, waterAt } from '../year/chapter/geometry.js';
 import { bagOf, huntActive, huntAvailability, signinAvailable, signedIn, createHuntWatch } from '../ui/huntutil.js';
 import { BANNERS, getLook, hasUnrOutfit, commitLook } from '../ui/lookstore.js';
@@ -95,6 +99,12 @@ export function installMmo(engine, api, ui) {
   }
   const people = createPeople({ selfPos: () => engine.player, project });
   engine._visitorNoQuests = () => !canStudy(engine.net);
+  // PLAY_FIRST (docs/designs/play-first.md, src/mmo/playfirst.js): a visitor plays the first chapter of the quest line, no
+  // more. pfOff: the server refused that claim (an old server, its switch off), so this visit is as before from then on.
+  let pfOff = false;
+  const pfGate = playFirstGate(() => engine.net); // visitorPlays(net), kept over a reconnect's welcome clear
+  const firstChapter = () => !pfOff && pfGate();
+  const mayQuest = () => canStudy(engine.net) || firstChapter();
   people.register((me) => playerRows(net, me));
   people.register((me) => npcRows(engine.npcs?.talkables?.(), me));
   const isBlocked = (p) => blocks.hasAny(p.blockKey, p.altKey) || (p.kind === 'player' && blocks.hasName(p.name));
@@ -411,14 +421,14 @@ export function installMmo(engine, api, ui) {
   // with the story switch on, every quest of a campus character waits to be handed in to her, and the story follows
   // the cranes quest (src/mmo/story)
   const LINE_PARTS = STORY ? storyParts({ errands: ERRANDS, collectQuests: COLLECT_QUESTS }) : { errands: ERRANDS, collectQuests: COLLECT_QUESTS, storyQuests: [] };
-  const questLine = () => buildQuestLine({
+  const questLine = () => playFirstLine(buildQuestLine({
     firstQuests: GUIDE ? [NEVADAFIT_QUEST] : [],
     errands: LINE_PARTS.errands,
     collectQuests: LINE_PARTS.collectQuests,
     storyQuests: LINE_PARTS.storyQuests,
     yearChapters: readYearChapters({ api, world: engine.world, guideMode: GUIDE, nevadafitDone: nfDone() }),
-  });
-  const runningYearNow = () => activeRunningYearChapter({ api, world: engine.world, guideMode: GUIDE, nevadafitDone: nfDone() });
+  }), firstChapter());
+  const runningYearNow = () => (firstChapter() ? null : activeRunningYearChapter({ api, world: engine.world, guideMode: GUIDE, nevadafitDone: nfDone() }));
   // a collecting quest waits for a connection being made, but not for ever: see createHuntPatience (#50)
   const patience = createHuntPatience();
   const rawHuntState = () => huntAvailability(api, { net, serverHuntOn });
@@ -477,6 +487,7 @@ export function installMmo(engine, api, ui) {
     if (acadBound || !api.academics?.on) return;
     acadBound = true;
     watchYearClaims(api.academics); // claims lost with a connection are sent again (src/mmo/quests.js)
+    watchPlayFirstClaims({ acad: api.academics, events, isOn: firstChapter, onRefused: () => { pfOff = true; refreshStudy(); } }); // PLAY_FIRST: refused -> as before
     syncServerQuests(api.academics.getState?.()?.questsDone);
     api.academics.on('change', ({ state }) => {
       syncServerQuests(state?.questsDone);
@@ -531,7 +542,7 @@ export function installMmo(engine, api, ui) {
     return !!ok;
   }
 
-  const rawActiveQuest = () => (!canStudy(engine.net) || pendingNext || !guideReady ? null : currentQuest(qstate, questLine(), questOpts()));
+  const rawActiveQuest = () => (!mayQuest() || pendingNext || !guideReady ? null : currentQuest(qstate, questLine(), questOpts()));
   let story = null; // src/mmo/story (VITE_STORY=1), made once the HUD's windows exist
   // the quest as the HUD shows it: in a turn-in phase it points at the giver ("Return to Nadia")
   const storyView = (q) => (story ? story.view(q) : q);
@@ -709,6 +720,7 @@ export function installMmo(engine, api, ui) {
     if (GUIDE) {
       banner?.hide?.();
       ann = formatCompletion(q, nextQ, { paid, xp: q.xp, leveledTo });
+      if (!nextQ && firstChapter()) ann = playFirstCompletion(ann, engine.net);
       if (!completeCard) toast(ann.toastText);
       const donePayload = { id: q.id, nextId: nextQ?.id || null, paid, xp: paid ? q.xp : 0 };
       guide?.emit('quest-complete', donePayload);
@@ -901,6 +913,7 @@ export function installMmo(engine, api, ui) {
   }
   function openQuests() {
     openWin('quests', { title: 'Quests', wide: true, fill(body) {
+      if (firstChapter()) { body.append(visitorQuestsPanel({ net: engine.net, line: questLine(), done: qstate.done, actionFor: (q) => actionForQuest(q), onOpen: (q) => openLetter(q), onSave: () => { stack.closeAll(); openEnroll(api, hud); }, withMoney: !!api.econ })); return; }
       if (!canStudy(engine.net)) {
         const open = openSignupOn(engine.net);
         body.append(h('p', 'mmo-small', open ? 'Quests are for signed-in students. Sign up with any email to start classes and quests.' : 'Quests are for students signed in with a UNR e-mail.'));
@@ -976,7 +989,7 @@ export function installMmo(engine, api, ui) {
   const tracker = h('div', 'mmo-tracker'); tracker.setAttribute('aria-label', 'Current quest');
   let trackBtn = null, trackTitleEl = null, trackPlaceEl = null, trackDistEl = null, trackQuest = null;
   function scrollList(dropping = []) {
-    if (!canStudy(engine.net) || pendingNext || !guideReady) return [];
+    if (!mayQuest() || pendingNext || !guideReady) return [];
     const list = scrollsFor(progress?.level ?? 1, qstate, questLine(), questOpts());
     return list.filter((q) => qstate.seen.includes(q.id) || dropping.includes(q.id));
   }
@@ -993,7 +1006,7 @@ export function installMmo(engine, api, ui) {
   }
   let nextStepBtn = null;
   function renderTracker() {
-    if (!canStudy(engine.net)) { tracker.hidden = true; return; }
+    if (!mayQuest()) { tracker.hidden = true; return; }
     if (pendingNext && heldAnn) {
       const showing = !completeCard?.isOpen;
       tracker.hidden = !showing;
@@ -1021,7 +1034,7 @@ export function installMmo(engine, api, ui) {
         tracker.hidden = false;
         trackQuest = null;
         if (!trackBtn) {
-          trackBtn = btn('', () => { if (trackQuest) openLetter(trackQuest); else openQuests(); }, 'mmo-track');
+          trackBtn = btn('', () => { if (trackQuest) openLetter(trackQuest); else if (!(firstChapter() && openEnroll(api, hud))) openQuests(); }, 'mmo-track');
           trackTitleEl = h('strong', '');
           const sub = h('span', 'mmo-track-sub');
           trackPlaceEl = h('span', 'mmo-track-place');
@@ -1030,8 +1043,8 @@ export function installMmo(engine, api, ui) {
           trackBtn.append(trackTitleEl, sub);
           tracker.replaceChildren(trackBtn);
         }
-        const tTitle = 'More quests coming';
-        const tSub = api.academics?.advisorActive ? 'Take classes or visit Advisor' : 'Take classes for credits';
+        const tTitle = firstChapter() ? trackerLine(engine.net) : 'More quests coming';
+        const tSub = firstChapter() ? '' : api.academics?.advisorActive ? 'Take classes or visit Advisor' : 'Take classes for credits';
         if (trackTitleEl.textContent !== tTitle) trackTitleEl.textContent = tTitle;
         if (trackPlaceEl.textContent !== tSub) trackPlaceEl.textContent = tSub;
         if (trackDistEl.textContent !== '') trackDistEl.textContent = '';
@@ -1061,7 +1074,7 @@ export function installMmo(engine, api, ui) {
     // Update text in place so touch taps never get dropped across a 0.25 s tick rebuild
     trackQuest = q;
     if (!trackBtn) {
-      trackBtn = btn('', () => { if (trackQuest) openLetter(trackQuest); else openQuests(); }, 'mmo-track');
+      trackBtn = btn('', () => { if (trackQuest) openLetter(trackQuest); else if (!(firstChapter() && openEnroll(api, hud))) openQuests(); }, 'mmo-track');
       trackTitleEl = h('strong', '');
       const sub = h('span', 'mmo-track-sub');
       trackPlaceEl = h('span', 'mmo-track-place');
@@ -1078,7 +1091,7 @@ export function installMmo(engine, api, ui) {
   function dropNew() {
     questStarted = true;
     bindAcademics();
-    if (!canStudy(engine.net) || pendingNext || !guideReady) return [];
+    if (!mayQuest() || pendingNext || !guideReady) return [];
     const line = questLine();
     const fresh = newScrolls(progress?.level ?? 1, qstate, line, questOpts());
     if (!fresh.length) {
@@ -1107,7 +1120,7 @@ export function installMmo(engine, api, ui) {
     return [curNow];
   }
   function refreshStudy() {
-    if (!canStudy(engine.net)) { deferredRewardToast = null; introNote?.hide(); completeCard?.hide(); hideLandPrompt(); hideNearRing(); }
+    if (!mayQuest()) { deferredRewardToast = null; introNote?.hide(); completeCard?.hide(); hideLandPrompt(); hideNearRing(); }
     else if (guideReady) dropNew();
     renderScrolls();
     renderTracker();
@@ -1115,7 +1128,7 @@ export function installMmo(engine, api, ui) {
   }
   function startFirstQuest() {
     guideReady = true;
-    if (!canStudy(engine.net)) { refreshStudy(); return null; }
+    if (!mayQuest()) { refreshStudy(); return null; }
     dropNew();
     return activeQuest();
   }
@@ -1302,7 +1315,7 @@ export function installMmo(engine, api, ui) {
     tickApproach();
     bindAcademics();
     walkedEnough = walkMeter.sample(walkSample());
-    if (!canStudy(engine.net)) { hideLandPrompt(); hideNearRing(); introNote?.hide(); completeCard?.hide(); guide?.setTarget(null); return; }
+    if (!canStudy(engine.net)) { if (!firstChapter()) { hideLandPrompt(); hideNearRing(); introNote?.hide(); completeCard?.hide(); guide?.setTarget(null); return; } }
     const me = engine.player;
     if (pendingNext && heldAt && completeCard?.isOpen && me && Number.isFinite(me.x)) {
       if (Math.hypot(me.x - heldAt.x, me.z - heldAt.z) > 12) {
@@ -2060,6 +2073,8 @@ export function installMmo(engine, api, ui) {
         onHide: () => renderTracker(),
       });
     }
+    // PLAY_FIRST: the "Save your student & progress" card after a visitor's first reward (src/playfirst/prompt.js)
+    mountSavePrompt({ api, engine, hud, layer, on: firstChapter, cardOpen: () => !!completeCard?.isOpen, windowsOpen: () => stack.size > 0, guideReady: () => guideReady });
     guide = createQuestGuide({
       engine, api, ui, layer, collectInfo, onPickup,
       getActiveQuest: activeQuest,

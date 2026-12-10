@@ -42,7 +42,7 @@ export function findSafeLandingGround(world, x, z, collision, heightAt) {
   return { x: r2(x), z: r2(z) };
 }
 
-export function mountTutorial({ engine, api, ui, uiRoot, onFinish }) {
+export function mountTutorial({ engine, api, ui, uiRoot, onFinish, compact = false }) {
   const isMobile = !!api.isMobile;
   const broomEnabled = Boolean(api.fly);
 
@@ -149,6 +149,7 @@ export function mountTutorial({ engine, api, ui, uiRoot, onFinish }) {
 
   const machine = createTutorialMachine({
     broomEnabled,
+    compact,
     isMobile,
     onChange: render,
     onFinish(result) {

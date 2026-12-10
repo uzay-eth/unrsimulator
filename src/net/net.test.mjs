@@ -782,3 +782,15 @@ test('single-tab guard: newest wins over BroadcastChannel and localStorage fallb
   assert.ok(sharedStore.data.has(SINGLE_TAB_STORAGE_KEY));
   b.dispose();
 });
+
+test('PLAY_FIRST: features.playFirst passes only as true, like openSignup; absent otherwise', async () => {
+  const { l, ws } = await fakeOnline({}, { features: { chat: false, pm: false, stream: false, auth: true, playFirst: true } });
+  assert.deepEqual(l.features, { chat: false, pm: false, stream: false, auth: true, playFirst: true });
+  ws.srv({ t: 'features', chat: false, pm: false, stream: false, auth: true, openSignup: true, playFirst: true });
+  assert.deepEqual(l.features, { chat: false, pm: false, stream: false, auth: true, openSignup: true, playFirst: true });
+  ws.srv({ t: 'features', chat: false, pm: false, stream: false, auth: true, playFirst: 1 });
+  assert.deepEqual(l.features, { chat: false, pm: false, stream: false, auth: true }, 'only a true boolean counts');
+  ws.srv({ t: 'features', chat: false, pm: false, stream: false, auth: true });
+  assert.equal('playFirst' in l.features, false);
+  l.close();
+});

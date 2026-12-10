@@ -20,10 +20,13 @@ import {
   validateClientName,
   pickStarterName,
   pickVisitorCharacter,
+  markVisitorTutorial,
+  isVisitorTutorialStatus,
 } from './store.js';
 import { attachCreator } from './create.js';
 import { mountTutorial as defaultMountTutorial } from './tutorial-ui.js';
 import { funnelMark } from '../funnel/index.js';
+import { playFirstOn } from '../playfirst/flag.js';
 
 function dispatchAll(targets, type, detail) {
   for (const t of targets) {
@@ -79,6 +82,12 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
   const mountTutorial = opts.mountTutorial || defaultMountTutorial;
   const events = new EventTarget();
   const shouldRunTutorial = () => !directPlay && !state._migratedExisting && state.tutorial === 'pending';
+  // PLAY_FIRST (docs/designs/play-first.md): a visitor gets the compact tutorial once per browser
+  const shouldRunVisitorTutorial = () => !directPlay && playFirstOn(engine.net || api.net) && !isVisitorTutorialStatus(state.visitorTutorial);
+  // PLAY_FIRST broom nudge: a visitor who skipped the tutorial and has not been on the broom 40 s into play; once a session
+  const BROOM_NUDGE_S = 40;
+  let broomNudge = null; // { t, rode, armed }
+  let broomNudgeShown = false;
   let active = !directPlay && (!state.created || shouldRunTutorial());
   let done = false;
   let doneDetail = null;
@@ -645,6 +654,7 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
         creator?.setMode('welcome');
         if (typeof window !== 'undefined') window.__calm?.start?.setCustomizing?.(true);
         attachHeroCam();
+        if (!api.isMobile) setTimeout(() => creator?.focusPlay?.(), 90); // PLAY_FIRST: "Play now" (no-op otherwise)
       } else {
         creator?.setMode('step1');
         // Release calm aerial tour so the live 3D avatar stands close and clear beside/above the creation panel.
@@ -674,6 +684,7 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
       activeName = engine.net?.name || 'Visitor';
       if (engine.net) engine.net.showOwnTag = true;
       const r = origOnPlay.call(this, playedLook || { ...look }, ...rest);
+      const runVisitorTut = shouldRunVisitorTutorial();
       const readyDetail = {
         name: activeName,
         body: look.body || null,
@@ -681,10 +692,34 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
         firstVisit: false,
         quickStart: false,
         visitor: true,
-        tutorialActive: false,
+        tutorialActive: runVisitorTut,
         at: Date.now(),
       };
       dispatchAll([engine.events, events], 'onboard.ready', readyDetail);
+      if (runVisitorTut) {
+        // PLAY_FIRST: the compact tutorial (walk, camera, broom), then onboard.done opens the first quest
+        active = true;
+        broomNudge = { t: 0, rode: false, armed: false };
+        tutorial?.dispose?.();
+        tutorial = mountTutorial({
+          engine,
+          api,
+          ui,
+          uiRoot,
+          compact: true,
+          onFinish(result) {
+            markVisitorTutorial(state, result.status, storage);
+            if (state.created) markTutorial(state, result.status, storage); // signed up during the tutorial
+            if (broomNudge) {
+              broomNudge.armed = result.status === 'skipped';
+              if ((result.completedSteps || []).includes('broom-mount')) broomNudge.rode = true;
+            }
+            finishOnboard({ tutorial: result.status, reason: 'visitor', completedSteps: result.completedSteps });
+          },
+        });
+        tutorial.start();
+        return r;
+      }
       finishOnboard({ tutorial: 'off', reason: 'visitor', completedSteps: [] });
       return r;
     }
@@ -774,7 +809,18 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
       origUpdate.call(this, dt);
       tutorial?.update?.(dt);
       if (inGameCust) stepInGameHeroCam(dt);
+      if (broomNudge) stepBroomNudge(dt);
     };
+  }
+
+  function stepBroomNudge(dt) {
+    if (broomNudgeShown || !visitorSession || !engine.playing) return;
+    if (engine.player?.mode === 'broom') broomNudge.rode = true;
+    broomNudge.t += Math.max(0, Math.min(0.5, Number.isFinite(dt) ? dt : 0));
+    if (!broomNudge.armed || broomNudge.rode || broomNudge.t < BROOM_NUDGE_S || !api.fly) return;
+    if (inGameCust || renameModal?.isOpen) return;
+    broomNudgeShown = true;
+    ui.showToast?.(api.isMobile ? 'Try your broom: tap Broom' : 'Try your broom: press T', { onboarding: true });
   }
 
   function finishDirectPlay() {

@@ -1,0 +1,94 @@
+/* PLAY_FIRST save card (src/playfirst/prompt.js). The same panel, type and buttons as the NevadaFIT intro note
+   (.mmo-qnote, src/mmo/guide/guide-quest.css) and the Quest Complete card: no visual language of its own.
+   Desktop: the intro note's slot under the tracker (the note is gone once NevadaFIT is done). Phone: a bottom sheet just
+   above the touch controls (--touch-btns-h, src/ui/ui.css), clear of the stick and the Broom button.
+   No z-index: inside .mmo-layer it paints under the MMO windows opened after it, and the card hides itself while
+   a modal, a window or the Quest Complete card is open. */
+.mmo-layer .pf-save {
+  position: fixed;
+  left: calc(var(--sal, 0px) + 14px);
+  top: calc(var(--sat, 0px) + 216px);
+  width: min(320px, calc(100vw - 28px));
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  border-radius: var(--m-r, 10px);
+  border: 1px solid #f5c654;
+  background: var(--panel-bg-hi, rgba(11, 18, 30, .95));
+  color: #f4f7fb;
+  box-shadow: var(--panel-shadow, 0 4px 12px rgba(0, 0, 0, .28));
+  font-family: var(--m-font, system-ui, sans-serif);
+  pointer-events: auto;
+  text-align: left;
+}
+.mmo-layer .pf-save[hidden] { display: none; }
+.mmo-layer .pf-save:focus { outline: none; }
+.mmo-layer .pf-save.is-show { animation: pf-save-in .25s ease-out both; }
+@keyframes pf-save-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) { .mmo-layer .pf-save.is-show { animation: none; } }
+.mmo-layer .pf-save-title {
+  font: 700 16px/1.2 var(--m-head, Georgia, serif);
+  color: #fff8e6;
+}
+.mmo-layer .pf-save-body {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: rgba(246, 239, 227, .9);
+}
+.mmo-layer .pf-save-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.mmo-layer .pf-save-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, .2);
+  background: rgba(255, 255, 255, .08);
+  color: #fff6e0;
+  font: 600 13px/1 var(--m-font, system-ui, sans-serif);
+  cursor: pointer;
+}
+.mmo-layer .pf-save-btn:hover { background: rgba(255, 255, 255, .15); }
+.mmo-layer .pf-save-btn.is-primary {
+  background: linear-gradient(180deg, #f3c451, #d59a1f);
+  border-color: #ffe399;
+  color: #1c1306;
+  font-weight: 700;
+}
+.mmo-layer .pf-save-btn.is-primary:hover { filter: brightness(1.06); }
+@media (pointer: coarse) { .mmo-layer .pf-save-btn { min-height: 44px; } }
+.mmo-on.has-modal .pf-save,.mmo-on.mmo-has-win .pf-save { visibility: hidden; }
+
+/* Phone: a bottom sheet above the touch controls, full width less the gutters. 82px over the button block: the Throw
+   button and the snowball pill sit above it on the right (they reach about 70px past --touch-btns-h). */
+.compact .mmo-layer .pf-save {
+  top: auto;
+  left: calc(var(--sal, 0px) + 12px);
+  right: calc(var(--sar, 0px) + 12px);
+  width: auto;
+  max-width: 440px;
+  bottom: calc(var(--sab, 0px) + var(--touch-btns-h, 218px) + 82px);
+  padding: 10px 12px;
+}
+/* Phone: the quest tracker takes the slot under the level bar where the Visitor chip sits (a student has no chip). A
+   play-first visitor has both, so the chip steps aside: the tracker, the Quests window, the menu and this card carry
+   sign-up. Desktop keeps the chip. */
+.compact .mmo-on.pf-visitor .hud-tl > .chip-visitor { display: none; }
+.compact .mmo-layer .pf-save-btn { min-height: 44px; flex: 1 1 auto; }
+.compact .mmo-on.calm-menu-open .pf-save { visibility: hidden; }
+
+/* Short landscape phones: the open band at the top centre (as the intro note), clear of both thumb clusters */
+@media (max-height: 520px) and (orientation: landscape) {
+  .compact .mmo-layer .pf-save {
+    bottom: auto;
+    top: calc(var(--sat, 0px) + 12px);
+    left: calc(var(--sal, 0px) + 266px);
+    right: auto;
+    width: min(340px, calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 452px));
+    gap: 4px;
+    padding: 8px 10px;
+  }
+  .compact .mmo-layer .pf-save-body { font-size: 11.5px; line-height: 1.3; }
+}

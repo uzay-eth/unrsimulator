@@ -136,6 +136,7 @@ export function loadOnboardState(storage = defaultStorage()) {
     }
     if (Number.isFinite(saved.createdAt) && saved.createdAt > 0) base.createdAt = saved.createdAt;
     base.lookEditedPending = saved.lookEditedPending === true;
+    if (isVisitorTutorialStatus(saved.visitorTutorial)) base.visitorTutorial = saved.visitorTutorial;
   } catch { /* corrupt JSON: defaults */ }
   return base;
 }
@@ -152,6 +153,7 @@ export function saveOnboardState(state, storage = defaultStorage()) {
       createdAt: Number.isFinite(state.createdAt) ? state.createdAt : 0,
     };
     if (state.lookEditedPending) payload.lookEditedPending = true;
+    if (isVisitorTutorialStatus(state.visitorTutorial)) payload.visitorTutorial = state.visitorTutorial;
     storage.setItem(ONBOARD_KEY, JSON.stringify(payload));
     return true;
   } catch {
@@ -260,6 +262,8 @@ export function clearStoredProfile(state, fallbackName = '', storage = defaultSt
         quickStart: false,
         tutorial: state.tutorial === 'done' || state.tutorial === 'skipped' ? state.tutorial : 'pending',
         createdAt: 0,
+        // this browser's visitor tutorial (PLAY_FIRST) is the browser's, not the account's: it survives a sign-out
+        ...(isVisitorTutorialStatus(state.visitorTutorial) ? { visitorTutorial: state.visitorTutorial } : {}),
       }));
     } catch { /* private mode */ }
   }
@@ -273,6 +277,9 @@ export function markCreated(state, { name, quickStart = false } = {}, storage = 
   state.created = true;
   state.quickStart = !!quickStart;
   if (!state.createdAt) state.createdAt = Date.now();
+  // PLAY_FIRST: this browser's visitor already played (or skipped) the compact tutorial; the new character does not
+  // get it again
+  if (state.tutorial === 'pending' && isVisitorTutorialStatus(state.visitorTutorial)) state.tutorial = state.visitorTutorial;
   saveOnboardState(state, storage);
   return state;
 }
@@ -281,6 +288,23 @@ export function markCreated(state, { name, quickStart = false } = {}, storage = 
 export function markTutorial(state, status, storage = defaultStorage()) {
   if (status !== 'done' && status !== 'skipped') return state;
   state.tutorial = status;
+  saveOnboardState(state, storage);
+  return state;
+}
+
+/** 'done' | 'skipped': the PLAY_FIRST visitor tutorial has run in this browser (docs/designs/play-first.md) */
+export function isVisitorTutorialStatus(v) {
+  return v === 'done' || v === 'skipped';
+}
+
+/**
+ * Remember that this browser's visitor finished or skipped the compact tutorial (PLAY_FIRST), so it runs once per
+ * browser. Kept in `unr.onboard.v1` beside the account fields, which it never touches: `created` stays false for a
+ * visitor (a later sign-up still gets the character creator) and `tutorial` stays the account's own.
+ */
+export function markVisitorTutorial(state, status, storage = defaultStorage()) {
+  if (!state || !isVisitorTutorialStatus(status)) return state;
+  state.visitorTutorial = status;
   saveOnboardState(state, storage);
   return state;
 }

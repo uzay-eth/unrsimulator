@@ -22,7 +22,8 @@ import {
   ADVISOR_DECLARE_RADIUS_M, ADVISOR_NPC, isAdvisorNpcId, resolveAdvisorPos,
 } from '../../shared/advisor.js';
 import { Bucket } from '../core/ratelimit.js';
-import { bool } from '../core/config.js';
+import { bool, isPlayFirstOn } from '../core/config.js';
+import { isPlayFirstQuest } from '../../shared/playfirst.js';
 import { loadYearCampus } from './campus.js';
 import { createClassGameEngine, isClassGamesEnabled } from './class-game.js';
 import { lessonRegistryFor } from './lessons/index.js';
@@ -122,6 +123,10 @@ export function attachYear(hub, env = process.env, opts = {}) {
   // the errand's place (year_arrive); the six story-* quests count beside their character. Off: neither exists here.
   const storyOn = opts.story != null ? !!opts.story : bool(env?.STORY_ENABLED, false);
   const questKnown = (q) => !!q && (q.kind !== 'npc' || storyOn);
+  // PLAY_FIRST=1 (with STUDENT_GATE=1; docs/designs/play-first.md): a visitor's guest holder may claim the first chapter's
+  // quests (shared/playfirst.js), and only those, with every check a student's claim has. Nothing else pays a visitor.
+  const playFirstOn = opts.playFirst != null ? !!opts.playFirst : isPlayFirstOn(env);
+  const playFirstVisitor = (st) => playFirstOn && st?.holder?.state?.kind === 'guest' && !canStudy(st.conn);
   const psacBuilding = campus.placeByName?.get(ADVISOR_NPC.place.toLowerCase())?.building || null;
   const [advisorX, advisorZ] = Array.isArray(opts.advisorPos) && opts.advisorPos.length === 2
     ? [Number(opts.advisorPos[0]), Number(opts.advisorPos[1])]
@@ -297,6 +302,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
       department: s.department,
       needsDeclaration: study && s.level >= DECLARE_MIN_LEVEL && !s.department,
       canStudy: study,
+      ...(conn && playFirstOn && !study && s.kind === 'guest' ? { playFirst: true } : {}),
       discovered: s.discovered,
       totals: { buildings: campus.buildingCount, landmarks: campus.landmarkCount, npcs: campus.npcCount },
       questsDone: s.questsDone,
@@ -768,7 +774,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
    * major is due). A walk deed whose place is far waits for the next walk near it. rt.walkClear marks a deed set with
    * nothing waiting, so the 500 ms scan costs nothing for everyone else.
    */
-  function payWalkedQuests(st, t) {
+  function payWalkedQuests(st, t, only = null) {
     const rt = st.holder;
     if (!rt || rt.walkClear === rt.knownDeeds) return;
     const { x, z } = st.conn.pos;
@@ -781,6 +787,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
       const id = key.slice(2);
       const q = Object.hasOwn(QUEST_REWARDS, id) ? QUEST_REWARDS[id] : null;
       if (!q || q.kind !== 'place') continue;
+      if (only && !only(q.id)) continue; // PLAY_FIRST: a visitor's walk pays the first chapter's claims only
       const qkey = 'q:' + q.id;
       if (rt.knownDeeds.has(qkey)) continue;
       if (!campus.isAtPlace(q.place, q.r, x, z, PLACE_PAD_M + WALK_CLAIM_NEAR_M, WALK_CLAIM_NEAR_M)) { waiting = true; continue; }
@@ -876,7 +883,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
 
   function onYearQuest(st, msg, t) {
     if (!st.actBucket.take(t) || !st.holder) { stats.rejected++; return; }
-    if (!canStudy(st.conn)) { stats.rejected++; send(st.conn, { t: 'year_err', code: 'visitor' }); return; }
+    if (!canStudy(st.conn) && !(isPlayFirstQuest(msg.id) && playFirstVisitor(st))) { stats.rejected++; send(st.conn, { t: 'year_err', code: 'visitor' }); return; }
     const held = !!st.holder.state?.needsDeclaration;
     const qid = typeof msg.id === 'string' ? msg.id.slice(0, 40) : '';
     const q = Object.hasOwn(QUEST_REWARDS, qid) && questKnown(QUEST_REWARDS[qid]) ? QUEST_REWARDS[qid] : null;
@@ -1426,6 +1433,14 @@ export function attachYear(hub, env = process.env, opts = {}) {
     }
   }
 
+  // PLAY_FIRST: a visitor earns no XP, metres, minutes or discoveries; only a kept walk claim for a first-chapter quest
+  // is paid, on the same test as a student's (on foot, 8 m walked since landing, near the place: payWalkedQuests).
+  function payVisitorWalk(st, t, flying, grounded) {
+    if (!playFirstVisitor(st) || flying || !grounded || st.sinceTp < WALK_AFTER_TP_M || t - st.lastScanAt < 500) return;
+    st.lastScanAt = t;
+    payWalkedQuests(st, t, isPlayFirstQuest);
+  }
+
   function stepMovementAndDiscovery(st, t) {
     const conn = st.conn;
     const rt = st.holder;
@@ -1453,7 +1468,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
         if (!flying && grounded) {
           st.sinceTp = Math.max(st.sinceTp, Math.hypot(x - st.tpAnchor.x, z - st.tpAnchor.z));
         }
-        if (!study) { st.lastPos = { x, z }; return; }
+        if (!study) { st.lastPos = { x, z }; payVisitorWalk(st, t, flying, grounded); return; }
         // Single walking lease per holder (no 2-tab double count), transferring if current lease tab has been idle >= 3 s.
         if (!rt.lease || unusable(rt.lease) || (rt.lease !== conn && t - rt.leaseActiveAt >= LEASE_IDLE_MS)) {
           rt.lease = conn;
@@ -1480,7 +1495,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
       }
     }
     st.lastPos = { x, z };
-    if (!study) return;
+    if (!study) { payVisitorWalk(st, t, flying, grounded); return; }
 
     // Per-holder active minute XP (at most +2 XP per 60 s across ALL open tabs, only while active within 90 s).
     if (t - rt.lastMinuteAt >= MINUTE_MS) {

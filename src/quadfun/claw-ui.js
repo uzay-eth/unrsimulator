@@ -7,6 +7,7 @@ import {
   CLAW_COST, CLAW_DAILY_CAP, CLAW_PRIZES, clawPrizeById, clawOddsPct,
 } from '../../shared/quadfun.js';
 import { keepsakeIconSvg, attractionIconSvg } from './icons.js';
+import { SPEND_WITH_ACCOUNT } from '../playfirst/copy.js';
 
 export const CLAW_WIN_ID = 'qf-claw';
 
@@ -61,6 +62,7 @@ function silverOf(econClient, client) {
 
 function clawErrorText(res, cost) {
   const code = res?.code || '';
+  if (code === 'visitor') return SPEND_WITH_ACCOUNT; // PLAY_FIRST: a visitor keeps Wolf Bucks, an account spends them
   if (code === 'quadfun_off' || code === 'disabled') return 'The Wolf Pack Claw is off right now.';
   if (code === 'offline') return OFFLINE_TEXT;
   if (code === 'not_enough_silver') return `Need ${cost} WB to drop the claw.`;

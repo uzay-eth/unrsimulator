@@ -37,6 +37,12 @@ export function bool(v, dflt = false) {
   return ['1', 'true', 'yes', 'on'].includes(String(v).trim().toLowerCase());
 }
 
+// PLAY_FIRST=1 (docs/designs/play-first.md, default off): a visitor may finish the first chapter's quests and be paid
+// for them. It needs STUDENT_GATE=1: without the gate nobody is a visitor, so the switch is off and nothing changes.
+export function isPlayFirstOn(env = process.env) {
+  return bool(env?.PLAY_FIRST) && bool(env?.STUDENT_GATE);
+}
+
 function int(v, dflt, min, max) {
   if (v === undefined || v === null || v === '') return dflt;
   const n = Number(v);
@@ -68,6 +74,7 @@ export function loadConfig(env = process.env) {
     trustProxy: bool(env.TRUST_PROXY),       // believe X-Real-IP / X-Forwarded-For, and only from a loopback peer (our own nginx)
     statsEnabled: bool(env.STATS_ENABLED),   // GET /stats (tick timings, counters) for the load test
     quiet: bool(env.QUIET),                  // only warnings/errors in the log (load test)
+    playFirst: isPlayFirstOn(env),           // PLAY_FIRST=1 with STUDENT_GATE=1 (docs/designs/play-first.md)
   };
   // what server/chat receives: the raw environment with DATA_DIR resolved
   cfg.env = { ...env, DATA_DIR: dataDir };

@@ -433,6 +433,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   P('seasonGiftPaid', "SELECT silver_delta FROM econ_ledger WHERE holder = ? AND kind = 'season_gift' AND note = ? LIMIT 1");
   P('rewardNotes', "SELECT DISTINCT note FROM econ_ledger WHERE holder = ? AND kind = 'course_reward' AND note IS NOT NULL");
   P('questRewardNotes', "SELECT DISTINCT note FROM econ_ledger WHERE holder = ? AND kind = 'quest_reward' AND note IS NOT NULL");
+  P('questRewardSilver', "SELECT COALESCE(SUM(silver_delta), 0) AS s FROM econ_ledger WHERE holder = ? AND kind = 'quest_reward' AND note = ?");
   P('compHas', 'SELECT 1 AS ok FROM course_completions WHERE holder = ? AND course_id = ?');
   P('counterToday', "SELECT COALESCE(-SUM(qty_delta), 0) AS n FROM econ_ledger WHERE holder = ? AND kind = 'counter_sell' AND note = ?");
   P('item', 'SELECT * FROM econ_items WHERE id = ?');
@@ -2342,10 +2343,16 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     }
     // The NevadaFIT starter (quest_reward) follows the course rewards: the guest's Wolf Bucks arrive in merge_in below and
     // a zero-delta marker closes it for the account. An account already paid keeps its one row (no second row, nothing
-    // minted); its guest's Wolf Bucks carry like any others. Dropped and empty merges write no marker.
+    // minted). Dropped and empty merges write no marker.
+    // PLAY_FIRST (docs/designs/play-first.md, unswitched: a money invariant): the starter is once per player, so an
+    // account that already held its own row for a note does not get its guest's Wolf Bucks from that note's row: they
+    // are taken off the carried silver below (bounded by the guest's silver) and logged as one merge_cap row.
+    const questDup = [];
     for (const r of q.questRewardNotes.all(guestId)) {
       if (!q.ledgerHasKindNote.get(accountId, 'quest_reward', r.note)) {
         ledger(accountId, 'quest_reward', { note: r.note, counterparty: guestId, at: t });
+      } else {
+        questDup.push([r.note, Math.max(0, Number(q.questRewardSilver.get(guestId, r.note)?.s || 0))]);
       }
     }
     const result = { ok: true, carried: true, dropped: false, silver: 0, silverDropped: 0, passes: {}, items: {} };
@@ -2353,10 +2360,17 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
 
     // Silver, capped at MERGE_SILVER_CAP (and MAX_SILVER).
     if (gt.silver > 0) {
-      const arrive = Math.min(gt.silver, MERGE_SILVER_CAP, silverRoom(accountId));
+      let carried = gt.silver;
+      for (const [note, owed] of questDup) {
+        const n = Math.min(owed, carried);
+        if (!(n > 0)) continue;
+        carried -= n;
+        ledger(accountId, 'merge_cap', { counterparty: guestId, note: `quest_reward ${note} dropped ${n}`, at: t });
+      }
+      const arrive = Math.min(carried, MERGE_SILVER_CAP, silverRoom(accountId));
       if (arrive > 0) ledger(accountId, 'merge_in', { silver: arrive, counterparty: guestId, at: t });
-      if (gt.silver > arrive) {
-        ledger(accountId, 'merge_cap', { counterparty: guestId, note: `dropped ${gt.silver - arrive}`, at: t });
+      if (carried > arrive) {
+        ledger(accountId, 'merge_cap', { counterparty: guestId, note: `dropped ${carried - arrive}`, at: t });
       }
       result.silver = arrive;
       result.silverDropped = gt.silver - arrive;

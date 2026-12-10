@@ -775,6 +775,7 @@ function featuresOf(f) {
   f = f || {};
   const out = { chat: f.chat === true, pm: f.pm === true, stream: f.stream === true, auth: f.auth === true };
   if (f.openSignup === true) out.openSignup = true;
+  if (f.playFirst === true) out.playFirst = true; // PLAY_FIRST (docs/designs/play-first.md)
   return out;
 }
 // server-relayed Open-Meteo reading (docs/LAUNCH.md): WMO code, °C, km/h, cloud 0..1

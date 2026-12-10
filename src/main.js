@@ -13,6 +13,7 @@ import { hasStoredSession } from './net/link.js';
 import { resolvePresenceUrl } from './net/index.js';
 import { settleOwnerAtStart, watchOtherPages, watchOwner } from './onboard/owner.js';
 import { initFunnel, funnelAttachNet, funnelFail, funnelWorldReady } from './funnel/index.js';
+import { probePlayFirst } from './playfirst/flag.js';
 
 const bootStartMs = performance.now(); // the first-session funnel's load time starts here (src/funnel)
 
@@ -122,6 +123,9 @@ try {
   });
   funnel?.probeHealth?.();
 } catch (e) { console.error('funnel', e); }
+// PLAY_FIRST (docs/designs/play-first.md): ask GET /health once, so the Welcome card knows before the socket speaks.
+// Never throws, never waited on.
+try { probePlayFirst({ presenceUrl, location, fetch: typeof fetch === 'function' ? fetch.bind(window) : null }); } catch (e) { console.error('playfirst', e); }
 const tabId = makeTabId();
 let sessionReplaced = false;
 let tabGuard = null;

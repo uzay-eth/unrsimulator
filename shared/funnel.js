@@ -39,8 +39,10 @@ export const FUNNEL_MILESTONES = Object.freeze([
   'tut:done',
   'tut:skipped',
   'first_quest',
+  'first_reward',
   'first_class',
   'first_chat',
+  'save_prompt',
   'signup_prompt',
   'signup_done',
   'unr_verified',
@@ -71,8 +73,10 @@ export const FUNNEL_LABELS = Object.freeze({
   'tut:done': 'Tutorial completed',
   'tut:skipped': 'Tutorial skipped',
   first_quest: 'First quest accepted',
+  first_reward: 'First quest reward (server)',
   first_class: 'First class started (server)',
   first_chat: 'First chat sent (server)',
+  save_prompt: 'Save-progress card shown',
   signup_prompt: 'Sign-up prompt opened',
   signup_done: 'Account created (server)',
   unr_verified: 'UNR e-mail verified (server)',
@@ -85,7 +89,7 @@ export const FUNNEL_LABELS = Object.freeze({
 
 /** Milestones only the server may credit: a client frame naming one is ignored. */
 export const FUNNEL_SERVER_ONLY = Object.freeze([
-  'first_move', 'first_class', 'first_chat', 'signup_done', 'unr_verified', 'play_2m', 'play_5m', 'play_10m', 'play_20m',
+  'first_move', 'first_reward', 'first_class', 'first_chat', 'signup_done', 'unr_verified', 'play_2m', 'play_5m', 'play_10m', 'play_20m',
 ]);
 
 /** Milestones a client may report in `funnel_ev` (page_open and returned_next_day come from the handoff itself). */

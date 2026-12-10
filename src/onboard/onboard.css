@@ -71,6 +71,13 @@
 }
 .unr-ui.onb .onb-btn-signin,
 .unr-ui.onb .onb-btn-done { min-height: 48px; }
+/* PLAY_FIRST Welcome card (docs/designs/play-first.md): "Play now" is the primary action, sign-up the secondary */
+.unr-ui.onb .onb-foot-playfirst .onb-btn-visitor { min-height: 48px; }
+.unr-ui.onb .onb-welcome-savenote {
+  margin: 0; font-size: 12.5px; line-height: 1.4; text-align: center; color: var(--c-silver);
+}
+.unr-ui.onb .onb-welcome-savenote[hidden],
+.unr-ui.onb .onb-welcome-visnote[hidden] { display: none; }
 .unr-ui.onb .unr-outfit-dot {
   display: inline-block; width: 12px; height: 12px; border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, .55); margin-right: 6px; vertical-align: -1px;
@@ -284,6 +291,8 @@
   .unr-ui.onb.compact .onb-btn-start,
   .unr-ui.onb.compact .onb-btn-signin,
   .unr-ui.onb.compact .onb-btn-done { min-height: 44px; font-size: 14.5px; padding: 0 12px; }
+  .unr-ui.onb.compact .onb-foot-playfirst .onb-btn-visitor { min-height: 48px; font-size: 16px; padding: 0 12px; }
+  .unr-ui.onb.compact .onb-welcome-savenote { font-size: 12px; }
   .unr-ui.onb.compact .ui-title.onb-creating .title-links,
   .unr-ui.onb.compact .ui-title[data-onb-mode="customize"] .title-links { display: none; }
   .unr-ui.onb.compact .ui-title.onb-welcome .title-card { max-height: 58vh; max-height: 58dvh; }

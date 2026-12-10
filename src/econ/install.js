@@ -10,6 +10,8 @@ import { LESSON_BOOKS, OWNER_ANSWERS } from '../../shared/econ.js';
 import { guideToPlace } from '../year/academics/declare-ui.js';
 import { money, moneyName } from './money.js';
 import { openSignupOn } from '../ui/social/student.js';
+import { visitorPlays } from '../playfirst/flag.js';
+import { bagNote } from '../playfirst/copy.js';
 import { huntFinds, watchFinds } from './finds.js';
 import { createEconClient } from './client.js';
 import { createLayers, hudBusy } from './layers.js';
@@ -99,6 +101,7 @@ export function installEcon(engine, api, ui, { doc = document, win = window, loa
   const visitorNote = () => {
     if (!net?.features?.auth || net?.auth?.account) return null;
     if (year?.getState?.()?.holderKind !== 'guest') return null;
+    if (visitorPlays(net)) return bagNote(net, moneyName); // PLAY_FIRST: kept in this browser (src/playfirst/copy.js)
     return openSignupOn(net)
       ? `Visitors have no saved progress: sign up with any email to keep your ${moneyName} and items.`
       : `Visitors have no saved progress: sign in with your UNR e-mail to keep your ${moneyName} and items.`;

@@ -5,6 +5,7 @@ import { NAME_MAX, clientNameHint } from '../../shared/names.js';
 import { h, isolateKeys } from '../ui/util.js';
 import { ICONS } from '../ui/icons.js';
 import { openSignupOn } from '../ui/social/student.js';
+import { playFirstOn, healthOpenSignup, onPlayFirstHealth } from '../playfirst/flag.js';
 import { realAssetDirectory } from '../real/core/asset-path.js';
 import { validateClientName, pickStarterName, pickRandomBody } from './store.js';
 
@@ -191,7 +192,59 @@ export function attachCreator({
   foot.insertBefore(footStep2, play);
   foot.insertBefore(footCust, play);
 
+  // PLAY_FIRST (docs/designs/play-first.md): "Play now" leads, sign-up second. Off or unknown: today's card, untouched.
+  let welcomeLayout = 'classic'; // 'classic' | 'play'
+  let welcomeSaveNote = null;
+  function applyPlayFirstWelcome(net) {
+    if (!welcomeSaveNote) {
+      welcomeSaveNote = h('p', 'onb-welcome-savenote', '');
+      footWelcome.append(welcomeSaveNote);
+    }
+    const open = welcomeOpenSignup(net);
+    welcomeSaveNote.textContent = open ? 'Sign up any time to save your progress.' : 'Sign in any time to save your progress.';
+    welcomeSub.textContent = 'Walk the Quad, fly a broom and finish your first quest. No sign-up needed.';
+    welcomePerks.hidden = true;
+    welcomeVisNote.hidden = true;
+    welcomeSaveNote.hidden = false;
+    welcomeVisitorBtn.textContent = 'Play now';
+    welcomeSignInBtn.textContent = open ? 'Sign up / sign in' : 'Sign in with your UNR email';
+    setWelcomeOrder('play');
+  }
+  /** open sign-up for the Welcome card: the build switch AND the server's word (its welcome frame once the socket has
+   *  spoken, GET /health before that), so the label is right at first paint and never flips on a normal load */
+  function welcomeOpenSignup(net) {
+    if (!openSignupOn(null)) return false; // built without VITE_OPEN_SIGNUP
+    if (net?.features?.openSignup === true) return true;
+    if (net && net.selfId != null) return false; // the socket has spoken
+    const fromHealth = healthOpenSignup();
+    return fromHealth === null ? openSignupOn(net) : fromHealth;
+  }
+  function setWelcomeOrder(next) {
+    if (welcomeLayout === next) return;
+    welcomeLayout = next;
+    const play = next === 'play';
+    welcomeVisitorBtn.classList.toggle('btn-primary', play);
+    welcomeVisitorBtn.classList.toggle('btn-play', play);
+    welcomeVisitorBtn.classList.toggle('onb-btn-secondary', !play);
+    welcomeSignInBtn.classList.toggle('btn-primary', !play);
+    welcomeSignInBtn.classList.toggle('btn-play', !play);
+    welcomeSignInBtn.classList.toggle('onb-btn-secondary', play);
+    footWelcome.classList.toggle('onb-foot-playfirst', play);
+    // first in DOM and tab order: Play now in the play-first card, Sign up in today's
+    const order = play ? [welcomeVisitorBtn, welcomeSignInBtn] : [welcomeSignInBtn, welcomeVisitorBtn];
+    if (welcomeSaveNote) order.push(welcomeSaveNote);
+    footWelcome.replaceChildren(...order);
+  }
+
   function refreshWelcome() {
+    const pfNet = api.net || engine?.net;
+    if (playFirstOn(pfNet)) { applyPlayFirstWelcome(pfNet); return; }
+    if (welcomeLayout !== 'classic') {
+      welcomeVisNote.hidden = false;
+      if (welcomeSaveNote) welcomeSaveNote.hidden = true;
+      welcomeVisitorBtn.textContent = 'Explore as a visitor';
+      setWelcomeOrder('classic');
+    }
     const open = openSignupOn(api.net || engine?.net);
     welcomeSub.textContent = open
       ? 'Sign up with any email to create your student, attend classes, complete quests, and chat.'
@@ -201,6 +254,8 @@ export function attachCreator({
     welcomeSignInBtn.textContent = open ? 'Sign up / sign in' : 'Sign in with your UNR email';
   }
   refreshWelcome();
+  // GET /health may answer after the card is built (it normally answers first): re-render the card once it does
+  onPlayFirstHealth(() => { try { refreshWelcome(); } catch { /* never break the title screen */ } });
 
   // ---- Helpers ----
   function validateInput(showErrors = false, { notify = true } = {}) {
@@ -451,5 +506,10 @@ export function attachCreator({
     revertInvalidName,
     selectBody,
     focusName() { try { nameInput.focus({ preventScroll: true }); } catch { /* ignore */ } },
+    /** PLAY_FIRST: focus "Play now" (only when it is the card's primary action) */
+    focusPlay() {
+      if (mode !== 'welcome' || welcomeLayout !== 'play') return;
+      try { welcomeVisitorBtn.focus({ preventScroll: true }); } catch { /* ignore */ }
+    },
   };
 }

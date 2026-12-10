@@ -589,9 +589,12 @@ export function createFunnel({ hub, now = Date.now, opts = {}, env = process.env
       case 'class_start':
         credit(liveSessionOf(conn), 'first_class', t);
         return;
-      case 'quest_deed':
-        credit(liveSessionOf(conn), 'first_quest', t);
+      case 'quest_deed': {
+        const s = liveSessionOf(conn);
+        credit(s, 'first_quest', t);
+        credit(s, 'first_reward', t); // PLAY_FIRST: the first quest deed the server paid in a first session
         return;
+      }
       case 'guest_save_new':
         if (conn && data?.holderId) guestInfo.set(conn, { holderId: String(data.holderId), created: t });
         return;

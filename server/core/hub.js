@@ -20,6 +20,7 @@ import { ERRAND_TYPES_FALLBACK } from '../../shared/prof-errands.js';
 import { QF_TYPES_FALLBACK } from '../../shared/quadfun.js';
 import { createMover, applyState, requestTeleport, H_BUDGET_MAX, V_BUDGET_MAX } from './movement.js';
 import { SpatialGrid, selectInterest } from './interest.js';
+import { isPlayFirstOn } from './config.js';
 
 const credit = (v, max) => Math.min(max, Math.max(0, v)); // a distance credit handed over by the hunt
 
@@ -112,7 +113,7 @@ export function createHub(cfg, opts = {}) {
   };
 
   const hub = {
-    conns, bots, routes, features: { chat: false, pm: false, stream: false, auth: false }, stats, names, grid,
+    conns, bots, routes, features: { chat: false, pm: false, stream: false, auth: false, ...(playFirstOn(cfg) ? { playFirst: true } : {}) }, stats, names, grid,
     ambient: null, // server/ambient/index.js createAmbient() result {sim, features(), close()} (hub.attachAmbient)
     sim: null,     // the ambient simulation (createAmbientSim sets it)
     get tick() { return tick; },
@@ -518,6 +519,8 @@ export function createHub(cfg, opts = {}) {
     health() {
       const h = { ok: true, players: hub.online(), uptimeS: Math.round((now() - startedAt) / 1000), version: cfg.version || '0', protocol: PROTOCOL_VERSION, chat: hub.features.chat, pm: hub.features.pm, stream: hub.features.stream };
       if (hub.funnel?.advertised === true) h.funnel = true; // STATS_ENABLED=1 and FUNNEL_STATS=1 only
+      // PLAY_FIRST=1 with STUDENT_GATE=1 only (off: /health is unchanged); openSignup is the Welcome's sign-up label before the socket
+      if (hub.features.playFirst) { h.playFirst = true; if (hub.features.openSignup) h.openSignup = true; }
       return h;
     },
     statsSnapshot(reset = false) {
@@ -1292,7 +1295,7 @@ export function createHub(cfg, opts = {}) {
 }
 
 // {chat, pm, stream, auth, openSignup?} as booleans; a source without `stream` (or `auth`) keeps the previous value.
-// openSignup is omitted when false to keep default wire shape identical.
+// openSignup is omitted when false to keep default wire shape identical. playFirst (PLAY_FIRST) likewise.
 function pickFeatures(f, prev = {}) {
   const out = {
     chat: !!f?.chat, pm: !!f?.pm, stream: f && 'stream' in f ? !!f.stream : !!prev.stream,
@@ -1300,7 +1303,11 @@ function pickFeatures(f, prev = {}) {
   };
   const open = f && 'openSignup' in f ? !!f.openSignup : !!prev.openSignup;
   if (open) out.openSignup = true;
+  if (prev.playFirst) out.playFirst = true; // the server's own switch (createHub): no source changes it
   return out;
 }
+
+// PLAY_FIRST (docs/designs/play-first.md): cfg.playFirst from loadConfig, else the raw environment (test configs)
+function playFirstOn(cfg) { return cfg?.playFirst != null ? !!cfg.playFirst : isPlayFirstOn(cfg?.env || {}); }
 
 function round1(v) { return Math.round(v * 10) / 10; }

@@ -2,6 +2,7 @@
 // (docs/designs/quad-attractions.md section 3.3). No CSS import here, so node --test can load it.
 import { FOOD_MENU } from '../../shared/quadfun.js';
 import { foodIconSvg } from './icons.js';
+import { SPEND_WITH_ACCOUNT } from '../playfirst/copy.js';
 
 export const TRUCK_WIN_ID = 'qf-truck';
 
@@ -44,6 +45,7 @@ function silverOf(econClient, client) {
 
 function foodErrorText(res, item) {
   const code = res?.code || '';
+  if (code === 'visitor') return SPEND_WITH_ACCOUNT; // PLAY_FIRST: a visitor keeps Wolf Bucks, an account spends them
   if (code === 'quadfun_off' || code === 'disabled') return 'The food truck is closed right now.';
   if (code === 'offline') return OFFLINE_TEXT;
   if (code === 'not_enough_silver') return `Need ${item.price} WB for ${item.name}.`;
