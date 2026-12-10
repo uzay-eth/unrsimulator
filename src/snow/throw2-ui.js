@@ -178,7 +178,7 @@ export function createThrow2UI({ hudRoot, isMobile = false }) {
     }, 300);
   }
 
-  function spawnScorePop({ text, worldPos = null, screenPos = null, kind = 'hit', offsetX = 0 } = {}) {
+  function spawnScorePop({ text, worldPos = null, screenPos = null, kind = 'hit', offsetX = 0, follow = null } = {}) {
     if (!text) return;
     if (activePops.length >= 6) {
       const oldest = activePops.shift();
@@ -208,6 +208,7 @@ export function createThrow2UI({ hudRoot, isMobile = false }) {
     activePops.push({
       node,
       worldPos: worldPos ? [worldPos[0], worldPos[1], worldPos[2]] : null,
+      follow: typeof follow === 'function' ? follow : null, // the anchor anew each frame (the own CHILLED! pop)
       sx,
       sy,
       offsetX: effOx,
@@ -251,6 +252,7 @@ export function createThrow2UI({ hudRoot, isMobile = false }) {
       const u = p.age / p.dur;
       let sx = p.sx;
       let sy = p.sy;
+      if (p.follow) { try { const w = p.follow(); if (Array.isArray(w)) p.worldPos = w; } catch { /* keeps its last anchor */ } }
       if (p.worldPos && projectWorld) {
         const pr = projectWorld(p.worldPos[0], p.worldPos[1], p.worldPos[2]);
         if (pr) { sx = pr[0] + (p.offsetX || 0); sy = pr[1]; }

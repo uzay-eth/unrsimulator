@@ -1,0 +1,65 @@
+/* Phone HUD overlaps (docs/designs/phone-hud.md, 4, 6, 7). Owner: builder OVERLAPS. */
+
+/* ---- 4. The top lane, upright phone. overlaps.js plans it (top-lane.js) and publishes, per thing, a class on the UI
+   root while it is placed (ph-lane-<id>) or waiting for room (ph-wait-<id>) and its top (--ph-top-<id>, already in the
+   element's own containing block). Without the class the element keeps its own CSS: a phone on its side, or a frame
+   before the first plan. On a desktop the plan keeps each thing's own top unless it meets something (Juno's bar was
+   drawn over the calm clock at the top centre). */
+.unr-ui.ph-lane-busker .qf-busker-pill { top: var(--ph-top-busker) !important; }
+.unr-ui.ph-lane-invite .mmo-invite { top: var(--ph-top-invite) !important; bottom: auto !important; }
+.unr-ui.ph-lane-banner .mmo-banner { top: var(--ph-top-banner) !important; }
+.unr-ui.ph-lane-lvlup .lvlup { top: var(--ph-top-lvlup) !important; }
+.unr-ui.ph-lane-toast .toast { top: var(--ph-top-toast) !important; }
+.unr-ui.ph-lane-gtoast .golem-toast { top: var(--ph-top-gtoast) !important; }
+.unr-ui.ph-lane-xppop .xp-pop { top: var(--ph-top-xppop) !important; }
+.unr-ui.ph-lane-hunt .hunt-toasts { top: var(--ph-top-hunt) !important; }
+/* no room above the middle of the screen: not drawn this moment (a toast's words are shown again once there is room) */
+.unr-ui.ph-wait-busker .qf-busker-pill,
+.unr-ui.ph-wait-invite .mmo-invite,
+.unr-ui.ph-wait-banner .mmo-banner,
+.unr-ui.ph-wait-lvlup .lvlup,
+.unr-ui.ph-wait-toast .toast,
+.unr-ui.ph-wait-gtoast .golem-toast,
+.unr-ui.ph-wait-xppop .xp-pop,
+.unr-ui.ph-wait-hunt .hunt-toasts { visibility: hidden !important; }
+
+/* ---- 7. Character creator tabs (src/ui/title.js, the first-visit creator and the in-game Customize drawer alike):
+   on a phone the pill row wraps to a second line instead of scrolling a pill out of view ("UNR outf"), and every pill
+   is a 44 px target. Desktop draws no tab row (ui.css). The emote wheel's tabs (.wheel-tabs) are not touched. */
+.unr-ui.compact .cust-tabs { flex-wrap: wrap; overflow-x: visible; row-gap: 6px; }
+.unr-ui.compact .cust-tabs > .cust-tab { min-height: 44px; min-width: 44px; white-space: nowrap; }
+
+/* ---- 6. The conversation box on a phone (src/npcdialog, shared: overridden here). A page with a card (a professor's
+   errand offer, a Quad market answer) capped its choice list at 100 px: at 390x844 the "Show me the way" row lost its
+   bottom and Back / Goodbye were below the list's edge, and touch could not scroll it (overlaps.js now gives the box
+   .allow-scroll). Now the choices are whole, and so that the card above them is not squeezed to a slit the box of a
+   card page may grow up to just under the clock row (64 px from the top, over the level bar, the tracker and the
+   round map for the length of that page; other pages keep 184 px). Where even that does not fit (320x568) the words
+   and the card scroll, and then the whole box. The destination under a choice wraps, never clipped.
+   The box's own sheet (npcdialog.css) is loaded when the first conversation opens, after this one, and carries the
+   same selector for the 100 px cap: the class is doubled here so these rules win whatever the order.
+   Desktop unchanged. */
+.unr-ui.compact .npcdlg, .npcdlg.is-touch { overflow-y: auto; overscroll-behavior: contain; }
+.unr-ui.compact .npcdlg > .npcdlg-head, .npcdlg.is-touch > .npcdlg-head,
+.unr-ui.compact .npcdlg > .npcdlg-foot, .npcdlg.is-touch > .npcdlg-foot { flex: none; }
+.unr-ui.compact .npcdlg.npcdlg:has(.npcdlg-card:not([hidden])),
+.npcdlg.npcdlg.is-touch:has(.npcdlg-card:not([hidden])) { --npcdlg-top: 64px; }
+.unr-ui.compact .npcdlg.npcdlg:has(.npcdlg-card:not([hidden])) .npcdlg-choices,
+.npcdlg.npcdlg.is-touch:has(.npcdlg-card:not([hidden])) .npcdlg-choices { flex: none; max-height: none; overflow: visible; }
+/* what the taller box lies on (overlaps.js marks it) is not drawn while it does */
+.unr-ui.compact .ph-under-dlg { visibility: hidden !important; }
+.unr-ui.compact .npcdlg-sub, .npcdlg.is-touch .npcdlg-sub { display: block; overflow: visible; -webkit-line-clamp: unset; line-clamp: none; }
+
+/* ---- 4b. The Snow Golem panel on a phone sat on the Visitor chip (both 114 px from the top, left column). overlaps.js
+   measures how far the panel must go down to clear the chips of that column and publishes it; the "Chilled" chip
+   under the panel goes with it. `translate` leaves the panel's own top and transform as src/golem/golem.css has them. */
+.unr-ui.compact.ph-golem-shift .golem-hud,
+.unr-ui.compact.ph-golem-shift .golem-chill { translate: 0 var(--ph-golem-shift, 0px); }
+/* In a Golem fight the hit pops ("-12", "CHILLED!": src/snow/throw2-ui.js, z 6) are drawn over a toast (z 9) that is
+   up where they appear, not under it: CHILLED! now starts above the name tag, which is where a toast under the
+   Golem panel ends. A pop lasts 0.9 s and has its own dark pill. */
+.unr-ui.golem-hud-active .snow-throw2-layer { z-index: 10; }
+
+/* ---- 9. Desktop: the resting chat lines end one gap before the key panel while both are drawn (overlaps.js measures;
+   at 1440x900 they ran 6 px into it). Nothing else of the desktop chat changes. */
+.unr-ui.ph-chat-max:not(.is-mobile) .ui-hud .chat.is-moba:not(.is-active) { max-width: var(--ph-chat-max); }

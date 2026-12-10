@@ -141,6 +141,13 @@
   stroke-linecap: round;
 }
 
+/* Phone HUD (docs/designs/phone-hud.md, 1): with no snow to use the row and THROW are not drawn (ui.js
+   snowControlsShown). Hidden outright, or, while the tally pill stands above them, kept as room drawn as nothing. */
+.unr-ui .snow-carry-row[hidden],
+.unr-ui .snow-throw-btn[hidden] { display: none !important; }
+.unr-ui .snow-carry-row.is-snow-ghost,
+.unr-ui .snow-throw-btn.is-snow-ghost { visibility: hidden; pointer-events: none; }
+
 /* ---------- Throw button ---------- */
 .unr-ui .snow-throw-btn {
   position: relative;

@@ -8,6 +8,40 @@ import {
 import { createGolemClient } from './client.js';
 import { createGolemModel } from './model.js';
 import { createGolemHud } from './hud.js';
+import { Vector3 } from 'three';
+
+// "CHILLED!" over the local player (docs/designs/phone-hud.md, 6): above the own name tag, never on it. The tag
+// (src/net/overlay.js) is drawn with its bottom edge at the projected point AVATAR_HEIGHT + 0.3 m over the feet and is
+// 19 px (phone, viewport under 600 px wide) or 22 px (desktop) tall on screen at every distance: a fixed world offset
+// cannot clear a fixed-pixel tag at every zoom, so the pop's anchor is lifted by a screen distance turned into metres
+// at the player's own depth, anew each frame while the pop is up (the wave throws the player). The pop is centred on its anchor, about 26 px
+// tall, and then only rises: its lower edge starts CHILL_POP_CLEAR_PX above the tag's top.
+export const OWN_TAG_HEAD_M = 1.75 + 0.3;
+export const OWN_TAG_PX = { phone: 19, desktop: 22 };
+export const CHILL_POP_HALF_PX = 14;
+export const CHILL_POP_CLEAR_PX = 8;
+/** World anchor [x, y, z] of the CHILLED pop for a player standing at `p` (walk mode). `project(x, y, z)` gives screen
+ *  [sx, sy] (or null); `small` is the phone tag size. Without a usable projection it falls back to a lift of 1 m.
+ *  Pure apart from `project`. */
+export function chillPopAnchor(p, project, { small = false } = {}) {
+  const headY = p.y + OWN_TAG_HEAD_M;
+  const liftPx = (small ? OWN_TAG_PX.phone : OWN_TAG_PX.desktop) + CHILL_POP_CLEAR_PX + CHILL_POP_HALF_PX;
+  let lift = 1;
+  const a = typeof project === 'function' ? project(p.x, headY, p.z) : null;
+  if (a) {
+    // the height whose projection is liftPx above the tag's anchor. Perspective is not linear near the camera, so it
+    // is searched: grow the step until the point is high enough on screen, then bisect.
+    const goal = a[1] - liftPx;
+    const up = (m) => { const q = project(p.x, headY + m, p.z); return q ? q[1] <= goal : null; };
+    let lo = 0, hi = 0.25;
+    while (hi < 6 && up(hi) === false) { lo = hi; hi = Math.min(6, hi * 2); }
+    if (up(hi)) {
+      for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; if (up(mid)) hi = mid; else lo = mid; }
+      lift = hi;
+    } else lift = hi; // never high enough within 6 m (a camera far overhead): as high as allowed
+  }
+  return [p.x, headY + lift, p.z];
+}
 
 export function installGolem(engine, api, ui, opts = {}) {
   if (!engine) return null;
@@ -42,6 +76,15 @@ export function installGolem(engine, api, ui, opts = {}) {
     return worldSpot;
   }
 
+  const _pv = new Vector3();
+  function projectToScreen(x, y, z) {
+    const cam = engine.camera;
+    if (!cam || typeof cam.updateMatrixWorld !== 'function' || !win) return null;
+    _pv.set(x, y, z).project(cam);
+    if (!Number.isFinite(_pv.x) || !Number.isFinite(_pv.y) || _pv.z < -1 || _pv.z > 1) return null;
+    return [(_pv.x * 0.5 + 0.5) * (win.innerWidth || 0), (-_pv.y * 0.5 + 0.5) * (win.innerHeight || 0)];
+  }
+
   function applyShockwaveToLocalPlayer(w) {
     const p = engine.player;
     if (!p || p.mode !== 'walk') return false;
@@ -61,7 +104,10 @@ export function installGolem(engine, api, ui, opts = {}) {
     const slowFactor = w.slowFactor || GOLEM_WAVE_SLOW_FACTOR;
     p.applySlow?.(slowFactor, slowMs / 1000);
     hud.setChill(slowMs);
-    api?.snow?.showEventPop?.('CHILLED!', [p.x, p.y + 1.8, p.z], 'got');
+    // the anchor is asked anew each frame: the wave throws the player (a hop and a slide), and a pop left where the
+    // player stood was passed by the rising name tag in its first frames
+    const small = (win?.innerWidth ?? 1280) < 600;
+    api?.snow?.showEventPop?.('CHILLED!', () => chillPopAnchor(engine.player || p, projectToScreen, { small }), 'got');
     return true;
   }
 

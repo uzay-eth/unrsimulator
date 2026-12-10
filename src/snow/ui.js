@@ -28,6 +28,25 @@ function fmtDuelTime(secs) {
   return `${m}:${String(rem).padStart(2, '0')}`;
 }
 
+/** Phone HUD (docs/designs/phone-hud.md, 1): are the carry row ("0/5") and THROW drawn? On a phone only while there is
+ *  snow to use: a snowball carried, the owner's infinite-snow perk, a pile in scoop reach (the row comes with the Scoop
+ *  button, as the invitation to scoop), a scoop or a throw under way, or a duel running. A desktop always draws them, as
+ *  before (its key hints stay too). Pure: reads only the snapshot the snow system hands the UI. */
+export function snowControlsShown(snap, { phone = false } = {}) {
+  if (!phone) return true;
+  if (!snap) return false;
+  return (Number(snap.carry) || 0) > 0 || snap.infinite === true || !!snap.nearPile || !!snap.gathering
+    || !!snap.charging || !!snap.aiming || !!(snap.activeDuel && snap.activeDuel.active !== false);
+}
+
+/** How the row and THROW are drawn: 'shown'; 'room' (not drawn, not touchable, but keeping their place, while the
+ *  session tally pill or its card stands above them: the pill is drawn for its full time and never moves onto another
+ *  control); or 'hidden' (no box at all). Pure. */
+export function snowControlsState(snap, { phone = false, tallyShown = false } = {}) {
+  if (snowControlsShown(snap, { phone })) return 'shown';
+  return tallyShown ? 'room' : 'hidden';
+}
+
 export function createSnowUI({ api, snowApi, hudRoot, settingsBody, onSubscribe, throw2 = false, throw2UI = null }) {
   // 1. Throw + Carry icons + Scoop + Tally cluster
   const wrap = el('div', 'snow-throw-wrap');
@@ -56,11 +75,13 @@ export function createSnowUI({ api, snowApi, hudRoot, settingsBody, onSubscribe,
   pill.addEventListener('click', (e) => {
     e.stopPropagation();
     card.hidden = !card.hidden;
+    applyControls();
     pill.blur();
   });
   cardX.addEventListener('click', (e) => {
     e.stopPropagation();
     card.hidden = true;
+    applyControls();
   });
 
   // 5 compact snowball carry icons
@@ -287,7 +308,25 @@ export function createSnowUI({ api, snowApi, hudRoot, settingsBody, onSubscribe,
     throwBtn.classList.toggle('is-empty', !infinite && carry <= 0);
   }
 
+  // Phone: the row and THROW only while there is snow to use (snowControlsShown). While the session tally pill is up
+  // (after a hit) they keep their room, drawn as nothing (visibility), so the pill above them never moves; otherwise
+  // they are hidden outright.
+  let lastSnap = null, duelNow = null;
+  function applyControls() {
+    if (!lastSnap) return;
+    const phone = !!api?.isMobile;
+    const snap = duelNow && !lastSnap.activeDuel ? { ...lastSnap, activeDuel: duelNow } : lastSnap;
+    const st = snowControlsState(snap, { phone, tallyShown: !pill.hidden || !card.hidden });
+    for (const n of [carryRow, throwBtn]) {
+      if (n.hidden !== (st === 'hidden')) n.hidden = st === 'hidden';
+      if (n.classList.contains('is-snow-ghost') !== (st === 'room')) n.classList.toggle('is-snow-ghost', st === 'room');
+    }
+  }
+
   function updateDuel(duel) {
+    // called every frame by the snow system as well: a duel that starts between two snapshots shows THROW at once
+    const d = duel && duel.active ? duel : null;
+    if (d !== duelNow) { duelNow = d; applyControls(); }
     // with the MMO shell on, its duel panel is the one score a player reads (src/mmo/index.js); this bar is for a
     // build without it
     if (!duel || !duel.active || api?.mmo) {
@@ -355,6 +394,8 @@ export function createSnowUI({ api, snowApi, hudRoot, settingsBody, onSubscribe,
       pillStreak.hidden = true;
     }
     renderCard(t, carry, maxCarry, infinite);
+    lastSnap = snap;
+    applyControls();
 
     if (ev?.kind === 'hit') {
       if (ev.newTitle) showPop(`New title: ${ev.newTitle}!`);

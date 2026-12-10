@@ -85,7 +85,7 @@ export function createCalmHud(api, { firstVisit }) {
   // the stick's base (not the touch layer's full-screen boxes, which draw nothing), the snow row and its buttons, the
   // Adventurer quick bar, the chat, the Talk prompt and a selected person's panel. The snowball tally (its pill, and the
   // card it opens) stacks above the snow row inside the same cluster once a throw has hit.
-  const FLOORS = '.touch-btn, .joy-base, .snow-carry-row, .snow-throw-btn, .snow-scoop-btn, .snow-tally-pill, .snow-tally-card, .qbar, .chat, .talk-hint, .tgt';
+  const FLOORS = '.touch-btn, .joy-base, .snow-carry-row, .snow-throw-btn, .snow-scoop-btn, .snow-tally-pill, .snow-tally-card, .qbar, .chat, .talk-hint, .tgt, .ph-emote';
   // Desktop: what the loading chip under the map also keeps clear of, while drawn (corner.js planDesktopLoad): the
   // chapter's title card, the key list, the "Press H for help" pill (counted from the moment it is meant to show, not
   // only once its fade-in has begun) and the year chip and its bars.

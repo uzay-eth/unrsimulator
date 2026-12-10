@@ -7,6 +7,7 @@ import './calm.css';
 import { storageGet } from '../util.js';
 import { createStart } from './start.js';
 import { createCalmHud } from './hud.js';
+import { installPhoneHud } from './phone/index.js';
 
 export function installCalm(engine, api, ui, uiRoot) {
   if (!engine || !ui || !uiRoot || uiRoot.classList.contains('calm')) return null;
@@ -21,9 +22,15 @@ export function installCalm(engine, api, ui, uiRoot) {
   ui.showTitle = function (...a) { const r = showTitle.apply(this, a); start.show(); return r; };
   // the tour gives the camera back before the engine starts the game
   api.onPlay = function (...a) { start.stop(); return onPlay.apply(this, a); };
-  ui.showHUD = function (...a) { start.stop(); const r = showHUD.apply(this, a); hud.attach(ui.hud); hud.show(); return r; };
-  ui.update = function (dt) { update.call(this, dt); hud.update(dt); };
-  const calm = { start, hud, firstVisit };
+  // the phone HUD parts (src/ui/calm/phone) install once, when the HUD first exists
+  let phone = null;
+  ui.showHUD = function (...a) {
+    start.stop(); const r = showHUD.apply(this, a); hud.attach(ui.hud); hud.show();
+    if (!phone && ui.hud) { phone = installPhoneHud({ engine, api, ui, uiRoot, hud: ui.hud }); calm.phone = phone; }
+    return r;
+  };
+  ui.update = function (dt) { update.call(this, dt); hud.update(dt); if (phone) phone.update(dt); };
+  const calm = { start, hud, firstVisit, phone: null };
   window.__calm = calm; // stills and the reachability test
   return calm;
 }

@@ -12,7 +12,7 @@ import { BUSKER_DANCE_LEAVE_M, BUSKER_MUSIC_RADIUS_M, quadFunSpots } from '../..
 import { createGolemClient } from './client.js';
 import { buildGolemArmGeometry, buildGolemBodyGeometry, createGolemModel } from './model.js';
 import { createGolemHud, formatRewardLine } from './hud.js';
-import { installGolem } from './install.js';
+import { installGolem, chillPopAnchor, OWN_TAG_HEAD_M, OWN_TAG_PX, CHILL_POP_HALF_PX } from './install.js';
 import { Controller } from '../player/controller.js';
 import { drawMinimapGolem } from '../ui/mapdraw.js';
 import { labelBlockedByFocus } from '../world/labels.js';
@@ -403,6 +403,13 @@ test('installGolem wires external snowball target, minimap marker, and shockwave
   net.emit('message', { t: GOLEM_MSG.wave, eventId: 'e1', waveId: 2, phase: 'impact', at: 2000, radius: GOLEM_WAVE_RADIUS });
   assert.ok(ctrl.knocked && ctrl.knocked.vz > 5, 'pushed radially away (+z)');
   assert.ok(ctrl.slowed && ctrl.slowed.f === GOLEM_WAVE_SLOW_FACTOR);
+  // CHILLED! is anchored above the own name tag (whose bottom is at the head + 0.3 m), not at the old p.y + 1.8
+  const chill = pops.find((x) => x.text === 'CHILLED!');
+  assert.ok(chill && chill.kind === 'got', 'CHILLED pop shown');
+  // the anchor is a function asked anew each frame, so the pop stays over a player the wave throws
+  assert.equal(typeof chill.pos, 'function');
+  const at0 = chill.pos();
+  assert.ok(at0[1] > ctrl.y + OWN_TAG_HEAD_M + 0.5, `CHILLED anchor above the tag (y=${at0[1].toFixed(2)})`);
 
   // Defeat clears eventFocus so world labels and quest route beam return immediately
   net.emit('message', { t: GOLEM_MSG.state, phase: 'defeated', eventId: 'e1', now: 3000, hp: 0, maxHp: 300, players: 1 });
@@ -411,4 +418,36 @@ test('installGolem wires external snowball target, minimap marker, and shockwave
   g.dispose();
   assert.equal(extFn, null);
   assert.equal(api.golemMarker, null);
+});
+
+// Phone HUD (docs/designs/phone-hud.md, 6): CHILLED! clears the local player's name tag on screen at every camera
+// distance, phone and desktop. The tag (src/net/overlay.js) has its bottom at the projected head + 0.3 m and is
+// OWN_TAG_PX tall; the pop is centred on its anchor (about 2 * CHILL_POP_HALF_PX tall) and then only rises.
+test('CHILLED pop anchor sits above the own name tag at every zoom (phone and desktop)', () => {
+  for (const [W, H, fov, small] of [[390, 844, 72, true], [1440, 900, 60, false]]) {
+    const cam = new THREE.PerspectiveCamera(fov, W / H, 0.1, 2000);
+    const project = (x, y, z) => {
+      const v = new THREE.Vector3(x, y, z).project(cam);
+      if (v.z < -1 || v.z > 1) return null;
+      return [(v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H];
+    };
+    const p = { x: 10, y: 18.55, z: 40, mode: 'walk' };
+    for (const dist of [2.5, 4, 6, 9, 14, 22]) {
+      for (const pitch of [0.15, 0.45]) {
+        cam.position.set(p.x, p.y + 1.6 + Math.sin(pitch) * dist, p.z + Math.cos(pitch) * dist);
+        cam.lookAt(p.x, p.y + 1.4, p.z);
+        cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+        const tagBottom = project(p.x, p.y + OWN_TAG_HEAD_M, p.z)[1];
+        const tagTop = tagBottom - (small ? OWN_TAG_PX.phone : OWN_TAG_PX.desktop);
+        const a = chillPopAnchor(p, project, { small });
+        const popBottom = project(a[0], a[1], a[2])[1] + CHILL_POP_HALF_PX;
+        assert.ok(popBottom <= tagTop - 2, `${small ? 'phone' : 'desktop'} d=${dist} pitch=${pitch}: pop bottom ${popBottom.toFixed(1)} above tag top ${tagTop.toFixed(1)}`);
+        // and the old anchor (p.y + 1.8) was on the tag
+        const oldBottom = project(p.x, p.y + 1.8, p.z)[1] + CHILL_POP_HALF_PX;
+        assert.ok(oldBottom > tagTop, 'old anchor overlapped the tag');
+      }
+    }
+  }
+  // no camera: a fixed lift of 1 m over the tag's anchor
+  assert.deepEqual(chillPopAnchor({ x: 1, y: 2, z: 3 }, null), [1, 2 + OWN_TAG_HEAD_M + 1, 3]);
 });

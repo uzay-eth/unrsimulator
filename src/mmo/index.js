@@ -118,7 +118,8 @@ export function installMmo(engine, api, ui) {
   function closeHudPanels() { try { hud?.closeAll(); } catch { /* ignore */ } }
   function openWin(id, build, { keepUnder = true } = {}) {
     if (!layer) return null;
-    closeHudPanels();
+    // one window at a time (src/ui/calm/phone/one-modal.js): a blocking surface (sign-up holding typed text) stays and this window yields to it
+    if (!globalThis.__calm?.phone?.parts?.oneModal?.blocking?.().length) closeHudPanels();
     closeMenu();
     if (!keepUnder) stack.closeAll();
     if (wins.has(id)) stack.close(id);

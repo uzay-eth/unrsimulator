@@ -2759,10 +2759,14 @@ export function createSnowSystem(engine, api) {
     setExternalTarget(fn) { externalTargetFn = typeof fn === 'function' ? fn : null; },
     showEventPop(text, worldPos, kind = 'hit') {
       if (!throw2 || !throw2UI || !text) return;
+      // `worldPos` may be a function giving the anchor anew each frame (a pop that stays with a moving player)
+      const live = typeof worldPos === 'function' ? worldPos : null;
+      if (live) { try { worldPos = live(); } catch { worldPos = null; } }
       const sp = Array.isArray(worldPos) ? projectWorldToScreen(worldPos[0], worldPos[1], worldPos[2]) : null;
       throw2UI.spawnScorePop?.({
         text: String(text),
         worldPos: Array.isArray(worldPos) ? worldPos : null,
+        follow: live,
         screenPos: sp,
         kind,
         offsetX: api?.isMobile ? 48 : 60,

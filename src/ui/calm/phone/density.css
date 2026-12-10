@@ -1,0 +1,156 @@
+/* Phone HUD density (docs/designs/phone-hud.md, 1-3, 5, 6). Owner: builder DENSITY.
+   Phone-only rules are scoped under .unr-ui.is-mobile (the class every touch control here uses); desktop is untouched.
+   No shared token changes its value. */
+
+/* ---- 2. EMOTE beside the resting Chat pill (emote-button.js places it and sets .ph-emote-on on the HUD root) ---- */
+.unr-ui .ui-hud .ph-emote {
+  position: absolute;
+  z-index: 4;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  /* the Chat pill's glass (src/ui/social.css .chat-moba-btn) */
+  background: var(--panel-bg, rgba(11, 18, 30, .86));
+  border: 1px solid var(--panel-border, rgba(200, 214, 232, .20));
+  color: #9fd0ff;
+  font-size: 22px;
+  opacity: .88;
+  transition: opacity .16s ease, transform .08s;
+}
+.unr-ui .ui-hud .ph-emote[hidden] { display: none !important; }
+.unr-ui .ui-hud .ph-emote svg { width: 22px; height: 22px; }
+.unr-ui .ui-hud .ph-emote.is-down { opacity: 1; transform: scale(.94); }
+/* while it is drawn, the old EMOTE leaves the right cluster (the others keep their places: they are placed one by one) */
+.unr-ui.is-mobile .ui-hud.ph-emote-on .touch-btns .t-emote { display: none !important; }
+
+/* ---- 3. Resting chat lines fade 4 s after they arrive (chat-fade.js sets the classes) ---- */
+.unr-ui.is-mobile .chat .chat-feed .chat-line.ph-line-fading,
+.unr-ui.is-mobile .chat .chat-strip .chat-line.ph-line-fading {
+  opacity: 0 !important; /* over chat.js's own inline opacity on feed lines */
+  transition: opacity .4s linear !important;
+}
+.unr-ui.is-mobile .chat .chat-feed .chat-line.ph-line-gone,
+.unr-ui.is-mobile .chat .chat-strip .chat-line.ph-line-gone { display: none !important; }
+/* the folded bar's strip with every line gone still reads "Chat" (chat.js's own empty strip says the same) */
+.unr-ui.is-mobile .chat .chat-strip:not([hidden]):not(:has(.chat-line:not(.ph-line-gone)))::before {
+  content: 'Chat';
+}
+@media (prefers-reduced-motion: reduce) {
+  .unr-ui.is-mobile .chat .chat-feed .chat-line.ph-line-fading,
+  .unr-ui.is-mobile .chat .chat-strip .chat-line.ph-line-fading { transition: none !important; }
+}
+
+/* ---- 5. Touch targets: 44 px boxes, today's look. The box grows; the drawn pill does not (its glass moves to a
+   ::before inside the box) and negative margins give back the extra height, so nothing around it moves. ---- */
+.unr-ui.is-mobile .ui-hud .chat.is-moba .chat-moba-btn {
+  position: relative;
+  isolation: isolate;
+  height: 44px;
+  margin-block: -4px; /* 44 px box, 36 px of layout as before */
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.unr-ui.is-mobile .ui-hud .chat.is-moba .chat-moba-btn::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 4px 0;
+  border-radius: 999px;
+  background: var(--panel-bg, rgba(11, 18, 30, .86));
+  border: 1px solid var(--panel-border, rgba(200, 214, 232, .20));
+  pointer-events: none;
+}
+.unr-ui.is-mobile .ui-hud .chat.is-moba .chat-moba-btn:hover::before,
+.unr-ui.is-mobile .ui-hud .chat.is-moba .chat-moba-btn:focus-visible::before { background: rgba(11, 22, 38, .80); border-color: rgba(154, 202, 255, .44); }
+.unr-ui.is-mobile .ui-hud .chat.is-moba .chat-moba-btn.has-unread::before { border-color: rgba(213, 184, 255, .65); }
+.unr-ui.is-mobile .ui-hud .chat.is-moba .chat-moba-btn.is-muted::before { border-color: rgba(246, 201, 110, .42); }
+
+/* the Visitor chip's link: a 44 px tall box around today's chip (the chip is drawn by a ::before of today's height) */
+.unr-ui.is-mobile .ui-hud .chip-visitor {
+  position: relative;
+  isolation: isolate;
+  min-height: 44px;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.unr-ui.is-mobile .ui-hud .chip-visitor::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 29.5px; /* today's chip (src/ui/ui.css .chip) */
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: var(--c-bg);
+  border: 1px solid var(--c-line);
+  box-shadow: var(--panel-shadow);
+  pointer-events: none;
+}
+.unr-ui.is-mobile .ui-hud .chip-visitor:hover { background: transparent; }
+.unr-ui.is-mobile .ui-hud .chip-visitor.can-enroll:hover::before { background: rgba(30, 60, 100, .85); }
+
+/* ---- 6. The infinite-snow perk's infinity sign, readable on a phone. Measured in Chromium (system-ui, bold): the
+   sign's ink is 0.42 em tall, so 50 px gives a 21 px glyph; it sits 0.07 em under the middle of its line, lifted back.
+   Its 11 px line keeps the row as tall as it was (the glyph overflows the line, inside the row's own height). ---- */
+.unr-ui.is-mobile .snow-carry-row.is-infinite .snow-carry-num {
+  display: inline-block;
+  position: relative;
+  top: -0.07em;
+  font-size: 50px;
+  font-weight: 700;
+  line-height: 11px;
+  height: 11px;
+  overflow: visible;
+}
+
+/* the round map's rotate button (src/ui/minimap.js, 22 px on a phone): a 44x44 box inside the map's bottom edge, the
+   drawn 22 px disc and its icon exactly where they are today (centre 14 px over the map's inner bottom edge). The box
+   stays inside the map's own box, so the map does not grow and nothing under or beside it (place name, Menu) is
+   touched; the map's round clip keeps all but its two lowest corners tappable. */
+.unr-ui.is-mobile .minimap-rot {
+  width: 44px;
+  height: 44px;
+  bottom: 0;
+  isolation: isolate;
+  align-items: flex-end;
+  padding: 0 0 calc(14px - 0.625em);
+  background: transparent;
+  border-color: transparent;
+}
+.unr-ui.is-mobile .minimap-rot::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 11px;
+  bottom: 3px;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: rgba(8, 18, 32, .72);
+  border: 1px solid rgba(255, 255, 255, .3);
+  pointer-events: none;
+}
+.unr-ui.is-mobile .minimap-rot[aria-pressed="true"] { background: transparent; }
+.unr-ui.is-mobile .minimap-rot[aria-pressed="true"]::before { background: rgba(45, 130, 230, .85); }
+
+/* ---- 5b. Two more found by the check at 390x844 (lead, after the first measured run).
+   The "Open the Market" button of the market board's prompt card was 40 px tall. */
+.unr-ui.is-mobile .econ-mkt-prompt .econ-mkt-prompt-btn { min-height: 44px; }
+/* The resting chat strip ended 12 px inside the Scoop button's box (the button is drawn near a snow pile, 150 px in
+   from the right edge): a long chat line was written across it. The strip now ends one gap before it. */
+@media (orientation: portrait) {
+  .unr-ui.is-mobile.calm .calm-hud.mmo-esc-on .chat.is-moba:not(.is-active):not(.is-typing),
+  .unr-ui.is-mobile .ui-hud.mmo-esc-on .chat.is-moba:not(.is-active):not(.is-typing) { right: calc(var(--sar, 0px) + 158px) !important; }
+}
