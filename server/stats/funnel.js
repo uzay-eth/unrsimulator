@@ -589,6 +589,9 @@ export function createFunnel({ hub, now = Date.now, opts = {}, env = process.env
       case 'class_start':
         credit(liveSessionOf(conn), 'first_class', t);
         return;
+      case 'course_complete':
+        credit(liveSessionOf(conn), 'first_course', t);
+        return;
       case 'quest_deed': {
         const s = liveSessionOf(conn);
         credit(s, 'first_quest', t);

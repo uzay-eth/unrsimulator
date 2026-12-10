@@ -29,6 +29,7 @@ import {
 } from '../../shared/prof-errands.js';
 import { CLAW_COST, foodStudyXpBonus, isClawItem } from '../../shared/quadfun.js'; // QUAD_FUN: claw keepsakes, the churro's XP
 import { GOLEM_REWARD_ITEM_KINDS, parseGolemRewardNote } from '../../shared/golem.js'; // SNOW GOLEM: defeat rewards
+import { FIRST_CLASS_COURSE_ID, booksToPass } from '../../shared/first-class.js'; // FIRST_CLASS: its one course's pass number
 
 export const REQUEST_TTL_MS = 7 * 86400000;
 /**
@@ -345,10 +346,14 @@ function itemOut(r) {
  * the launch snapshot at once when ECON has not launched yet; the server's attach passes false and launches in its
  * last fallible step (index.js), and the admin CLI passes false and never launches.
  */
-export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomInt(0, n), launch = true, txHooks = true } = {}) {
+export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomInt(0, n), launch = true, txHooks = true, firstClass = false } = {}) {
   if (!yearStore || !yearStore.db || typeof yearStore.tx !== 'function') {
     throw new Error('openEconStore needs yearStore with db and tx');
   }
+  // FIRST_CLASS (attachEcon passes it only while the switch is in force): books read that pass `courseId`, the number
+  // YEAR's completion check gets from the same rule (ECON's booksToPass hook). BOOKS_PER_COURSE stays every bar's top.
+  const firstClassOn = firstClass === true;
+  const passAt = (courseId) => booksToPass(courseId, firstClassOn);
   const { db } = yearStore;
   const catalogOpts = typeof yearStore.credits120 === 'boolean' ? { credits120: yearStore.credits120 } : undefined;
   const lookupCourse = (id) => courseById(id, catalogOpts);
@@ -1006,7 +1011,7 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     }
     try { petHooks?.onBookReadInTx?.(holderId, { kind: row.kind, courseId: target.courseId, at: t }); } catch { /* pet hook never rolls back book read */ }
     return {
-      ok: true, kind: row.kind, deptId: item.deptId, courseId: target.courseId, books, booksPerCourse: BOOKS_PER_COURSE,
+      ok: true, kind: row.kind, deptId: item.deptId, courseId: target.courseId, books, booksPerCourse: passAt(target.courseId),
       bound: Number(row.bound) === 1, completed,
     };
   }
@@ -1178,14 +1183,17 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
   }
 
   /**
-   * Courses at BOOKS_PER_COURSE that YEAR has not completed, of live holders, with the prerequisite finished (a merge
+   * Courses at BOOKS_PER_COURSE (FIRST_CLASS: its course at passAt()) that YEAR has not completed, of live holders, with the prerequisite finished (a merge
    * replayed while ECON was off brings books whose completion runs once ECON's rule is back). In the caller's
    * transaction (the attach's final one): YEAR's completion check for each such holder. -> courses completed
    */
   function completeDueBody() {
+    // FIRST_CLASS: its one course is due at passAt() books too; with the switch off the query is the one before it.
+    const due = firstClassOn ? '(p.books >= ? OR (p.course_id = ? AND p.books >= ?))' : 'p.books >= ?';
+    const args = firstClassOn ? [BOOKS_PER_COURSE, FIRST_CLASS_COURSE_ID, passAt(FIRST_CLASS_COURSE_ID)] : [BOOKS_PER_COURSE];
     const rows = db.prepare(`SELECT DISTINCT p.holder AS holder FROM econ_progress p JOIN holders h ON h.id = p.holder
-      AND h.merged_into IS NULL WHERE p.books >= ? AND NOT EXISTS (SELECT 1 FROM course_completions c
-      WHERE c.holder = p.holder AND c.course_id = p.course_id) ORDER BY p.holder`).all(BOOKS_PER_COURSE);
+      AND h.merged_into IS NULL WHERE ${due} AND NOT EXISTS (SELECT 1 FROM course_completions c
+      WHERE c.holder = p.holder AND c.course_id = p.course_id) ORDER BY p.holder`).all(...args);
     let completed = 0;
     for (const r of rows) completed += yearStore.completeCoursesInTx(Number(r.holder), now()).length;
     return { ok: true, completed };
@@ -2031,7 +2039,8 @@ export function openEconStore({ yearStore, now = Date.now, rng = (n) => randomIn
     // the books read (the two holders' reads together reach BOOKS_PER_COURSE), is a new completion, seen now: it is paid
     // like any other. One the guest had passed is the guest's, and one by the sessions rule is the merge's, as before.
     const guest = inMerge ? mergingGuest(holderId) : null;
-    const newByBooks = guest != null && !q.compHas.get(guest, courseId) && booksRead(holderId, courseId) >= BOOKS_PER_COURSE;
+    // (FIRST_CLASS: its course reaches it at passAt(), the number YEAR's completion used.)
+    const newByBooks = guest != null && !q.compHas.get(guest, courseId) && booksRead(holderId, courseId) >= passAt(courseId);
     if (inMerge && !newByBooks) {
       if (mergedNow.has(Number(holderId))) {
         // After ECON's merge step (YEAR's check of the books the guest brought): carryBaseline has run, so a guest's

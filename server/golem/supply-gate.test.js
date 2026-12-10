@@ -75,7 +75,7 @@ async function boot() {
   let rEcon = mulberry32(SEED_BASE);
   let rPet = mulberry32(SEED_BASE ^ 0x51a7c3d1);
   let rGolem = mulberry32(SEED_BASE ^ 0x601e3a5b);
-  const econ = attachEcon(srv.hub, { ECON_ENABLED: '1', ECON_BOOK_GATE: '0' }, {
+  const econ = attachEcon(srv.hub, { ECON_ENABLED: '1', ECON_BOOK_GATE: '0', ...(process.env.FIRST_CLASS ? { FIRST_CLASS: process.env.FIRST_CLASS } : {}) }, {
     now: () => clock, rng: (n) => Math.floor(rEcon() * n),
   });
   assert.ok(econ, 'ECON attached');

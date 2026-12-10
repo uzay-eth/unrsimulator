@@ -5,6 +5,7 @@ import { itemById, BAG_COLS, SLOTS_PER_PAGE, MAX_ENROLLED, MAX_PAGES, PAGE_PRICE
 import { planFor, planProgress, BASE_PLAN_COURSE_COUNT, GRADUATION_CREDITS_TARGET } from '../../shared/degree-plans.js';
 import { WEAR_SLOT_LABEL } from '../../shared/econ-season.js';
 import { UNR_CHEST_ID, UNR_CHEST_TOOLTIP } from '../../shared/econ-unr.js';
+import { booksNeed } from '../firstclass/screens.js';
 
 export const WEAR_SLOTS = Object.freeze([
   Object.freeze({ id: 'hat', label: 'Hat', later: true }),
@@ -251,8 +252,10 @@ export function coursesModel(year, econ) {
   const done = new Set(Array.isArray(year?.coursesCompleted) ? year.coursesCompleted : []);
   const per = econ.booksPerCourse || BOOKS_PER_COURSE;
   const name = (id) => ({ courseId: id, code: courseCode(id, catalogOpts), title: courseById(id, catalogOpts)?.title || id });
+  // FIRST_CLASS: YEAR's state carries firstClass while the switch is on; its course's bar is out of its own number
+  const perOf = (id) => booksNeed(id, year?.firstClass || null, per);
   const rows = (econ.courses || []).filter((c) => !done.has(c.courseId)).map((c) => ({
-    ...name(c.courseId), books: Math.min(per, c.books), per, target: c.target,
+    ...name(c.courseId), books: Math.min(perOf(c.courseId), c.books), per: perOf(c.courseId), target: c.target,
     reason: c.target ? null : notTargetReason(c.courseId, done, catalogOpts),
   }));
   // the started ones first (most books read), then the catalogue order the server sent
@@ -282,9 +285,11 @@ export function planModel(year, econ) {
   // books read per course (econ_state.progress), shown only once the server has sent the bar list (fail closed)
   const hasBooks = econ?.books === true;
   const per = econ?.booksPerCourse || BOOKS_PER_COURSE;
-  const booksOf = (id) => (hasBooks ? Math.min(per, Math.max(0, Number(econ.progress?.[id]) || 0)) : null);
+  const perOf = (id) => booksNeed(id, year?.firstClass || null, per); // FIRST_CLASS: see coursesModel
+  const booksOf = (id) => (hasBooks ? Math.min(perOf(id), Math.max(0, Number(econ.progress?.[id]) || 0)) : null);
   const row = (courseId, blockFilledBy) => {
     const c = courseById(courseId, catalogOpts);
+    const per = perOf(courseId);
     const base = { courseId, code: courseCode(courseId, catalogOpts), title: c?.title || courseId, deptId: c?.deptId || null };
     if (done.has(courseId)) return { ...base, status: blockFilledBy.includes(courseId) ? 'done' : 'elective' };
     const e = enrolled.get(courseId);

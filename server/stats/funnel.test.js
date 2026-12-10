@@ -353,6 +353,22 @@ test('anti-spam: strict payloads, unknown and server-only ids, rate limit, daily
   assert.deepEqual(readTable(dir, 'stats_funnel_load'), { lt_3s: 1 }); // the thief's loadMs went nowhere
 });
 
+test('first_course: a course completion announced to a live connection credits it once per session, by any path', (t) => {
+  const dir = tempDir(t);
+  const hub = mockHub();
+  const stats = attach(t, hub, dir);
+  const { conn } = newVisitor(hub, { ip: '203.0.113.30' });
+  hub.year.emit('course_complete', { conn }); // e.g. GEOL 101 passed by a book read
+  hub.year.emit('course_complete', { conn }); // a second course: still once per session
+  hub.year.emit('course_complete', {}); // no connection: nobody
+  const b = newVisitor(hub, { ip: '203.0.113.31' });
+  hub.year.emit('class_start', { conn: b.conn }); // a class started is not a course passed
+  stats.flush();
+  const d = daily(dir);
+  assert.equal(d.first_course, 1);
+  assert.equal(d.first_class, 1);
+});
+
 test('server-verified milestones: class, chat, pm, sign-up with UNR, UNR verify, errand and quest safety net', (t) => {
   const dir = tempDir(t);
   const hub = mockHub();

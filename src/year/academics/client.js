@@ -5,6 +5,7 @@ import {
   departmentById, evaluateDegreePlan, formatCharacterSlotData, levelOfXp, renoDayKey,
   standingById, standingForCredits, validCourseId, validDepartmentId,
 } from '../../../shared/academics.js';
+import { parseFirstClassCfg } from '../../../shared/first-class.js';
 
 export const YEAR_TOKEN_PREFIX = 'unr-sim.year@';
 const TOKEN_RE = /^[A-Za-z0-9_-]{22,64}$/;
@@ -79,6 +80,7 @@ export function createAcademicClient({
     credits120: false,
     classGames: false,
     lessonCourses: [],
+    firstClass: null,
   };
   let state = {
     online: false,
@@ -212,6 +214,8 @@ export function createAcademicClient({
         cfg.noDailyCap = m.noDailyCap === true;
         cfg.credits120 = m.credits120 === true;
         cfg.classGames = m.classGames === true;
+        // FIRST_CLASS: present only while the server switch is on; a later year_cfg without it turns it off again
+        cfg.firstClass = parseFirstClassCfg(m.firstClass);
         const activeCredits120 = !!(hasCredits120Build && cfg.credits120);
         cfg.lessonCourses = Array.isArray(m.lessonCourses)
           ? m.lessonCourses.filter((id) => !!validCourseId(id, { credits120: activeCredits120 }))
@@ -471,7 +475,9 @@ export function createAcademicClient({
     get advisorActive() { return !!(hasAdvisorBuild && cfg.advisor); },
     get noDailyCapActive() { return !!(hasNoDailyCapBuild && cfg.noDailyCap); },
     get credits120Active() { return !!(hasCredits120Build && cfg.credits120); },
-    get config() { return { ...cfg, advisorPos: cfg.advisorPos ? { ...cfg.advisorPos } : null, lessonCourses: [...cfg.lessonCourses] }; },
+    /** FIRST_CLASS: the parsed year_cfg.firstClass ({ courseId, deptId, books }), or null while the switch is off. */
+    get firstClass() { return cfg.firstClass ? { ...cfg.firstClass } : null; },
+    get config() { return { ...cfg, advisorPos: cfg.advisorPos ? { ...cfg.advisorPos } : null, lessonCourses: [...cfg.lessonCourses], firstClass: cfg.firstClass ? { ...cfg.firstClass } : null }; },
     hasCourseGame(courseId) {
       return cfg.classGames === true && typeof courseId === 'string' && cfg.lessonCourses.includes(courseId);
     },

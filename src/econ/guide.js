@@ -15,6 +15,7 @@ import { h } from '../ui/util.js';
 import { BOOKS_PER_COURSE, itemById } from '../../shared/econ.js';
 import { barText, courseBookView, readTargets, yearView } from './books.js';
 import { courseCode } from './model.js';
+import { booksNeed } from '../firstclass/screens.js';
 
 const heldOf = (state, cat) => (state?.items || []).some((it) => (it.place === 'bag' || it.place === 'pending') && itemById(it.kind)?.category === cat);
 const heldKind = (state, kind) => (state?.items || []).some((it) => (it.place === 'bag' || it.place === 'pending') && it.kind === kind);
@@ -34,10 +35,11 @@ export function guideStep({ state, yv = null, bagOpen = false, intro = false, en
     if (!courseId) {
       for (const [id, n] of Object.entries(state.progress || {})) if (n > 0 && (books == null || n > books)) { courseId = id; books = n; }
     }
+    const need = booksNeed(courseId, yv?.firstClass || null, per); // FIRST_CLASS: the first class passes at its own number
     return {
       n: 5,
-      title: `${BOOKS_PER_COURSE} books = course passed (+3 credits)`,
-      line: courseId ? barText(courseCode(courseId, opts), books, per) : null,
+      title: `${need === per ? BOOKS_PER_COURSE : need} books = course passed (+3 credits)`,
+      line: courseId ? barText(courseCode(courseId, opts), Math.min(need, books), need) : null,
       text: 'Lessons and study tasks give more. Sell the books you cannot use at the counter, or trade them in the Market.',
       act: 'done',
     };

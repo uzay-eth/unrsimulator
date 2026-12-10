@@ -263,7 +263,14 @@ export function installAcademics(engine, api, ui) {
     get advisorActive() { return client.advisorActive; },
     get noDailyCapActive() { return client.noDailyCapActive; },
     get credits120Active() { return client.credits120Active; },
-    getState: () => client.getState(),
+    /** FIRST_CLASS: the parsed year_cfg.firstClass, or null while the server switch is off. */
+    get firstClass() { return client.firstClass; },
+    // the state carries firstClass only while the switch is on (ECON's Character page bars read it from here)
+    getState: () => {
+      const s = client.getState();
+      const fc = client.firstClass;
+      return fc ? { ...s, firstClass: fc } : s;
+    },
     getSlotData: () => client.getSlotData(),
     getDegreePlan: (deptId) => client.getDegreePlan(deptId),
     getActiveCourse: (deptId) => {
@@ -278,6 +285,10 @@ export function installAcademics(engine, api, ui) {
     formatDetail: formatAcademicDetail,
     on: (ev, cb) => client.on(ev, cb),
     openDepartments: () => deptUI.openDepartments(),
+    /** The "UNR Departments & Courses" window (Menu > Classes); true when it opened. */
+    openCourses: () => deptUI.openDepartments() === true,
+    /** FIRST_CLASS: guide pin at the first class's building; true when a pin was set. */
+    guideToFirstClass: () => deptUI.guideToFirstClass() === true,
     guideTo: (deptId) => deptUI.guideTo(deptId),
     guideToAdvisor: (opts) => advisor?.guideToAdvisor?.(opts) ?? false,
     openAdvisor: () => advisor?.openDialogue?.() ?? false,

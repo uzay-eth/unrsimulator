@@ -436,11 +436,11 @@ test('YEAR\'s session-and-quest wording has a books variant, and each sits behin
     [slot, 'Skill Books read = +${COURSE_CREDITS} cr once each). Reach Level'],
     [slot, "and Skill Books. Credits (+${COURSE_CREDITS} cr per course) come at"],
     [slot, "if (!(" + GATE + ' && econPlanActive) && inProgress.length > 0)'],
-    [dep, 'cr at ${api.econ.state?.booksPerCourse || 20} Skill Books read'],
+    [dep, 'cr at ${booksNeed(c.id, client.firstClass, api.econ.state?.booksPerCourse || 20)} Skill Books read'],
     [dep, 'Read Skill Books for your courses:'],
     [dep, "!(" + GATE + ' && api?.econ?.active) && left > 0 ? '],
     [dep, '? `Optional quest: ${infoCourse.quest.title}`'],
-    [dep, '(optional: ${infoCourse.course.title} passes at ${api.econ.state?.booksPerCourse || 20} Skill Books read)'],
+    [dep, '(optional: ${infoCourse.course.title} passes at ${booksNeed(infoCourse.course.id, client.firstClass, api.econ.state?.booksPerCourse || 20)} Skill Books read)'],
     [cg, 'Read Skill Books to finish this course:'],
   ]) assert.ok(src.includes(needle) && (needle.includes(GATE) || near(src, needle)), needle);
 });

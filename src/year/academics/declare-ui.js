@@ -13,6 +13,9 @@ import {
 } from '../../../shared/academics.js';
 import { ECON_BUILD } from '../../econ/build-flag.js';
 import { advisorWhere } from './advisor/where.js';
+import {
+  GO_CLASS_TOAST, booksNeed, booksRuleText, goClassButton, nextCreditsLine, progressCardBadge,
+} from '../../firstclass/screens.js';
 
 const PROXIMITY_PAD_M = 18;
 
@@ -324,7 +327,7 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
         const qStatus = infoCourse.questDone ? 'Quest done ✓' : `Quest: ${qName}`;
         const dayHint = infoCourse.doneToday && infoCourse.sessionsDone < infoCourse.sessionsRequired ? ' · done today (return tomorrow)' : '';
         courseLine.textContent = ECON_BUILD && api?.econ?.active
-          ? `${cLabel} · ${infoCourse.sessionsDone}/${infoCourse.sessionsRequired} sessions${dayHint} · +${c.credits} cr at ${api.econ.state?.booksPerCourse || 20} Skill Books read`
+          ? `${cLabel} · ${infoCourse.sessionsDone}/${infoCourse.sessionsRequired} sessions${dayHint} · +${c.credits} cr at ${booksNeed(c.id, client.firstClass, api.econ.state?.booksPerCourse || 20)} Skill Books read`
           : `${cLabel} · ${infoCourse.sessionsDone}/${infoCourse.sessionsRequired} sessions${dayHint} · ${qStatus} (+${c.credits} cr at ${infoCourse.sessionsRequired}/${infoCourse.sessionsRequired})`;
       }
       banner.append(courseLine);
@@ -349,7 +352,7 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
         guidedQuestId = infoCourse.quest.id;
         const res = guideToPlace(api, ui, engine.world, infoCourse.quest);
         if (res) toast(ECON_BUILD && api?.econ?.active
-          ? `Guided to ${infoCourse.quest.place} for ${infoCourse.quest.title} (optional: ${infoCourse.course.title} passes at ${api.econ.state?.booksPerCourse || 20} Skill Books read).`
+          ? `Guided to ${infoCourse.quest.place} for ${infoCourse.quest.title} (optional: ${infoCourse.course.title} passes at ${booksNeed(infoCourse.course.id, client.firstClass, api.econ.state?.booksPerCourse || 20)} Skill Books read).`
           : `Guided to ${infoCourse.quest.place} to complete ${infoCourse.quest.title} (+${infoCourse.course.credits} cr for ${infoCourse.course.title}).`);
       });
       acts.append(qBtn);
@@ -459,8 +462,9 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
   function openDepartments() {
     closeDepartments();
     gate.update();
-    if (gate.isOpen) return; // the mandatory Declare window is the directory while a major is required
+    if (gate.isOpen) return false; // the mandatory Declare window is the directory while a major is required
     const st = client.getState();
+    const fc = client.firstClass; // FIRST_CLASS: null while the switch is off
     const me = engine.player;
     const visitor = visitorNow();
 
@@ -480,7 +484,9 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
     const curDept = departmentById(st.department);
     const intro = h('p', 'yr-dir-intro');
     const dailyNote = ECON_BUILD && api?.econ?.active
-      ? `Read Skill Books for your courses: ${api.econ.state?.booksPerCourse || 20} books read = course passed (+${COURSE_CREDITS} credits).`
+      ? (fc && !st.coursesCompleted.includes(fc.courseId)
+        ? booksRuleText({ cfg: fc, completed: st.coursesCompleted, per: api.econ.state?.booksPerCourse || 20, credits120: !!client.credits120Active })
+        : `Read Skill Books for your courses: ${api.econ.state?.booksPerCourse || 20} books read = course passed (+${COURSE_CREDITS} credits).`)
       : client.noDailyCapActive
       ? `No daily session cap — complete ${SESSIONS_PER_COURSE} sessions + linked quest = +${COURSE_CREDITS} credits once per course${st.todaySessions > 0 ? ` (${st.todaySessions} session${st.todaySessions === 1 ? '' : 's'} today)` : ''}.`
       : `Sessions today: ${st.todaySessions}/${st.maxDailySessions || MAX_DAILY_SESSIONS} (max 1/course/day, ${SESSIONS_PER_COURSE} real days + linked quest = +${COURSE_CREDITS} credits once per course).`;
@@ -500,7 +506,20 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
         : `Currently Undeclared — reach Level ${DECLARE_MIN_LEVEL} (you are Level ${st.level}) to declare a department at its campus building. ${dailyNote}`;
     }
     body.append(intro);
-    if (!visitor && client.advisorActive && advisorBridge?.guideToAdvisor) {
+    const goClass = goClassButton({ cfg: fc, visitor, level: st.level, completed: st.coursesCompleted });
+    if (goClass) {
+      // FIRST_CLASS: under the major level (and for a visitor) the gold button leads to the first class's building
+      const goRow = h('div', 'yr-dir-visitor');
+      const goBtn = h('button', 'yr-btn yr-btn-pri yr-dir-go', goClass.label);
+      goBtn.type = 'button';
+      goBtn.addEventListener('click', () => {
+        const res = guideFirstClass();
+        closeDepartments();
+        if (res) toast(GO_CLASS_TOAST);
+      });
+      goRow.append(goBtn);
+      body.append(goRow);
+    } else if (!visitor && client.advisorActive && advisorBridge?.guideToAdvisor) {
       const advRow = h('div', 'yr-dir-visitor');
       const advGuideBtn = h('button', 'yr-btn yr-btn-pri yr-dir-go', curDept ? 'Guide to Academic Advisor (switch major)' : 'Guide to Academic Advisor (declare major)');
       advGuideBtn.type = 'button';
@@ -522,6 +541,10 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
     if (!visitor && client.credits120Active) {
       const planCard = h('div', 'yr-plan-card');
       const plan = curDept ? evaluateDegreePlan(curDept.id, st) : null;
+      // FIRST_CLASS: "Next +3 cr: GEOL 101 0/3 books" ('' while the switch is off or ECON's state has not come)
+      const nextLine = ECON_BUILD && api?.econ?.active && fc ? nextCreditsLine({
+        cfg: fc, credits120: !!client.credits120Active, completed: st.coursesCompleted, declared: !!curDept, econ: api.econ.state,
+      }) : '';
       if (plan) {
         const pHead = h('div', 'yr-plan-head');
         pHead.append(
@@ -544,15 +567,19 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
           mkBlock('Supporting', plan.supporting),
           mkBlock('Electives', plan.electives),
         );
-        planCard.append(pHead, grid);
+        planCard.append(pHead);
+        if (nextLine) planCard.append(h('div', 'yr-plan-note', nextLine));
+        planCard.append(grid);
       } else {
         const pHead = h('div', 'yr-plan-head');
+        const pc = progressCardBadge({ credits: st.credits, next: nextLine });
         pHead.append(
           h('strong', '', '120-Credit Degree Progress'),
-          h('span', 'yr-plan-badge', `${st.credits} / ${GRADUATION_CREDITS} cr`),
+          h('span', 'yr-plan-badge', pc.badge),
         );
+        planCard.append(pHead);
+        if (pc.total) planCard.append(h('div', 'yr-plan-note', pc.total));
         planCard.append(
-          pHead,
           h('div', 'yr-plan-note', 'Declare a major to track your Silver Core (30 cr), Major, Supporting, and Elective (48 cr) blocks toward 120 credits.'),
         );
       }
@@ -641,6 +668,14 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
       };
       window.addEventListener('keydown', dirEscHandler, true);
     }
+    return true;
+  }
+
+  /** FIRST_CLASS: point guidance at the first class's building ('pin', 'map' or false; false while the switch is off). */
+  function guideFirstClass() {
+    const fc = client.firstClass;
+    const loc = fc ? locById.get(fc.deptId) : null;
+    return loc ? guideToDepartment(api, ui, loc) : false;
   }
 
   // Server feedback toasts
@@ -806,6 +841,8 @@ export function mountDepartmentUI({ engine, api, ui, client }) {
     openDepartments,
     closeDepartments,
     guideTo(deptId) { return guideToDepartment(api, ui, locById.get(deptId)); },
+    /** FIRST_CLASS: true when a guide pin now points at the first class's building. */
+    guideToFirstClass() { return guideFirstClass() === 'pin'; },
     setAdvisorBridge(bridge) { advisorBridge = bridge || null; lastRenderSig = ''; },
     get locations() { return locs; },
     gate,

@@ -55,6 +55,9 @@ import { createServerClaims } from './story/claim.js';
 import { QUEST_REWARDS } from '../../shared/academics.js';
 import { personGestures } from './gestures.js';
 import { helpFeatures, systemHelpRows } from '../ui/help-rows.js';
+import { firstClassQuests, firstClassCtx, runningYearFor } from '../firstclass/quest.js';
+import { withClassesTile } from '../firstclass/menu.js';
+import { advisorWhere } from '../year/academics/advisor/where.js';
 
 const HAND_NOTE_MS = 900; // a story hand-in with no answer yet after this long says "Handing in…"
 
@@ -170,7 +173,7 @@ export function installMmo(engine, api, ui) {
       const hasBag = !!(bagTool && !bagTool.hidden);
       const hasMap = !!mapTool;
       const hasAllTools = !!hud?.el.querySelector('.calm-menu-btn');
-      const items = escMenuItems({ hasBag, hasMap, hasAllTools });
+      const items = withClassesTile(escMenuItems({ hasBag, hasMap, hasAllTools }), !!api.academics?.firstClass);
 
       const run = {
         resume: () => stack.close('system'),
@@ -191,6 +194,7 @@ export function installMmo(engine, api, ui) {
         help: () => openHelp(),
         tools: () => { stack.closeAll(); bypassCalm = true; hud?.el.querySelector('.calm-menu-btn')?.click(); bypassCalm = false; },
         leave: () => confirmLeave(),
+        classes: () => { const a = api.academics, open = a?.openCourses || a?.openDepartments; if (typeof open !== 'function') { toast('Classes are not available.'); return; } stack.closeAll(); open.call(a); },
       };
 
       const list = h('div', 'mmo-syslist');
@@ -421,8 +425,11 @@ export function installMmo(engine, api, ui) {
   // with the story switch on, every quest of a campus character waits to be handed in to her, and the story follows
   // the cranes quest (src/mmo/story)
   const LINE_PARTS = STORY ? storyParts({ errands: ERRANDS, collectQuests: COLLECT_QUESTS }) : { errands: ERRANDS, collectQuests: COLLECT_QUESTS, storyQuests: [] };
+  // FIRST_CLASS (src/firstclass/quest.js): [] or the guided first class, built fresh; [] while api.academics.firstClass is
+  // null, and [] for a visitor (PLAY_FIRST's first chapter is NevadaFIT alone; the class comes with the saved student)
+  const firstClassNow = () => firstClassQuests(firstClassCtx({ api, player: engine.player, world: engine.world, canStudy: canStudy(engine.net), seen: (qstate || rawLoaded).seen }));
   const questLine = () => playFirstLine(buildQuestLine({
-    firstQuests: GUIDE ? [NEVADAFIT_QUEST] : [],
+    firstQuests: GUIDE ? [NEVADAFIT_QUEST, ...firstClassNow()] : [],
     errands: LINE_PARTS.errands,
     collectQuests: LINE_PARTS.collectQuests,
     storyQuests: LINE_PARTS.storyQuests,
@@ -437,7 +444,7 @@ export function installMmo(engine, api, ui) {
   // what the hunt itself is doing, for a find in hand and for the letter: while the quest line has let a collecting quest
   // go, a connection that is back has finds on the ground again before the quest returns
   const huntLive = () => (rawHuntState() === 'on' ? 'on' : huntState());
-  const questOpts = () => ({ runningYear: runningYearNow(), hunt: huntState() });
+  const questOpts = () => ({ runningYear: runningYearFor({ quest: GUIDE ? firstClassNow()[0] : null, nevadafitDone: nfDone(), runningYear: runningYearNow() }), hunt: huntState() });
   const bagItemsNow = () => bagOf(api)?.items || null;
   qstate = carryOverState(rawLoaded, questLine(), questOpts());
   // story switch on for a save made without it: finds all picked up become "Return to <giver>" (finished stays finished)
@@ -961,7 +968,7 @@ export function installMmo(engine, api, ui) {
         const more = h('div', 'mmo-qmore');
         more.append(
           h('strong', '', 'More quests coming soon'),
-          h('p', '', 'You have finished every quest currently on campus. While new chapters are on the way, attend department classes to earn academic credits toward your next class standing or visit your Academic Advisor at Pennington Student Center.'),
+          h('p', '', `You have finished every quest currently on campus. While new chapters are on the way, attend department classes to earn academic credits toward your next class standing or visit your Academic Advisor at ${advisorWhere()}.`),
         );
         const acts = h('div', 'mmo-qmore-acts');
         if (typeof api.academics?.openDepartments === 'function') {
@@ -1060,7 +1067,7 @@ export function installMmo(engine, api, ui) {
     const me = engine.player;
     const basePlaceText = GUIDE ? actionForQuest(q, tgt) : (tgt?.label || q.place || '');
     const pointSpot = tgt && tgt.kind === 'point' && Number.isFinite(tgt.x) && Number.isFinite(tgt.z) ? { x: tgt.x, z: tgt.z } : null;
-    const arrivalCue = pointSpot && me && q.kind !== 'collect'
+    const arrivalCue = pointSpot && me && q.kind !== 'collect' && q.kind !== 'class' // FIRST_CLASS: its quest names its own step
       ? arrivalHintFor(me, pointSpot, arrivalRadiusForTarget(tgt))
       : null;
     const placeText = arrivalCue || basePlaceText;
@@ -1360,7 +1367,7 @@ export function installMmo(engine, api, ui) {
       showLandPrompt(spot);
     } else {
       hideLandPrompt();
-      const cue = spot && cur && cur.kind !== 'collect' ? arrivalHintFor(me, spot, spotRadius) : null;
+      const cue = spot && cur && cur.kind !== 'collect' && cur.kind !== 'class' ? arrivalHintFor(me, spot, spotRadius) : null;
       if (cue) showNearRing(cue);
       else hideNearRing();
     }

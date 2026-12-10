@@ -19,17 +19,21 @@ import {
 import { courseBookCode, courseCode } from './model.js';
 import { money } from './money.js';
 import { errorText, planFullText } from './errors.js';
+import { booksNeed } from '../firstclass/screens.js';
 
 /** YEAR's side of a target choice: declared or not, the courses passed, the catalogue. null until YEAR names the holder. */
 export function yearView(year) {
   const ys = year && typeof year.getState === 'function' ? year.getState() : null;
   if (!ys || !ys.online || !ys.serverAuthoritative) return null;
   const credits120 = typeof ys.credits120 === 'boolean' ? ys.credits120 : year.credits120Active === true;
+  // FIRST_CLASS: YEAR's parsed year_cfg.firstClass (its course passes at its own number); only while the switch is on
+  const firstClass = year.firstClass || ys.firstClass || null;
   return {
     declared: !!departmentById(ys.department),
     deptId: departmentById(ys.department)?.id || null,
     completed: Array.isArray(ys.coursesCompleted) ? ys.coursesCompleted.slice() : [],
     credits120,
+    ...(firstClass ? { firstClass } : {}),
   };
 }
 
@@ -54,14 +58,17 @@ export function readTargets(state, yv, deptId) {
   const list = coursesForDepartment(deptId, opts);
   const allPassed = list.length > 0 && list.every((c) => yv.completed.includes(c.id));
   const all = bookTargets({ list, declared: yv.declared, enrolled, completed: yv.completed, progress: state.progress });
-  const targets = all.filter((t) => !t.full && readable.has(t.courseId)).map((t) => ({
-    courseId: t.courseId,
-    code: courseCode(t.courseId, opts),
-    title: courseById(t.courseId, opts)?.title || t.courseId,
-    books: Math.min(per, t.books),
-    per,
-  }));
-  const pick = defaultBookTarget(targets.map((t) => ({ ...t, full: t.books >= per })));
+  const targets = all.filter((t) => !t.full && readable.has(t.courseId)).map((t) => {
+    const need = booksNeed(t.courseId, yv.firstClass, per);
+    return {
+      courseId: t.courseId,
+      code: courseCode(t.courseId, opts),
+      title: courseById(t.courseId, opts)?.title || t.courseId,
+      books: Math.min(need, t.books),
+      per: need,
+    };
+  });
+  const pick = defaultBookTarget(targets.map((t) => ({ ...t, full: t.books >= t.per })));
   return {
     ready: true,
     targets,
@@ -89,7 +96,7 @@ export function courseBookView(state, yv, kind) {
   const title = course?.title || courseById(courseId, { credits120: true })?.title || '';
   const out = { ready: false, courseId, code, title, books: 0, per: BOOKS_PER_COURSE, readable: false, reason: null };
   if (!state || state.books !== true || !yv) return out;
-  const per = state.booksPerCourse || BOOKS_PER_COURSE;
+  const per = booksNeed(courseId, yv.firstClass, state.booksPerCourse || BOOKS_PER_COURSE);
   const bar = (state.courses || []).find((c) => c.courseId === courseId);
   const books = Math.min(per, Number(bar?.books ?? state.progress?.[courseId]) || 0);
   const enrolled = (state.enrol || []).map((e) => e.courseId);
@@ -165,7 +172,7 @@ function paidFor(c) {
 /** The toast after a read: the bar as it is now, and each course it passed with what that paid. */
 export function readResultText(res, opts) {
   const lines = [];
-  const per = Number.isInteger(res?.booksPerCourse) && res.booksPerCourse > 0 ? res.booksPerCourse : BOOKS_PER_COURSE;
+  const per = Number.isInteger(res?.booksPerCourse) && res.booksPerCourse > 0 ? res.booksPerCourse : booksNeed(res?.courseId, opts?.firstClass, BOOKS_PER_COURSE);
   const done = Array.isArray(res?.completed) ? res.completed.filter((c) => c && typeof c === 'object' && typeof c.courseId === 'string') : [];
   const passed = new Set(done.map((c) => c.courseId));
   if (typeof res?.courseId === 'string' && Number.isInteger(res.books) && !passed.has(res.courseId)) {
@@ -253,7 +260,9 @@ export function createReader({ client, layers, year, toast = () => {}, autoFocus
         row.append(way);
       }
     } else {
-      const per = client.state?.booksPerCourse || BOOKS_PER_COURSE;
+      // FIRST_CLASS: when every course offered passes at the same number, the rule names that one
+      const pers = new Set(r.targets.map((t) => t.per));
+      const per = pers.size === 1 ? [...pers][0] : client.state?.booksPerCourse || BOOKS_PER_COURSE;
       bd.append(h('p', 'mmo-p econ-confirm-text econ-read-rule', `Each book adds 1 to a ${dept ? dept.name + ' ' : ''}course. ${per} books pass it. Uses 1 book.`));
       if (r.targets.length === 1) {
         const t = r.targets[0];

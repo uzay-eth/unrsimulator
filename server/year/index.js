@@ -356,6 +356,7 @@ export function attachYear(hub, env = process.env, opts = {}) {
           xp: cc.xp,
           credits: cc.credits,
         });
+        emitEvent('course_complete', { conn: c }); // stats funnel: first_course (every path announces here)
       }
     }
   }
@@ -1404,6 +1405,16 @@ export function attachYear(hub, env = process.env, opts = {}) {
     }
     conn.ws?.once?.('close', () => cleanupConn(conn));
 
+    send(conn, yearCfgMsg());
+
+    // If already signed in via hello.auth, attach account immediately.
+    if (conn.account?.pid) {
+      ensureHolder(st, null, t);
+    }
+  }
+
+  /** The year_cfg frame for a joining tab (and again for every open tab when ECON's FIRST_CLASS advert changes). */
+  function yearCfgMsg() {
     const cfgMsg = {
       t: 'year_cfg',
       on: true,
@@ -1425,12 +1436,9 @@ export function attachYear(hub, env = process.env, opts = {}) {
       cfgMsg.classGames = true;
       cfgMsg.lessonCourses = classGame.lessonCourseIds();
     }
-    send(conn, cfgMsg);
-
-    // If already signed in via hello.auth, attach account immediately.
-    if (conn.account?.pid) {
-      ensureHolder(st, null, t);
-    }
+    // FIRST_CLASS: only while ECON's hooks say the switch is in force (one source of truth: ECON's env).
+    if (econGate?.firstClass) cfgMsg.firstClass = econGate.firstClass;
+    return cfgMsg;
   }
 
   // PLAY_FIRST: a visitor earns no XP, metres, minutes or discoveries; only a kept walk claim for a first-chapter quest
@@ -1789,7 +1797,13 @@ export function attachYear(hub, env = process.env, opts = {}) {
      *   off, held or refused), as main does at start. `{ prune: false }` (ECON's own undo and close) only clears.
      */
     econHooks(gate, { prune = true } = {}) {
+      const fcBefore = JSON.stringify(econGate?.firstClass ?? null);
       econGate = gate && typeof gate === 'object' ? gate : null;
+      // FIRST_CLASS: a tab that joined before ECON attached (or while it was held), or before ECON closed, holds a
+      // year_cfg with the old advert: every open tab gets the new one.
+      if (JSON.stringify(econGate?.firstClass ?? null) !== fcBefore) {
+        for (const st of states.values()) if (!unusable(st.conn)) send(st.conn, yearCfgMsg());
+      }
       if (!econGate || 'store' in econGate) store.setEconHooks(econGate?.store || null);
       if (!econGate && prune && startupPruneOwed) pruneNow();
     },

@@ -76,15 +76,15 @@ const timers = () => {
 
 // ---- shared contract ----
 
-test('shared/funnel.js: 30 ordered milestones (PLAY_FIRST added first_reward and save_prompt), disjoint server/client sets, buckets, strict parsers', () => {
-  assert.equal(FUNNEL_MILESTONES.length, 30);
+test('shared/funnel.js: 31 ordered milestones (PLAY_FIRST added first_reward and save_prompt, FIRST_CLASS first_course), disjoint server/client sets, buckets, strict parsers', () => {
+  assert.equal(FUNNEL_MILESTONES.length, 31);
   assert.equal(FUNNEL_MILESTONES[0], 'page_open');
-  assert.equal(FUNNEL_MILESTONES[29], 'returned_next_day');
+  assert.equal(FUNNEL_MILESTONES[30], 'returned_next_day');
   assert.deepEqual(FUNNEL_MILESTONES.slice(8, 17), ['tut:walk', 'tut:camera', 'tut:run', 'tut:jump', 'tut:broom-mount', 'tut:broom-fly', 'tut:broom-land', 'tut:done', 'tut:skipped']);
   for (const m of FUNNEL_SERVER_ONLY) assert.equal(FUNNEL_CLIENT_ALLOWED.includes(m), false, m);
   assert.equal(FUNNEL_CLIENT_ALLOWED.includes('page_open'), false);
   assert.equal(FUNNEL_CLIENT_ALLOWED.includes('returned_next_day'), false);
-  assert.equal(FUNNEL_SERVER_ONLY.length + FUNNEL_CLIENT_ALLOWED.length + 2, 30);
+  assert.equal(FUNNEL_SERVER_ONLY.length + FUNNEL_CLIENT_ALLOWED.length + 2, 31);
   assert.deepEqual(FUNNEL_LOAD_BUCKETS, ['lt_3s', '3s_6s', '6s_10s', '10s_20s', 'gte_20s']);
   assert.deepEqual(FUNNEL_FAIL_REASONS, ['webgl_unsupported', 'asset_error', 'ws_disconnect_before_ready']);
   const cases = [[0, 'lt_3s'], [2999, 'lt_3s'], [3000, '3s_6s'], [5999, '3s_6s'], [6000, '6s_10s'], [9999, '6s_10s'], [10_000, '10s_20s'], [19_999, '10s_20s'], [20_000, 'gte_20s'], [9e9, 'gte_20s'], [-5, 'lt_3s']];

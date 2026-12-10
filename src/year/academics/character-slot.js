@@ -13,6 +13,8 @@ import {
 } from '../../../shared/academics.js';
 import { canEnroll, enrollFor } from './declare-gate.js';
 import { ECON_BUILD } from '../../econ/build-flag.js';
+import { advisorWhere } from './advisor/where.js';
+import { deptNoteText, nextCreditsLine, sessionNoteText, undeclaredNoteText } from '../../firstclass/screens.js';
 
 export function mountCharacterSlot({ api, client, openDepartments, guideToAdvisor }) {
   const mountedContainers = new Set();
@@ -87,6 +89,12 @@ export function mountCharacterSlot({ api, client, openDepartments, guideToAdviso
           : `${data.credits} / ${data.graduationCredits} credits to Graduation`)
         : `${data.credits} credits earned (Senior)`);
     crHead.append(h('span', '', 'Academic credits'), h('strong', '', crLabel));
+    // FIRST_CLASS: "Next +3 cr: GEOL 101 1/3 books" ('' while the switch is off or ECON's state has not come)
+    const fc = client.firstClass || null;
+    const fcWording = !!fc && !completedSet.has(fc.courseId); // the first-class wording until its course is passed
+    const nextLine = ECON_BUILD && api?.econ?.active && fc && !isVisitor(api?.net) ? nextCreditsLine({
+      cfg: fc, credits120, completed: completedSet, declared: !!dept, econ: api.econ.state,
+    }) : '';
 
     const span = Math.max(1, data.creditsNextThreshold - data.creditsMin);
     const inTier = Math.max(0, Math.min(span, data.credits - data.creditsMin));
@@ -109,7 +117,9 @@ export function mountCharacterSlot({ api, client, openDepartments, guideToAdviso
     if (data.credits120) {
       steps.append(h('span', data.graduated ? 'is-cur' : '', `Grad ${gradTarget}`));
     }
-    crBox.append(crHead, track, steps);
+    crBox.append(crHead);
+    if (nextLine) crBox.append(h('div', 'yr-plan-note', nextLine));
+    crBox.append(track, steps);
     // ONE degree-plan model: when ECON is active for students, ECON's unified econ-plan section owns the degree plan
     // on the Character page; keep YEAR's compact 4-block chips whenever ECON is off.
     const econPlanActive = !!(api?.econ?.active && api.econ.state && api.econ.state.student !== false);
@@ -157,19 +167,21 @@ export function mountCharacterSlot({ api, client, openDepartments, guideToAdviso
     if (!visitor && data.credits === 0 && inProgress.length > 0 && dept) {
       const reqLabel = commonReq ? `${commonReq}/${commonReq} sessions` : 'all required sessions';
       noteText = ECON_BUILD && api?.econ?.active
-        ? `Each class session grants +${SERVER_XP_RULES.sessionXp} XP and Skill Books. Credits (+${COURSE_CREDITS} cr per course) come at ${api.econ.state?.booksPerCourse || 20} books read for the course.`
+        ? (fcWording
+          ? sessionNoteText({ cfg: fc, completed: completedSet, per: api.econ.state?.booksPerCourse || 20, credits120, sessionXp: SERVER_XP_RULES.sessionXp })
+          : `Each class session grants +${SERVER_XP_RULES.sessionXp} XP and Skill Books. Credits (+${COURSE_CREDITS} cr per course) come at ${api.econ.state?.booksPerCourse || 20} books read for the course.`)
         : `Each class session grants +${SERVER_XP_RULES.sessionXp} XP. Credits (+${COURSE_CREDITS} cr per course) are awarded once a course reaches ${reqLabel} plus its linked campus quest.`;
     } else if (!visitor && client.advisorActive) {
       if (!dept && data.canDeclare) {
-        noteText = 'Level 5 reached — visit your Academic Advisor at the Pennington Student Achievement Center to declare your major.';
+        noteText = `Level 5 reached — visit your Academic Advisor at ${advisorWhere()} to declare your major.`;
       } else if (!dept) {
-        noteText = `Reach Level ${data.declareMinLevel} to declare your major with your Academic Advisor at the Pennington Student Achievement Center.`;
+        noteText = `Reach Level ${data.declareMinLevel} to declare your major with your Academic Advisor at ${advisorWhere()}.`;
       } else if (!data.nextStanding) {
         noteText = data.credits120
           ? (data.graduated
-            ? `Graduation milestone reached (${data.credits} / ${gradTarget} credits)! Visit your Academic Advisor at the Pennington Student Achievement Center to switch majors anytime.`
+            ? `Graduation milestone reached (${data.credits} / ${gradTarget} credits)! Visit your Academic Advisor at ${advisorWhere()} to switch majors anytime.`
             : `Senior standing reached (90+ credits) — earn ${data.creditsToNext} more credit${data.creditsToNext === 1 ? '' : 's'} to reach Graduation.`)
-          : 'Senior standing reached (90+ credits). Visit your Academic Advisor at the Pennington Student Achievement Center to switch majors anytime.';
+          : `Senior standing reached (90+ credits). Visit your Academic Advisor at ${advisorWhere()} to switch majors anytime.`;
       }
     }
     if (ECON_BUILD && api?.econ?.active && !visitor && noteText === data.note) {
@@ -177,6 +189,12 @@ export function mountCharacterSlot({ api, client, openDepartments, guideToAdviso
       const per = api.econ.state?.booksPerCourse || 20;
       if (dept && data.nextStanding) noteText = `Complete department courses (${per} Skill Books read = +${COURSE_CREDITS} cr each) for ${data.creditsToNext} more credit${data.creditsToNext === 1 ? '' : 's'} to reach ${data.nextStanding}.`;
       else if (!dept && !data.canDeclare) noteText = `Complete department courses (${per} Skill Books read = +${COURSE_CREDITS} cr once each). Reach Level ${data.declareMinLevel} to declare a department.`;
+      // FIRST_CLASS: the same two notes name the first class's own number until its course is passed
+      if (fcWording && noteText !== data.note) {
+        noteText = dept
+          ? deptNoteText({ cfg: fc, completed: completedSet, per, credits120, creditsToNext: data.creditsToNext, nextStanding: data.nextStanding })
+          : undeclaredNoteText({ cfg: fc, completed: completedSet, per, credits120, declareMinLevel: data.declareMinLevel });
+      }
     }
     wrap.append(h('p', 'yr-acad-note', noteText));
 

@@ -243,12 +243,21 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
 
   /** True while ECON's book rule decides course completion (ECON attached and on: its booksReadInTx hook is set). */
   const booksRule = () => typeof econ?.booksReadInTx === 'function';
+  /**
+   * Books read that pass `courseId` under the books rule: ECON's optional booksToPass hook (FIRST_CLASS), else
+   * BOOKS_PER_COURSE. A hook answer that is not a whole number in 1..BOOKS_PER_COURSE counts as BOOKS_PER_COURSE.
+   */
+  const booksToPassOf = (courseId) => {
+    const n = typeof econ?.booksToPass === 'function' ? econ.booksToPass(courseId) : BOOKS_PER_COURSE;
+    return Number.isInteger(n) && n >= 1 && n <= BOOKS_PER_COURSE ? n : BOOKS_PER_COURSE;
+  };
 
   /**
    * Complete any courses that are now done. Must run inside tx(). Completion XP is clamped by payableXp(..., xpCap)
    * unless `capXp` is false (used when a merge has a declared side).
    * Done: the prerequisite is finished, and
-   * - with ECON's book rule (booksRule): BOOKS_PER_COURSE Skill Books read for the course (econ.booksReadInTx); the
+   * - with ECON's book rule (booksRule): booksToPassOf(course) Skill Books read for the course (econ.booksReadInTx,
+   *   BOOKS_PER_COURSE unless ECON's FIRST_CLASS hook lowers it for its one course); the
    *   campus quest is not needed;
    * - without it: the course's session count and its linked campus quest.
    */
@@ -263,7 +272,7 @@ export function openYearStore({ env = process.env, file, now = Date.now, noDaily
         if (doneSet.has(c.id)) continue;
         if (c.prereq && !doneSet.has(c.prereq)) continue;
         if (byBooks) {
-          if (!(Number(econ.booksReadInTx(holderId, c.id)) >= BOOKS_PER_COURSE)) continue;
+          if (!(Number(econ.booksReadInTx(holderId, c.id)) >= booksToPassOf(c.id))) continue;
         } else {
           const n = Number(q.sessForCourse.get(holderId, c.id)?.n || 0);
           if (n < c.sessionsRequired) continue;

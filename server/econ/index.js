@@ -22,6 +22,7 @@ import { attachWardrobe } from '../wardrobe/index.js'; // WARDROBE: the season's
 import { UNR_CHEST_ID, isUnrWear } from '../../shared/econ-unr.js';
 import { ERRAND_REQ_PREFIX, validErrandReq } from '../../shared/prof-errands.js'; // PROF_ERRANDS (server/errands)
 import { QF_REQ_PREFIX, validQuadFunReq } from '../../shared/quadfun.js'; // QUAD_FUN: request ids of server/quadfun
+import { booksToPass, firstClassCfg } from '../../shared/first-class.js'; // FIRST_CLASS (docs/designs/first-class.md)
 
 const WS_OPEN = 1;
 const MAX_FRAME = 512;
@@ -85,6 +86,11 @@ export function isBookGateOn(env = process.env) {
 
 export function isUnrChestEnabled(env = process.env) {
   return bool(env?.UNR_CHEST, false);
+}
+
+/** FIRST_CLASS=1 asked for (default off). In force only with the books rule: attachEcon ignores it under ECON_BOOK_GATE=1. */
+export function isFirstClassEnabled(env = process.env) {
+  return bool(env?.FIRST_CLASS, false);
 }
 
 const unusable = (c) => !c || c.closing || c.closed || c.ws?.readyState !== WS_OPEN;
@@ -212,6 +218,9 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   const now = opts.now || (() => hub.now());
   const bookGate = isBookGateOn(env);
   const unrChestOn = isUnrChestEnabled(env);
+  // FIRST_CLASS: the one source of truth for the switch (YEAR learns it from the hooks below, never from env).
+  const firstClassAsked = isFirstClassEnabled(env);
+  const firstClassOn = firstClassAsked && !bookGate;
   const yearStore = year.store;
   const catalogOpts = typeof yearStore.credits120 === 'boolean' ? { credits120: yearStore.credits120 } : undefined;
   const lookupCourse = (id) => courseById(id, catalogOpts);
@@ -219,7 +228,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   // anything is registered or written: attachEcon logs econ_schema_refused and YEAR runs as with ECON off.
   at.step = 'schema';
   // Not launched here; the launch snapshot commits with the grandfather pass, last (below).
-  const store = openEconStore({ yearStore, now, launch: false, ...(opts.rng ? { rng: opts.rng } : {}) });
+  const store = openEconStore({ yearStore, now, launch: false, ...(opts.rng ? { rng: opts.rng } : {}), ...(firstClassOn ? { firstClass: true } : {}) });
   undo.push(() => store.detach());
   // Every merge YEAR made while ECON was off is replayed first, in YEAR's order (merged_at, then guest
   // id), before any hook, frame or timer exists. One that fails holds ECON off (EconHeldError): nothing below runs.
@@ -1862,7 +1871,8 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
     step('market_start', () => market?.start());
     if (!market) step('expire', () => expireCore(now()));
     step('hourly', () => { hourlyTimer = setInterval(hourly, HOURLY_MS); hourlyTimer.unref?.(); });
-    step('loaded_log', () => log('econ_loaded', { on: true, book: bookGate, market: market ? market.mode() : false }));
+    step('loaded_log', () => log('econ_loaded', { on: true, book: bookGate, market: market ? market.mode() : false, ...(firstClassOn ? { firstClass: true } : {}) }));
+    if (firstClassAsked && !firstClassOn) step('first_class_log', () => log('econ_first_class_off', { msg: 'FIRST_CLASS=1 ignored: needs the books rule (ECON_BOOK_GATE=1 is set)' }));
     if (bookGate) step('legacy_log', () => log('econ_legacy_gate', { msg: 'ECON_BOOK_GATE=1: legacy ticket mode; not used by the release' }));
     heldMark(year, 'close', now());
   }
@@ -1907,6 +1917,7 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
     store,
     stats,
     bookGate,
+    firstClassOn,
     // Every boot starts held (spec 8.1): only a start-up reconcile that runs to completion and returns clean
     // clears it (below); chat unavailable, a refusal or an exception leave it held.
     marketReadonly: true,
@@ -2126,11 +2137,15 @@ function attachEconOn(hub, env, opts, year, undo, at = {}) {
   at.step = 'hooks';
   year.econHooks({
     canStart,
+    // FIRST_CLASS: what YEAR advertises in year_cfg.firstClass (absent while the switch is not in force).
+    ...(firstClassOn ? { firstClass: firstClassCfg(true) } : {}),
     // Books read decide course completion. The dormant book gate (ECON_BOOK_GATE, never set by a release)
     // keeps its own class-pass rules whole, YEAR's session-and-quest completion included, so it registers no book rule.
     store: {
       useInTx, onCourseCompletedInTx, onDeclaredInTx, onQuestDeedInTx, mergeInTx, forgetInTx, enrolledCourseForDept,
       ...(bookGate ? {} : { booksReadInTx }),
+      // FIRST_CLASS: books read that pass a course (YEAR falls back to BOOKS_PER_COURSE without it).
+      ...(firstClassOn ? { booksToPass: (courseId) => booksToPass(courseId, true) } : {}),
     },
   });
   // Installing the hooks writes nothing: YEAR's guest prune runs after the final commit (completed()).
