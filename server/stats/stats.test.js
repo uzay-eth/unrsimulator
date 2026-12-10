@@ -508,6 +508,9 @@ test('real WebSocket integration: session minutes on normal close, abrupt termin
   await unrConn.next((f) => f.t === 'year_class' && f.state === 'started', 3000);
 
   // Advance 90s then ABRUPTLY terminate unrConn socket (simulates network drop / crash)
+  // The hub's real 1000/TICK_HZ timer must not run between the clock jump and the server seeing the dropped socket:
+  // a tick in that gap sees the 100 ms class as over and finishes it (classesFinished 2). Ticks here are tickOnce().
+  clearInterval(srv.hub._tickTimer);
   clock += 90_000;
   unrConn.ws.terminate();
   await until(() => !srv.hub.conns.has(unrConn.w.id), 3000);

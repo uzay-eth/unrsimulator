@@ -14,6 +14,7 @@ import { resolvePresenceUrl } from './net/index.js';
 import { settleOwnerAtStart, watchOtherPages, watchOwner } from './onboard/owner.js';
 import { initFunnel, funnelAttachNet, funnelFail, funnelWorldReady } from './funnel/index.js';
 import { probePlayFirst } from './playfirst/flag.js';
+import { attachCampusGuideSwitch, installCampusGuide } from './campusguide/switch.js'; // tiny; the Guide itself is a lazy chunk
 
 const bootStartMs = performance.now(); // the first-session funnel's load time starts here (src/funnel)
 
@@ -193,6 +194,7 @@ async function boot() {
     await engine.load((f, label) => ui.setProgress(f, label));
     if (sessionReplaced) { engine.haltForReplaced(); return; }
     funnelAttachNet(engine.net); // before the net connects (title screen or Play): funnel_cfg turns the funnel on
+    attachCampusGuideSwitch(engine.net); // likewise: latches the server's cg_cfg for src/campusguide (installed below)
     // signing out, or signing in as someone else, starts the page again on a clean save (src/onboard/owner.js); the net
     // is made in load() and connects only later (title screen or Play), so no account frame has arrived yet
     // a sign-in whose session has no room to be kept (storage full) does not restart the page: it would come back as the
@@ -293,6 +295,7 @@ async function boot() {
       if (profErrandsUI) await profErrandsUI().then((m) => m.installProfErrands(engine, api, ui, uiRoot, params)).catch((e) => console.error('errands', e)); // @proferrands
       // Quad attractions: right after Quad market & errands so HUB_FREE_SPOTS and minimap markers compose cleanly; cut without VITE_QUAD_FUN=1 // @quadfun
       if (quadFunUI) await quadFunUI().then((m) => m.installQuadFun(engine, api, ui, uiRoot, params)).catch((e) => console.error('quadfun', e)); // @quadfun
+      try { installCampusGuide(engine, api, ui, uiRoot, params); } catch (e) { console.error('campusguide', e); } // Sage + chat help: nothing until the server's cg_cfg
       if (import.meta.env.VITE_SEASON_SANTA === '1') await import('./season/index.js').then((m) => m.installSeason(engine, api, ui, uiRoot, params)).catch((e) => console.error('season', e)); // Santa's sleigh
     }, 250);
   } catch (e) {

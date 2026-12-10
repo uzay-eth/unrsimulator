@@ -69,6 +69,11 @@ if (/^(1|true|yes|on)$/i.test(String(process.env.SNOW_GOLEM || '').trim())) {
   try { golem = (await import('./golem/index.js')).attachGolem(srv.hub, cfg.env); } catch (e) { console.error(`golem: ${e.message}`); }
 }
 
+let campusGuide = null; // server/campusguide: the Quad greeter switch and scripted Campus Guide chat replies, off unless CAMPUS_GUIDE=1 (no client build flag: the server advertises it)
+if (/^(1|true|yes|on)$/i.test(String(process.env.CAMPUS_GUIDE || '').trim())) {
+  try { campusGuide = (await import('./campusguide/index.js')).attachCampusGuide(srv.hub, cfg.env); } catch (e) { console.error(`campusguide: ${e.message}`); }
+}
+
 let ownerStats = null; // server/stats: owner-only daily aggregate counts (DATA_DIR/stats.sqlite + stats/latest.json), off unless STATS_ENABLED=1
 // FUNNEL_STATS=1 adds the anonymous first-session funnel (needs STATS_ENABLED=1; without it: one notice, the funnel stays off)
 {
@@ -94,6 +99,7 @@ async function shutdown(sig) {
   console.log(`${sig}: closing connections`);
   const force = setTimeout(() => process.exit(0), 4000);
   force.unref();
+  try { campusGuide?.close?.(); } catch { /* ignore */ }
   try { golem?.close?.(); } catch { /* ignore */ }
   try { snow?.close?.(); } catch { /* ignore */ }
   try { broom?.close?.(); } catch { /* ignore */ }

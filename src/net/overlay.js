@@ -54,6 +54,10 @@ export function tagRangeFade(n, d, small) {
   return Math.min(1, (max - d) / (max * 0.25));
 }
 
+/** The distance a talkable's tag is ordered by: `tagPriority` (src/campusguide: Sage) sorts it first, so the few tags
+ *  a phone keeps never drop it. Only the order changes; its strength still follows the real distance. */
+export function tagOrderDist(n, d) { return n && n.tagPriority === true ? Math.min(d, 0.5) : d; }
+
 /** The cap of a talkable's tag group (`tagGroup`, `tagGroupMax: [phone, desktop]`), or 0 when it has none. */
 export function tagGroupCap(n, small) {
   if (!n || n.tagGroup == null) return 0;
@@ -269,7 +273,7 @@ export function createOverlay(ctx, link, net) {
         // talkables() gives y at tag height already (ground + avatar height + 0.4): never raise it again
         const y = Number.isFinite(n.y) ? n.y : (ctx.heightAt?.(n.x, n.z) ?? 0) + NPC_TAG_FALLBACK;
         if (!project(n.x, y, n.z)) continue;
-        const tag = newTag(); tag.sx = scr.x; tag.sy = scr.y; tag.d = d; tag.verified = false;
+        const tag = newTag(); tag.sx = scr.x; tag.sy = scr.y; tag.d = tagOrderDist(n, d); tag.verified = false;
         if (fmtPlate) {
           applyPlate(tag, n, n.name || '', n.level, n.role || '', null, 'npc', fmtPlate);
         } else {

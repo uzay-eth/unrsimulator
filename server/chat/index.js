@@ -560,7 +560,7 @@ export function createChat(hub, env = process.env, opts = {}) {
     const w = asAccount(conn, () => store.q.msgInsert.run(ts, msg.ch, a.pid, fromName, null, c.text, c.flags.join(',')));
     if (!w) return; // deleted or signed out meanwhile: nothing stored, nothing sent
     c.commit();
-    emitEvent('chat', { conn, ch: msg.ch });
+    emitEvent('chat', { conn, ch: msg.ch, text: c.text });
     const r = w.value;
     const out = { t: 'chat', ch: msg.ch, id: Number(r.lastInsertRowid), from: { id: conn.id, pid: a.pid, name: fromName }, text: c.text, ts };
     log('chat', { ambient: false, ch: msg.ch, id: out.id });

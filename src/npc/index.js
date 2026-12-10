@@ -97,6 +97,7 @@ export function createNPCs(ctx) {
     addHubPerson: (spec) => (disposed ? false : talkableMgr.addHubPerson(spec)),
     // a character at a fixed campus spot (the professors, src/errands); see TalkableManager.addCampusPerson
     addCampusPerson: (spec) => (disposed ? false : talkableMgr.addCampusPerson(spec)),
+    removePerson: (id) => (disposed ? false : talkableMgr.removePerson(id)), // src/campusguide: Sage leaves when the switch goes off
     setTalkableLines: (id, lines) => (disposed ? false : talkableMgr.setLines(id, lines)),
     standers: () => (disposed ? [] : talkableMgr.standers()),
     setCarded: (id, on) => (disposed ? false : talkableMgr.setCarded(id, on)),

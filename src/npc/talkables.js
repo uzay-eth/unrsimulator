@@ -466,6 +466,24 @@ export class TalkableManager {
     return true;
   }
 
+  /**
+   * Take a person added by addHubPerson or addCampusPerson off the campus again (src/campusguide: the server's switch
+   * went off). The record, its anchor, its name tag and its body go; the id and the name are free again.
+   * -> false: unknown id.
+   */
+  removePerson(id) {
+    const i = this.items.findIndex((it) => it.id === id);
+    if (i < 0) return false;
+    const t = this.items[i];
+    this.items.splice(i, 1);
+    this.anchors.splice(i, 1);
+    const k = this._tagList.indexOf(t.tagEntry);
+    if (k >= 0) this._tagList.splice(k, 1);
+    this.ctx.scene.remove(t.avatar.object);
+    t.avatar.dispose?.();
+    return true;
+  }
+
   /** Replace what a campus character says (three lines): on the square they no longer speak from their building. */
   setLines(id, lines) {
     const t = this.items.find((it) => it.id === id);

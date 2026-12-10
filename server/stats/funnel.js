@@ -459,6 +459,7 @@ export function createFunnel({ hub, now = Date.now, opts = {}, env = process.env
         if (!e) { stats.invalid++; return; }
         const s = cs.session;
         if (!s || s.liveConn !== conn || cs.excluded) return;
+        if (e.m === 'guide_talk' && hub?.campusGuide?.advertised !== true) return; // only while the Campus Guide is on
         if (e.m === 'world_ready') creditWorldReady(s, e.loadMs, t);
         else credit(s, e.m, t);
         return;
@@ -625,6 +626,12 @@ export function createFunnel({ hub, now = Date.now, opts = {}, env = process.env
     credit(liveSessionOf(conn), 'first_quest', now());
   }
 
+  /** server/campusguide sent this connection a Campus Guide chat reply. */
+  function onGuideReply(conn) {
+    if (closed) return;
+    credit(liveSessionOf(conn), 'guide_chat', now());
+  }
+
   /** Accrue play time, finalize sessions whose reconnect grace has run out, drop dead sockets. */
   function sweep(t = now()) {
     if (closed) return;
@@ -680,6 +687,7 @@ export function createFunnel({ hub, now = Date.now, opts = {}, env = process.env
     onChatEvent,
     onYearEvent,
     onErrandAccept,
+    onGuideReply,
     sweep,
     finalizeAll,
     takeDeltas,

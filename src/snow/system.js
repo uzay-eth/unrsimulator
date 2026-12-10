@@ -62,6 +62,11 @@ function wrapPi(a) {
   return a;
 }
 
+/** A campus character snowballs aim at and hit; `userData.noSnow` (src/campusguide: Sage) is passed through. */
+export function isSnowTalkable(o) {
+  return !!o && o.visible && typeof o.name === 'string' && o.name.startsWith('npc:talkable:') && o.userData?.noSnow !== true;
+}
+
 export function createSnowSystem(engine, api) {
   const ctx = engine.ctx;
   const THREE = ctx.THREE;
@@ -416,7 +421,7 @@ export function createSnowSystem(engine, api) {
     const ch = engine.scene.children;
     for (let i = 0; i < ch.length; i++) {
       const o = ch[i];
-      if (o.visible && typeof o.name === 'string' && o.name.startsWith('npc:talkable:')) out.push(o);
+      if (isSnowTalkable(o)) out.push(o);
     }
     return out;
   }

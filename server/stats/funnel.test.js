@@ -1031,3 +1031,28 @@ test('createFunnel alone attaches to hub.funnel and detaches on close', () => {
   f.close();
   assert.equal(hub.funnel, null);
 });
+
+test('Campus Guide milestones: guide_talk only while the guide is attached, guide_chat from the server only', (t) => {
+  const dir = tempDir(t);
+  const hub = mockHub();
+  const stats = attach(t, hub, dir);
+  const f = stats.funnel;
+  const off = newVisitor(hub, { ip: '203.0.113.40' });
+  hub.liveSend(off.conn, { t: 'funnel_ev', m: 'guide_talk' }); // no hub.campusGuide: ignored
+  hub.campusGuide = { advertised: true };
+  const on = newVisitor(hub, { ip: '203.0.113.41' });
+  hub.liveSend(on.conn, { t: 'funnel_ev', m: 'guide_talk' });
+  hub.liveSend(on.conn, { t: 'funnel_ev', m: 'guide_talk' }); // once per session
+  hub.liveSend(on.conn, { t: 'funnel_ev', m: 'guide_chat' }); // server-only: a client frame naming it is ignored
+  hub.campusGuide = { advertised: false };
+  const off2 = newVisitor(hub, { ip: '203.0.113.42' });
+  hub.liveSend(off2.conn, { t: 'funnel_ev', m: 'guide_talk' });
+  f.onGuideReply(off2.conn);
+  f.onGuideReply(off2.conn); // once per session
+  f.onGuideReply({ id: 999 }); // an unknown connection credits nobody
+  stats.flush();
+  const d = daily(dir);
+  assert.equal(d.guide_talk, 1);
+  assert.equal(d.guide_chat, 1);
+  assert.equal(d.page_open, 3);
+});

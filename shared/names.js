@@ -32,6 +32,7 @@ export const NPC_NAMES = Object.freeze([
 export const NPC_ROLES = Object.freeze([
   'tour guide', 'geology student', 'groundskeeper', 'peer tutor', 'librarian',
   'barista', 'fitness instructor', 'ticket taker', 'astronomy volunteer', 'coach',
+  'campus guide',
 ]);
 
 // Note: bare 'dev' is intentionally omitted so real names like "Dev Patel" pass; compound forms ('unrdev', 'developer') stay reserved.
@@ -45,6 +46,7 @@ export const STAFF_RESERVED_WORDS = Object.freeze([
 export const STAFF_SUBSTRINGS = Object.freeze([
   'admin', 'moderator', 'official', 'gamemaster', 'wolfpack', 'alphie', 'unrstaff', 'sysadmin',
   'supermod', 'unrmod', 'headstaff', 'campusstaff', 'staffmember', 'unrdev',
+  'campusguide',
 ]);
 
 // Friendly starter names for Quick start / "Random" button are re-exported from ./student-names.js

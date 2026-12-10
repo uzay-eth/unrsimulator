@@ -34,6 +34,11 @@ const CALM_LINE = 'Typing is off for now. Use quick phrases to say hi.';
 const STRIP_LINES = 12; // the phone strip shows three; a few more are rendered so lines hidden by a block leave three behind
 const ROW_EMOTES = ['wave', 'cheer', 'laugh', 'dance', 'clap'];
 const toFeat = (f) => ({ chat: !!(f && f.chat), pm: !!(f && f.pm), stream: !!(f && f.stream) });
+// Campus Guide lines (src/campusguide, docs/designs/campus-guide.md section 3): made on this page from a fixed table,
+// never sent, never stored; at most this many per channel are kept. The newest also shows as a card above the chat
+// pill for GUIDE_CARD_MS (the passive feed cannot be clicked and fades in 10 s)
+const GUIDE_KEEP = 6;
+const GUIDE_CARD_MS = 25000;
 
 const ERR_TEXT = {
   rate: 'Slow down a little.', duplicate: 'You just said that.', too_long: 'That message is too long.', empty: 'Nothing to send.',
@@ -149,6 +154,9 @@ export function createChat(api, { onTyping, onModalChange, onToast, moba = CHAT_
 
   panel.append(head, notice, body, foot);
   root.append(feed, mobaBtn, bar, panel);
+  // Campus Guide reply card: one stable element (never rebuilt by the feed), above the pill / the strip
+  const guideCard = h('div', 'chat-guide-card'); guideCard.hidden = true; guideCard.setAttribute('role', 'status');
+  let guideCardM = null, guideCardUntil = 0;
 
   const signIn = createSignIn(api, { onChange: () => modalChanged(), onDone: (msg) => { onSignedIn(msg); }, keepPlaying: true, onToast: (t, o) => { if (onToast) onToast(t, o); } });
   const unrChestCopy = import.meta?.env?.VITE_UNR_CHEST === '1'
@@ -219,7 +227,7 @@ export function createChat(api, { onTyping, onModalChange, onToast, moba = CHAT_
   // is a new line of this channel on screen right now? Then it is not unread. Always on screen: the strip shows both
   // channels and the Campus view carries Nearby; MOBA passive feed floats both channels too.
   const onScreen = (ch) => (moba ? (!active || tab === ch || (tab === 'campus' && ch === 'near')) : (always ? collapsed || tab === ch || (tab === 'campus' && ch === 'near') : !collapsed && tab === ch));
-  const shown = (m) => m.sys || ((!m.pmPid || !blocked.has(m.pmPid)) && (!m.from.pid || !blocked.has(m.from.pid)) && (m.from.pid || !Number.isInteger(m.from.id) || !blockedIds.has(m.from.id)));
+  const shown = (m) => m.sys || m.guide || ((!m.pmPid || !blocked.has(m.pmPid)) && (!m.from.pid || !blocked.has(m.from.pid)) && (m.from.pid || !Number.isInteger(m.from.id) || !blockedIds.has(m.from.id)));
   function schedule() { if (!rafId) rafId = requestAnimationFrame(() => { rafId = 0; render(); }); }
   function showNoticeLine(text) {
     if (tab === 'messages' && convView && convs.has(convView)) convs.get(convView).items.push({ sys: true, text, ts: Date.now(), _seq: ++logSeq, _seenAt: stamp() });
@@ -426,6 +434,7 @@ export function createChat(api, { onTyping, onModalChange, onToast, moba = CHAT_
     // guest's own blocks come back from the server in the 'blocked' message that follows its signed_out)
     report.reset(); input.value = ''; names.clear(); blocked = new Set(); blockedIds.clear(); menuOpen = false;
     if (typing) input.blur();
+    if (guideCardM) hideGuideCard(); // the Campus Guide card answered this account's question
   }
   watch.on('auth', (m) => {
     if (!m) return;
@@ -653,8 +662,38 @@ export function createChat(api, { onTyping, onModalChange, onToast, moba = CHAT_
   function scrollEnd() { requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; }); }
   function badge(el, n) { el.hidden = !n; el.textContent = n > 99 ? '99+' : String(n || ''); }
 
+  // a Campus Guide line: "GUIDE", the sender, the text, and a real button that runs its action (no Block/Report bar).
+  // bare: no action (inside the strip, which is itself the button that opens the panel)
+  function runGuide(m) { if (guideCardM === m) hideGuideCard(); try { m.action?.run?.(); } catch (e) { console.error('[chat] guide action', e); } }
+  function goBtn(m) {
+    const b = h('button', 'chat-guide-go', m.action.label); b.type = 'button';
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); b.blur(); runGuide(m); });
+    return b;
+  }
+  function guideEl(m, tag = 'div', bare = false) {
+    const d = h(tag, 'chat-line is-guide');
+    if (!bare) { const t = when(m.ts); if (t) d.append(h('span', 'chat-time', t)); }
+    d.append(h('span', 'chat-guide-tag', 'GUIDE'), h('span', 'chat-name chat-guide-name', m.name), h('span', 'chat-colon', ': '), h('span', 'chat-text', m.text));
+    if (m.action && !bare) d.append(goBtn(m));
+    return d;
+  }
+  function hideGuideCard() { guideCardM = null; guideCard.hidden = true; guideCard.textContent = ''; guideCard.remove(); }
+  function showGuideCard(m) {
+    guideCardM = m; guideCardUntil = stamp() + GUIDE_CARD_MS;
+    guideCard.textContent = '';
+    const hd = h('div', 'chat-guide-card-head');
+    hd.append(h('span', 'chat-guide-tag', 'GUIDE'), h('span', 'chat-name chat-guide-name', m.name));
+    const x = h('button', 'chat-guide-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Dismiss');
+    x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); hideGuideCard(); });
+    guideCard.append(hd, x);
+    for (const l of m.lines) guideCard.append(h('div', 'chat-guide-card-l', l));
+    if (m.action) guideCard.append(goBtn(m));
+    if (guideCard.parentNode !== root) root.insertBefore(guideCard, mobaBtn); // in the page only while it shows
+    guideCard.hidden = false;
+  }
   function lineEl(m, ch) {
     if (m.sys) { const d = h('div', 'chat-line is-sys'); d.append(h('span', 'chat-text', m.text)); return d; }
+    if (m.guide) return guideEl(m);
     const isPmLine = moba && m.ch === 'pm';
     const d = h('div', 'chat-line' + (m.self ? ' is-self' : '') + (m.phrase ? ' is-phrase' : '') + (isPmLine ? ' is-pm' : '') + (selected && selected.m === m ? ' is-selected' : ''));
     if (m.from.pid) d.setAttribute('data-pid', String(m.from.pid)); // the MMO shell hides a blocked pid's lines (also after a rename)
@@ -724,7 +763,7 @@ export function createChat(api, { onTyping, onModalChange, onToast, moba = CHAT_
   function renderFeed() {
     if (!moba || active || root.hidden) { feed.hidden = true; return; }
     if (!signedIn() && !feat.stream) { feed.hidden = true; feed.textContent = ''; lastFeedKey = ''; return; }
-    const items = passiveLines(logs.all, stamp(), { max: api.isMobile ? PASSIVE_MAX_MOBILE : PASSIVE_MAX_DESKTOP, filter: shown });
+    const items = passiveLines(logs.all, stamp(), { max: api.isMobile ? PASSIVE_MAX_MOBILE : PASSIVE_MAX_DESKTOP, filter: (m) => shown(m) && !m.guide }); // guide lines are the card above the pill
     const key = items.map((x) => x.item._seq + ':' + Math.round(x.opacity * 20)).join('|');
     if (key === lastFeedKey) { feed.hidden = !items.length; return; }
     lastFeedKey = key;
@@ -752,6 +791,7 @@ export function createChat(api, { onTyping, onModalChange, onToast, moba = CHAT_
     // lines are for signed-in players only (chat on, the stream off): a guest's strip shows none, as its log does
     if (!signedIn() && !feat.stream) { strip.append(h('span', 'chat-line chat-strip-empty', 'Chat')); return; }
     for (const m of logs.all.filter(shown).slice(-STRIP_LINES)) {
+      if (m.guide) { strip.append(guideEl(m, 'span', true)); continue; }
       const d = h('span', 'chat-line' + (m.sys ? ' is-sys' : '') + (m.self ? ' is-self' : '') + (m.phrase ? ' is-phrase' : ''));
       if (!m.sys && m.from.pid) d.setAttribute('data-pid', String(m.from.pid));
       if (!m.sys) {
@@ -1057,12 +1097,13 @@ export function createChat(api, { onTyping, onModalChange, onToast, moba = CHAT_
     /** called every frame from the HUD */
     update(dt) {
       const rebound = watch.check();
+      if (guideCardM && stamp() >= guideCardUntil) hideGuideCard();
       if (moba && !active && !root.hidden) {
         feedClock -= dt;
         if (feedClock <= 0) {
           feedClock = 0.12;
           const nowT = stamp();
-          if (!feed.hidden || logs.all.some((m) => m._seenAt != null && nowT - m._seenAt < FADE_TOTAL_MS + 300)) renderFeed();
+          if (!feed.hidden || logs.all.some((m) => !m.guide && m._seenAt != null && nowT - m._seenAt < FADE_TOTAL_MS + 300)) renderFeed();
         }
       }
       acc -= dt; if (acc > 0 && !rebound) return;
@@ -1095,6 +1136,42 @@ export function createChat(api, { onTyping, onModalChange, onToast, moba = CHAT_
       }
       if (root.hidden === (availTabs().length > 0)) render(); // self-heal: visibility must always follow the features
     },
+    /**
+     * Campus Guide (src/campusguide): add a guide line to a channel's log, the passive feed and the strip.
+     * { ch: 'campus'|'near', name, lines: [string, string], action?: { label, run() } } -> true when added
+     */
+    addGuideLine(g) {
+      if (!g || (g.ch !== 'campus' && g.ch !== 'near')) return false;
+      const text = (Array.isArray(g.lines) ? g.lines : []).filter((s) => typeof s === 'string' && s).map((s) => clip(s, 200)).join(' ');
+      if (!text) return false;
+      const action = g.action && typeof g.action.run === 'function' ? { label: clip(g.action.label || 'Show me', 60), run: g.action.run } : null;
+      const name = clip(g.name || 'Campus Guide', 40);
+      // `from` without an id or account: every filter that reads a line's sender (blocks) keeps it, and nothing can act on it
+      const lines = (Array.isArray(g.lines) ? g.lines : []).filter((s) => typeof s === 'string' && s).map((s) => clip(s, 200));
+      const m = { guide: true, name, from: { id: null, pid: null, name }, text, lines, action, ts: Date.now(), self: false, _seq: ++logSeq, _seenAt: stamp() };
+      const mine = logs[g.ch].filter((x) => x.guide);
+      for (const old of mine.slice(0, Math.max(0, mine.length - GUIDE_KEEP + 1))) {
+        for (const k of ['campus', 'near', 'all']) { const i = logs[k].indexOf(old); if (i >= 0) logs[k].splice(i, 1); }
+      }
+      pushLog(g.ch, m);
+      if (!onScreen(g.ch)) unread[g.ch]++;
+      lastPreview = m.name + ': ' + m.text;
+      showGuideCard(m);
+      schedule();
+      return true;
+    },
+    /** Campus Guide: take the reply card away (the switch went off). The log lines stay. */
+    hideGuideCard() { hideGuideCard(); },
+    get guideCard() { return guideCardM ? guideCard : null; },
+    /** Campus Guide: the desktop pill reads "[Enter] to chat" while on, and pulses while pulse (src/campusguide). */
+    setGuideHint(on, { pulse = false } = {}) {
+      on = !!on;
+      root.classList.toggle('cg-on', on);
+      root.classList.toggle('cg-pulse', on && !!pulse);
+      mobaLbl.textContent = '';
+      if (on && !api.isMobile) mobaLbl.append(h('kbd', 'chat-moba-kbd', 'Enter'), ' to chat');
+      else mobaLbl.textContent = api.isMobile ? 'Chat' : 'Enter';
+    },
     // test hooks for the sandbox
     _openSignIn() { signIn.open(); },
     _openUnrVerify() { unrVerify.open(); },
@@ -1102,7 +1179,7 @@ export function createChat(api, { onTyping, onModalChange, onToast, moba = CHAT_
     _collapse: setCollapsed,
     _setActive: setActive,
     _renderFeed: renderFeed,
-    _select(i) { const list = (moba || always) && tab === 'campus' ? logs.all : logs[tab]; const m = list.filter((x) => !x.sys && !x.self)[i]; if (m) { selected = { m, ch: tab }; render(); } },
+    _select(i) { const list = (moba || always) && tab === 'campus' ? logs.all : logs[tab]; const m = list.filter((x) => !x.sys && !x.guide && !x.self)[i]; if (m) { selected = { m, ch: tab }; render(); } },
     _menu(v) { menuOpen = v; render(); },
   };
   return chatApi;
