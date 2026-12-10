@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { command } from './whispers.js';
-import { createSignIn } from '../chatmodals.js';
 
 test('whisper command matches the complete person name and keeps text literal', () => {
   const peer = { name: 'River Wolf', pid: '2' };
@@ -11,28 +10,20 @@ test('whisper command matches the complete person name and keeps text literal', 
   assert.equal(command('/w Stranger hi', peers), null);
 });
 
-test('only the dev server echo adds a test notice and prefills the code', () => {
-  const nodes = [];
-  class Element {
-    constructor() { this.classList = { toggle() {} }; }
-    addEventListener() {} append() {} setAttribute() {} removeAttribute() {} focus() {}
-  }
-  const original = globalThis.document;
-  globalThis.document = { createElement() { const e = new Element(); nodes.push(e); return e; } };
-  try {
-    const modal = createSignIn({ net: { features: { chat: true } } }, {});
-    const intro = nodes.find(e => e.className === 'si-intro');
-    const input = nodes.find(e => e.className === 'si-input');
-    modal.open();
-    modal.onAuth({ state: 'code_sent', code: '001234' });
-    assert.match(intro.textContent, /test server/i);
-    assert.match(intro.textContent, /001234/);
-    assert.equal(input.value, '001234');
-    modal.close(); modal.open();
-    modal.onAuth({ state: 'code_sent' });
-    assert.doesNotMatch(intro.textContent, /test server|001234/i);
-    assert.equal(input.value, '');
-  } finally { globalThis.document = original; }
+test('only the dev server echo adds a test notice and prefills the code', async () => {
+  const { dialog } = await import('../signup/testkit.mjs');
+  const d = await dialog();
+  await d.toCode('me@example.com', { code: '001234', resendS: 1 });
+  assert.match(d.intro.textContent, /test server/i);
+  assert.match(d.intro.textContent, /001234/);
+  assert.equal(d.input.value, '001234');
+  d.s.close(); d.s.open();
+  // a new code this dialog asked for, without the echo
+  d.clock.advance(1000); d.resend.click();
+  d.s.onAuth({ state: 'code_sent' });
+  assert.doesNotMatch(d.intro.textContent, /test server|001234/i);
+  assert.equal(d.input.value, '');
+  d.s.close();
 });
 
 test('ambient stream messages never establish whisper eligibility', async () => {

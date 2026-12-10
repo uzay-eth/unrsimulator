@@ -1294,8 +1294,8 @@ export function createHub(cfg, opts = {}) {
   return hub;
 }
 
-// {chat, pm, stream, auth, openSignup?} as booleans; a source without `stream` (or `auth`) keeps the previous value.
-// openSignup is omitted when false to keep default wire shape identical. playFirst (PLAY_FIRST) likewise.
+// {chat, pm, stream, auth, openSignup?, signupCompact?} as booleans; a source without `stream` (or `auth`) keeps the previous value.
+// openSignup and signupCompact are omitted when false to keep default wire shape identical. playFirst (PLAY_FIRST) likewise.
 function pickFeatures(f, prev = {}) {
   const out = {
     chat: !!f?.chat, pm: !!f?.pm, stream: f && 'stream' in f ? !!f.stream : !!prev.stream,
@@ -1303,6 +1303,8 @@ function pickFeatures(f, prev = {}) {
   };
   const open = f && 'openSignup' in f ? !!f.openSignup : !!prev.openSignup;
   if (open) out.openSignup = true;
+  const compact = f && 'signupCompact' in f ? !!f.signupCompact : !!prev.signupCompact;
+  if (compact) out.signupCompact = true;
   if (prev.playFirst) out.playFirst = true; // the server's own switch (createHub): no source changes it
   return out;
 }

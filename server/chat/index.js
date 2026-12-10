@@ -59,6 +59,8 @@ export function createChat(hub, env = process.env, opts = {}) {
   function features() {
     const out = { chat: feat.chat, pm: feat.pm, stream: feat.stream, auth: accountsOn() };
     if (cfg.openSignup) out.openSignup = true;
+    // compact consent step (SIGNUP_COMPACT=1) only while sign-in is available; false (not left out) so the hub drops it
+    if (cfg.signupCompact) out.signupCompact = accountsOn();
     return out;
   }
 
@@ -264,6 +266,7 @@ export function createChat(hub, env = process.env, opts = {}) {
    *   redeemUnrWelcome(pid)      atomically consumes the one-time UNR Wolf Bucks welcome flag (returns boolean).
    *   gate                       STUDENT_GATE=1
    *   openSignup                 OPEN_SIGNUP=1
+   *   signupCompact              SIGNUP_COMPACT=1 (compact consent step; advertised in features while sign-in is available)
    *   canStudy(conn)             !gate || isStudent(conn): quests, classes, credits, Declare and the academic record
    *   onChange(fn)               fn(conn, {student}) when a live connection's student status changes.
    */
@@ -276,6 +279,7 @@ export function createChat(hub, env = process.env, opts = {}) {
     redeemUnrChest(pid) { return store.redeemUnrChest(pid); },
     get gate() { return policy.gate; },
     get openSignup() { return !!cfg.openSignup; },
+    get signupCompact() { return !!cfg.signupCompact; },
     canStudy(conn) { return !policy.gate || studentConn(conn); },
     onChange(fn) { studentHooks.push(fn); return () => { const i = studentHooks.indexOf(fn); if (i >= 0) studentHooks.splice(i, 1); }; },
   };

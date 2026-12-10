@@ -8,6 +8,7 @@ import { h, isolateKeys } from '../ui/util.js';
 import { ICONS } from '../ui/icons.js';
 import { getLook, commitLook } from '../ui/lookstore.js';
 import { createSignIn } from '../ui/chatmodals.js';
+import { codeSentToast, CODE_SENT_TOAST_OPTS } from '../ui/signup/codesent.js';
 import {
   loadOnboardState,
   saveOnboardState,
@@ -343,9 +344,17 @@ export function installOnboard(engine, api, ui, uiRoot, params = new URLSearchPa
     titleSignIn = createSignIn(api, {
       onChange: () => {},
       onDone: () => {},
+      onLater: titleLater,
     });
     titleCtxRef.root.append(titleSignIn.el);
     return titleSignIn;
+  }
+  // "Enter it later" on the title dialog's code step: only from the Welcome card, and only once, the player goes in
+  // through the card's own play button (Play now / Explore as a visitor); then one toast says where the code went
+  function titleLater({ email = '' } = {}) {
+    if (engine.playing || creator?.mode !== 'welcome' || engine.net?.auth?.signedIn) return;
+    titleCtxRef?.root?.querySelector?.('.onb-btn-visitor')?.click();
+    if (email && engine.playing && !engine.net?.auth?.signedIn) ui.showToast?.(codeSentToast(email), CODE_SENT_TOAST_OPTS);
   }
 
   function stepInGameHeroCam(dt) {

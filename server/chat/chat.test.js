@@ -58,7 +58,7 @@ test('sign-in: banner, account, token resumes on hello, logout ends the session'
   try {
     const a = k.connect();
     await k.send(a, { t: 'auth_start', ...TERMS, email: 'Jane.Doe@UNR.edu' });
-    assert.deepEqual(k.lastOf(a, 'auth'), { t: 'auth', state: 'code_sent' }, 'no code echoed by default');
+    assert.deepEqual(k.lastOf(a, 'auth'), { t: 'auth', state: 'code_sent', resendS: 60, ttlS: 600 }, 'no code echoed by default');
     assert.equal(k.mailer.last().to, 'jane.doe@unr.edu');
     assert.match(k.mailer.last().code, /^\d{6}$/);
     await k.send(a, { t: 'auth_code', ...TERMS, email: 'jane.doe@unr.edu', code: k.mailer.last().code });

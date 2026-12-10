@@ -794,3 +794,20 @@ test('PLAY_FIRST: features.playFirst passes only as true, like openSignup; absen
   assert.equal('playFirst' in l.features, false);
   l.close();
 });
+
+test('features.signupCompact: only a true boolean counts; left out otherwise (signup-compact)', async () => {
+  const { l, ws } = await fakeOnline({}, { features: { chat: true, pm: false, stream: false, auth: true } });
+  assert.deepEqual(l.features, { chat: true, pm: false, stream: false, auth: true }, 'no key without it');
+  assert.equal('signupCompact' in l.features, false);
+  const { l: l2 } = await fakeOnline({}, { features: { chat: true, pm: false, stream: false, auth: true, signupCompact: true } });
+  assert.equal(l2.features.signupCompact, true, 'welcome carries it');
+  ws.srv({ t: 'features', chat: true, pm: false, stream: false, auth: true, signupCompact: true });
+  assert.equal(l.features.signupCompact, true, 'a features frame carries it');
+  for (const v of ['yes', 1, 'true', {}]) {
+    ws.srv({ t: 'features', chat: true, pm: false, stream: false, auth: true, signupCompact: v });
+    assert.equal('signupCompact' in l.features, false, JSON.stringify(v));
+  }
+  ws.srv({ t: 'features', chat: true, pm: false, stream: false, auth: true });
+  assert.equal('signupCompact' in l.features, false, 'gone when the server leaves it out');
+  l.close(); l2.close();
+});

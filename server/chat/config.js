@@ -45,6 +45,8 @@ export function chatConfig(env = process.env) {
     studentGate: bool(env.STUDENT_GATE),
     // open sign-up (any non-disposable e-mail): OFF by default until terms & privacy updates are approved
     openSignup: bool(env.OPEN_SIGNUP),
+    // compact sign-up consent presentation: OFF by default until the owner has read the summary wording
+    signupCompact: bool(env.SIGNUP_COMPACT),
     // new non-UNR accounts wait this many minutes before sending PMs (public chat works immediately; 0 disables)
     pmNewAccountMs: num(env.CHAT_PM_NEW_ACCOUNT_MIN, 30, 0, 1440) * 60000,
   };

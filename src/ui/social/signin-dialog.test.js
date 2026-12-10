@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from './fakedom.js';
 import { TERMS_VERSION } from '../../../shared/chat-terms.js';
+import * as pending from '../signup/pending.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const TEXTS = { terms: '# Terms\n- no hate', privacy: '# Privacy\nwhat we store' };
@@ -12,6 +13,7 @@ const CONSENT = { terms: TERMS_VERSION, age: true };
 
 async function dialog({ start = () => true, code = () => true, loadTexts = async () => TEXTS, auth = true } = {}) {
   const { createSignIn } = await import('../chatmodals.js');
+  pending.clear(); // a code asked for in an earlier test would bring this dialog back on its code step
   const t = setup({ features: { chat: true, stream: true } });
   const calls = [], done = [];
   if (auth) t.net.auth = { account: null, start: (...a) => { calls.push(['start', ...a]); return start(...a); }, code: (...a) => { calls.push(['code', ...a]); return code(...a); } };
@@ -19,7 +21,7 @@ async function dialog({ start = () => true, code = () => true, loadTexts = async
   const s = createSignIn(t.api, { onChange() {}, onDone: (m) => done.push(m), loadTexts });
   s.open(); await tick(); await tick();
   const m = s.el;
-  const el = { input: m.all('si-input')[0], form: m.all('si-form')[0], err: m.all('si-err')[1], consentErr: m.all('si-err')[0], go: m.all('btn').find((b) => b.type === 'submit'), alt: m.all('btn-ghost').find((b) => b.parent === m.all('si-row')[1]), intro: m.all('si-intro')[0], junk: m.all('si-junk')[0], cont: m.all('btn').find((b) => /^continue$/i.test(b.textContent)), boxes: m.all('si-check') };
+  const el = { input: m.all('si-input')[0], form: m.all('si-form')[0], err: m.all('si-err')[1], consentErr: m.all('si-err')[0], go: m.all('btn').find((b) => b.type === 'submit'), edit: m.all('si-code-edit')[0], editInput: m.all('si-code-field')[0], editSend: m.all('si-code-send')[0], addrEmail: m.all('si-code-email')[0], intro: m.all('si-intro')[0], junk: m.all('si-junk')[0], cont: m.all('btn').find((b) => /^continue$/i.test(b.textContent)), boxes: m.all('si-check') };
   el.form.requestSubmit = () => el.form.dispatch('submit'); // the stand-in's form has none
   const accept = () => { el.boxes.forEach((b) => { b.checked = true; b.dispatch('change'); }); el.cont.click(); };
   const submit = (v) => { el.input.value = v; el.form.dispatch('submit'); };
@@ -80,12 +82,13 @@ test('address step: a bad address or no connection sends nothing and says why; a
   d.close();
 });
 
-test('code step: only six digits go out; a wrong code says how many tries are left; "Use a different email" goes back', async () => {
+test('code step: only six digits go out; a wrong code says how many tries are left; Edit asks for a code for another address', async () => {
   const d = await dialog();
   d.accept(); d.submit('me@unr.edu');
   d.s.onAuth({ state: 'code_sent' });
   assert.equal(d.s.step, 'code');
-  assert.match(d.intro.textContent, /six-digit code to me@unr\.edu/);
+  assert.equal(d.addrEmail.textContent, 'me@unr.edu');
+  assert.match(d.addrEmail.parent.textContent, /six-digit code to me@unr\.edu/);
   assert.equal(d.junk.hidden, false);
   assert.equal(d.junk.textContent, 'No code after a minute? Check your Junk or Spam folder.');
   assert.doesNotMatch(d.intro.textContent, /your code is/i, 'no code on screen unless the test server sent one');
@@ -106,11 +109,10 @@ test('code step: only six digits go out; a wrong code says how many tries are le
   d.s.onAuth({ state: 'error', error: 'bad_code', attemptsLeft: 1 });
   assert.match(d.err.textContent, /\(1 try left\)/i);
   assert.equal(sentCodes(), n, 'a refusal sends nothing by itself');
-  // back to the address, which is still there; the consent given is kept for the new request
-  d.alt.click();
-  assert.equal(d.s.step, 'email'); assert.equal(d.input.value, 'me@unr.edu');
-  assert.equal(d.junk.hidden, true, 'back on the address step the junk line is gone');
-  d.submit('other@nevada.unr.edu');
+  // Edit (it replaced "Use a different email"): the address in a field, prefilled; the consent given is kept for the new request
+  d.edit.click();
+  assert.equal(d.s.step, 'code'); assert.equal(d.editInput.value, 'me@unr.edu');
+  d.editInput.value = 'other@nevada.unr.edu'; d.editSend.click();
   assert.deepEqual(d.calls.at(-1), ['start', 'other@nevada.unr.edu', CONSENT]);
   d.close();
 });
@@ -122,7 +124,9 @@ test('a code the test server sends back is shown as a test code; signed in close
   assert.match(d.intro.textContent, /test server.*no mail was sent.*654321/i);
   assert.equal(d.junk.hidden, true, 'a test code was not mailed');
   assert.equal(d.input.value, '654321');
-  d.s.onAuth({ state: 'code_sent', code: '<b>1</b>' }); // anything but six digits is never put on screen
+  // anything but six digits is never put on screen (the answer to a Send new code, so the dialog takes it)
+  d.edit.click(); d.editInput.value = 'me@unr.edu'; d.editSend.click();
+  d.s.onAuth({ state: 'code_sent', code: '<b>1</b>' });
   assert.doesNotMatch(d.intro.textContent, /<b>/);
   d.submit('654321');
   d.s.onAuth({ state: 'signed_in', account: { pid: 'p1', name: 'Quiet Heron 42' } });

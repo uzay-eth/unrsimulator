@@ -38,7 +38,10 @@ export function createAuth({ store, hasher, cfg, mailer, log = () => {} }) {
     return { state: 'error', error, ...extra };
   }
 
-  /** -> {state:'code_sent', code?} | {state:'error', error, retryS?} */
+  // the client's resend countdown and code lifetime, on every sign-in code_sent (the banned branch too: same shape)
+  const codeSent = () => ({ state: 'code_sent', resendS: Math.ceil(cfg.resendMs / 1000), ttlS: Math.ceil(cfg.codeTtlMs / 1000) });
+
+  /** -> {state:'code_sent', resendS, ttlS, code?} | {state:'error', error, retryS?} */
   async function start(rawEmail, ipHash) {
     const n = normalizeEmail(rawEmail);
     if (!n) return { state: 'error', error: 'invalid' };
@@ -58,7 +61,7 @@ export function createAuth({ store, hasher, cfg, mailer, log = () => {} }) {
       store.counter(`send:e:${eh}`, HOUR, 1);
       store.counter(`send:ip:${ipHash}`, HOUR, 1);
       store.q.codePut.run(eh, randomBytes(32).toString('hex'), t + cfg.codeTtlMs, t);
-      return { state: 'code_sent' };
+      return codeSent();
     }
     store.counter(`send:e:${eh}`, HOUR, 1);
     store.counter(`send:ip:${ipHash}`, HOUR, 1);
@@ -71,7 +74,7 @@ export function createAuth({ store, hasher, cfg, mailer, log = () => {} }) {
       log('auth_mail_error', { error: String(e && e.message).slice(0, 120) });
       return { state: 'error', error: 'mail' };
     }
-    const out = { state: 'code_sent' };
+    const out = codeSent();
     if (cfg.devEcho && mailer.kind === 'dev') out.code = code;
     return out;
   }

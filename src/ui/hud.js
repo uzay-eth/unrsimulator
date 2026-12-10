@@ -106,7 +106,7 @@ export function createHUD(api, model, ctrl) {
   const chat = createChat(api, {
     onTyping: (on) => { chatTyping = on; root.classList.toggle('chat-typing', on); if (touch) touch.setVisible(!anyOpen() && !on); },
     onModalChange: () => syncModal(),
-    onToast: (t) => dlg.showToast(t),
+    onToast: (t, o) => dlg.showToast(t, o),
   });
   // student gate (VITE_STUDENT_GATE=1): a visitor's "Visitor · Enroll with your UNR e-mail" chip, before the level chip
   const visitor = STUDENT_GATE ? createVisitorChip(api, { openSignIn: () => { openEnroll(api, { chat }); syncModal(); } }) : null;

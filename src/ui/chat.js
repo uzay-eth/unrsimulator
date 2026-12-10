@@ -150,7 +150,7 @@ export function createChat(api, { onTyping, onModalChange, onToast, moba = CHAT_
   panel.append(head, notice, body, foot);
   root.append(feed, mobaBtn, bar, panel);
 
-  const signIn = createSignIn(api, { onChange: () => modalChanged(), onDone: (msg) => { onSignedIn(msg); } });
+  const signIn = createSignIn(api, { onChange: () => modalChanged(), onDone: (msg) => { onSignedIn(msg); }, keepPlaying: true, onToast: (t, o) => { if (onToast) onToast(t, o); } });
   const unrChestCopy = import.meta?.env?.VITE_UNR_CHEST === '1'
     ? 'UNR email verified! UNR Verification Chest added to your Bag.'
     : 'UNR email verified! Nevada Navy & Silver outfit unlocked.';

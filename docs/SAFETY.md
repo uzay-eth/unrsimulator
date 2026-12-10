@@ -87,7 +87,8 @@ Final for C1 and UI. All frames are JSON text frames with field `t`. All S2 clie
 
 ```js
 // sign-in state
-{t:'auth', state:'code_sent'}                                   // + code:'123456' only with AUTH_DEV_ECHO=1 and dev mail
+{t:'auth', state:'code_sent', resendS, ttlS}                    // resend cooldown and code lifetime in whole seconds (AUTH_RESEND_S,
+                                                                // AUTH_CODE_TTL_S); + code:'123456' only with AUTH_DEV_ECHO=1 and dev mail
 {t:'auth', state:'signed_in', token:'<43 chars>', account:{pid, name, pmPref:'everyone'|'nobody', selfMuted:false}}
                                                                 // token only right after auth_code: store it (localStorage)
                                                                 // and send it as hello.auth; on reconnect the reply has no token
@@ -139,6 +140,7 @@ never typed. Do not linkify anything.
 | `AUTH_MAX_FAILS_EMAIL_H` / `AUTH_MAX_FAILS_IP_H` | `10` / `30` | wrong codes per hour before lockout |
 | `SESSION_DAYS` | `30` | session lifetime |
 | `AUTH_DEV_ECHO` | `0` | dev only: put the code in the `auth` reply |
+| `SIGNUP_COMPACT` | `0` | sign-up consent shown as a three-bullet summary with the full text one tap away; what is recorded as consent does not change (`features.signupCompact`, sent only while sign-in is available) |
 | `MAIL_MODE` | `dev` | `dev` or `smtp` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_HELO`, `SMTP_REQUIRE_TLS`, `SMTP_TIMEOUT_MS`, `SMTP_TLS_INSECURE`, `MAIL_SUBJECT` | port 587, `SECURE=0`, `REQUIRE_TLS=1` | SMTP; `SECURE=1` = implicit TLS (465); `REQUIRE_TLS=0` only for a local test relay; `SMTP_TLS_INSECURE=1` skips certificate checks (tests only) |
 | `CHAT_RETENTION_DAYS` | `30` | chat log and reports |

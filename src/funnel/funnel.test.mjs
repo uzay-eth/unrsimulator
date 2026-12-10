@@ -8,8 +8,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import WebSocket from 'ws';
 import {
-  FUNNEL_CLIENT_ALLOWED, FUNNEL_FAIL_REASONS, FUNNEL_LOAD_BUCKETS, FUNNEL_MILESTONES, FUNNEL_SERVER_ONLY, bucketLoadMs,
-  clampLoadMs, hasOnlyKeys, newFunnelSid, parseFunnelEv, parseFunnelHandoff, parseFunnelOpen, renoDayOf, funnelDayBefore,
+  FUNNEL_CLIENT_ALLOWED, FUNNEL_FAIL_REASONS, FUNNEL_LABELS, FUNNEL_LOAD_BUCKETS, FUNNEL_MILESTONES, FUNNEL_SERVER_ONLY, bucketLoadMs,
+  clampLoadMs, hasOnlyKeys, isClientMilestone, newFunnelSid, parseFunnelEv, parseFunnelHandoff, parseFunnelOpen, renoDayOf, funnelDayBefore,
   validSid,
 } from '../../shared/funnel.js';
 import { createFunnelClient, hasPriorPlay, sameHostProbe, initFunnel, getFunnel, funnelMark, _resetFunnel } from './index.js';
@@ -76,15 +76,15 @@ const timers = () => {
 
 // ---- shared contract ----
 
-test('shared/funnel.js: 31 ordered milestones (PLAY_FIRST added first_reward and save_prompt, FIRST_CLASS first_course), disjoint server/client sets, buckets, strict parsers', () => {
-  assert.equal(FUNNEL_MILESTONES.length, 31);
+test('shared/funnel.js: 32 ordered milestones (PLAY_FIRST added first_reward and save_prompt, FIRST_CLASS first_course, sign-up signup_code_sent), disjoint server/client sets, buckets, strict parsers', () => {
+  assert.equal(FUNNEL_MILESTONES.length, 32);
   assert.equal(FUNNEL_MILESTONES[0], 'page_open');
-  assert.equal(FUNNEL_MILESTONES[30], 'returned_next_day');
+  assert.equal(FUNNEL_MILESTONES[31], 'returned_next_day');
   assert.deepEqual(FUNNEL_MILESTONES.slice(8, 17), ['tut:walk', 'tut:camera', 'tut:run', 'tut:jump', 'tut:broom-mount', 'tut:broom-fly', 'tut:broom-land', 'tut:done', 'tut:skipped']);
   for (const m of FUNNEL_SERVER_ONLY) assert.equal(FUNNEL_CLIENT_ALLOWED.includes(m), false, m);
   assert.equal(FUNNEL_CLIENT_ALLOWED.includes('page_open'), false);
   assert.equal(FUNNEL_CLIENT_ALLOWED.includes('returned_next_day'), false);
-  assert.equal(FUNNEL_SERVER_ONLY.length + FUNNEL_CLIENT_ALLOWED.length + 2, 31);
+  assert.equal(FUNNEL_SERVER_ONLY.length + FUNNEL_CLIENT_ALLOWED.length + 2, 32);
   assert.deepEqual(FUNNEL_LOAD_BUCKETS, ['lt_3s', '3s_6s', '6s_10s', '10s_20s', 'gte_20s']);
   assert.deepEqual(FUNNEL_FAIL_REASONS, ['webgl_unsupported', 'asset_error', 'ws_disconnect_before_ready']);
   const cases = [[0, 'lt_3s'], [2999, 'lt_3s'], [3000, '3s_6s'], [5999, '3s_6s'], [6000, '6s_10s'], [9999, '6s_10s'], [10_000, '10s_20s'], [19_999, '10s_20s'], [20_000, 'gte_20s'], [9e9, 'gte_20s'], [-5, 'lt_3s']];
@@ -343,6 +343,15 @@ test('next-day return: a same-day second tab sends no firstDay and keeps retSent
   nd.cfg();
   assert.equal('firstDay' in nd.out[0], false);
   assert.deepEqual(JSON.parse(ls.getItem('unr.funnel.v1')), { firstDay: '2026-12-08', done: true, retSent: true });
+});
+
+test('signup_code_sent: a milestone with a label, after signup_prompt, that the sign-in dialog may report', () => {
+  const i = FUNNEL_MILESTONES.indexOf('signup_code_sent');
+  assert.ok(i > FUNNEL_MILESTONES.indexOf('signup_prompt'));
+  assert.equal(FUNNEL_LABELS.signup_code_sent, 'Sign-up code sent');
+  assert.ok(FUNNEL_CLIENT_ALLOWED.includes('signup_code_sent'));
+  assert.equal(isClientMilestone('signup_code_sent'), true);
+  assert.equal(FUNNEL_SERVER_ONLY.includes('signup_code_sent'), false);
 });
 
 test('page singleton: funnelMark before init is a no-op; initFunnel is idempotent', () => {
